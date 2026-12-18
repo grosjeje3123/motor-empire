@@ -106,7 +106,7 @@ func _carte(t: D.Tech) -> Control:
 	h.add_child(nom)
 	h.add_child(U.label("dès %d" % t.year, 15, S.ENCRE_DOUCE, 600))
 	v.add_child(h)
-	v.add_child(U.texte("%s — [i]%s[/i]" % [t.desc, GENRES.get(t.kind, "")], 15))
+	v.add_child(U.texte("%s — [i]%s[/i]" % [Fmt.local(t.desc), GENRES.get(t.kind, "")], 15))
 	var tt := E.tech_terms(w, c, t.key)
 	var fait: float = c.rd_progress.get(t.key, 0.0)
 	var bas := U.hbox(8)

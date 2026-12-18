@@ -279,14 +279,14 @@ func _marquer(concessions: Dictionary) -> void:
 		var l := Line2D.new()
 		l.points = PackedVector2Array([Ville.ecran(u0, v0), Ville.ecran(u1, v0), Ville.ecran(u1, v1), Ville.ecran(u0, v1)])
 		l.closed = true
-		l.width = Ville.L * (0.05 if mq[2] else 0.035)
+		l.width = Ville.L * (0.04 if mq[2] else 0.035)
 		l.default_color = Color(vif, 0.92)
 		l.joint_mode = Line2D.LINE_JOINT_ROUND
 		l.antialiased = true
 		_liseres.add_child(l)
 		if mq[2]:
 			for coin in [Ville.ecran(u1, v0), Ville.ecran(u0, v1)]:
-				_drapeaux.add_child(_drapeau(coin, vif, Ville.L * 0.75))
+				_drapeaux.add_child(_drapeau(coin, vif, Ville.L * 0.34))
 
 
 func _drapeau(pied: Vector2, couleur: Color, hauteur: float) -> Node2D:

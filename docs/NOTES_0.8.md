@@ -1,6 +1,6 @@
 # Motor Empire 0.8 — notes pour la relecture et la session de test
 
-État au 18 décembre 2026, version 0.8-alpha11. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 19.
+État au 18 décembre 2026, version 0.8-alpha12. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 19.
 
 ## Ce que la 0.8 ajoute
 
@@ -18,6 +18,12 @@ partie de onze ans.
 | Transfert de technologie | ingénieur en chef | à partir de 1952, recherche en cours sans brevet | 150 % de ce qui reste à financer ; acquis tout de suite |
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
+
+## Ce que la 0.8a12 change
+
+- **Francs** : tous les montants s'affichent en francs (« F », « kF », « MF »), à l'échelle du nouveau franc de 1960.
+  Affichage seulement : aucune règle ni aucun chiffre ne change, et les scénarios de référence, écrits par le moteur
+  seul, restent en « € ». Le journal d'une ancienne sauvegarde est converti à la reprise.
 
 ## Ce que la 0.8a11 apporte (premiers retours de jeu sur tablette)
 

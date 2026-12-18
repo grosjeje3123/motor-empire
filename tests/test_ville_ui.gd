@@ -203,6 +203,17 @@ func _essai() -> void:
 	txt = _textes(p.ecrans["recherche"])
 	_verifier(not ("Trop tôt" in txt) and "bureau d'études pourra s'y mettre en" in txt, "les programmes à venir donnent leur année, plus « Trop tôt »")
 
+	print("Monnaie")
+	p.aller("finances")
+	await _attendre()
+	var ecran := _textes(p)
+	_verifier(" F" in ecran and not ("€" in ecran), "l'écran Finances compte en francs, sans aucun « € »")
+	p.aller("recherche")
+	await _attendre()
+	ecran = _textes(p)
+	_verifier(not ("€" in ecran), "les descriptions des technologies aussi")
+	_verifier(load("res://moteur/fmt.gd").money(6040.0) == "6 040 F" and load("res://moteur/fmt.gd").money_short(1250000.0) == "1,25 MF", "6 040 F, 1,25 MF")
+
 	print("Sons et guide")
 	var manquants := []
 	for nom in ["ambiance_ville", "ambiance_mer", "ambiance_usine", "ambiance_campagne", "clic", "papier", "valider", "erreur", "trimestre",

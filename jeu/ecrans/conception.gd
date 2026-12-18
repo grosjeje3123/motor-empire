@@ -179,7 +179,7 @@ func _gauche() -> void:
 		cb.focus_mode = Control.FOCUS_NONE
 		cb.text = "%s (+%s)" % [D.TECH[o].name, Fmt.money(D.OPTION_COST[o])]
 		cb.button_pressed = options.has(o)
-		cb.tooltip_text = D.TECH[o].desc
+		cb.tooltip_text = Fmt.local(D.TECH[o].desc)
 		cb.toggled.connect(func(on):
 			if on and not options.has(o):
 				options.append(o)
@@ -291,7 +291,7 @@ func _droite(spec: T.Spec) -> void:
 	champ_prix.custom_minimum_size.x = 110
 	champ_prix.add_theme_font_size_override("font_size", 20)
 	champ_prix.text_submitted.connect(func(s):
-		var v: float = String(s).replace(" ", "").replace("€", "").to_float()
+		var v: float = String(s).replace(" ", "").replace("€", "").replace(Fmt.symbole, "").to_float()
 		if v >= 100:
 			prix = v
 		rafraichir())

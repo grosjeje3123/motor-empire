@@ -36,6 +36,7 @@ var _terrains := {}               # quartier -> terrains de concession de la car
 
 func _ready() -> void:
 	D.charger()
+	Fmt.symbole = "F"                 # le jeu compte en francs ; le moteur seul garde « € » (voir moteur/fmt.gd)
 
 
 # ----------------------------------------------------------------------------- partie
@@ -349,6 +350,9 @@ func charger() -> bool:
 	if r.size() > 3 and String(r[3]) != "":
 		world.journal.append([world.date(), r[3]])
 		message.emit(r[3], false)
+	for ligne in world.journal:       # journal d'une sauvegarde d'avant les francs
+		if ligne is Array and ligne.size() > 1:
+			ligne[1] = Fmt.local(String(ligne[1]))
 	joueur = world.companies[int(extra.get("joueur", 0))]
 	historique = extra.get("historique", {})
 	etude = extra.get("etude", [])

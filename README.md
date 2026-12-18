@@ -1,4 +1,4 @@
-# Motor Empire — démonstration 1950-1960 (Godot 4.4), version 0.8-alpha11
+# Motor Empire — démonstration 1950-1960 (Godot 4.4), version 0.8-alpha12
 
 Jeu de gestion de constructeur automobile, successeur spirituel de *Car Tycoon*.
 Wild Minerva Studio, nom de travail.
@@ -52,6 +52,9 @@ Pour publier sur Google Play, la cible Android 16 (API 36) demandera l'export Gr
   l'interface a ses bruits (machine à écrire et caisse du trimestre, téléphone d'une offre, tampon, chantier,
   klaxon d'une nouvelle voiture). Volume et coupure dans le **Menu**. Tous les sons sont synthétisés
   (`outils/sons/generer_sons.py`) ; pas encore de musique.
+- **Monnaie** : le jeu compte en **francs** (« F »), à l'échelle du nouveau franc de 1960 pendant toute la partie
+  (avant 1960, les prix réels étaient en anciens francs, cent fois plus grands). Le moteur seul, pour les tests et
+  les scénarios de référence, écrit toujours « € » (`Fmt.symbole`).
 - **Guide du joueur** (dans le Menu) : ce que chaque espace permet, et ce que la démonstration ne fait pas.
 - **Emplacements** : 18 terrains de concession, une concession par quartier et par marque. Chaque terrain a
   un prix (selon sa valeur), une portée (de 85 à 100 % de son quartier, plus une part des quartiers voisins ;
