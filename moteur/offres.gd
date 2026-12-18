@@ -1,0 +1,725 @@
+# Règles 0.8 : offres ponctuelles faites aux entreprises (joueur et concurrents, mêmes règles), d'après leur
+# situation réelle. Sept familles, une par personnage ou presque :
+#   « flotte »        : commande ferme d'une commune ou d'une entreprise (quantité, prix, délai, pénalité plafonnée) ;
+#   « pret »          : agrandissement de l'usine financé par la banque (prêt à taux et échéancier connus) ;
+#   « outillage »     : modernisation de l'outillage (dépense contre un coût de revient plus bas sur l'usine du moment) ;
+#   « terrain »       : terrain cédé par la ville à prix réduit, pour une concession ;
+#   « transfert »     : savoir-faire acheté sur la technologie en cours de recherche ;
+#   « essai »         : match de presse entre une voiture de l'entreprise et celle d'un concurrent ;
+#   « revendication » : prime demandée par le personnel, avec un risque de grève en cas de refus.
+# Au plus une offre en attente par entreprise ; elle se répond dans les deux fenêtres de décision qui suivent,
+# sinon elle expire. Une offre ne crée jamais d'argent : tout se paie (production, intérêts, investissement).
+# Les livraisons et les échéances sont dans moteur.gd (deliver_fleets, loan_payments) ; la décision des IA
+# est dans ia.gd (answer_offers).
+extends RefCounted
+
+const D = preload("res://moteur/D.gd")
+const T = preload("res://moteur/types.gd")
+const E = preload("res://moteur/moteur.gd")
+const Fmt = preload("res://moteur/fmt.gd")
+
+## Clients possibles d'une commande de flotte, par carrosserie (tirés au sort ; la commune passe par le maire).
+const CLIENTS := {
+	"utilitaire": ["la commune", "la commune", "une coopérative agricole"],
+	"berline": ["une compagnie d'assurances", "une entreprise de la région", "les taxis de la ville"],
+	"break": ["une entreprise de la région", "une coopérative agricole", "un réseau de représentants de commerce"],
+}
+
+
+static func pendantes(world: T.World, comp: T.Company) -> Array:
+	return world.offres.filter(func(o): return o["company"] == comp.name)
+
+
+static func trouver(world: T.World, comp: T.Company, id) -> Dictionary:
+	for o in world.offres:
+		if o["company"] == comp.name and int(o["id"]) == int(id):
+			return o
+	return {}
+
+
+## Tirage propre à l'entreprise et au trimestre : il ne consomme pas le hasard du monde (les autres tirages,
+## et donc les parties sans offres, ne changent pas).
+static func _tirage(world: T.World, comp: T.Company) -> RandomNumberGenerator:
+	var r := RandomNumberGenerator.new()
+	r.seed = hash([world.seed, world.t, comp.name, "offres"])
+	return r
+
+
+## Fin de trimestre : les offres sans réponse expirent, puis chaque entreprise peut recevoir une offre.
+static func fin_de_trimestre(world: T.World) -> void:
+	if not world.offres_actives():
+		return
+	for o in world.offres.duplicate():
+		var c = _entreprise(world, o["company"])
+		if c == null or c.bankrupt or int(o["expire"]) < world.t:
+			world.offres.erase(o)
+			if c != null and not c.bankrupt and o["type"] == "flotte":
+				_transmettre(world, o, c)
+			if c != null and not c.bankrupt and o["type"] == "revendication":
+				_greve(world, c, o)
+			if c != null and not c.is_ai and not c.bankrupt:
+				world.news.append("Sans réponse de votre part, l'offre a expiré : %s%s" % [resume(o),
+						(" %s se tourne vers %s." % [_maj(o["client"]), o["transmise_a"]]) if o.has("transmise_a") else ""])
+	if world.t > world.end_t - 2:
+		return          # il faut deux trimestres pour répondre : rien de nouveau au dernier trimestre
+	for c in world.active():
+		var o := _proposer(world, c)
+		var util: float = c.last.get("util", 0.0)
+		c.offres_mem["util_1"] = util
+		if o.is_empty():
+			continue
+		world.offre_seq += 1
+		o["id"] = world.offre_seq
+		o["company"] = c.name
+		o["t"] = world.t
+		o["expire"] = world.t + 1
+		world.offres.append(o)
+		c.offres_mem["_"] = world.t
+		c.offres_mem[o["type"]] = world.t
+		if not c.is_ai:
+			world.news.append("Offre à étudier : %s" % resume(o))
+
+
+## Une commande de flotte déclinée ou laissée sans réponse passe au concurrent qui vend le plus de cette
+## carrosserie et peut la prendre (pas de commande en cours ni d'offre en attente, pas de dépassement de ligne) ;
+## chacun ne la voit qu'une fois. Même client, même quantité, même remise, sur le prix de son modèle.
+static func _transmettre(world: T.World, o: Dictionary, de: T.Company) -> void:
+	var vus: Array = (o.get("de", []) as Array).duplicate()
+	vus.append(de.name)
+	var preneur = null
+	var modele = null
+	for c in world.active():
+		if vus.has(c.name) or c.over_limit > 0 or not c.contrats.is_empty() or not pendantes(world, c).is_empty():
+			continue
+		var m = E.fleet_model(c, o["body"])
+		if m != null and (modele == null or int(m.last.get("sold", 0)) > int(modele.last.get("sold", 0))):
+			preneur = c
+			modele = m
+	if preneur == null:
+		return
+	# le joueur ne la reçoit que d'une IA, pendant le calcul du trimestre : ses deux trimestres commencent au suivant
+	var decale := 0 if preneur.is_ai else 1
+	if world.t + decale + int(o["delai"]) >= world.end_t:
+		return          # même acceptée au dernier moment, elle doit pouvoir être livrée avant la fin
+	var p: Dictionary = D.OFFRES["flotte"]
+	var remise: float = float(o.get("remise", 0.5 * (float(p["prix_min"]) + float(p["prix_max"]))))
+	var n := o.duplicate(true)
+	n.erase("transmise_a")
+	world.offre_seq += 1
+	n["id"] = world.offre_seq
+	n["company"] = preneur.name
+	n["de"] = vus
+	# le budget du client est celui de sa commande d'origine : le tarif du repreneur peut le baisser, jamais le monter
+	var plafond: float = float(o.get("prix_ref", o["prix"]))
+	n["prix_ref"] = plafond
+	n["prix"] = minf(plafond, D.rnd10(modele.price * (1 - D.SALES_RATE) * remise))
+	n["qui"] = "maire" if o["client"] == "la commune" else "directrice"
+	n["t"] = world.t + decale
+	n["expire"] = world.t + 1 + decale
+	world.offres.append(n)
+	preneur.offres_mem["_"] = world.t + decale
+	preneur.offres_mem["flotte"] = world.t + decale
+	o["transmise_a"] = preneur.name
+	if not preneur.is_ai:
+		world.news.append("Offre à étudier : %s (%s n'a pas donné suite.)" % [resume(n), de.name])
+
+
+static func _joueur(world: T.World):
+	for c in world.companies:
+		if not c.is_ai:
+			return c
+	return null
+
+
+static func _entreprise(world: T.World, nom: String):
+	for c in world.companies:
+		if c.name == nom:
+			return c
+	return null
+
+
+## L'offre que reçoit l'entreprise ce trimestre, ou {} : seulement si sa situation la justifie.
+static func _proposer(world: T.World, c: T.Company) -> Dictionary:
+	if c.capacity <= 0 or c.active_models().is_empty() or c.over_limit > 0 or not pendantes(world, c).is_empty():
+		return {}
+	if world.t - int(c.offres_mem.get("_", -99)) < int(D.OFFRES["pause"]):
+		return {}
+	var r := _tirage(world, c)
+	if r.randf() >= float(D.OFFRES["chance"]):
+		return {}          # tiré d'abord : les types possibles (dont la prévision des terrains) ne sont évalués qu'ensuite
+	var possibles := []
+	for type in ["flotte", "pret", "outillage", "revendication", "terrain", "essai", "transfert"]:
+		if world.t - int(c.offres_mem.get(type, -99)) < int(D.OFFRES["pause_type"]):
+			continue
+		var o: Dictionary = {}
+		match type:
+			"flotte": o = _flotte(world, c)
+			"pret": o = _pret(world, c)
+			"outillage": o = _outillage(world, c)
+			"revendication": o = _revendication(world, c)
+			"terrain": o = _terrain(world, c)
+			"essai": o = _essai(world, c)
+			"transfert": o = _transfert(world, c)
+		if o.is_empty():
+			continue
+		if type in ["pret", "outillage", "terrain", "transfert"] and world.t + 4 >= world.end_t:
+			continue          # trop tard pour qu'un investissement serve avant la fin de la partie
+		possibles.append(o)
+	if possibles.is_empty():
+		return {}
+	return possibles[r.randi() % possibles.size()]
+
+
+## Commande de flotte : la commune pour un utilitaire, une entreprise pour une berline ou un break ; le modèle
+## doit être en vente depuis deux trimestres et s'être vendu (au moins 15 voitures au dernier trimestre).
+static func _flotte(world: T.World, c: T.Company) -> Dictionary:
+	if not c.contrats.is_empty():
+		return {}
+	var p: Dictionary = D.OFFRES["flotte"]
+	if world.t + int(p["delai"]) >= world.end_t:
+		return {}          # même acceptée au second trimestre, la commande doit pouvoir être livrée avant la fin
+	var best: T.Model = null
+	for m in c.active_models():
+		if CLIENTS.has(m.spec.body) and m.q_on_sale >= 2 and int(m.last.get("sold", 0)) >= 15:
+			if best == null or int(m.last.get("sold", 0)) > int(best.last.get("sold", 0)):
+				best = m
+	if best == null:
+		return {}
+	var r := RandomNumberGenerator.new()          # tirage propre : le client n'est pas lié au choix de la famille
+	r.seed = hash([world.seed, world.t, c.name, "flotte"])
+	var clients: Array = CLIENTS[best.spec.body]
+	var client: String = clients[r.randi() % clients.size()]
+	var qte: int = clampi(int(round(p["part"] * int(best.last["sold"]) * p["delai"] / 5.0)) * 5, int(p["mini"]), int(p["maxi"]))
+	var remise: float = r.randf_range(p["prix_min"], p["prix_max"])
+	var prix: float = D.rnd10(best.price * (1 - D.SALES_RATE) * remise)
+	return {"type": "flotte", "qui": "maire" if client == "la commune" else "directrice", "client": client,
+			"body": best.spec.body, "qte": qte, "prix": prix, "prix_ref": prix, "delai": int(p["delai"]), "remise": remise}
+
+
+## Agrandissement financé : l'usine est pleine, des clients repartent sans voiture, et la trésorerie ne suffit pas
+## à payer l'extension en gardant une marge.
+static func _pret(world: T.World, c: T.Company) -> Dictionary:
+	if not c.prets.is_empty() or c.pending_capacity > 0:
+		return {}
+	var p: Dictionary = D.OFFRES["pret"]
+	var manque := 0
+	var prod := 0
+	for m in c.active_models():
+		manque += int(m.last.get("missed", 0))
+		prod += int(m.last.get("prod", 0))
+	# usine (presque) pleine et des clients qui repartent sans voiture ; seuils dans donnees.json depuis la 0.8a9
+	if c.last.get("util", 0.0) < float(p.get("util", 0.95)) or manque < maxi(int(p.get("manque_mini", 20)), int(float(p.get("manque_part", 0.1)) * prod)):
+		return {}
+	var places: int = maxi(int(p["mini"]), int(D.rnd10(p["extension"] * c.capacity)))
+	var montant: float = places * D.CAPEX_UNIT
+	if c.cash >= montant + float(p.get("tresorerie", 300000)):
+		return {}
+	return {"type": "pret", "qui": "banquier", "places": places, "montant": montant, "taux": float(p["taux"]),
+			"echeances": int(p["echeances"])}
+
+
+## Modernisation de l'outillage : l'usine tourne à 85 % ou plus depuis deux trimestres, et l'entreprise peut la
+## financer (trésorerie et crédit disponible).
+## Le gain ne vaut que pour les places modernisées (Company.outillage_eff) : après un agrandissement, le directeur
+## propose d'abord d'étendre l'outillage aux nouvelles lignes (« extension »), au prix des places non couvertes.
+static func _outillage(world: T.World, c: T.Company) -> Dictionary:
+	var p: Dictionary = D.OFFRES["outillage"]
+	if c.last.get("util", 0.0) < float(p["util"]):
+		return {}
+	var o := {}
+	if c.outillage_n > 0 and c.outillage_cap < 0.9 * c.capacity:
+		var places: int = c.capacity - c.outillage_cap
+		o = {"type": "outillage", "qui": "directeur_usine", "extension": true, "places": places, "gain": 0.0,
+				"cout": maxf(10000.0, round(places * float(p["cout_place"]) * c.outillage_n * E.wage(world.t) / 5000.0) * 5000.0)}
+	elif c.outillage_n < int(p["maxi"]) and float(c.offres_mem.get("util_1", 0.0)) >= float(p["util"]):
+		o = {"type": "outillage", "qui": "directeur_usine", "gain": float(p["gain"]),
+				"cout": round(c.capacity * float(p["cout_place"]) * E.wage(world.t) / 10000.0) * 10000.0}
+	if o.is_empty() or c.cash + maxf(0.0, c.credit_line() - c.debt) < o["cout"]:
+		return {}
+	return o
+
+
+## Part de la capacité que le chantier d'outillage immobilise pendant le trimestre de l'acceptation : « chantier »
+## pour une modernisation, au prorata des places pour une extension.
+static func part_chantier(c: T.Company, o: Dictionary) -> float:
+	var ch: float = float(D.OFFRES["outillage"].get("chantier", 0.0))
+	if o.get("extension", false):
+		return ch * minf(1.0, float(o["places"]) / maxf(1.0, float(c.capacity)))
+	return ch
+
+
+## Ventes qu'une usine privée d'une part `part` de sa capacité (et, si `stock_bloque` > 0, d'autant de son stock)
+## manquerait au rythme du dernier trimestre, et marge correspondante : [part des ventes perdue, marge perdue].
+static func ventes_manquees(c: T.Company, part: float, stock_bloque: float) -> Array:
+	var marge: float = c.last.get("revenue", 0.0) - c.last.get("cogs", 0.0) - c.last.get("sales", 0.0) - c.last.get("warranty", 0.0)
+	var stock := 0
+	var prod := 0
+	var ventes := 0
+	for m in c.active_models():
+		stock += m.stock
+		prod += int(m.last.get("prod", 0))
+		ventes += int(m.last.get("sold", 0)) + int(m.last.get("flotte", 0))
+	var sortie: float = (1.0 - stock_bloque) * stock + minf(float(prod), (1.0 - part) * c.capacity)
+	var part_perdue: float = clampf(1.0 - sortie / ventes, 0.0, 1.0) if ventes > 0 else 0.0
+	return [part_perdue, part_perdue * maxf(0.0, marge)]
+
+
+## Coût de revient relatif (Company.outillage_eff) une fois l'offre d'outillage acceptée : toute l'usine est couverte.
+static func _outillage_apres(c: T.Company, o: Dictionary) -> float:
+	return c.outillage if o.get("extension", false) else c.outillage * (1.0 - float(o["gain"]))
+
+
+## Terrain cédé par la ville (le maire) : la ville choisit le quartier qu'elle veut animer, parmi ceux où l'entreprise
+## n'a pas de concession et où un terrain est libre ; ce n'est pas forcément le meilleur pour elle. Elle en demande
+## « part » du prix. À l'entreprise de lire la prévision : un bon emplacement moins cher, ou des frais fixes de trop.
+static func _terrain(world: T.World, c: T.Company) -> Dictionary:
+	if world.t < 4 or world.regles == "0.6" or c.active_models().is_empty():
+		return {}
+	var candidats := []
+	for d in D.DISTRICTS:
+		if c.dealers.has(d.key):
+			continue
+		var libres := E.free_lots(world, d.key)
+		if libres.is_empty():
+			continue
+		var prix: float = round(E.dealer_cost(world, libres[0]) * float(D.OFFRES["terrain"]["part"]) / 1000.0) * 1000.0
+		if c.cash >= prix + 100000:
+			candidats.append([d.key, libres[0], prix])
+	if candidats.is_empty():
+		return {}
+	var r := RandomNumberGenerator.new()
+	r.seed = hash([world.seed, world.t, c.name, "terrain"])
+	var choix: Array = candidats[r.randi() % candidats.size()]
+	return {"type": "terrain", "qui": "maire", "district": choix[0], "lot": choix[1], "prix": choix[2],
+			"prix_normal": E.dealer_cost(world, choix[1])}
+
+
+## « le quartier ouvrier », « le centre-ville » (le centre n'est pas « le quartier centre-ville »).
+static func quartier(key: String) -> String:
+	return "le centre-ville" if key == "centre" else "le quartier " + D.DISTRICT[key].name.to_lower()
+
+
+static func dans(key: String) -> String:
+	return "dans " + quartier(key)
+
+
+static func du(key: String) -> String:
+	return "du " + quartier(key).trim_prefix("le ")
+
+
+## Match de presse (la journaliste) : le plus récent des modèles de l'entreprise en vente depuis moins de trois ans,
+## contre la voiture de même carrosserie la plus vendue chez les concurrents. La rédaction a fait ses essais au
+## trimestre écoulé : les deux notes et les deux prix sont figés dans l'offre (un prix changé ensuite n'y fait rien).
+## Le verdict garde une part d'humeur : « proba » est la chance de l'emporter, connue de tous par le pronostic.
+static func _essai(world: T.World, c: T.Company) -> Dictionary:
+	var choix = null
+	for m in c.active_models():
+		if m.q_on_sale < 1 or m.q_on_sale > 12 or (choix != null and m.q_on_sale >= choix[0].q_on_sale):
+			continue
+		var meilleur = null
+		for r in world.active():
+			if r == c:
+				continue
+			var rm = E.fleet_model(r, m.spec.body)
+			if rm != null and rm.q_on_sale >= 1 and (meilleur == null or int(rm.last.get("sold", 0)) > int(meilleur[1].last.get("sold", 0))):
+				meilleur = [r, rm]
+		if meilleur != null:
+			choix = [m, meilleur[0], meilleur[1]]
+	if choix == null:
+		return {}
+	var note := note_essai(world, c, choix[0])
+	var note_rival := note_essai(world, choix[1], choix[2])
+	var proba: float = 1.0 / (1.0 + exp(-(note - note_rival) / float(D.OFFRES["essai"]["ecart"])))
+	return {"type": "essai", "qui": "journaliste", "modele": choix[0].name, "body": choix[0].spec.body, "prix": choix[0].price,
+			"rival": choix[1].name, "rival_modele": choix[2].name, "rival_prix": choix[2].price,
+			"note": note, "note_rival": note_rival, "proba": clampf(proba, 0.05, 0.95)}
+
+
+## « favori », « serré » ou « outsider », d'après la chance de l'emporter.
+static func pronostic(proba: float) -> String:
+	return "favori" if proba >= 0.65 else ("outsider" if proba <= 0.35 else "serré")
+
+
+## Transfert de technologie (l'ingénieur en chef) : sur la technologie en cours de recherche, sans brevet, quand il
+## reste au moins « mini_part » de son coût à financer. « rivaux » : les concurrents qui la cherchent aussi.
+static func _transfert(world: T.World, c: T.Company) -> Dictionary:
+	var p: Dictionary = D.OFFRES["transfert"]
+	if c.research == null or world.t < int(p.get("des_t", 0)):
+		return {}
+	var key: String = c.research
+	if world.patents.has(key) or world.year() < D.TECH[key].year or not E.tech_terms(world, c, key)[0]:
+		return {}
+	var reste := E.rd_remaining(world, c)
+	if reste < float(p["mini_part"]) * D.TECH[key].cost:
+		return {}
+	var rivaux := []          # ceux qui la cherchent aussi, et sont au moins aussi avancés
+	for r in world.active():
+		if r != c and r.research == key and r.rd_progress.get(key, 0.0) >= c.rd_progress.get(key, 0.0):
+			rivaux.append(r.name)
+	return {"type": "transfert", "qui": "ingenieur", "tech": key, "prix": maxf(10000.0, round(reste * float(p["prime"]) / 5000.0) * 5000.0),
+			"rivaux": rivaux}
+
+
+static func _voyelle(t: String) -> bool:
+	return "aeiouyéèêàhAEIOUYÉÈÊÀH".contains(t.left(1))
+
+
+## « la Montclair Berline 3 », « l'Adler Break 3 », « la Familiale de Minerva » : un modèle et, si son nom ne le dit
+## pas déjà, sa marque.
+static func voiture(nom: String, marque: String = "") -> String:
+	var txt := ("l'" if _voyelle(nom) else "la ") + nom
+	if marque != "" and not nom.begins_with(marque):
+		txt += (" d'" if _voyelle(marque) else " de ") + marque
+	return txt
+
+
+## Note d'un modèle pour la rédaction : l'utilité des acheteurs, prix compris, en moyenne sur les quartiers
+## (pondérée par leurs acheteurs).
+static func note_essai(world: T.World, c: T.Company, m: T.Model) -> float:
+	var tot := 0.0
+	var poids := 0.0
+	for d in D.DISTRICTS:
+		var b: float = d.buyers(world.t)
+		tot += b * (E.utility_base(m.spec, c, d, world, m.q_mature, m.q_style) - d.beta * m.price / d.budget(world.t))
+		poids += b
+	return tot / poids if poids > 0 else 0.0
+
+
+static func _modele(c, nom: String):
+	if c == null:
+		return null
+	for m in c.active_models():
+		if m.name == nom:
+			return m
+	return null
+
+
+## Le terrain dans une phrase : « son meilleur terrain libre du quartier ouvrier », avec la vitrine s'il en a une.
+static func nom_terrain(o: Dictionary) -> String:
+	var txt := "son meilleur terrain libre %s" % du(o["district"])
+	if D.LOTS.has(o["lot"]) and D.LOTS[o["lot"]].vitrine:
+		txt += " (face à la mer)" if o["district"] == "touristique" else " (face à la mairie)"
+	return txt
+
+
+## Revendication du personnel : la maison a gagné de l'argent sur l'année et l'usine tourne à 80 % au moins ;
+## pas pendant un mouvement national ni dans les deux ans qui suivent une grève de l'usine.
+static func _revendication(world: T.World, c: T.Company) -> Dictionary:
+	var p: Dictionary = D.OFFRES["revendication"]
+	if world.strike < 1.0 or (c.greve_t >= 0 and world.t - c.greve_t < 8):
+		return {}
+	if c.last.get("util", 0.0) < float(p["util"]) or c.profit_hist.size() < 4 or D.psum_last(c.profit_hist, 4) <= 0.0:
+		return {}
+	var prime: float = maxf(float(p["mini"]), round(c.capacity * float(p["prime_place"]) * E.wage(world.t) / 5000.0) * 5000.0)
+	return {"type": "revendication", "qui": "delegue", "prime": prime}
+
+
+## Revendication refusée ou laissée sans réponse : grève au trimestre world.t avec la probabilité « risque ».
+## Tirage propre à l'offre et fixé à sa création (répondre plus tôt ou plus tard ne le change pas) ; la suite
+## aléatoire du monde n'est pas touchée.
+static func _greve(world: T.World, c: T.Company, o: Dictionary) -> bool:
+	var r := RandomNumberGenerator.new()
+	r.seed = hash([world.seed, int(o.get("t", world.t)), c.name, "greve", int(o["id"])])
+	var p: Dictionary = D.OFFRES["revendication"]
+	o["greve"] = r.randf() < float(p["risque"])
+	if o["greve"]:
+		c.greve_t = world.t
+		if c.is_ai:
+			world.news.append("Grève chez %s : ses ateliers tournent au ralenti ce trimestre." % c.name)
+		else:
+			world.news.append("Grève dans vos ateliers : le personnel débraye ; l'usine perd %d %% de sa capacité ce trimestre et autant de son stock reste bloqué." % int(round(100 * float(p["greve"]))))
+	return o["greve"]
+
+
+## Une ligne qui résume l'offre (nouvelles, journal).
+static func resume(o: Dictionary) -> String:
+	match o["type"]:
+		"flotte":
+			return "%s %s %d %s à %s pièce, livrables en %d trimestres." % [_maj(o["client"]),
+					"commandent" if String(o["client"]).begins_with("les ") else "commande",
+					int(o["qte"]), D.BODIES[o["body"]].name.to_lower() + "s", Fmt.money(o["prix"]), int(o["delai"])]
+		"pret":
+			return "la banque propose de financer %d places d'usine (%s) à %s %% par trimestre sur %d trimestres." % [int(o["places"]),
+					Fmt.money(o["montant"]), String.num(100.0 * o["taux"], 1).replace(".", ","), int(o["echeances"])]
+		"outillage":
+			if o.get("extension", false):
+				return "étendre l'outillage modernisé aux %d places ajoutées depuis, pour %s." % [int(o["places"]), Fmt.money(o["cout"])]
+			return "moderniser l'outillage pour %s : coût de revient -%d %%." % [Fmt.money(o["cout"]), int(round(100 * o["gain"]))]
+		"revendication":
+			return "le personnel demande une prime exceptionnelle de %s." % Fmt.money(o["prime"])
+		"essai":
+			return "%s propose un match entre votre %s et %s." % [D.OFFRES["essai"]["journal"], o["modele"], voiture(o["rival_modele"], o["rival"])]
+		"transfert":
+			return "un constructeur étranger vous cède son savoir-faire (%s) pour %s." % [D.TECH[o["tech"]].name.to_lower(), Fmt.money(o["prix"])]
+		"terrain":
+			return "la ville vous cède %s pour %s au lieu de %s, si vous y ouvrez une concession." % [
+					nom_terrain(o), Fmt.money(o["prix"]), Fmt.money(o["prix_normal"])]
+	return ""
+
+
+## Trimestres où l'on peut encore répondre, celui-ci compris : 2 quand l'offre arrive, 1 au dernier délai.
+## (Une offre naît après le calcul d'un trimestre, avec t = le trimestre qui s'ouvre et expire = t + 1 ;
+## sans réponse, elle disparaît après le calcul du trimestre expire.)
+static func tours_restants(world: T.World, o: Dictionary) -> int:
+	return int(o["expire"]) - world.t + 1
+
+
+## Ce qu'on dit au joueur une fois sa réponse donnée (o tel qu'il était avant la réponse).
+static func confirmation(world: T.World, o: Dictionary, oui: bool) -> String:
+	match o["type"]:
+		"flotte":
+			if not oui:
+				return ("Commande déclinée : %s se tourne vers %s." % [o["client"], o["transmise_a"]]) if o.has("transmise_a") else "Commande déclinée."
+			var fin: int = world.t + int(o["delai"]) - 1
+			return "Commande acceptée : %d %s à livrer d'ici la fin du T%d %d." % [int(o["qte"]), D.BODIES[o["body"]].name.to_lower() + "s",
+					fin % 4 + 1, D.START_YEAR + fin / 4]
+		"pret":
+			return "Prêt accepté : %d places d'usine commandées, en service au trimestre suivant." % int(o["places"]) if oui else "Prêt décliné."
+		"outillage":
+			if o.get("extension", false):
+				return "Outillage étendu à toute l'usine ; les nouvelles lignes sont arrêtées le temps du chantier, ce trimestre." if oui else "Les nouvelles lignes gardent l'ancien outillage."
+			return ("Outillage modernisé : coût de revient -%d %% dès ce trimestre ; le chantier immobilise %d %% de l'usine jusqu'à la fin du trimestre." % [
+					int(round(100 * o["gain"])), int(round(100 * float(D.OFFRES["outillage"]["chantier"])))]) if oui else "Modernisation écartée pour l'instant."
+		"transfert":
+			if oui:
+				return "Savoir-faire acheté : %s est acquise dès maintenant." % D.TECH[o["tech"]].name.to_lower()
+			return "Vos ingénieurs poursuivent leurs travaux (%s)." % D.TECH[o["tech"]].name.to_lower()
+		"essai":
+			if not oui:
+				return "Pas de match cette fois : la rédaction trouvera un autre sujet."
+			var pts := int(D.OFFRES["essai"]["points"])
+			if o.get("gagne", false):
+				return "Votre %s remporte le match : la réputation de la marque monte de %d points." % [o["modele"], pts]
+			return "Votre %s perd le match : la réputation de la marque baisse de %d points." % [o["modele"], pts]
+		"terrain":
+			if oui:
+				return "Concession ouverte %s, pour %s au lieu de %s." % [dans(o["district"]), Fmt.money(o["prix"]), Fmt.money(o["prix_normal"])]
+			return "Le terrain reste à vendre, au prix normal."
+		"revendication":
+			if oui:
+				return "Prime accordée : %s, versée ce trimestre. Les ateliers sont rassurés." % Fmt.money(o["prime"])
+			if o.get("greve", false):
+				return "Prime refusée : le personnel débraye ; l'usine perd %d %% de sa capacité ce trimestre et autant de son stock reste bloqué." % int(round(100 * float(D.OFFRES["revendication"]["greve"])))
+			return "Prime refusée : les ateliers grondent, mais le travail continue."
+	return "Réponse enregistrée."
+
+
+static func _maj(t: String) -> String:
+	return t.left(1).to_upper() + t.substr(1)
+
+
+## Ce que l'offre rapporterait ou coûterait, pour l'afficher et pour la décision des IA.
+## flotte : marge par voiture livrée et totale ; pret : intérêts totaux ; outillage : économie par trimestre.
+static func chiffres(world: T.World, c: T.Company, o: Dictionary) -> Dictionary:
+	match o["type"]:
+		"flotte":
+			var m = E.fleet_model(c, o["body"])
+			if m == null:
+				return {"possible": false}
+			var cout: float = E.unit_cost(m.spec, c, world, m.cum_prod)
+			var garantie: float = (100 - E.effective_fiab(m.spec, c, m.q_mature)) * D.WARRANTY
+			var marge: float = o["prix"] - cout - garantie
+			var detail: float = m.price * (1 - D.SALES_RATE) - cout - garantie
+			var par: int = int(ceil(float(o["qte"]) / o["delai"]))
+			var out := {"possible": true, "modele": m.name, "marge": marge, "total": marge * o["qte"], "marge_detail": detail,
+					"par_trimestre": par, "util": c.last.get("util", 0.0)}
+			# un successeur qui sort pendant la commande livrera le reste, au même prix
+			for x in c.in_dev():
+				if x.spec.body == o["body"] and x.dev_left < int(o["delai"]):
+					var n_succ: int = maxi(0, int(o["qte"]) - par * x.dev_left)
+					var marge_succ: float = o["prix"] - E.unit_cost(x.spec, c, world, 0) - (100 - E.effective_fiab(x.spec, c, 0)) * D.WARRANTY
+					out["successeur"] = x.name
+					out["n_successeur"] = n_succ
+					out["marge_successeur"] = marge_succ
+					out["total"] = marge * (int(o["qte"]) - n_succ) + marge_succ * n_succ
+			return out
+		"pret":
+			var interets := 0.0
+			var restant: float = o["montant"]
+			for i in int(o["echeances"]):
+				interets += restant * o["taux"]
+				restant -= o["montant"] / o["echeances"]
+			return {"possible": c.pending_capacity == 0, "interets": interets,
+					"echeance": o["montant"] / o["echeances"] + o["montant"] * o["taux"]}
+		"outillage":
+			var units := 0
+			var cout_moyen := 0.0
+			for m in c.active_models():
+				var n: int = int(m.last.get("prod", 0))
+				units += n
+				cout_moyen += n * E.unit_cost(m.spec, c, world, m.cum_prod)
+			# cout_moyen est au coût de revient d'aujourd'hui ; l'offre le ramène à « apres » sur toute l'usine
+			var avant: float = c.outillage_eff()
+			var apres: float = _outillage_apres(c, o)
+			var economie: float = cout_moyen * (1.0 - apres / avant)
+			var financement: float = c.cash + maxf(0.0, c.credit_line() - c.debt)
+			# règles 0.8a9 : le chantier immobilise une part de l'usine pendant le trimestre ; les ventes manquées
+			# s'ajoutent à la dépense dans le délai de remboursement
+			var part: float = part_chantier(c, o)
+			var vm: Array = ventes_manquees(c, part, 0.0)
+			return {"possible": financement >= o["cout"], "economie": economie, "baisse": 1.0 - apres / avant,
+					"chantier": part, "part_perdue": vm[0], "perte": vm[1],
+					"retour": ((o["cout"] + vm[1]) / economie) if economie > 0 else INF}
+		"transfert":
+			var reste := E.rd_remaining(world, c) if c.research == o["tech"] else 0.0
+			var financement: float = c.cash + maxf(0.0, c.credit_line() - c.debt)
+			return {"possible": c.research == o["tech"] and reste > 0 and not world.patents.has(o["tech"]) and financement >= o["prix"],
+					"reste": reste, "trimestres": (ceil(reste / c.rd_budget) if c.rd_budget > 0 else INF)}
+		"essai":
+			var m = _modele(c, o["modele"])
+			var rm = _modele(_entreprise(world, o["rival"]), o["rival_modele"])
+			var proba: float = float(o.get("proba", 0.5))
+			return {"possible": m != null and rm != null, "proba": proba, "pronostic": pronostic(proba)}
+		"terrain":
+			var libre: bool = E.lot_owner(world, o["lot"]) == null and not c.dealers.has(o["district"])
+			var pv := E.dealer_forecast(world, c, o["district"], o["lot"]) if libre else {}
+			if libre:
+				pv.merge(_terrain_a_terme(world, c, o["district"], o["lot"]))
+			pv["possible"] = libre and c.cash >= o["prix"]
+			pv["libre"] = libre
+			return pv
+		"revendication":
+			var p: Dictionary = D.OFFRES["revendication"]
+			# la grève ôte 40 % de la capacité et bloque 40 % du stock : ce qui peut sortir de l'usine, au rythme du
+			# dernier trimestre, contre ce qui s'est vendu ; la marge perdue est celle des ventes manquées
+			var g: float = float(p["greve"])
+			var vm: Array = ventes_manquees(c, g, g)
+			var part_perdue: float = vm[0]
+			var perte: float = vm[1]
+			var financement: float = c.cash + maxf(0.0, c.credit_line() - c.debt)
+			return {"possible": financement >= o["prime"], "perte": perte, "part_perdue": part_perdue, "risque": float(p["risque"]),
+					"esperance": float(p["risque"]) * perte}
+	return {"possible": false}
+
+
+## Règles 0.8a9 : la même prévision une fois que la concession a fait monter la notoriété de la marque (chaque
+## concession vise +5 points, davantage sur un terrain en vitrine ; la notoriété s'en approche d'un quart par
+## trimestre). La notoriété joue dans tous les quartiers : c'est ce qu'une concession apporte à une jeune marque,
+## et ce que la prévision du jour ne voit pas. Approximation : la publicité du moment est supposée inchangée.
+static func _terrain_a_terme(world: T.World, c: T.Company, q: String, id: String) -> Dictionary:
+	var dn: float = E.AW_PAR_CONCESSION + (D.LOT_VITRINE if D.LOTS.has(id) and D.LOTS[id].vitrine else 0.0)
+	var aw0: float = c.awareness
+	var gain_aw: float = minf(dn, 1.0 - aw0)
+	var base: Array = E.forecast(world, c)
+	var avant_lot = c.lots.get(q)
+	c.lots[q] = id
+	c.awareness = aw0 + gain_aw
+	var avec: Array = E.forecast(world, c, null, c.dealers + [q])
+	c.awareness = aw0
+	if avant_lot == null:
+		c.lots.erase(q)
+	else:
+		c.lots[q] = avant_lot
+	var avant := D.psum(base[0].values())
+	var gain_u := D.psum(avec[0].values()) - avant
+	var marge_u: float = avec[1] - base[1]
+	var cap := float(c.capacity + c.pending_capacity)
+	var possible := clampf(cap - avant, 0.0, gain_u)
+	if gain_u > 0 and possible < gain_u:
+		marge_u *= possible / gain_u
+	return {"notoriete": gain_aw, "clients_terme": gain_u, "possibles_terme": possible,
+			"marge_terme": marge_u - E.dealer_fixed(D.DISTRICT[q], world.t)}
+
+
+## Pourquoi l'offre ne peut pas être acceptée maintenant, ou "".
+static func impossible(world: T.World, c: T.Company, o: Dictionary) -> String:
+	if chiffres(world, c, o).get("possible", false):
+		return ""
+	match o["type"]:
+		"flotte":
+			var nom: String = D.BODIES[o["body"]].name.to_lower()
+			return "Vous n'avez plus %s en vente." % (("d'" if "aeiouyéèêh".contains(nom.left(1)) else "de ") + nom)
+		"pret":
+			return "Un agrandissement de l'usine est déjà en cours."
+		"outillage":
+			return "Financement insuffisant (trésorerie et crédit disponible)."
+		"revendication":
+			return "Financement insuffisant pour verser la prime."
+		"transfert":
+			if c.research != o["tech"] or E.rd_remaining(world, c) <= 0:
+				return "Vous ne travaillez plus sur cette technologie."
+			if world.patents.has(o["tech"]):
+				return "Un concurrent a déposé le brevet entre-temps."
+			return "Financement insuffisant (trésorerie et crédit disponible)."
+		"essai":
+			return "L'une des deux voitures n'est plus en vente : le match est annulé."
+		"terrain":
+			if c.dealers.has(o["district"]):
+				return "Vous avez déjà une concession %s." % dans(o["district"])
+			if E.lot_owner(world, o["lot"]) != null:
+				return "Le terrain n'est plus libre."
+			return "Trésorerie insuffisante : il faut %s." % Fmt.money(o["prix"])
+	return "Offre impossible à accepter."
+
+
+## Accepte une offre. Renvoie "" si c'est fait, sinon la raison du refus.
+static func accepter(world: T.World, c: T.Company, id) -> String:
+	var o := trouver(world, c, id)
+	if o.is_empty():
+		return "Cette offre n'existe plus."
+	var refus := impossible(world, c, o)
+	if refus != "":
+		return refus
+	match o["type"]:
+		"flotte":
+			var mf = E.fleet_model(c, o["body"])
+			c.contrats.append({"id": o["id"], "qui": o["qui"], "client": o["client"], "body": o["body"], "qte": o["qte"],
+					"livre": 0, "prix": o["prix"], "fin_t": world.t + int(o["delai"]) - 1, "modele": mf.name, "marge": 0.0})
+			var j = _joueur(world)
+			if c.is_ai and (o["client"] == "la commune" or (j != null and (o.get("de", []) as Array).has(j.name))):
+				world.news.append("%s confie à %s sa commande de %d %s." % [_maj(o["client"]), c.name, int(o["qte"]),
+						D.BODIES[o["body"]].name.to_lower() + "s"])
+		"pret":
+			E.buy_capacity(c, int(o["places"]))
+			c.cash += o["montant"]
+			E.book(c, "pret", o["montant"])
+			c.prets.append({"id": o["id"], "capital": o["montant"], "restant": o["montant"], "taux": o["taux"],
+					"echeances": int(o["echeances"]), "reste": int(o["echeances"])})
+		"outillage":
+			# règles 0.8a9 : une dépense du trimestre (réglages, formation, arrêt des lignes), pas un investissement
+			# porté à la valeur de l'usine ; payée avec les frais du trimestre, comme le savoir-faire
+			E.book(c, "outillage", o["cout"])
+			if not o.get("extension", false):
+				c.outillage *= 1.0 - o["gain"]
+				c.outillage_n += 1
+			c.outillage_cap = c.capacity
+			c.chantier_t = world.t
+			c.chantier_part = part_chantier(c, o)
+		"revendication":
+			E.book(c, "prime", o["prime"])      # versée avec les frais du trimestre
+		"transfert":
+			E.grant_tech(world, c, o["tech"])        # acquise tout de suite : rien ne peut plus la faire manquer
+			E.book(c, "transfert", o["prix"])
+		"essai":
+			var hasard := RandomNumberGenerator.new()          # tirage fixé par l'offre : rejouer ne change pas le verdict
+			hasard.seed = hash([world.seed, int(o["id"]), c.name, "essai"])
+			o["gagne"] = hasard.randf() < float(o.get("proba", 0.5))
+			var pts := float(D.OFFRES["essai"]["points"])
+			c.reputation = D.clampx(c.reputation + (pts if o["gagne"] else -pts))
+			var nous := voiture(o["modele"], c.name)
+			var eux := voiture(o["rival_modele"], o["rival"])
+			if o["gagne"]:
+				world.news.append("Match de %s : %s bat %s." % [D.OFFRES["essai"]["journal"], nous, eux])
+			else:
+				world.news.append("Match de %s : %s s'incline devant %s." % [D.OFFRES["essai"]["journal"], nous, eux])
+		"terrain":
+			E.open_dealer(c, o["district"], o["lot"], o["prix"])
+			if c.is_ai:
+				c.ai_mem["dealer_t"] = world.t
+				var j = _joueur(world)
+				if j != null:
+					world.news.append("%s ouvre une concession %s, sur un terrain cédé par la ville." % [c.name, dans(o["district"])])
+	world.offres.erase(o)
+	return ""
+
+
+static func refuser(world: T.World, c: T.Company, id) -> String:
+	var o := trouver(world, c, id)
+	if o.is_empty():
+		return "Cette offre n'existe plus."
+	world.offres.erase(o)
+	if o["type"] == "flotte":
+		_transmettre(world, o, c)
+	elif o["type"] == "revendication":
+		_greve(world, c, o)
+	return ""

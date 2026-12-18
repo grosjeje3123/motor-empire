@@ -1,0 +1,7029 @@
+{
+ "graine": 7,
+ "type": "interieur",
+ "grille": [
+  22,
+  20
+ ],
+ "ilots": [
+  {
+   "id": "i0",
+   "i": 9,
+   "j": 9,
+   "l": 1,
+   "h": 1,
+   "quartier": "centre",
+   "famille": "centre",
+   "variante": 2,
+   "lieu": "mairie_place"
+  },
+  {
+   "id": "i1",
+   "i": 8,
+   "j": 11,
+   "l": 1,
+   "h": 1,
+   "quartier": "centre",
+   "famille": "centre",
+   "variante": 2
+  },
+  {
+   "id": "i2",
+   "i": 5,
+   "j": 7,
+   "l": 1,
+   "h": 1,
+   "quartier": "ouvrier",
+   "famille": "ouvrier",
+   "variante": 3
+  },
+  {
+   "id": "i3",
+   "i": 7,
+   "j": 10,
+   "l": 1,
+   "h": 1,
+   "quartier": "centre",
+   "famille": "centre",
+   "variante": 1
+  },
+  {
+   "id": "i4",
+   "i": 8,
+   "j": 5,
+   "l": 1,
+   "h": 1,
+   "quartier": "residentiel",
+   "famille": "pavillons",
+   "variante": 3
+  },
+  {
+   "id": "i5",
+   "i": 14,
+   "j": 8,
+   "l": 1,
+   "h": 1,
+   "quartier": "bourgeois",
+   "famille": "bourgeois",
+   "variante": 1
+  },
+  {
+   "id": "i6",
+   "i": 5,
+   "j": 14,
+   "l": 1,
+   "h": 1,
+   "quartier": "ouvrier",
+   "famille": "ouvrier",
+   "variante": 3
+  },
+  {
+   "id": "i7",
+   "i": 8,
+   "j": 8,
+   "l": 1,
+   "h": 1,
+   "quartier": "centre",
+   "famille": "centre",
+   "variante": 2
+  },
+  {
+   "id": "i8",
+   "i": 6,
+   "j": 11,
+   "l": 1,
+   "h": 1,
+   "quartier": "ouvrier",
+   "famille": "ouvrier",
+   "variante": 3
+  },
+  {
+   "id": "i9",
+   "i": 9,
+   "j": 12,
+   "l": 2,
+   "h": 2,
+   "quartier": "industriel",
+   "famille": "industriel",
+   "variante": 2
+  },
+  {
+   "id": "i10",
+   "i": 3,
+   "j": 8,
+   "l": 2,
+   "h": 1,
+   "quartier": "ouvrier",
+   "famille": "ouvrier",
+   "variante": 3
+  },
+  {
+   "id": "i11",
+   "i": 11,
+   "j": 8,
+   "l": 1,
+   "h": 1,
+   "quartier": "centre",
+   "famille": "centre",
+   "variante": 3
+  },
+  {
+   "id": "i12",
+   "i": 12,
+   "j": 12,
+   "l": 1,
+   "h": 1,
+   "quartier": "industriel",
+   "famille": "industriel",
+   "variante": 2
+  },
+  {
+   "id": "i13",
+   "i": 9,
+   "j": 3,
+   "l": 1,
+   "h": 1,
+   "quartier": "residentiel",
+   "famille": "pavillons",
+   "variante": 1
+  },
+  {
+   "id": "i14",
+   "i": 8,
+   "j": 4,
+   "l": 1,
+   "h": 1,
+   "quartier": "residentiel",
+   "famille": "pavillons",
+   "variante": 1
+  },
+  {
+   "id": "i15",
+   "i": 13,
+   "j": 7,
+   "l": 1,
+   "h": 1,
+   "quartier": "bourgeois",
+   "famille": "bourgeois",
+   "variante": 1
+  },
+  {
+   "id": "i16",
+   "i": 3,
+   "j": 9,
+   "l": 1,
+   "h": 1,
+   "quartier": "ouvrier",
+   "famille": "ouvrier",
+   "variante": 1
+  },
+  {
+   "id": "i17",
+   "i": 11,
+   "j": 11,
+   "l": 1,
+   "h": 1,
+   "quartier": "centre",
+   "famille": "centre",
+   "variante": 1
+  },
+  {
+   "id": "i18",
+   "i": 8,
+   "j": 13,
+   "l": 1,
+   "h": 1,
+   "quartier": "industriel",
+   "famille": "industriel",
+   "variante": 3
+  },
+  {
+   "id": "i19",
+   "i": 4,
+   "j": 10,
+   "l": 2,
+   "h": 1,
+   "quartier": "ouvrier",
+   "famille": "ouvrier",
+   "variante": 3
+  },
+  {
+   "id": "i20",
+   "i": 11,
+   "j": 12,
+   "l": 1,
+   "h": 1,
+   "quartier": "industriel",
+   "famille": "industriel",
+   "variante": 3
+  },
+  {
+   "id": "i21",
+   "i": 10,
+   "j": 8,
+   "l": 1,
+   "h": 1,
+   "quartier": "centre",
+   "famille": "centre",
+   "variante": 1
+  },
+  {
+   "id": "i22",
+   "i": 12,
+   "j": 10,
+   "l": 1,
+   "h": 1,
+   "quartier": "centre",
+   "famille": "centre",
+   "variante": 2
+  },
+  {
+   "id": "i23",
+   "i": 9,
+   "j": 2,
+   "l": 1,
+   "h": 1,
+   "quartier": "residentiel",
+   "famille": "pavillons",
+   "variante": 3
+  },
+  {
+   "id": "i24",
+   "i": 6,
+   "j": 6,
+   "l": 1,
+   "h": 1,
+   "quartier": "residentiel",
+   "famille": "pavillons",
+   "variante": 1
+  },
+  {
+   "id": "i25",
+   "i": 6,
+   "j": 14,
+   "l": 1,
+   "h": 1,
+   "quartier": "industriel",
+   "famille": "industriel",
+   "variante": 1
+  },
+  {
+   "id": "i26",
+   "i": 10,
+   "j": 10,
+   "l": 1,
+   "h": 1,
+   "quartier": "centre",
+   "famille": "centre",
+   "variante": 2
+  },
+  {
+   "id": "i27",
+   "i": 5,
+   "j": 11,
+   "l": 1,
+   "h": 2,
+   "quartier": "ouvrier",
+   "famille": "ouvrier",
+   "variante": 1
+  },
+  {
+   "id": "i28",
+   "i": 11,
+   "j": 7,
+   "l": 1,
+   "h": 1,
+   "quartier": "centre",
+   "famille": "centre",
+   "variante": 2
+  },
+  {
+   "id": "i29",
+   "i": 9,
+   "j": 5,
+   "l": 1,
+   "h": 1,
+   "quartier": "residentiel",
+   "famille": "pavillons",
+   "variante": 2
+  },
+  {
+   "id": "i30",
+   "i": 6,
+   "j": 8,
+   "l": 1,
+   "h": 1,
+   "quartier": "ouvrier",
+   "famille": "ouvrier",
+   "variante": 1
+  },
+  {
+   "id": "i31",
+   "i": 10,
+   "j": 9,
+   "l": 1,
+   "h": 1,
+   "quartier": "centre",
+   "famille": "centre",
+   "variante": 3
+  },
+  {
+   "id": "i32",
+   "i": 7,
+   "j": 11,
+   "l": 1,
+   "h": 1,
+   "quartier": "ouvrier",
+   "famille": "ouvrier",
+   "variante": 1
+  },
+  {
+   "id": "i33",
+   "i": 8,
+   "j": 7,
+   "l": 1,
+   "h": 1,
+   "quartier": "residentiel",
+   "famille": "pavillons",
+   "variante": 3
+  },
+  {
+   "id": "i34",
+   "i": 7,
+   "j": 8,
+   "l": 1,
+   "h": 1,
+   "quartier": "centre",
+   "famille": "centre",
+   "variante": 1
+  },
+  {
+   "id": "i35",
+   "i": 9,
+   "j": 1,
+   "l": 1,
+   "h": 1,
+   "quartier": "residentiel",
+   "famille": "pavillons",
+   "variante": 2
+  },
+  {
+   "id": "i36",
+   "i": 9,
+   "j": 8,
+   "l": 1,
+   "h": 1,
+   "quartier": "centre",
+   "famille": "centre",
+   "variante": 3
+  },
+  {
+   "id": "i37",
+   "i": 14,
+   "j": 10,
+   "l": 1,
+   "h": 1,
+   "quartier": "touristique",
+   "famille": "touristique",
+   "variante": 2
+  },
+  {
+   "id": "i38",
+   "i": 14,
+   "j": 11,
+   "l": 1,
+   "h": 1,
+   "quartier": "touristique",
+   "famille": "touristique",
+   "variante": 3
+  },
+  {
+   "id": "i39",
+   "i": 6,
+   "j": 7,
+   "l": 1,
+   "h": 1,
+   "quartier": "residentiel",
+   "famille": "pavillons",
+   "variante": 3
+  },
+  {
+   "id": "i40",
+   "i": 9,
+   "j": 7,
+   "l": 1,
+   "h": 1,
+   "quartier": "residentiel",
+   "famille": "pavillons",
+   "variante": 2
+  },
+  {
+   "id": "i41",
+   "i": 10,
+   "j": 7,
+   "l": 1,
+   "h": 1,
+   "quartier": "centre",
+   "famille": "centre",
+   "variante": 3
+  },
+  {
+   "id": "i42",
+   "i": 8,
+   "j": 2,
+   "l": 1,
+   "h": 1,
+   "quartier": "residentiel",
+   "famille": "pavillons",
+   "variante": 1
+  },
+  {
+   "id": "i43",
+   "i": 6,
+   "j": 10,
+   "l": 1,
+   "h": 1,
+   "quartier": "ouvrier",
+   "famille": "ouvrier",
+   "variante": 1
+  },
+  {
+   "id": "i44",
+   "i": 11,
+   "j": 10,
+   "l": 1,
+   "h": 1,
+   "quartier": "centre",
+   "famille": "centre",
+   "variante": 3
+  },
+  {
+   "id": "i45",
+   "i": 8,
+   "j": 12,
+   "l": 1,
+   "h": 1,
+   "quartier": "industriel",
+   "famille": "industriel",
+   "variante": 1
+  },
+  {
+   "id": "i46",
+   "i": 8,
+   "j": 10,
+   "l": 1,
+   "h": 1,
+   "quartier": "centre",
+   "famille": "centre",
+   "variante": 3
+  },
+  {
+   "id": "i47",
+   "i": 8,
+   "j": 6,
+   "l": 1,
+   "h": 1,
+   "quartier": "residentiel",
+   "famille": "pavillons",
+   "variante": 1
+  },
+  {
+   "id": "i48",
+   "i": 15,
+   "j": 8,
+   "l": 1,
+   "h": 1,
+   "quartier": "touristique",
+   "famille": "touristique",
+   "variante": 1
+  },
+  {
+   "id": "i49",
+   "i": 13,
+   "j": 11,
+   "l": 1,
+   "h": 1,
+   "quartier": "touristique",
+   "famille": "touristique",
+   "variante": 1
+  },
+  {
+   "id": "i50",
+   "i": 4,
+   "j": 12,
+   "l": 1,
+   "h": 1,
+   "quartier": "ouvrier",
+   "famille": "ouvrier",
+   "variante": 3
+  },
+  {
+   "id": "i51",
+   "i": 7,
+   "j": 6,
+   "l": 1,
+   "h": 1,
+   "quartier": "residentiel",
+   "famille": "pavillons",
+   "variante": 2
+  },
+  {
+   "id": "i52",
+   "i": 5,
+   "j": 8,
+   "l": 1,
+   "h": 1,
+   "quartier": "ouvrier",
+   "famille": "ouvrier",
+   "variante": 2
+  },
+  {
+   "id": "i53",
+   "i": 9,
+   "j": 4,
+   "l": 1,
+   "h": 1,
+   "quartier": "residentiel",
+   "famille": "pavillons",
+   "variante": 3
+  },
+  {
+   "id": "i54",
+   "i": 8,
+   "j": 1,
+   "l": 1,
+   "h": 1,
+   "quartier": "residentiel",
+   "famille": "pavillons",
+   "variante": 3
+  },
+  {
+   "id": "i55",
+   "i": 9,
+   "j": 10,
+   "l": 1,
+   "h": 1,
+   "quartier": "centre",
+   "famille": "centre",
+   "variante": 1
+  },
+  {
+   "id": "i56",
+   "i": 5,
+   "j": 13,
+   "l": 1,
+   "h": 1,
+   "quartier": "ouvrier",
+   "famille": "ouvrier",
+   "variante": 2
+  },
+  {
+   "id": "i57",
+   "i": 14,
+   "j": 9,
+   "l": 1,
+   "h": 1,
+   "quartier": "touristique",
+   "famille": "touristique",
+   "variante": 3
+  },
+  {
+   "id": "i58",
+   "i": 5,
+   "j": 9,
+   "l": 1,
+   "h": 1,
+   "quartier": "ouvrier",
+   "famille": "ouvrier",
+   "variante": 1
+  },
+  {
+   "id": "i59",
+   "i": 11,
+   "j": 9,
+   "l": 1,
+   "h": 1,
+   "quartier": "centre",
+   "famille": "centre",
+   "variante": 2
+  },
+  {
+   "id": "i60",
+   "i": 12,
+   "j": 9,
+   "l": 1,
+   "h": 1,
+   "quartier": "centre",
+   "famille": "centre",
+   "variante": 1
+  },
+  {
+   "id": "i61",
+   "i": 12,
+   "j": 7,
+   "l": 1,
+   "h": 1,
+   "quartier": "bourgeois",
+   "famille": "bourgeois",
+   "variante": 2
+  },
+  {
+   "id": "i62",
+   "i": 9,
+   "j": 6,
+   "l": 1,
+   "h": 1,
+   "quartier": "residentiel",
+   "famille": "pavillons",
+   "variante": 3
+  },
+  {
+   "id": "i63",
+   "i": 4,
+   "j": 11,
+   "l": 1,
+   "h": 1,
+   "quartier": "ouvrier",
+   "famille": "ouvrier",
+   "variante": 2
+  },
+  {
+   "id": "i64",
+   "i": 4,
+   "j": 9,
+   "l": 1,
+   "h": 1,
+   "quartier": "ouvrier",
+   "famille": "ouvrier",
+   "variante": 2
+  },
+  {
+   "id": "i65",
+   "i": 9,
+   "j": 11,
+   "l": 1,
+   "h": 1,
+   "quartier": "centre",
+   "famille": "centre",
+   "variante": 3
+  },
+  {
+   "id": "i66",
+   "i": 7,
+   "j": 9,
+   "l": 1,
+   "h": 1,
+   "quartier": "centre",
+   "famille": "centre",
+   "variante": 2
+  },
+  {
+   "id": "i67",
+   "i": 0,
+   "j": 0,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "residentiel",
+   "variante": 2,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i68",
+   "i": 0,
+   "j": 1,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "residentiel",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i69",
+   "i": 0,
+   "j": 2,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 3,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i70",
+   "i": 0,
+   "j": 3,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 2,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i71",
+   "i": 0,
+   "j": 4,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 3,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i72",
+   "i": 0,
+   "j": 5,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 2,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i73",
+   "i": 0,
+   "j": 6,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 3,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i74",
+   "i": 0,
+   "j": 7,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 1,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i75",
+   "i": 0,
+   "j": 8,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 2,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i76",
+   "i": 0,
+   "j": 9,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i77",
+   "i": 0,
+   "j": 10,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 3,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i78",
+   "i": 0,
+   "j": 11,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 2,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i79",
+   "i": 0,
+   "j": 12,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i80",
+   "i": 0,
+   "j": 13,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 2,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i81",
+   "i": 0,
+   "j": 14,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i82",
+   "i": 0,
+   "j": 15,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 2,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i83",
+   "i": 0,
+   "j": 16,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 1,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i84",
+   "i": 0,
+   "j": 17,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 3,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i85",
+   "i": 0,
+   "j": 18,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 2,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i86",
+   "i": 0,
+   "j": 19,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 3,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i87",
+   "i": 1,
+   "j": 0,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "residentiel",
+   "variante": 1,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i88",
+   "i": 1,
+   "j": 1,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "residentiel",
+   "variante": 3,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i89",
+   "i": 1,
+   "j": 2,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "residentiel",
+   "variante": 2,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i90",
+   "i": 1,
+   "j": 3,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 3,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i91",
+   "i": 1,
+   "j": 4,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 1,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i92",
+   "i": 1,
+   "j": 5,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 3,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i93",
+   "i": 1,
+   "j": 6,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 1,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i94",
+   "i": 1,
+   "j": 7,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 2,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i95",
+   "i": 1,
+   "j": 8,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i96",
+   "i": 1,
+   "j": 9,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 3,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i97",
+   "i": 1,
+   "j": 10,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 2,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i98",
+   "i": 1,
+   "j": 11,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 1,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i99",
+   "i": 1,
+   "j": 12,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 2,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i100",
+   "i": 1,
+   "j": 13,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i101",
+   "i": 1,
+   "j": 14,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 2,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i102",
+   "i": 1,
+   "j": 15,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i103",
+   "i": 1,
+   "j": 16,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 3,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i104",
+   "i": 1,
+   "j": 17,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 2,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i105",
+   "i": 1,
+   "j": 18,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 1,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i106",
+   "i": 1,
+   "j": 19,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 2,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i107",
+   "i": 2,
+   "j": 0,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "residentiel",
+   "variante": 2,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i108",
+   "i": 2,
+   "j": 1,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "residentiel",
+   "variante": 1,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i109",
+   "i": 2,
+   "j": 2,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "residentiel",
+   "variante": 3,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i110",
+   "i": 2,
+   "j": 3,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "residentiel",
+   "variante": 2,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i111",
+   "i": 2,
+   "j": 4,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 3,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i112",
+   "i": 2,
+   "j": 5,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i113",
+   "i": 2,
+   "j": 6,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 3,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i114",
+   "i": 2,
+   "j": 7,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i115",
+   "i": 2,
+   "j": 8,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 3,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i116",
+   "i": 2,
+   "j": 9,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 2,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i117",
+   "i": 2,
+   "j": 10,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 1,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i118",
+   "i": 2,
+   "j": 11,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 3,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i119",
+   "i": 2,
+   "j": 12,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 1,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i120",
+   "i": 2,
+   "j": 13,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 2,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i121",
+   "i": 2,
+   "j": 14,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i122",
+   "i": 2,
+   "j": 15,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 2,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i123",
+   "i": 2,
+   "j": 16,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i124",
+   "i": 2,
+   "j": 17,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 3,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i125",
+   "i": 2,
+   "j": 18,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 2,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i126",
+   "i": 2,
+   "j": 19,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i127",
+   "i": 3,
+   "j": 0,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "residentiel",
+   "variante": 1,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i128",
+   "i": 3,
+   "j": 1,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "residentiel",
+   "variante": 2,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i129",
+   "i": 3,
+   "j": 2,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "residentiel",
+   "variante": 1,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i130",
+   "i": 3,
+   "j": 3,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "residentiel",
+   "variante": 3,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i131",
+   "i": 3,
+   "j": 4,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "residentiel",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i132",
+   "i": 3,
+   "j": 5,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 3,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i133",
+   "i": 3,
+   "j": 6,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i134",
+   "i": 3,
+   "j": 7,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 3,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i135",
+   "i": 3,
+   "j": 11,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 1,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i136",
+   "i": 3,
+   "j": 12,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 2,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i137",
+   "i": 3,
+   "j": 13,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 3,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i138",
+   "i": 3,
+   "j": 14,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 2,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i139",
+   "i": 3,
+   "j": 15,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i140",
+   "i": 3,
+   "j": 16,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 2,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i141",
+   "i": 3,
+   "j": 17,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i142",
+   "i": 3,
+   "j": 18,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 3,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i143",
+   "i": 3,
+   "j": 19,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 2,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i144",
+   "i": 4,
+   "j": 0,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "residentiel",
+   "variante": 3,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i145",
+   "i": 4,
+   "j": 1,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "residentiel",
+   "variante": 1,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i146",
+   "i": 4,
+   "j": 2,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "residentiel",
+   "variante": 3,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i147",
+   "i": 4,
+   "j": 3,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "residentiel",
+   "variante": 2,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i148",
+   "i": 4,
+   "j": 4,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "residentiel",
+   "variante": 3,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i149",
+   "i": 4,
+   "j": 5,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "residentiel",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i150",
+   "i": 4,
+   "j": 6,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 2,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i151",
+   "i": 4,
+   "j": 7,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i152",
+   "i": 4,
+   "j": 13,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 2,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i153",
+   "i": 4,
+   "j": 14,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i154",
+   "i": 4,
+   "j": 15,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "ouvrier",
+   "variante": 2,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i155",
+   "i": 4,
+   "j": 16,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 3,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i156",
+   "i": 4,
+   "j": 17,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 2,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i157",
+   "i": 4,
+   "j": 18,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i158",
+   "i": 4,
+   "j": 19,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 3,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i159",
+   "i": 5,
+   "j": 0,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "residentiel",
+   "variante": 1,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i160",
+   "i": 5,
+   "j": 1,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "residentiel",
+   "variante": 2,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i161",
+   "i": 5,
+   "j": 2,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "residentiel",
+   "variante": 1,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i162",
+   "i": 5,
+   "j": 3,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "residentiel",
+   "variante": 3,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i163",
+   "i": 5,
+   "j": 4,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "residentiel",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i164",
+   "i": 5,
+   "j": 5,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "residentiel",
+   "variante": 2,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i165",
+   "i": 5,
+   "j": 6,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "residentiel",
+   "variante": 1,
+   "sous_type": "ferme"
+  },
+  {
+   "id": "i166",
+   "i": 5,
+   "j": 15,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i167",
+   "i": 5,
+   "j": 16,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 2,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i168",
+   "i": 5,
+   "j": 17,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i169",
+   "i": 5,
+   "j": 18,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 3,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i170",
+   "i": 5,
+   "j": 19,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i171",
+   "i": 6,
+   "j": 0,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "residentiel",
+   "variante": 2,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i172",
+   "i": 6,
+   "j": 1,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "residentiel",
+   "variante": 1,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i173",
+   "i": 6,
+   "j": 2,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "residentiel",
+   "variante": 2,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i174",
+   "i": 6,
+   "j": 3,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "residentiel",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i175",
+   "i": 6,
+   "j": 4,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "residentiel",
+   "variante": 2,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i176",
+   "i": 6,
+   "j": 5,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "residentiel",
+   "variante": 3,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i177",
+   "i": 6,
+   "j": 15,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 2,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i178",
+   "i": 6,
+   "j": 16,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i179",
+   "i": 6,
+   "j": 17,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 2,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i180",
+   "i": 6,
+   "j": 18,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i181",
+   "i": 6,
+   "j": 19,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 3,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i182",
+   "i": 7,
+   "j": 0,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "residentiel",
+   "variante": 3,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i183",
+   "i": 7,
+   "j": 1,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "residentiel",
+   "variante": 2,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i184",
+   "i": 7,
+   "j": 2,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "residentiel",
+   "variante": 3,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i185",
+   "i": 7,
+   "j": 3,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "residentiel",
+   "variante": 2,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i186",
+   "i": 7,
+   "j": 4,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "residentiel",
+   "variante": 1,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i187",
+   "i": 7,
+   "j": 5,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "residentiel",
+   "variante": 2,
+   "sous_type": "ferme"
+  },
+  {
+   "id": "i188",
+   "i": 7,
+   "j": 14,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 2,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i189",
+   "i": 7,
+   "j": 15,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 1,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i190",
+   "i": 7,
+   "j": 16,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 2,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i191",
+   "i": 7,
+   "j": 17,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 1,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i192",
+   "i": 7,
+   "j": 18,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 2,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i193",
+   "i": 7,
+   "j": 19,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i194",
+   "i": 8,
+   "j": 0,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "residentiel",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i195",
+   "i": 8,
+   "j": 14,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i196",
+   "i": 8,
+   "j": 15,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 3,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i197",
+   "i": 8,
+   "j": 16,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 1,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i198",
+   "i": 8,
+   "j": 17,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 2,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i199",
+   "i": 8,
+   "j": 18,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 1,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i200",
+   "i": 8,
+   "j": 19,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 2,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i201",
+   "i": 9,
+   "j": 0,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "residentiel",
+   "variante": 3,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i202",
+   "i": 9,
+   "j": 14,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 2,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i203",
+   "i": 9,
+   "j": 15,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 1,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i204",
+   "i": 9,
+   "j": 16,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 2,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i205",
+   "i": 9,
+   "j": 17,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 3,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i206",
+   "i": 9,
+   "j": 18,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 2,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i207",
+   "i": 9,
+   "j": 19,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 3,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i208",
+   "i": 10,
+   "j": 0,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "residentiel",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i209",
+   "i": 10,
+   "j": 1,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "residentiel",
+   "variante": 2,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i210",
+   "i": 10,
+   "j": 2,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "residentiel",
+   "variante": 1,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i211",
+   "i": 10,
+   "j": 3,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "residentiel",
+   "variante": 3,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i212",
+   "i": 10,
+   "j": 4,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "residentiel",
+   "variante": 2,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i213",
+   "i": 10,
+   "j": 5,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "residentiel",
+   "variante": 3,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i214",
+   "i": 10,
+   "j": 6,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "residentiel",
+   "variante": 1,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i215",
+   "i": 10,
+   "j": 14,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 1,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i216",
+   "i": 10,
+   "j": 15,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 3,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i217",
+   "i": 10,
+   "j": 16,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 1,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i218",
+   "i": 10,
+   "j": 17,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 2,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i219",
+   "i": 10,
+   "j": 18,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 3,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i220",
+   "i": 10,
+   "j": 19,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 2,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i221",
+   "i": 11,
+   "j": 0,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "residentiel",
+   "variante": 2,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i222",
+   "i": 11,
+   "j": 1,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "residentiel",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i223",
+   "i": 11,
+   "j": 2,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "residentiel",
+   "variante": 3,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i224",
+   "i": 11,
+   "j": 3,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "residentiel",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i225",
+   "i": 11,
+   "j": 4,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "residentiel",
+   "variante": 3,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i226",
+   "i": 11,
+   "j": 5,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "residentiel",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i227",
+   "i": 11,
+   "j": 6,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 2,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i228",
+   "i": 11,
+   "j": 14,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 3,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i229",
+   "i": 11,
+   "j": 15,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 1,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i230",
+   "i": 11,
+   "j": 16,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 2,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i231",
+   "i": 11,
+   "j": 17,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 1,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i232",
+   "i": 11,
+   "j": 18,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 2,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i233",
+   "i": 11,
+   "j": 19,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 1,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i234",
+   "i": 12,
+   "j": 0,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i235",
+   "i": 12,
+   "j": 1,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 2,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i236",
+   "i": 12,
+   "j": 2,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 1,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i237",
+   "i": 12,
+   "j": 3,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 3,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i238",
+   "i": 12,
+   "j": 4,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 1,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i239",
+   "i": 12,
+   "j": 5,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 3,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i240",
+   "i": 12,
+   "j": 6,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 1,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i241",
+   "i": 12,
+   "j": 14,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 1,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i242",
+   "i": 12,
+   "j": 15,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 2,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i243",
+   "i": 12,
+   "j": 16,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 1,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i244",
+   "i": 12,
+   "j": 17,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 3,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i245",
+   "i": 12,
+   "j": 18,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 1,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i246",
+   "i": 12,
+   "j": 19,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 2,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i247",
+   "i": 13,
+   "j": 0,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 2,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i248",
+   "i": 13,
+   "j": 1,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 3,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i249",
+   "i": 13,
+   "j": 2,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 2,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i250",
+   "i": 13,
+   "j": 3,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 1,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i251",
+   "i": 13,
+   "j": 4,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 2,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i252",
+   "i": 13,
+   "j": 5,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 1,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i253",
+   "i": 13,
+   "j": 6,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 3,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i254",
+   "i": 13,
+   "j": 14,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 3,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i255",
+   "i": 13,
+   "j": 15,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 1,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i256",
+   "i": 13,
+   "j": 16,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 2,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i257",
+   "i": 13,
+   "j": 17,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 1,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i258",
+   "i": 13,
+   "j": 18,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 2,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i259",
+   "i": 13,
+   "j": 19,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 1,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i260",
+   "i": 14,
+   "j": 0,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i261",
+   "i": 14,
+   "j": 1,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 2,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i262",
+   "i": 14,
+   "j": 2,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i263",
+   "i": 14,
+   "j": 3,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 2,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i264",
+   "i": 14,
+   "j": 4,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 1,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i265",
+   "i": 14,
+   "j": 5,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 2,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i266",
+   "i": 14,
+   "j": 6,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 1,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i267",
+   "i": 14,
+   "j": 7,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 3,
+   "sous_type": "ferme"
+  },
+  {
+   "id": "i268",
+   "i": 14,
+   "j": 14,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 2,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i269",
+   "i": 14,
+   "j": 15,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 3,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i270",
+   "i": 14,
+   "j": 16,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 1,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i271",
+   "i": 14,
+   "j": 17,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 2,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i272",
+   "i": 14,
+   "j": 18,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 3,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i273",
+   "i": 14,
+   "j": 19,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 2,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i274",
+   "i": 15,
+   "j": 0,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 2,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i275",
+   "i": 15,
+   "j": 1,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 3,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i276",
+   "i": 15,
+   "j": 2,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 2,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i277",
+   "i": 15,
+   "j": 3,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i278",
+   "i": 15,
+   "j": 4,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 2,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i279",
+   "i": 15,
+   "j": 5,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 1,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i280",
+   "i": 15,
+   "j": 6,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 3,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i281",
+   "i": 15,
+   "j": 7,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i282",
+   "i": 15,
+   "j": 10,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 2,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i283",
+   "i": 15,
+   "j": 11,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 1,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i284",
+   "i": 15,
+   "j": 12,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 3,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i285",
+   "i": 15,
+   "j": 13,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 2,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i286",
+   "i": 15,
+   "j": 14,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i287",
+   "i": 15,
+   "j": 15,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 2,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i288",
+   "i": 15,
+   "j": 16,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 3,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i289",
+   "i": 15,
+   "j": 17,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 1,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i290",
+   "i": 15,
+   "j": 18,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 2,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i291",
+   "i": 15,
+   "j": 19,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i292",
+   "i": 16,
+   "j": 0,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 1,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i293",
+   "i": 16,
+   "j": 1,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 2,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i294",
+   "i": 16,
+   "j": 2,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 3,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i295",
+   "i": 16,
+   "j": 3,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 2,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i296",
+   "i": 16,
+   "j": 4,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 3,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i297",
+   "i": 16,
+   "j": 5,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 2,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i298",
+   "i": 16,
+   "j": 6,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i299",
+   "i": 16,
+   "j": 7,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 2,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i300",
+   "i": 16,
+   "j": 8,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 3,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i301",
+   "i": 16,
+   "j": 9,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 1,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i302",
+   "i": 16,
+   "j": 10,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 3,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i303",
+   "i": 16,
+   "j": 11,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 2,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i304",
+   "i": 16,
+   "j": 12,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 1,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i305",
+   "i": 16,
+   "j": 13,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 3,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i306",
+   "i": 16,
+   "j": 14,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 2,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i307",
+   "i": 16,
+   "j": 15,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i308",
+   "i": 16,
+   "j": 16,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 2,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i309",
+   "i": 16,
+   "j": 17,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 3,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i310",
+   "i": 16,
+   "j": 18,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i311",
+   "i": 16,
+   "j": 19,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "industriel",
+   "variante": 2,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i312",
+   "i": 17,
+   "j": 0,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 2,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i313",
+   "i": 17,
+   "j": 1,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 1,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i314",
+   "i": 17,
+   "j": 2,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 2,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i315",
+   "i": 17,
+   "j": 3,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i316",
+   "i": 17,
+   "j": 4,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 2,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i317",
+   "i": 17,
+   "j": 5,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 3,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i318",
+   "i": 17,
+   "j": 6,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 2,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i319",
+   "i": 17,
+   "j": 7,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 3,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i320",
+   "i": 17,
+   "j": 8,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i321",
+   "i": 17,
+   "j": 9,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 3,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i322",
+   "i": 17,
+   "j": 10,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 1,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i323",
+   "i": 17,
+   "j": 11,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 3,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i324",
+   "i": 17,
+   "j": 12,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 2,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i325",
+   "i": 17,
+   "j": 13,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 1,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i326",
+   "i": 17,
+   "j": 14,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 3,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i327",
+   "i": 17,
+   "j": 15,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 2,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i328",
+   "i": 17,
+   "j": 16,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 3,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i329",
+   "i": 17,
+   "j": 17,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i330",
+   "i": 17,
+   "j": 18,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 3,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i331",
+   "i": 17,
+   "j": 19,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i332",
+   "i": 18,
+   "j": 0,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 1,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i333",
+   "i": 18,
+   "j": 1,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 3,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i334",
+   "i": 18,
+   "j": 2,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 1,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i335",
+   "i": 18,
+   "j": 3,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 2,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i336",
+   "i": 18,
+   "j": 4,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 3,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i337",
+   "i": 18,
+   "j": 5,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 2,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i338",
+   "i": 18,
+   "j": 6,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i339",
+   "i": 18,
+   "j": 7,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 2,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i340",
+   "i": 18,
+   "j": 8,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 3,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i341",
+   "i": 18,
+   "j": 9,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 1,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i342",
+   "i": 18,
+   "j": 10,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 2,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i343",
+   "i": 18,
+   "j": 11,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 1,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i344",
+   "i": 18,
+   "j": 12,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 3,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i345",
+   "i": 18,
+   "j": 13,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 2,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i346",
+   "i": 18,
+   "j": 14,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i347",
+   "i": 18,
+   "j": 15,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 3,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i348",
+   "i": 18,
+   "j": 16,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i349",
+   "i": 18,
+   "j": 17,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 2,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i350",
+   "i": 18,
+   "j": 18,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i351",
+   "i": 18,
+   "j": 19,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 3,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i352",
+   "i": 19,
+   "j": 0,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 3,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i353",
+   "i": 19,
+   "j": 1,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 2,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i354",
+   "i": 19,
+   "j": 2,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 3,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i355",
+   "i": 19,
+   "j": 3,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i356",
+   "i": 19,
+   "j": 4,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 2,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i357",
+   "i": 19,
+   "j": 5,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 3,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i358",
+   "i": 19,
+   "j": 6,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 2,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i359",
+   "i": 19,
+   "j": 7,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i360",
+   "i": 19,
+   "j": 8,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 2,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i361",
+   "i": 19,
+   "j": 9,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 3,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i362",
+   "i": 19,
+   "j": 10,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 1,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i363",
+   "i": 19,
+   "j": 11,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 3,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i364",
+   "i": 19,
+   "j": 12,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 2,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i365",
+   "i": 19,
+   "j": 13,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 1,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i366",
+   "i": 19,
+   "j": 14,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 2,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i367",
+   "i": 19,
+   "j": 15,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i368",
+   "i": 19,
+   "j": 16,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 3,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i369",
+   "i": 19,
+   "j": 17,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i370",
+   "i": 19,
+   "j": 18,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 3,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i371",
+   "i": 19,
+   "j": 19,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i372",
+   "i": 20,
+   "j": 0,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 2,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i373",
+   "i": 20,
+   "j": 1,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 1,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i374",
+   "i": 20,
+   "j": 2,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 2,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i375",
+   "i": 20,
+   "j": 3,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 3,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i376",
+   "i": 20,
+   "j": 4,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i377",
+   "i": 20,
+   "j": 5,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 2,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i378",
+   "i": 20,
+   "j": 6,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 1,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i379",
+   "i": 20,
+   "j": 7,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 3,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i380",
+   "i": 20,
+   "j": 8,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i381",
+   "i": 20,
+   "j": 9,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 2,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i382",
+   "i": 20,
+   "j": 10,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 3,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i383",
+   "i": 20,
+   "j": 11,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 2,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i384",
+   "i": 20,
+   "j": 12,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 1,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i385",
+   "i": 20,
+   "j": 13,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 2,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i386",
+   "i": 20,
+   "j": 14,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 3,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i387",
+   "i": 20,
+   "j": 15,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 2,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i388",
+   "i": 20,
+   "j": 16,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i389",
+   "i": 20,
+   "j": 17,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 2,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i390",
+   "i": 20,
+   "j": 18,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i391",
+   "i": 20,
+   "j": 19,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 3,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i392",
+   "i": 21,
+   "j": 0,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 3,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i393",
+   "i": 21,
+   "j": 1,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 2,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i394",
+   "i": 21,
+   "j": 2,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i395",
+   "i": 21,
+   "j": 3,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "bourgeois",
+   "variante": 2,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i396",
+   "i": 21,
+   "j": 4,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 3,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i397",
+   "i": 21,
+   "j": 5,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 1,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i398",
+   "i": 21,
+   "j": 6,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 2,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i399",
+   "i": 21,
+   "j": 7,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 1,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i400",
+   "i": 21,
+   "j": 8,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 2,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i401",
+   "i": 21,
+   "j": 9,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i402",
+   "i": 21,
+   "j": 10,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 2,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i403",
+   "i": 21,
+   "j": 11,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 3,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i404",
+   "i": 21,
+   "j": 12,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 2,
+   "sous_type": "bois"
+  },
+  {
+   "id": "i405",
+   "i": 21,
+   "j": 13,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 3,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i406",
+   "i": 21,
+   "j": 14,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 1,
+   "sous_type": "pre"
+  },
+  {
+   "id": "i407",
+   "i": 21,
+   "j": 15,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 3,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i408",
+   "i": 21,
+   "j": 16,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 2,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i409",
+   "i": 21,
+   "j": 17,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 1,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i410",
+   "i": 21,
+   "j": 18,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 3,
+   "sous_type": "champ"
+  },
+  {
+   "id": "i411",
+   "i": 21,
+   "j": 19,
+   "l": 1,
+   "h": 1,
+   "famille": "campagne",
+   "quartier": "touristique",
+   "variante": 1,
+   "sous_type": "pre"
+  }
+ ],
+ "terrains": [
+  {
+   "id": "t0",
+   "i": 6,
+   "j": 12,
+   "l": 2,
+   "h": 2,
+   "quartier": "industriel",
+   "usage": "usine_joueur",
+   "valeur": 1.46
+  },
+  {
+   "id": "t1",
+   "i": 13,
+   "j": 12,
+   "l": 2,
+   "h": 2,
+   "quartier": "industriel",
+   "usage": "usine_rival",
+   "valeur": 1.5
+  },
+  {
+   "id": "t2",
+   "i": 6,
+   "j": 9,
+   "l": 1,
+   "h": 1,
+   "quartier": "ouvrier",
+   "usage": "concession",
+   "valeur": 1.49
+  },
+  {
+   "id": "t3",
+   "i": 3,
+   "j": 10,
+   "l": 1,
+   "h": 1,
+   "quartier": "ouvrier",
+   "usage": "concession",
+   "valeur": 1.13
+  },
+  {
+   "id": "t4",
+   "i": 8,
+   "j": 3,
+   "l": 1,
+   "h": 1,
+   "quartier": "residentiel",
+   "usage": "concession",
+   "valeur": 1.52
+  },
+  {
+   "id": "t5",
+   "i": 7,
+   "j": 7,
+   "l": 1,
+   "h": 1,
+   "quartier": "residentiel",
+   "usage": "concession",
+   "valeur": 1.04
+  },
+  {
+   "id": "t6",
+   "i": 13,
+   "j": 9,
+   "l": 1,
+   "h": 1,
+   "quartier": "bourgeois",
+   "usage": "concession",
+   "valeur": 1.4
+  },
+  {
+   "id": "t7",
+   "i": 13,
+   "j": 8,
+   "l": 1,
+   "h": 1,
+   "quartier": "bourgeois",
+   "usage": "concession",
+   "valeur": 1.04
+  },
+  {
+   "id": "t8",
+   "i": 12,
+   "j": 8,
+   "l": 1,
+   "h": 1,
+   "quartier": "bourgeois",
+   "usage": "concession",
+   "valeur": 1.46
+  },
+  {
+   "id": "t9",
+   "i": 12,
+   "j": 11,
+   "l": 1,
+   "h": 1,
+   "quartier": "centre",
+   "usage": "concession",
+   "valeur": 1.99
+  },
+  {
+   "id": "t10",
+   "i": 10,
+   "j": 11,
+   "l": 1,
+   "h": 1,
+   "quartier": "centre",
+   "usage": "concession",
+   "valeur": 1.62
+  },
+  {
+   "id": "t11",
+   "i": 8,
+   "j": 9,
+   "l": 1,
+   "h": 1,
+   "quartier": "centre",
+   "usage": "concession",
+   "valeur": 2.03
+  },
+  {
+   "id": "t12",
+   "i": 12,
+   "j": 13,
+   "l": 1,
+   "h": 1,
+   "quartier": "industriel",
+   "usage": "concession",
+   "valeur": 1.41
+  },
+  {
+   "id": "t13",
+   "i": 11,
+   "j": 13,
+   "l": 1,
+   "h": 1,
+   "quartier": "industriel",
+   "usage": "concession",
+   "valeur": 1.12
+  },
+  {
+   "id": "t14",
+   "i": 13,
+   "j": 10,
+   "l": 1,
+   "h": 1,
+   "quartier": "touristique",
+   "usage": "concession",
+   "valeur": 1.52
+  },
+  {
+   "id": "t15",
+   "i": 15,
+   "j": 9,
+   "l": 1,
+   "h": 1,
+   "quartier": "touristique",
+   "usage": "concession",
+   "valeur": 1.13
+  }
+ ],
+ "voies": [
+  {
+   "de": [
+    0,
+    9
+   ],
+   "a": [
+    1,
+    9
+   ],
+   "classe": "route"
+  },
+  {
+   "de": [
+    1,
+    9
+   ],
+   "a": [
+    2,
+    9
+   ],
+   "classe": "route"
+  },
+  {
+   "de": [
+    2,
+    9
+   ],
+   "a": [
+    3,
+    9
+   ],
+   "classe": "route"
+  },
+  {
+   "de": [
+    3,
+    8
+   ],
+   "a": [
+    3,
+    9
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    3,
+    8
+   ],
+   "a": [
+    4,
+    8
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    3,
+    9
+   ],
+   "a": [
+    3,
+    10
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    3,
+    9
+   ],
+   "a": [
+    4,
+    9
+   ],
+   "classe": "route"
+  },
+  {
+   "de": [
+    3,
+    10
+   ],
+   "a": [
+    3,
+    11
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    3,
+    10
+   ],
+   "a": [
+    4,
+    10
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    3,
+    11
+   ],
+   "a": [
+    4,
+    11
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    4,
+    8
+   ],
+   "a": [
+    5,
+    8
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    4,
+    9
+   ],
+   "a": [
+    4,
+    10
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    4,
+    9
+   ],
+   "a": [
+    5,
+    9
+   ],
+   "classe": "route"
+  },
+  {
+   "de": [
+    4,
+    10
+   ],
+   "a": [
+    4,
+    11
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    4,
+    10
+   ],
+   "a": [
+    5,
+    10
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    4,
+    11
+   ],
+   "a": [
+    4,
+    12
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    4,
+    11
+   ],
+   "a": [
+    5,
+    11
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    4,
+    12
+   ],
+   "a": [
+    4,
+    13
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    4,
+    12
+   ],
+   "a": [
+    5,
+    12
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    4,
+    13
+   ],
+   "a": [
+    5,
+    13
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    5,
+    7
+   ],
+   "a": [
+    5,
+    8
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    5,
+    7
+   ],
+   "a": [
+    6,
+    7
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    5,
+    8
+   ],
+   "a": [
+    5,
+    9
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    5,
+    8
+   ],
+   "a": [
+    6,
+    8
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    5,
+    9
+   ],
+   "a": [
+    5,
+    10
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    5,
+    9
+   ],
+   "a": [
+    6,
+    9
+   ],
+   "classe": "route"
+  },
+  {
+   "de": [
+    5,
+    10
+   ],
+   "a": [
+    6,
+    10
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    5,
+    11
+   ],
+   "a": [
+    5,
+    12
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    5,
+    11
+   ],
+   "a": [
+    6,
+    11
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    5,
+    12
+   ],
+   "a": [
+    5,
+    13
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    5,
+    13
+   ],
+   "a": [
+    5,
+    14
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    5,
+    13
+   ],
+   "a": [
+    6,
+    13
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    5,
+    14
+   ],
+   "a": [
+    5,
+    15
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    5,
+    14
+   ],
+   "a": [
+    6,
+    14
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    5,
+    15
+   ],
+   "a": [
+    6,
+    15
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    6,
+    6
+   ],
+   "a": [
+    6,
+    7
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    6,
+    6
+   ],
+   "a": [
+    7,
+    6
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    6,
+    7
+   ],
+   "a": [
+    6,
+    8
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    6,
+    7
+   ],
+   "a": [
+    7,
+    7
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    6,
+    8
+   ],
+   "a": [
+    6,
+    9
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    6,
+    8
+   ],
+   "a": [
+    7,
+    8
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    6,
+    9
+   ],
+   "a": [
+    6,
+    10
+   ],
+   "classe": "route"
+  },
+  {
+   "de": [
+    6,
+    9
+   ],
+   "a": [
+    7,
+    9
+   ],
+   "classe": "route"
+  },
+  {
+   "de": [
+    6,
+    10
+   ],
+   "a": [
+    6,
+    11
+   ],
+   "classe": "route"
+  },
+  {
+   "de": [
+    6,
+    10
+   ],
+   "a": [
+    7,
+    10
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    6,
+    11
+   ],
+   "a": [
+    6,
+    12
+   ],
+   "classe": "route"
+  },
+  {
+   "de": [
+    6,
+    11
+   ],
+   "a": [
+    7,
+    11
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    6,
+    12
+   ],
+   "a": [
+    6,
+    13
+   ],
+   "classe": "route"
+  },
+  {
+   "de": [
+    6,
+    12
+   ],
+   "a": [
+    7,
+    12
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    6,
+    13
+   ],
+   "a": [
+    6,
+    14
+   ],
+   "classe": "route"
+  },
+  {
+   "de": [
+    6,
+    14
+   ],
+   "a": [
+    6,
+    15
+   ],
+   "classe": "route"
+  },
+  {
+   "de": [
+    6,
+    14
+   ],
+   "a": [
+    7,
+    14
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    6,
+    15
+   ],
+   "a": [
+    6,
+    16
+   ],
+   "classe": "route"
+  },
+  {
+   "de": [
+    6,
+    15
+   ],
+   "a": [
+    7,
+    15
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    6,
+    16
+   ],
+   "a": [
+    6,
+    17
+   ],
+   "classe": "route"
+  },
+  {
+   "de": [
+    6,
+    17
+   ],
+   "a": [
+    6,
+    18
+   ],
+   "classe": "route"
+  },
+  {
+   "de": [
+    6,
+    18
+   ],
+   "a": [
+    6,
+    19
+   ],
+   "classe": "route"
+  },
+  {
+   "de": [
+    6,
+    19
+   ],
+   "a": [
+    6,
+    20
+   ],
+   "classe": "route"
+  },
+  {
+   "de": [
+    7,
+    6
+   ],
+   "a": [
+    7,
+    7
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    7,
+    6
+   ],
+   "a": [
+    8,
+    6
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    7,
+    7
+   ],
+   "a": [
+    7,
+    8
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    7,
+    7
+   ],
+   "a": [
+    8,
+    7
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    7,
+    8
+   ],
+   "a": [
+    7,
+    9
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    7,
+    8
+   ],
+   "a": [
+    8,
+    8
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    7,
+    9
+   ],
+   "a": [
+    7,
+    10
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    7,
+    9
+   ],
+   "a": [
+    8,
+    9
+   ],
+   "classe": "route"
+  },
+  {
+   "de": [
+    7,
+    10
+   ],
+   "a": [
+    7,
+    11
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    7,
+    10
+   ],
+   "a": [
+    8,
+    10
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    7,
+    11
+   ],
+   "a": [
+    7,
+    12
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    7,
+    11
+   ],
+   "a": [
+    8,
+    11
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    7,
+    12
+   ],
+   "a": [
+    8,
+    12
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    7,
+    14
+   ],
+   "a": [
+    7,
+    15
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    7,
+    14
+   ],
+   "a": [
+    8,
+    14
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    8,
+    1
+   ],
+   "a": [
+    8,
+    2
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    8,
+    1
+   ],
+   "a": [
+    9,
+    1
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    8,
+    2
+   ],
+   "a": [
+    8,
+    3
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    8,
+    2
+   ],
+   "a": [
+    9,
+    2
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    8,
+    3
+   ],
+   "a": [
+    8,
+    4
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    8,
+    3
+   ],
+   "a": [
+    9,
+    3
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    8,
+    4
+   ],
+   "a": [
+    8,
+    5
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    8,
+    4
+   ],
+   "a": [
+    9,
+    4
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    8,
+    5
+   ],
+   "a": [
+    8,
+    6
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    8,
+    5
+   ],
+   "a": [
+    9,
+    5
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    8,
+    6
+   ],
+   "a": [
+    8,
+    7
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    8,
+    6
+   ],
+   "a": [
+    9,
+    6
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    8,
+    7
+   ],
+   "a": [
+    8,
+    8
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    8,
+    7
+   ],
+   "a": [
+    9,
+    7
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    8,
+    8
+   ],
+   "a": [
+    8,
+    9
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    8,
+    8
+   ],
+   "a": [
+    9,
+    8
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    8,
+    9
+   ],
+   "a": [
+    8,
+    10
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    8,
+    9
+   ],
+   "a": [
+    9,
+    9
+   ],
+   "classe": "route"
+  },
+  {
+   "de": [
+    8,
+    10
+   ],
+   "a": [
+    8,
+    11
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    8,
+    10
+   ],
+   "a": [
+    9,
+    10
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    8,
+    11
+   ],
+   "a": [
+    8,
+    12
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    8,
+    11
+   ],
+   "a": [
+    9,
+    11
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    8,
+    12
+   ],
+   "a": [
+    8,
+    13
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    8,
+    12
+   ],
+   "a": [
+    9,
+    12
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    8,
+    13
+   ],
+   "a": [
+    8,
+    14
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    8,
+    13
+   ],
+   "a": [
+    9,
+    13
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    8,
+    14
+   ],
+   "a": [
+    9,
+    14
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    9,
+    0
+   ],
+   "a": [
+    9,
+    1
+   ],
+   "classe": "route"
+  },
+  {
+   "de": [
+    9,
+    1
+   ],
+   "a": [
+    9,
+    2
+   ],
+   "classe": "route"
+  },
+  {
+   "de": [
+    9,
+    1
+   ],
+   "a": [
+    10,
+    1
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    9,
+    2
+   ],
+   "a": [
+    9,
+    3
+   ],
+   "classe": "route"
+  },
+  {
+   "de": [
+    9,
+    2
+   ],
+   "a": [
+    10,
+    2
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    9,
+    3
+   ],
+   "a": [
+    9,
+    4
+   ],
+   "classe": "route"
+  },
+  {
+   "de": [
+    9,
+    3
+   ],
+   "a": [
+    10,
+    3
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    9,
+    4
+   ],
+   "a": [
+    9,
+    5
+   ],
+   "classe": "route"
+  },
+  {
+   "de": [
+    9,
+    4
+   ],
+   "a": [
+    10,
+    4
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    9,
+    5
+   ],
+   "a": [
+    9,
+    6
+   ],
+   "classe": "route"
+  },
+  {
+   "de": [
+    9,
+    5
+   ],
+   "a": [
+    10,
+    5
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    9,
+    6
+   ],
+   "a": [
+    9,
+    7
+   ],
+   "classe": "route"
+  },
+  {
+   "de": [
+    9,
+    6
+   ],
+   "a": [
+    10,
+    6
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    9,
+    7
+   ],
+   "a": [
+    9,
+    8
+   ],
+   "classe": "route"
+  },
+  {
+   "de": [
+    9,
+    7
+   ],
+   "a": [
+    10,
+    7
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    9,
+    8
+   ],
+   "a": [
+    9,
+    9
+   ],
+   "classe": "route"
+  },
+  {
+   "de": [
+    9,
+    8
+   ],
+   "a": [
+    10,
+    8
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    9,
+    9
+   ],
+   "a": [
+    9,
+    10
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    9,
+    9
+   ],
+   "a": [
+    10,
+    9
+   ],
+   "classe": "route"
+  },
+  {
+   "de": [
+    9,
+    10
+   ],
+   "a": [
+    9,
+    11
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    9,
+    10
+   ],
+   "a": [
+    10,
+    10
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    9,
+    11
+   ],
+   "a": [
+    9,
+    12
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    9,
+    11
+   ],
+   "a": [
+    10,
+    11
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    9,
+    12
+   ],
+   "a": [
+    9,
+    13
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    9,
+    12
+   ],
+   "a": [
+    10,
+    12
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    9,
+    13
+   ],
+   "a": [
+    9,
+    14
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    9,
+    14
+   ],
+   "a": [
+    10,
+    14
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    10,
+    1
+   ],
+   "a": [
+    10,
+    2
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    10,
+    2
+   ],
+   "a": [
+    10,
+    3
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    10,
+    3
+   ],
+   "a": [
+    10,
+    4
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    10,
+    4
+   ],
+   "a": [
+    10,
+    5
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    10,
+    5
+   ],
+   "a": [
+    10,
+    6
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    10,
+    6
+   ],
+   "a": [
+    10,
+    7
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    10,
+    7
+   ],
+   "a": [
+    10,
+    8
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    10,
+    7
+   ],
+   "a": [
+    11,
+    7
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    10,
+    8
+   ],
+   "a": [
+    10,
+    9
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    10,
+    8
+   ],
+   "a": [
+    11,
+    8
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    10,
+    9
+   ],
+   "a": [
+    10,
+    10
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    10,
+    9
+   ],
+   "a": [
+    11,
+    9
+   ],
+   "classe": "route"
+  },
+  {
+   "de": [
+    10,
+    10
+   ],
+   "a": [
+    10,
+    11
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    10,
+    10
+   ],
+   "a": [
+    11,
+    10
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    10,
+    11
+   ],
+   "a": [
+    10,
+    12
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    10,
+    11
+   ],
+   "a": [
+    11,
+    11
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    10,
+    12
+   ],
+   "a": [
+    11,
+    12
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    10,
+    14
+   ],
+   "a": [
+    11,
+    14
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    11,
+    7
+   ],
+   "a": [
+    11,
+    8
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    11,
+    7
+   ],
+   "a": [
+    12,
+    7
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    11,
+    8
+   ],
+   "a": [
+    11,
+    9
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    11,
+    8
+   ],
+   "a": [
+    12,
+    8
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    11,
+    9
+   ],
+   "a": [
+    11,
+    10
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    11,
+    9
+   ],
+   "a": [
+    12,
+    9
+   ],
+   "classe": "route"
+  },
+  {
+   "de": [
+    11,
+    10
+   ],
+   "a": [
+    11,
+    11
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    11,
+    10
+   ],
+   "a": [
+    12,
+    10
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    11,
+    11
+   ],
+   "a": [
+    11,
+    12
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    11,
+    11
+   ],
+   "a": [
+    12,
+    11
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    11,
+    12
+   ],
+   "a": [
+    11,
+    13
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    11,
+    12
+   ],
+   "a": [
+    12,
+    12
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    11,
+    13
+   ],
+   "a": [
+    11,
+    14
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    11,
+    13
+   ],
+   "a": [
+    12,
+    13
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    11,
+    14
+   ],
+   "a": [
+    12,
+    14
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    12,
+    7
+   ],
+   "a": [
+    12,
+    8
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    12,
+    7
+   ],
+   "a": [
+    13,
+    7
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    12,
+    8
+   ],
+   "a": [
+    12,
+    9
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    12,
+    8
+   ],
+   "a": [
+    13,
+    8
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    12,
+    9
+   ],
+   "a": [
+    12,
+    10
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    12,
+    9
+   ],
+   "a": [
+    13,
+    9
+   ],
+   "classe": "route"
+  },
+  {
+   "de": [
+    12,
+    10
+   ],
+   "a": [
+    12,
+    11
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    12,
+    10
+   ],
+   "a": [
+    13,
+    10
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    12,
+    11
+   ],
+   "a": [
+    12,
+    12
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    12,
+    11
+   ],
+   "a": [
+    13,
+    11
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    12,
+    12
+   ],
+   "a": [
+    12,
+    13
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    12,
+    12
+   ],
+   "a": [
+    13,
+    12
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    12,
+    13
+   ],
+   "a": [
+    12,
+    14
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    12,
+    13
+   ],
+   "a": [
+    13,
+    13
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    12,
+    14
+   ],
+   "a": [
+    13,
+    14
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    13,
+    7
+   ],
+   "a": [
+    13,
+    8
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    13,
+    7
+   ],
+   "a": [
+    14,
+    7
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    13,
+    8
+   ],
+   "a": [
+    13,
+    9
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    13,
+    8
+   ],
+   "a": [
+    14,
+    8
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    13,
+    9
+   ],
+   "a": [
+    13,
+    10
+   ],
+   "classe": "route"
+  },
+  {
+   "de": [
+    13,
+    9
+   ],
+   "a": [
+    14,
+    9
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    13,
+    10
+   ],
+   "a": [
+    13,
+    11
+   ],
+   "classe": "route"
+  },
+  {
+   "de": [
+    13,
+    10
+   ],
+   "a": [
+    14,
+    10
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    13,
+    11
+   ],
+   "a": [
+    13,
+    12
+   ],
+   "classe": "route"
+  },
+  {
+   "de": [
+    13,
+    11
+   ],
+   "a": [
+    14,
+    11
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    13,
+    12
+   ],
+   "a": [
+    13,
+    13
+   ],
+   "classe": "route"
+  },
+  {
+   "de": [
+    13,
+    12
+   ],
+   "a": [
+    14,
+    12
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    13,
+    13
+   ],
+   "a": [
+    13,
+    14
+   ],
+   "classe": "route"
+  },
+  {
+   "de": [
+    13,
+    14
+   ],
+   "a": [
+    13,
+    15
+   ],
+   "classe": "route"
+  },
+  {
+   "de": [
+    13,
+    14
+   ],
+   "a": [
+    14,
+    14
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    13,
+    15
+   ],
+   "a": [
+    13,
+    16
+   ],
+   "classe": "route"
+  },
+  {
+   "de": [
+    13,
+    16
+   ],
+   "a": [
+    13,
+    17
+   ],
+   "classe": "route"
+  },
+  {
+   "de": [
+    13,
+    17
+   ],
+   "a": [
+    13,
+    18
+   ],
+   "classe": "route"
+  },
+  {
+   "de": [
+    13,
+    18
+   ],
+   "a": [
+    13,
+    19
+   ],
+   "classe": "route"
+  },
+  {
+   "de": [
+    13,
+    19
+   ],
+   "a": [
+    13,
+    20
+   ],
+   "classe": "route"
+  },
+  {
+   "de": [
+    14,
+    7
+   ],
+   "a": [
+    14,
+    8
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    14,
+    8
+   ],
+   "a": [
+    14,
+    9
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    14,
+    8
+   ],
+   "a": [
+    15,
+    8
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    14,
+    9
+   ],
+   "a": [
+    14,
+    10
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    14,
+    9
+   ],
+   "a": [
+    15,
+    9
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    14,
+    10
+   ],
+   "a": [
+    14,
+    11
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    14,
+    10
+   ],
+   "a": [
+    15,
+    10
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    14,
+    11
+   ],
+   "a": [
+    14,
+    12
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    14,
+    11
+   ],
+   "a": [
+    15,
+    11
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    14,
+    12
+   ],
+   "a": [
+    15,
+    12
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    14,
+    14
+   ],
+   "a": [
+    15,
+    14
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    15,
+    8
+   ],
+   "a": [
+    15,
+    9
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    15,
+    8
+   ],
+   "a": [
+    16,
+    8
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    15,
+    9
+   ],
+   "a": [
+    15,
+    10
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    15,
+    9
+   ],
+   "a": [
+    16,
+    9
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    15,
+    10
+   ],
+   "a": [
+    15,
+    11
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    15,
+    10
+   ],
+   "a": [
+    16,
+    10
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    15,
+    11
+   ],
+   "a": [
+    15,
+    12
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    15,
+    12
+   ],
+   "a": [
+    15,
+    13
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    15,
+    13
+   ],
+   "a": [
+    15,
+    14
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    16,
+    8
+   ],
+   "a": [
+    16,
+    9
+   ],
+   "classe": "rue"
+  },
+  {
+   "de": [
+    16,
+    9
+   ],
+   "a": [
+    16,
+    10
+   ],
+   "classe": "rue"
+  }
+ ],
+ "eau": [],
+ "ponts": []
+}

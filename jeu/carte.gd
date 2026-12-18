@@ -1,0 +1,688 @@
+# Carte de la ville : la ville officielle (ville/cartes/officielle.json) dessinée par ville/ville.gd,
+# avec par-dessus ce qui vient de la partie : concessions, usines, circulation, noms et sélection.
+# Unités du monde : pixels des dessins d'îlots (un îlot fait ville.L = 685 de large).
+extends Control
+
+const D = preload("res://moteur/D.gd")
+const T = preload("res://moteur/types.gd")
+const S = preload("res://jeu/style.gd")
+const Ville = preload("res://ville/ville.gd")
+
+signal quartier_choisi(key: String)
+signal usine_choisie(usage: String)
+signal lot_choisi(id: String)
+signal vide_choisi
+
+const ZOOM_MIN := 0.025
+const ZOOM_MAX := 1.1
+const VITESSE := 0.32               # voitures : côtés d'îlot par seconde
+
+var monde := Node2D.new()
+var ville: Ville
+var calque := _Calque.new()
+var zoom := 0.1
+var survol := ""                   # quartier, usage d'usine ("usine_joueur"...), "lot:<id>" ou ""
+var choix := ""                    # quartier sélectionné
+var lot_choix := ""                # terrain sélectionné
+var surlignes: Array = []          # quartiers mis en évidence (fondation)
+var montrer_circulation := true
+var _concessions := {}             # id du terrain -> Sprite2D
+var _tex := {}
+var _images := {}                  # texture -> Image, pour savoir si le pointeur touche un dessin
+var _bords := {}                   # quartier -> [[a, b], ...] segments du contour, repère du plan
+var _rues := {}                    # quartier -> voies qui le bordent
+var _voies_par_noeud := {}         # Vector2i -> voies qui en partent
+var _autos := {}                   # quartier -> [{sprite, chemin, t, longueur}]
+var _attente := {}
+var _ruraux: Array = []            # voitures sur les routes de campagne redessinées
+var _attente_rurale := 1.0
+var _glisse := false
+var _depart_glisse := Vector2.ZERO
+var _doigts := {}                 # écran tactile : index du doigt -> position (pincer pour zoomer)
+var _rng := RandomNumberGenerator.new()
+var _garees: Array = []             # voitures garées sur les parkings de la ville
+var _circulation                    # jeu/circulation.gd : trajets, virages, priorités
+var _pietons                        # jeu/pietons.gd : promeneurs sur les trottoirs
+var _essai_3d := OS.get_cmdline_user_args().has("--berlines")
+var _utilisateur := false          # le joueur a déplacé ou zoomé la carte : on ne recadre plus
+
+
+func _ready() -> void:
+	clip_contents = true
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	_rng.seed = 1950
+	add_child(monde)
+	ville = Ville.new()
+	ville.demo = false
+	monde.add_child(ville)
+	var pb: Array = ville.charger(Jeu.CARTE)
+	if not pb.is_empty():
+		push_error("Carte officielle illisible : %s" % ", ".join(pb))
+	_preparer()
+	_circulation = preload("res://jeu/circulation.gd").new(_voies_par_noeud, _rues)
+	var lieux: Array = []
+	for am in ville.amenagements:
+		if am[0] == "parvis":
+			lieux.append(am[1])
+	for cc in ville.decors:
+		if ville.decors[cc] == "place":
+			lieux.append(Rect2(Ville.bloc_u(cc.x) + 0.05, Ville.bloc_v(cc.y) + 0.05, 0.9, 0.65))
+	for d in ville.digues:
+		lieux.append(d)
+	_pietons = preload("res://jeu/pietons.gd").new(_rues, ville.objets, lieux)
+	calque.carte = self
+	calque.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	calque.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(calque)
+	resized.connect(_sur_redimension)
+	visibility_changed.connect(func(): if is_visible_in_tree(): _sur_redimension())
+	Jeu.change.connect(rafraichir)
+	rafraichir()
+
+
+func _sur_redimension() -> void:
+	if not _utilisateur and size.x > 50 and size.y > 50:
+		ajuster()
+	calque.queue_redraw()
+
+
+# ----------------------------------------------------------------------------- préparation
+## Contours des quartiers et rues de chacun, calculés une fois depuis la carte.
+func _preparer() -> void:
+	for q in Ville.QUARTIERS:
+		_bords[q] = []
+		_rues[q] = []
+		_autos[q] = []
+		_attente[q] = _rng.randf_range(0.0, 1.5)
+	for c in ville.urbain:
+		var q: String = ville.urbain[c]["quartier"]
+		var x0 := Ville.bloc_u(c.x) - Ville.TROT
+		var y0 := Ville.bloc_v(c.y) - Ville.TROT
+		var x1 := Ville.bloc_u(c.x) + 1.0 + Ville.TROT
+		var y1 := Ville.bloc_v(c.y) + 1.0 + Ville.TROT
+		for cote in [[Vector2i(-1, 0), Vector2(x0, y0), Vector2(x0, y1)], [Vector2i(1, 0), Vector2(x1, y0), Vector2(x1, y1)],
+				[Vector2i(0, -1), Vector2(x0, y0), Vector2(x1, y0)], [Vector2i(0, 1), Vector2(x0, y1), Vector2(x1, y1)]]:
+			var voisin: Dictionary = ville.urbain.get(c + cote[0], {})
+			if voisin.is_empty() or voisin["quartier"] != q:
+				_bords[q].append([cote[1], cote[2]])
+	for v in ville.voies:
+		for n in [v["a"], v["b"]]:
+			var l: Array = _voies_par_noeud.get(n, [])
+			l.append(v)
+			_voies_par_noeud[n] = l
+		var a: Vector2i = v["a"]
+		var b: Vector2i = v["b"]
+		var cotes: Array
+		if a.x == b.x:
+			cotes = [Vector2i(a.x - 1, mini(a.y, b.y)), Vector2i(a.x, mini(a.y, b.y))]
+		else:
+			cotes = [Vector2i(mini(a.x, b.x), a.y - 1), Vector2i(mini(a.x, b.x), a.y)]
+		var qs := {}
+		for c in cotes:
+			if ville.urbain.has(c):
+				qs[ville.urbain[c]["quartier"]] = true
+		for q in qs:
+			_rues[q].append(v)
+
+
+func _texture(chemin: String) -> Texture2D:
+	if not _tex.has(chemin):
+		_tex[chemin] = load(chemin)
+	return _tex[chemin]
+
+
+## Modèle exposé en vitrine : le plus vendu du dernier trimestre, sinon le plus récent.
+func _vedette(c: T.Company) -> T.Model:
+	var best: T.Model = null
+	for m in c.active_models():
+		if best == null or m.last.get("sold", 0) > best.last.get("sold", 0) \
+				or (m.last.get("sold", 0) == best.last.get("sold", 0) and m.launch_t > best.launch_t):
+			best = m
+	return best
+
+
+func rafraichir() -> void:
+	if not Jeu.en_cours():
+		return
+	# concessions : une par entreprise et par quartier, sur le terrain qu'elle occupe
+	var voulues := {}
+	for c in Jeu.world.companies:
+		if c == null or c.bankrupt:
+			continue
+		for q in c.dealers:
+			var id := Jeu.lot_de(c, q)
+			if id != "":
+				var m := _vedette(c)
+				voulues[id] = [c, Jeu.sprite_voiture(c, m.spec.body) if m else ""]
+	for id in _concessions.keys():
+		var sp: Sprite2D = _concessions[id]
+		if not voulues.has(id) or sp.get_meta("cle", "") != "%s|%s" % [voulues[id][0].name, voulues[id][1]]:
+			sp.queue_free()
+			_concessions.erase(id)
+	for id in voulues:
+		if _concessions.has(id):
+			continue
+		var c: T.Company = voulues[id][0]
+		var chemin: String = voulues[id][1]
+		var sp := ville.poser_concession(ville.parcelle(id), c != Jeu.joueur, _texture(chemin) if chemin != "" else null, Jeu.marque_sprite(c))
+		sp.set_meta("cle", "%s|%s" % [c.name, chemin])
+		_concessions[id] = sp
+	# usines : trois stades selon la capacité ; terrain vide tant qu'il n'y a pas d'usine
+	for usage in Ville.USAGES_USINE:
+		var c: T.Company = Jeu.entreprise_usine(usage)
+		var cap: int = c.capacity if c and not c.bankrupt else 0
+		var f := 0.80 if cap <= 150 else (0.90 if cap <= 300 else 1.0)
+		ville.regler_usine(usage, f, cap > 0)
+	_garer()
+	calque.queue_redraw()
+
+
+## Parkings : chaque place est occupée ou non, par une voiture tirée du parc roulant du quartier (comme la
+## circulation). Plus le parc est grand, plus les parkings sont pleins ; vides avant les premières ventes.
+func _garer() -> void:
+	for sp in _garees:
+		if is_instance_valid(sp):
+			sp.queue_free()
+	_garees.clear()
+	var r := RandomNumberGenerator.new()
+	r.seed = 7919 + Jeu.world.t       # mêmes voitures garées tant que le trimestre ne change pas
+	var flottes := {}
+	for s in ville.stationnements:
+		var q: String = s["q"]
+		if not flottes.has(q):
+			var fl := _flotte(q)
+			var poids := 0.0
+			for f in fl:
+				poids += f[1]
+			flottes[q] = [fl, poids]
+		var fl: Array = flottes[q][0]
+		var poids: float = flottes[q][1]
+		if fl.is_empty() or poids <= 0.0:
+			continue
+		var taux := clampf(0.2 + poids / 600.0, 0.2, 0.85) if not Jeu.parc.get(q, {}).is_empty() else 0.15
+		if r.randf() > taux:
+			continue
+		var t := r.randf() * poids
+		var chemin: String = fl[0][0]
+		for f in fl:
+			t -= f[1]
+			if t <= 0:
+				chemin = f[0]
+				break
+		var sp := _sprite_vehicule(chemin)
+		if sp.hframes > 1:
+			# garée en épi, nez vers l'allée : un des deux sens de la rangée, au hasard
+			var d := (0 if s["flip"] else 4) + (8 if r.randf() < 0.5 else 0)
+			sp.frame = d
+		else:
+			sp.flip_h = s["flip"]
+		sp.position = Ville.ecran(s["p"].x, s["p"].y)
+		ville.objets.add_child(sp)
+		_garees.append(sp)
+
+
+# ----------------------------------------------------------------------------- caméra
+func ajuster() -> void:
+	var r: Rect2 = ville.emprise_ville()
+	zoom = clampf(minf(size.x / r.size.x, size.y / r.size.y) * 0.98, ZOOM_MIN, ZOOM_MAX)
+	monde.scale = Vector2.ONE * zoom
+	monde.position = size / 2 - r.get_center() * zoom
+	ville.regler_detail(zoom)
+	calque.queue_redraw()
+
+
+## Centre la vue sur un point du monde, au zoom donné.
+func viser(p: Vector2, z: float) -> void:
+	_utilisateur = true
+	zoom = clampf(z, ZOOM_MIN, ZOOM_MAX)
+	monde.scale = Vector2.ONE * zoom
+	monde.position = size / 2 - p * zoom
+	ville.regler_detail(zoom)
+	calque.queue_redraw()
+
+
+func viser_quartier(q: String, z: float) -> void:
+	viser(ville.centre_quartier(q), z)
+
+
+func vers_ecran(p: Vector2) -> Vector2:
+	return monde.position + p * zoom
+
+
+func vers_monde(p: Vector2) -> Vector2:
+	return (p - monde.position) / zoom
+
+
+## Point du plan (unités d'îlot) vers l'écran.
+func plan_vers_ecran(p: Vector2) -> Vector2:
+	return vers_ecran(Ville.ecran(p.x, p.y))
+
+
+func _zoomer(facteur: float, autour: Vector2) -> void:
+	_utilisateur = true
+	var avant := vers_monde(autour)
+	zoom = clampf(zoom * facteur, ZOOM_MIN, ZOOM_MAX)
+	monde.scale = Vector2.ONE * zoom
+	monde.position = autour - avant * zoom
+	ville.regler_detail(zoom)
+	calque.queue_redraw()
+
+
+func _gui_input(ev: InputEvent) -> void:
+	# tablette : deux doigts pincent pour zoomer (un doigt glisse et touche comme la souris)
+	if ev is InputEventScreenTouch:
+		if ev.pressed:
+			_doigts[ev.index] = ev.position
+		else:
+			_doigts.erase(ev.index)
+		if _doigts.size() >= 2:
+			_glisse = true          # pas de clic à la fin d'un pincement
+		return
+	if ev is InputEventScreenDrag:
+		if _doigts.size() >= 2 and _doigts.has(ev.index):
+			var autres: Array = _doigts.keys().filter(func(i): return i != ev.index)
+			var fixe: Vector2 = _doigts[autres[0]]
+			var avant: float = fixe.distance_to(_doigts[ev.index])
+			_doigts[ev.index] = ev.position
+			var apres: float = fixe.distance_to(ev.position)
+			if avant > 10.0:
+				_zoomer(apres / avant, (fixe + ev.position) / 2.0)
+			accept_event()
+		elif _doigts.has(ev.index):
+			_doigts[ev.index] = ev.position
+		return
+	if ev is InputEventMouseButton:
+		if ev.button_index == MOUSE_BUTTON_WHEEL_UP and ev.pressed:
+			_zoomer(1.12, ev.position)
+			accept_event()
+		elif ev.button_index == MOUSE_BUTTON_WHEEL_DOWN and ev.pressed:
+			_zoomer(1 / 1.12, ev.position)
+			accept_event()
+		elif ev.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE]:
+			if ev.pressed:
+				_depart_glisse = ev.position
+				_glisse = false
+			elif ev.button_index == MOUSE_BUTTON_LEFT and not _glisse:
+				cliquer(ev.position)
+			accept_event()
+	elif ev is InputEventMagnifyGesture:
+		_zoomer(ev.factor, ev.position)
+	elif ev is InputEventPanGesture:
+		_utilisateur = true
+		monde.position -= ev.delta * 12.0
+		calque.queue_redraw()
+	elif ev is InputEventMouseMotion:
+		if ev.button_mask != 0 and _doigts.size() >= 2:
+			pass                    # le pincement s'en charge
+		elif ev.button_mask != 0:
+			if _glisse or ev.position.distance_to(_depart_glisse) > 6:
+				_glisse = true
+				_utilisateur = true
+				monde.position += ev.relative
+				calque.queue_redraw()
+		else:
+			var s := _touche(ev.position)
+			if s != survol:
+				survol = s
+				calque.queue_redraw()
+
+
+# ----------------------------------------------------------------------------- ce que touche le pointeur
+func _alpha(sp: Sprite2D, global: Vector2) -> float:
+	var local: Vector2 = sp.get_global_transform().affine_inverse() * global
+	var r := sp.get_rect()
+	if not r.has_point(local):
+		return 0.0
+	if not _images.has(sp.texture):
+		_images[sp.texture] = sp.texture.get_image()
+	var img: Image = _images[sp.texture]
+	var t := local - r.position
+	if sp.flip_h:
+		t.x = r.size.x - 1.0 - t.x
+	var px := Vector2i(clampi(int(t.x), 0, img.get_width() - 1), clampi(int(t.y), 0, img.get_height() - 1))
+	return img.get_pixelv(px).a
+
+
+## Ce qui se trouve sous le pointeur : clé de quartier, usage d'usine (« usine_joueur »...), « lot:<id> » ou "".
+func _touche(p: Vector2) -> String:
+	var g := monde.get_global_transform() * vers_monde(p)
+	# d'abord les dessins (du plus proche au plus lointain), puis le sol
+	var dessins: Array = []
+	for n in ville.objets.get_children():
+		if n is Sprite2D and n.has_meta("parcelle"):
+			dessins.append(n)
+	dessins.sort_custom(func(a, b): return a.position.y > b.position.y)
+	var parcelle := {}
+	for sp in dessins:
+		if _alpha(sp, g) > 0.5:
+			parcelle = ville.parcelle(sp.get_meta("parcelle"))
+			break
+	if parcelle.is_empty():
+		parcelle = ville.parcelle_au_sol(vers_monde(p))
+	if parcelle.is_empty():
+		return ""
+	var usage: String = parcelle.get("usage", "")
+	if usage in Ville.USAGES_USINE:
+		return usage if Jeu.en_cours() and Jeu.entreprise_usine(usage) != null else parcelle["quartier"]
+	if usage == "concession" and Jeu.en_cours() and Jeu.occupant(parcelle["id"]) == null:
+		return "lot:" + parcelle["id"]
+	return parcelle["quartier"]
+
+
+func cliquer(p: Vector2) -> void:
+	var s := _touche(p)
+	lot_choix = ""
+	if s.begins_with("usine_"):
+		choix = ""
+		usine_choisie.emit(s)
+	elif s.begins_with("lot:"):
+		lot_choix = s.substr(4)
+		choix = ville.parcelle(lot_choix)["quartier"]
+		lot_choisi.emit(lot_choix)
+	elif s != "":
+		choix = s
+		quartier_choisi.emit(s)
+	else:
+		choix = ""
+		vide_choisi.emit()
+	calque.queue_redraw()
+
+
+# ----------------------------------------------------------------------------- circulation
+func _process(delta: float) -> void:
+	ville.regler_detail(zoom)
+	if not Jeu.en_cours() or not montrer_circulation or not is_visible_in_tree():
+		return
+	_circulation.avancer(delta)
+	_pietons.avancer(delta, zoom)
+	for q in _autos:
+		_circuler(q, delta)
+	_circuler_campagne(delta)
+
+
+## [chemin de texture, poids] des voitures qu'on croise dans le quartier : le parc roulant de chaque
+## modèle, anciens modèles compris ; avant les premières ventes, la gamme en concession.
+func _flotte(k: String) -> Array:
+	var out := []
+	var parc: Dictionary = Jeu.parc.get(k, {})
+	if not parc.is_empty():
+		for key in parc:
+			var ij: PackedStringArray = key.split("|")
+			var c: T.Company = Jeu.world.companies[int(ij[0])]
+			var m: T.Model = c.models[int(ij[1])]
+			out.append([Jeu.sprite_voiture(c, m.spec.body), parc[key]])
+		return out
+	var mk: Dictionary = Jeu.world.market.get(k, {})
+	for c in Jeu.world.companies:
+		if c == null or c.bankrupt:
+			continue
+		var modeles: Array = c.active_models()
+		if modeles.is_empty():
+			continue
+		var part: float = mk.get(c.name, 0.0) if mk.has("n") else (1.0 if not c.dealers.is_empty() else 0.0)
+		var total := 0.0
+		for m in modeles:
+			total += m.last.get("sold", 0)
+		for m in modeles:
+			var w: float = (m.last.get("sold", 0) / total) if total > 0 else 1.0 / modeles.size()
+			if part * w > 0:
+				out.append([Jeu.sprite_voiture(c, m.spec.body), part * w])
+	return out
+
+
+## Véhicules de ville par quartier (planche des utilitaires) : ils ne sont pas vendus par les constructeurs du jeu.
+const UTILITAIRES := {
+	"centre": ["camionnette", "fourgonnette", "camion_brasserie", "camion_laitier", "triporteur", "autobus"],
+	"ouvrier": ["camionnette", "camion_laitier", "triporteur", "autobus", "camion_brasserie"],
+	"industriel": ["camion_plateau", "camion_citerne", "camionnette", "camion_plateau"],
+	"residentiel": ["camion_laitier", "fourgonnette", "camionnette"],
+	"bourgeois": ["fourgonnette", "camion_laitier"],
+	"touristique": ["autobus", "camion_brasserie", "fourgonnette"],
+}
+
+
+func _utilitaire(q: String) -> String:
+	var l: Array = UTILITAIRES.get(q, UTILITAIRES["centre"])
+	return "res://assets/vehicules/%s.png" % l[_rng.randi_range(0, l.size() - 1)]
+
+
+func _circuler(q: String, delta: float) -> void:
+	_attente[q] -= delta
+	if _attente[q] > 0 or _rues[q].is_empty():
+		return
+	var flotte := _flotte(q)
+	var poids := 0.0
+	for f in flotte:
+		poids += f[1]
+	var maxi := clampi(4 + int(sqrt(poids) / 2.0), 4, 18 if q == "centre" else 14) if not Jeu.parc.get(q, {}).is_empty() else 4
+	_attente[q] = _rng.randf_range(0.4, 1.2) * 4.0 / maxi
+	_circulation.reduire(q, maxi)
+	var n: int = _circulation.nombre(q)
+	# véhicules de ville (livraisons, autobus) : hors marché, une part de la circulation, et un peu de vie
+	# même avant les premières ventes
+	var chemin := ""
+	if poids <= 0:
+		if n >= 2:
+			return
+		chemin = _utilitaire(q)
+	elif n >= maxi:
+		return
+	elif _rng.randf() < 0.15:
+		chemin = _utilitaire(q)
+	else:
+		var r := _rng.randf() * poids
+		chemin = flotte[0][0]
+		for f in flotte:
+			r -= f[1]
+			if r <= 0:
+				chemin = f[0]
+				break
+	# rue de départ tirée au hasard, les routes principales deux fois plus souvent
+	var rues: Array = _rues[q]
+	var v: Dictionary = rues[_rng.randi_range(0, rues.size() - 1)]
+	if not v["route"] and _rng.randf() < 0.5:
+		v = rues[_rng.randi_range(0, rues.size() - 1)]
+	if _essai_3d and _rng.randf() < 0.5:
+		chemin = "res://assets/voitures/minerva_berline.png"      # film d'essai : beaucoup de berlines 3D
+	var sp := _sprite_vehicule(chemin)
+	sp.modulate.a = 0.0
+	ville.objets.add_child(sp)
+	var vu := Rect2()
+	if zoom >= 0.3:
+		vu = Rect2(-monde.position / zoom, size / zoom)
+	if not _circulation.lancer(v, sp, q, sp.hframes > 1, vu):
+		sp.queue_free()
+
+
+## Sprite d'un véhicule : rendu 3D en 16 directions s'il existe (assets/voitures3d/), sinon le dessin vu de l'avant.
+func _sprite_vehicule(chemin: String) -> Sprite2D:
+	var sp := Sprite2D.new()
+	var rendu := "res://assets/voitures3d/" + chemin.get_file()
+	sp.scale = Vector2.ONE * Ville.VOITURE
+	if ResourceLoader.exists(rendu):
+		sp.texture = _texture(rendu)
+		sp.hframes = 4
+		sp.vframes = 4
+		sp.scale *= 2.0                # planches rendues à 82 px/m puis réduites de moitié (assez au zoom maximal)
+	else:
+		sp.texture = _texture(chemin)
+	sp.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	return sp
+
+
+## Routes de sortie redessinées en courbe : quelques voitures, toujours dans le sens qui descend à l'écran.
+func _circuler_campagne(delta: float) -> void:
+	for i in range(_ruraux.size() - 1, -1, -1):
+		var a: Dictionary = _ruraux[i]
+		a["s"] += delta * VITESSE * 1.5
+		var sp: Sprite2D = a["sprite"]
+		if a["s"] >= a["longueur"]:
+			sp.queue_free()
+			_ruraux.remove_at(i)
+			continue
+		var t: PackedVector2Array = a["trace"]
+		var reste: float = a["s"]
+		for k in range(1, t.size()):
+			var l := t[k].distance_to(t[k - 1])
+			if reste <= l or k == t.size() - 1:
+				var dir := (t[k] - t[k - 1]).normalized()
+				var p := t[k - 1] + dir * minf(reste, l) + Vector2(-dir.y, dir.x) * 0.04
+				sp.position = Ville.ecran(p.x, p.y)
+				if sp.hframes > 1:
+					sp.frame = posmod(int(round(atan2(dir.y, dir.x) / (TAU / 16.0))), 16)
+				else:
+					sp.flip_h = Ville.ecran(dir.x, dir.y).x > 0
+				break
+			reste -= l
+		sp.modulate.a = clampf(minf(a["s"] / 0.4, (a["longueur"] - a["s"]) / 0.4), 0.0, 1.0)
+	_attente_rurale -= delta
+	if _attente_rurale > 0 or ville.routes_rurales.is_empty() or _ruraux.size() >= 5:
+		return
+	_attente_rurale = _rng.randf_range(2.0, 5.0)
+	var flotte := []
+	for q in Ville.QUARTIERS:
+		flotte += _flotte(q)
+	if flotte.is_empty():
+		return
+	var trace: PackedVector2Array = ville.routes_rurales[_rng.randi_range(0, ville.routes_rurales.size() - 1)]
+	var longueur := 0.0
+	for k in range(1, trace.size()):
+		longueur += trace[k].distance_to(trace[k - 1])
+	var chemin_r: String = flotte[_rng.randi_range(0, flotte.size() - 1)][0]
+	if _rng.randf() < 0.3:
+		chemin_r = "res://assets/vehicules/%s.png" % ["camion_plateau", "camion_citerne", "camion_laitier", "autobus"][_rng.randi_range(0, 3)]
+	var sp := _sprite_vehicule(chemin_r)
+	if sp.hframes == 1 and Ville.ecran(trace[0].x, trace[0].y).y > Ville.ecran(trace[-1].x, trace[-1].y).y:
+		trace = trace.duplicate()
+		trace.reverse()
+	elif sp.hframes > 1 and _rng.randf() < 0.5:
+		trace = trace.duplicate()
+		trace.reverse()                      # véhicule 3D : dans les deux sens
+	sp.modulate.a = 0.0
+	ville.objets.add_child(sp)
+	_ruraux.append({"sprite": sp, "trace": trace, "s": 0.0, "longueur": longueur})
+
+
+# ----------------------------------------------------------------------------- calque : noms, pastilles, sélection
+class _Calque:
+	extends Control
+	var carte
+
+	func _draw() -> void:
+		if carte == null or not Jeu.en_cours():
+			return
+		var f := S.police("Bitter", 700)
+		var f2 := S.police("SourceSans3", 600)
+		var z: float = carte.zoom
+		var lisible := clampf(z / 0.09, 0.75, 1.5)
+		# contours : sélection, survol, fondation
+		for q in carte._bords:
+			var col := Color.TRANSPARENT
+			var epais := 0.0
+			if q == carte.choix:
+				col = S.OR
+				epais = 3.5
+			elif carte.surlignes.has(q):
+				col = Color("f3e3a6")
+				epais = 3.0
+			elif q == carte.survol:
+				col = Color(1, 1, 1, 0.55)
+				epais = 2.0
+			if epais > 0:
+				for s in carte._bords[q]:
+					draw_line(carte.plan_vers_ecran(s[0]), carte.plan_vers_ecran(s[1]), col, epais, true)
+		# terrains libres du quartier choisi (ou survolé) : « à vendre »
+		if carte.choix != "":
+			for t in Jeu.terrains_concession(carte.choix):
+				if Jeu.occupant(t["id"]) != null:
+					continue
+				var a: Dictionary = carte.ville.parcelle(t["id"])
+				_cadre_terrain(a, S.OR if t["id"] == carte.lot_choix else Color(1, 1, 1, 0.85), 3.0 if t["id"] == carte.lot_choix else 2.0)
+				_etiquette(carte.vers_ecran(carte.ville.centre_parcelle(a)) - Vector2(0, 8), "À vendre", "", f2, f2, int(13 * lisible), 0, Color("fbf6ea"), S.OR)
+		if carte.survol.begins_with("lot:"):
+			_cadre_terrain(carte.ville.parcelle(carte.survol.substr(4)), Color(1, 1, 1, 0.9), 2.0)
+		if carte.lot_choix != "" and carte.choix == "":
+			_cadre_terrain(carte.ville.parcelle(carte.lot_choix), S.OR, 3.0)
+		# noms des quartiers et des usines, sans chevauchement
+		var poses: Array = []
+		for q in Ville.QUARTIERS:
+			var p: Vector2 = carte.vers_ecran(carte.ville.centre_quartier(q))
+			var fond := S.PAPIER if q != carte.survol else Color("fbf6ea")
+			poses.append(_etiquette(p, D.DISTRICT[q].name.to_upper(), _parts(q), f, f2, int(15 * lisible), int(13 * lisible),
+					fond, S.OR if q == carte.choix else S.BORD, poses))
+		for usage in Ville.USAGES_USINE:
+			var c = Jeu.entreprise_usine(usage)
+			if c == null:
+				continue
+			var a: Dictionary = {}
+			for t in carte.ville.parcelles:
+				if t.get("usage", "") == usage:
+					a = t
+			var p: Vector2 = carte.vers_ecran(carte.ville.centre_parcelle(a) + Vector2(0, Ville.L * 0.45))
+			var nom: String = ("USINE %s" % c.name.to_upper()) if c.capacity > 0 else "TERRAIN INDUSTRIEL"
+			var l2 := ("%d voitures par trimestre" % c.capacity) if c.capacity > 0 else "usine à construire"
+			poses.append(_etiquette(p, nom, l2, f, f2, int(15 * lisible), int(13 * lisible),
+					S.PAPIER if usage != carte.survol else Color("fbf6ea"), Jeu.couleur(c), poses, Jeu.couleur(c)))
+		# pastilles des concessions
+		for id in carte._concessions:
+			var c: T.Company = Jeu.occupant(id)
+			if c == null:
+				continue
+			var p: Vector2 = carte.vers_ecran(carte.ville.centre_parcelle(carte.ville.parcelle(id)) - Vector2(0, Ville.L * 0.42))
+			var rr := clampf(11 * lisible, 8, 18)
+			draw_circle(p, rr, Jeu.couleur(c))
+			draw_arc(p, rr, 0, TAU, 24, S.PAPIER_CLAIR, 2.0, true)
+			var lettre: String = Jeu.initiale(c)
+			var lfs := int(rr * (1.15 if lettre.length() < 2 else 0.9))
+			var lw := f.get_string_size(lettre, HORIZONTAL_ALIGNMENT_LEFT, -1, lfs).x
+			draw_string(f, p + Vector2(-lw / 2, lfs * 0.36), lettre, HORIZONTAL_ALIGNMENT_LEFT, -1, lfs, S.PAPIER_CLAIR)
+
+	func _cadre_terrain(a: Dictionary, col: Color, epais: float) -> void:
+		if a.is_empty():
+			return
+		var u0: float = Ville.bloc_u(a["i"])
+		var v0: float = Ville.bloc_v(a["j"])
+		var u1: float = Ville.fin_u(a["i"], a["l"])
+		var v1: float = Ville.fin_v(a["j"], a["h"])
+		var pts := PackedVector2Array()
+		for p in [Vector2(u0, v0), Vector2(u1, v0), Vector2(u1, v1), Vector2(u0, v1), Vector2(u0, v0)]:
+			pts.append(carte.plan_vers_ecran(p))
+		draw_polyline(pts, col, epais, true)
+
+	## Étiquette centrée sous p ; descend tant qu'elle chevauche une étiquette déjà posée. Renvoie son cadre.
+	func _etiquette(p: Vector2, l1: String, l2: String, f: Font, f2: Font, fs: int, fs2: int, fond: Color, bord: Color,
+			poses: Array = [], encre: Color = S.ENCRE) -> Rect2:
+		var w := f.get_string_size(l1, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var w2 := f2.get_string_size(l2, HORIZONTAL_ALIGNMENT_LEFT, -1, fs2).x if l2 != "" else 0.0
+		var lw := maxf(w, w2) + 20
+		var lh := fs + 10 + (fs2 + 4 if l2 != "" else 0)
+		var r := Rect2(p.x - lw / 2, p.y - lh / 2, lw, lh)
+		var libre := false
+		while not libre:
+			libre = true
+			for autre: Rect2 in poses:
+				if r.grow(2).intersects(autre):
+					r.position.y = autre.end.y + 4
+					libre = false
+		draw_rect(r, fond)
+		draw_rect(r, bord, false, 1.5)
+		draw_string(f, Vector2(r.get_center().x - w / 2, r.position.y + fs + 2), l1, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, encre)
+		if l2 != "":
+			draw_string(f2, Vector2(r.get_center().x - w2 / 2, r.position.y + fs + 5 + fs2), l2, HORIZONTAL_ALIGNMENT_LEFT, -1, fs2, S.ENCRE_DOUCE)
+		return r
+
+	func _parts(k: String) -> String:
+		var mk: Dictionary = Jeu.world.market.get(k, {})
+		if not mk.has("n"):
+			return ""
+		var total := 0.0
+		for c in Jeu.world.companies:
+			if c != null:
+				total += mk.get(c.name, 0.0)
+		if total <= 0:
+			return "aucune vente"
+		var morceaux := []
+		for c in Jeu.world.companies:
+			if c != null and mk.get(c.name, 0.0) / total >= 0.005:
+				morceaux.append("%s %d %%" % [c.name, int(round(100.0 * mk.get(c.name, 0.0) / total))])
+		return " · ".join(morceaux)

@@ -1,0 +1,272 @@
+{
+ "_lisezmoi": "Scénarios déterministes de référence. Un scénario à ordres écrits donne le nom du joueur, la présence ou non de Montclair et la liste des ordres (t = trimestre où l'ordre est donné, 0 = T1 1950 ; le reste est une commande de commands.py). Un scénario de stratégie fait jouer une stratégie type de donnees.json (null = Adler, l'IA libre) contre Montclair. Les résultats attendus sont dans attendus/<nom>.json. Règles 0.8 : « offres » vaut « accepter » ou « refuser » et fixe la réponse du joueur scripté à toutes ses offres ponctuelles (les IA répondent selon leur propre logique) ; « ordres_plus » ajoute des ordres propres au scénario à la liste commune (dans trio_refus, l'agrandissement de 1955, refusé faute de trésorerie, est redemandé deux trimestres plus tard).",
+ "scenarios": [
+  {
+   "nom": "solo_1950_1960",
+   "fin": 1960,
+   "joueur": "Minerva",
+   "concurrent": false,
+   "ordres": "@ordres_minerva"
+  },
+  {
+   "nom": "duel_1950_1960",
+   "fin": 1960,
+   "joueur": "Minerva",
+   "concurrent": true,
+   "ordres": "@ordres_minerva"
+  },
+  {
+   "nom": "populaire_1950_1975",
+   "strategie": "Populaire"
+  },
+  {
+   "nom": "innovant_1950_1975",
+   "strategie": "Innovant"
+  },
+  {
+   "nom": "generaliste_1950_1975",
+   "strategie": "Généraliste"
+  },
+  {
+   "nom": "premium_1950_1975",
+   "strategie": "Premium"
+  },
+  {
+   "nom": "adler_montclair_1950_1975",
+   "strategie": null
+  },
+  {
+   "nom": "trio_1950_1960",
+   "fin": 1960,
+   "joueur": "Minerva",
+   "concurrent": true,
+   "regles": "0.7",
+   "ordres": "@ordres_minerva"
+  },
+  {
+   "nom": "populaire_trio_1950_1975",
+   "strategie": "Populaire",
+   "regles": "0.7"
+  },
+  {
+   "nom": "ia_trio_1950_1975",
+   "strategie": null,
+   "regles": "0.7"
+  },
+  {
+   "nom": "trio_offres_1950_1960",
+   "fin": 1960,
+   "joueur": "Minerva",
+   "concurrent": true,
+   "regles": "0.8",
+   "offres": "accepter",
+   "ordres": "@ordres_minerva"
+  },
+  {
+   "nom": "trio_refus_1950_1960",
+   "fin": 1960,
+   "joueur": "Minerva",
+   "concurrent": true,
+   "regles": "0.8",
+   "offres": "refuser",
+   "ordres": "@ordres_minerva",
+   "ordres_plus": [
+    {"t": 24, "cmd": "change_capacity", "delta": 150}
+   ]
+  },
+  {
+   "nom": "ia_trio_offres_1950_1975",
+   "strategie": null,
+   "regles": "0.8"
+  }
+ ],
+ "ordres_minerva": [
+  {
+   "t": 0,
+   "cmd": "found",
+   "capacity": 200,
+   "dealers": [
+    "residentiel",
+    "bourgeois"
+   ]
+  },
+  {
+   "t": 0,
+   "cmd": "design_model",
+   "name": "Familiale",
+   "body": "break",
+   "engine": "4s",
+   "finish": "eco",
+   "price": 6040,
+   "immediate": true
+  },
+  {
+   "t": 0,
+   "cmd": "set_research",
+   "tech": "oht"
+  },
+  {
+   "t": 0,
+   "cmd": "set_rd_budget",
+   "amount": 150000
+  },
+  {
+   "t": 0,
+   "cmd": "set_ad_budget",
+   "amount": 20000
+  },
+  {
+   "t": 0,
+   "cmd": "market_study"
+  },
+  {
+   "t": 1,
+   "cmd": "set_research",
+   "tech": "injection"
+  },
+  {
+   "t": 1,
+   "cmd": "change_capacity",
+   "delta": -180
+  },
+  {
+   "t": 1,
+   "cmd": "borrow",
+   "amount": 5000000
+  },
+  {
+   "t": 1,
+   "cmd": "set_price",
+   "model": 7,
+   "price": 5000
+  },
+  {
+   "t": 3,
+   "cmd": "set_research",
+   "tech": "mono"
+  },
+  {
+   "t": 4,
+   "cmd": "design_model",
+   "name": "Grand Tourisme",
+   "body": "coupe",
+   "engine": "6",
+   "finish": "luxe",
+   "price": 15000
+  },
+  {
+   "t": 6,
+   "cmd": "dealer_open",
+   "district": "touristique"
+  },
+  {
+   "t": 8,
+   "cmd": "change_capacity",
+   "delta": -50
+  },
+  {
+   "t": 8,
+   "cmd": "set_price",
+   "model": 0,
+   "price": 6400
+  },
+  {
+   "t": 10,
+   "cmd": "set_research",
+   "tech": "chaine"
+  },
+  {
+   "t": 12,
+   "cmd": "modernize_model",
+   "model": 0,
+   "restyle": true,
+   "engine": "4m",
+   "finish": "std",
+   "price": 6900
+  },
+  {
+   "t": 14,
+   "cmd": "set_production",
+   "model": 1,
+   "auto": false,
+   "target": 40
+  },
+  {
+   "t": 18,
+   "cmd": "set_production",
+   "model": 1,
+   "auto": true
+  },
+  {
+   "t": 18,
+   "cmd": "borrow",
+   "amount": 300000
+  },
+  {
+   "t": 20,
+   "cmd": "borrow",
+   "amount": -300000
+  },
+  {
+   "t": 20,
+   "cmd": "design_model",
+   "name": "Junior",
+   "body": "citadine",
+   "engine": "bi",
+   "finish": "eco",
+   "price": 4600
+  },
+  {
+   "t": 20,
+   "cmd": "dealer_open",
+   "district": "ouvrier"
+  },
+  {
+   "t": 20,
+   "cmd": "dealer_open",
+   "district": "centre"
+  },
+  {
+   "t": 22,
+   "cmd": "change_capacity",
+   "delta": 150
+  },
+  {
+   "t": 24,
+   "cmd": "set_research",
+   "tech": "qualite"
+  },
+  {
+   "t": 28,
+   "cmd": "modernize_model",
+   "model": 1,
+   "engine": "v8",
+   "price": 16500
+  },
+  {
+   "t": 30,
+   "cmd": "set_research",
+   "tech": "susp"
+  },
+  {
+   "t": 36,
+   "cmd": "modernize_model",
+   "model": 2,
+   "restyle": true
+  },
+  {
+   "t": 38,
+   "cmd": "dealer_close",
+   "district": "touristique"
+  },
+  {
+   "t": 40,
+   "cmd": "market_study"
+  },
+  {
+   "t": 42,
+   "cmd": "retire",
+   "model": 1
+  }
+ ]
+}

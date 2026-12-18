@@ -1,0 +1,347 @@
+# Motor Empire — conventions du moteur (version 0.4, portage Godot 0.5)
+
+Ce document fixe ce qu'un portage du moteur doit respecter pour redonner les
+mêmes résultats que la version Python : unités, arrondis, ordre des
+opérations, commandes, format de sauvegarde et scénarios de référence.
+La version Python fait foi. Aucune règle économique ne doit changer pendant le
+portage.
+
+## 1. Organisation
+
+| Fichier | Rôle | À porter |
+|---|---|---|
+| `motor_empire/donnees.json` | Toutes les données d'équilibrage | Non : à lire tel quel |
+| `motor_empire/data.py` | Charge `donnees.json`, expose les tables | Oui (chargeur) |
+| `motor_empire/engine.py` | Physique, état du jeu, marché, comptabilité, trimestre | Oui |
+| `motor_empire/fmt.py` | Mise en forme des nombres dans les textes | Selon l'interface |
+| `motor_empire/ai.py` | Montclair, Adler, stratégies types | Oui |
+| `motor_empire/commands.py` | Commandes du joueur, avancement d'un trimestre | Oui |
+| `motor_empire/savegame.py` | Sauvegarde JSON | Oui (même format) |
+| `motor_empire/scenarios.py` | Scénarios de référence et comparaison | Oui (rejeu et comparaison) |
+| `motor_empire/simulation.py` | Parties automatiques d'équilibrage | Non |
+| `motor_empire/terminal.py` | Interface texte | Non : remplacée par l'interface Godot |
+| `reference/` | Scénarios et résultats attendus | Non : à lire tel quel |
+
+Dépendances, sans cycle : `data` ← `engine` ← `ai` ← `commands` ← (`scenarios`, `simulation`, `terminal`).
+`donnees.json` documente chaque paramètre (clés `doc` et `groupe`) ; `--set` ne le modifie que pour une exécution.
+Le moteur ne fait aucune entrée-sortie. L'interface lit l'état par les
+fonctions de consultation (section 6) et ne le modifie que par les commandes
+(section 5).
+
+## 2. Unités et représentation
+
+- **Temps** : le trimestre. `t = 0` est le premier trimestre de `START_YEAR` (1950) ; année = 1950 + t // 4 ; trimestre = t % 4 + 1.
+- **Durée d'une partie** : `world.end_t` trimestres (104 pour 1950–1975, 44 pour 1950–1960). `N_QUARTERS` (104) reste l'horizon de référence des tendances (exigences, attentes), quelle que soit la durée de la partie.
+- **Argent** : euros constants, nombres flottants double précision, jamais arrondis dans l'état. Seul l'affichage arrondit.
+- **Taux** : par trimestre (intérêt, amortissement, stockage), sauf les croissances (`growth`, `BUDGET_GROWTH`, `U_OUT_DRIFT`, `DEV_INFLATION`), annuelles et appliquées avec l'exposant `t / 4`.
+- **Voitures** : masse en kg, puissance en kW (ch = kW × 1,36 à l'affichage), vitesse en km/h, consommation en L/100 km, `cda` en m².
+- **Notes** : de 0 à 100 (économie, fiabilité, confort, performances, prestige, utilité).
+- **Réputation** : 0 à 100. **Notoriété** : 0 à 1. **Image de marque** : prix moyen vendu rapporté au prix de référence du marché (1 = milieu de gamme).
+- **Capacité d'usine** : voitures par trimestre, entier.
+- **Identifiants** : un modèle est désigné par son rang dans `company.models` (jamais réordonnée, jamais purgée) ; une entreprise par son rang dans `world.companies` ; quartiers, carrosseries, moteurs, finitions et technologies par leur clé de `donnees.json`.
+
+## 3. Arrondis
+
+| Fonction | Règle | Emplois |
+|---|---|---|
+| `rnd(x)` | entier le plus proche, demi vers le haut : `floor(x + 0,5)` | objectif de production automatique, ventes manquées, ventes en mode déterministe |
+| `rnd10(x)` | `rnd(x / 10) × 10` | tous les prix proposés par le jeu ou fixés par l'IA |
+| `int(x)` | troncature vers zéro | capacité un jour de grève (`capacity × strike`), production quand l'usine sature (`target × scale`), extensions et réductions décidées par l'IA |
+| `sround(x)` | partie normale : `int(x)` + 1 avec la probabilité de la partie fractionnaire ; mode déterministe : `rnd(x)` | ventes de chaque modèle |
+
+Le `round()` de Python (arrondi au pair) n'est utilisé nulle part dans le moteur ;
+il ne sert qu'à arrondir au centime les traces de référence.
+
+## 4. Ordre des opérations d'un trimestre
+
+`commands.advance(world)` enchaîne, dans cet ordre :
+
+1. **Décisions des IA**, entreprise par entreprise dans l'ordre de `world.companies` (le joueur est en tête ; ses commandes ont déjà été appliquées). Chaque IA voit les décisions de celles qui la précèdent.
+2. **`engine.run_quarter`** :
+   1. Pour chaque entreprise active : ouverture des comptes du trimestre (reprise des opérations de la phase de décision), puis **production**. En production automatique, objectif = `rnd(1,25 × ventes prévues − stock)`, ou `rnd(ventes prévues − stock)` le trimestre qui précède l'arrivée d'une version modernisée. Si la somme des objectifs dépasse la capacité, chaque modèle produit `int(objectif × capacité / somme)`.
+   2. **Marché**, quartier par quartier dans l'ordre de `donnees.json` : acheteurs = `buyers(t) × demand × aléa` (aléa uniforme entre 0,94 et 1,06, égal à 1 en mode déterministe) ; parts par logit emboîté par carrosserie, sommées sur les listes de marques envisagées.
+   3. **Ruptures de stock** : pour un modèle dont la demande dépasse le stock, la part non servie est perdue, sauf `SPILL_RATE` qui se reporte, quartier par quartier, sur les modèles ayant du stock en excédent, au prorata de leur demande dans ce quartier. Un seul passage.
+   4. **Recherche**, toutes entreprises : dépense = min(budget, reste à financer, trésorerie positive) ; une technologie est acquise quand sa progression atteint son coût (licence comprise) et que son année est atteinte. Licence versée au titulaire dans le même trimestre. Brevet accordé seulement si une seule entreprise aboutit ce trimestre-là.
+   5. Pour chaque entreprise active, dans l'ordre :
+      - ventes = min(`sround(demande)`, stock) ; coût des ventes au coût moyen pondéré du stock ; garanties ; stockage sur la valeur du stock restant ; amortissement du développement ; compteurs d'âge +1 ;
+      - compte de résultat ; **impôt** si `t % 4 == 0` et `t > 0`, sur le résultat avant impôt des quatre trimestres précédents, pertes reportées déduites ;
+      - trésorerie ; historiques ; réputation, image, notoriété ;
+      - développements : un modèle dont le délai tombe à zéro entre en vente au trimestre suivant et retire celui qu'il remplace ;
+      - modernisations : à l'échéance, invendus soldés à 60 % de leur coût, puis fiche et prix remplacés ;
+      - capacité commandée ajoutée ; découvert converti en dette ; faillite après quatre trimestres consécutifs au-dessus de la ligne de crédit.
+   6. `t` augmente de 1.
+3. **`world.update_events`** : indices du nouveau trimestre (essence, demande, grève, acier) et annonces.
+4. **`engine.close_books`**, si `t ≥ end_t` : opérations du dernier trimestre et impôt du dernier exercice.
+
+Les opérations de la phase de décision (développement, extension, concession,
+revente, étude) modifient la trésorerie immédiatement ; leur effet sur le
+résultat est repris à l'ouverture des comptes du trimestre suivant. D'où
+l'identité, vraie à la clôture : valeur = capital de départ + somme des
+résultats nets.
+
+## 5. Commandes
+
+Une commande est un dictionnaire `{"cmd": nom, ...}` passé à
+`commands.execute(world, entreprise, commande)`. La réponse contient toujours
+`ok` (booléen) et `message` (texte pour le joueur, hors contrat). Une commande
+refusée ne modifie rien.
+
+| Commande | Arguments | Données renvoyées | Refusée si |
+|---|---|---|---|
+| `found` | `capacity` (100, 200 ou 300), `dealers` (2 quartiers) | `cash` | déjà fondée, taille inconnue, quartiers invalides |
+| `design_model` | `name`, `body`, `engine`, `finish`, `price`, `options` (liste, facultatif), `immediate` (première voiture seulement) | `model`, `cost`, `replaces`, `ready_in` | configuration impossible, modèle déjà en étude, financement insuffisant |
+| `modernize_model` | `model`, `restyle` (booléen), `engine`, `finish`, `options`, `price` (facultatifs) | `cost`, `ready_in` | ni restylage ni moteur, déjà deux restylages, finition changée sans restylage, injection sans nouveau moteur, travaux en cours, financement insuffisant |
+| `retire` | `model` | — | modèle inconnu ou pas en vente |
+| `set_price` | `model`, `price` (100 à 1 000 000) | — | modèle ou prix invalide |
+| `set_production` | `model`, `auto` (booléen), `target` (si manuel) | — | modèle ou quantité invalide |
+| `dealer_open` | `district` | — | déjà ouverte, trésorerie inférieure à `DEALER_OPEN` |
+| `dealer_close` | `district` | — | pas de concession dans ce quartier |
+| `change_capacity` | `delta` (entier non nul) | — | trésorerie insuffisante, capacité résultante inférieure à 50 |
+| `set_research` | `tech` (clé ou `null`) | — | déjà maîtrisée, plus d'un an d'avance sur sa date, brevet bloquant |
+| `set_rd_budget` | `amount` | — | montant invalide |
+| `set_ad_budget` | `amount` | — | montant invalide |
+| `borrow` | `amount` (positif : emprunt ; négatif : remboursement) | — | au-delà de la ligne de crédit, ou de la dette et de la trésorerie |
+| `market_study` | `free` (fondation seulement) | `rows` : une ligne par carrosserie | trésorerie inférieure à `STUDY_COST` |
+
+« Financement » = trésorerie + crédit disponible. Règles de gamme : une seule
+voiture par carrosserie, `MAX_MODELS` au plus ; un nouveau modèle remplace
+celui de même carrosserie, sinon le plus ancien si la gamme est pleine
+(`engine.replaced_by`).
+
+## 6. Consultation
+
+Fonctions sans effet de bord que l'interface appelle pour afficher et simuler :
+
+| Fonction | Renvoie |
+|---|---|
+| `make_spec(body, engine, finish, options, passive)` | fiche technique : masse, puissance, vitesse maximale, 0–100, consommation, notes, coûts |
+| `scores(spec, comp, world, q_mature)` | notes perçues ce trimestre (essence, défauts de jeunesse, image) |
+| `unit_cost`, `unit_margin`, `warranty_cost` | coût et marge par voiture |
+| `forecast(world, comp, prices, dealers, extra, exclude, extra_q)` | ventes prévues par modèle, marge totale, parts par quartier, pour une hypothèse |
+| `fixed_charges`, `break_even` | charges fixes du trimestre, point mort |
+| `expected`, `segment_expected`, `segment_gaps` | attentes de l'époque et exigences du segment |
+| `exclusive_techs`, `exclusives_in`, `tech_terms`, `rd_remaining` | brevets, exclusivités, coût d'accès à une technologie |
+| `modernize_cost`, `commands.modernized_spec` | coût et fiche d'une modernisation avant de la commander |
+| `dealer_fixed`, `wage`, `company.credit_line()`, `company.value()` | frais de concession, indice des salaires, crédit, capitaux propres |
+| `scenarios.snapshot(world)` | état observable de toutes les entreprises |
+
+Les actualités (`world.news`) sont des phrases rédigées par le moteur. Un
+portage pourra les remplacer par des événements structurés ; leur texte ne
+fait pas partie du contrat.
+
+## 7. Aléa et mode déterministe
+
+Le générateur aléatoire n'intervient qu'à trois endroits : le nombre
+d'acheteurs par quartier, l'arrondi des ventes et l'événement « tensions sur
+l'acier ». `World(deterministic=True)` les neutralise tous les trois.
+Les générateurs de Python et de Godot ne produisent pas les mêmes suites :
+**seul le mode déterministe se compare entre les deux moteurs.**
+
+## 8. Points d'attention numériques pour le portage
+
+- **Flottants** : tout est en double précision. En GDScript, `float` est en 64 bits ; éviter `Vector2` et les tableaux `PackedFloat32Array` pour les calculs du moteur.
+- **Fonctions transcendantes** : `exp`, puissance non entière (`(1 + g) ** (t / 4)`, `w ** (1 / λ)`, `somme ** λ`) et `log10` peuvent différer au dernier bit d'une bibliothèque à l'autre. D'où la tolérance de la section 10. Le risque réel est un arrondi qui bascule (`rnd` ou `int` au voisinage d'un demi ou d'un entier), après quoi la partie diverge franchement : la comparaison trimestre par trimestre situe alors la première bascule.
+- **Ordre des sommes** : toujours celui des listes (quartiers, entreprises, modèles dans l'ordre de `donnees.json` et de création). Aucune somme ne parcourt un ensemble : les concessions passent par `dealer_keys`, les technologies par l'ordre de `TECHS`.
+- **Dictionnaires** : le moteur compte sur l'ordre d'insertion (c'est aussi le cas du `Dictionary` de Godot 4). Les dictionnaires indexés par un objet modèle devront l'être par identifiant.
+- **Vitesse maximale** : bissection à 40 itérations fixes entre 5 et 90 m/s, à reproduire telle quelle.
+- **`make_spec`** est une fonction pure mise en cache ; le cache est une optimisation, pas une règle.
+- **Listes de marques envisagées** : le marché somme sur les 2ⁿ − 1 combinaisons d'entreprises, dans l'ordre croissant du masque binaire. Coût exponentiel : à réécrire au-delà de quatre constructeurs.
+
+## 9. Sauvegarde
+
+Fichier JSON : `{"format": "motor-empire-sauvegarde", "version": 1, "jeu": version des données, "monde": {...}}`.
+
+- `monde` : `seed`, `deterministic`, `end_t`, `t`, indices du trimestre (`fuel`, `demand`, `eco_mult`, `steel`, `strike`, `steel_until`), `news`, `journal`, `market`, `closed`, `rng` (état du générateur), `patents` (titulaire = rang de l'entreprise), `companies`.
+- Une entreprise : tous ses champs, `dealers` et `techs` en listes ordonnées, `models`.
+- Un modèle : tous ses champs ; `spec` et `pending.spec` sont des recettes `[carrosserie, moteur, finition, options, acquis]` recalculées au chargement ; `replaces` est un identifiant de modèle.
+
+Garantie vérifiée : une partie sauvegardée puis reprise se termine exactement
+comme la partie d'origine. `version` doit augmenter à tout changement de
+structure ; un fichier d'une autre version est refusé avec un message clair.
+L'état `rng` est propre à Python : une sauvegarde Python ne se reprend pas
+telle quelle sous Godot en mode aléatoire.
+
+## 10. Scénarios de référence
+
+`reference/scenarios.json` décrit sept scénarios déterministes ;
+`reference/attendus/<nom>.json` contient leurs résultats.
+
+| Scénario | Ce qu'il vérifie |
+|---|---|
+| `solo_1950_1960` | moteur seul, sans IA : 32 ordres dont 4 refusés (fondation, conception, restylage, remotorisation, recherche, concessions, usine, emprunt, production manuelle, retrait) |
+| `duel_1950_1960` | les mêmes ordres face à Montclair : concurrence, brevets, licences |
+| `populaire_`, `innovant_`, `generaliste_`, `premium_1950_1975` | les stratégies types contre Montclair sur 26 ans |
+| `adler_montclair_1950_1975` | deux IA libres, donc tout l'optimiseur de conception |
+
+Ordre de portage conseillé : `solo` d'abord (aucune IA nécessaire), puis
+`duel`, puis les stratégies.
+
+Une trace contient `reponses` (acceptation de chaque ordre) et `trimestres` :
+pour chaque fin de trimestre et chaque entreprise, trésorerie, dette, valeur,
+capacité, chiffre d'affaires, ventes, résultat, flux, réputation, notoriété,
+image, concessions, technologies, recherche en cours, et pour chaque modèle
+`[identifiant, nom, état, prix, ventes du trimestre, stock, ventes cumulées]`.
+
+Comparaison : entiers, textes et booléens à l'identique ; flottants à
+0,01 € près ou à 10⁻⁹ en valeur relative ; les `message` sont ignorés.
+
+    python jouer.py --scenarios              rejoue et compare
+    python jouer.py --exporter-references    régénère après un changement de règles assumé
+
+## 11. Vérifications faites sur la version Python
+
+- Le paquet reproduit au bit près les résultats du fichier unique d'avant découpage (sept parties témoins).
+- Les sept scénarios sont identiques d'une exécution à l'autre, quel que soit `PYTHONHASHSEED`.
+- Sauvegarde puis reprise au 37ᵉ trimestre : fin de partie identique, en mode aléatoire comme en mode déterministe.
+- Identité comptable exacte à la clôture pour toutes les entreprises.
+
+
+## 12. Portage Godot (version 0.5)
+
+Le portage vit dans `moteur/` du projet Godot ; il lit le même `donnees.json`.
+
+| Python | GDScript |
+|---|---|
+| `data.py` | `D.gd` (paramètres en variables statiques, tables en objets) |
+| `engine.py` | `types.gd` (Spec, Model, Company, World) et `moteur.gd` |
+| `ai.py` | `ia.gd` |
+| `commands.py` | `commandes.gd` |
+| `savegame.py` | `sauvegarde.gd` (même format ; état du hasard propre à Godot) |
+| `scenarios.py` | `scenarios.gd` |
+
+Points traités pour garder les mêmes résultats :
+
+- **Sommes** : `sum()` de Python 3.12+ compense les erreurs d'arrondi (algorithme de Neumaier).
+  `D.psum` reproduit exactement ce calcul ; les boucles `+=` restent des boucles `+=`.
+- **Divisions** : en GDScript, entier / entier tronque. Toute division de Python (`t / 4`,
+  `cap / want`...) est écrite avec un décimal (`t / 4.0`, `float(cap) / want`).
+- **JSON** : Godot lit tous les nombres comme des décimaux ; les paramètres entiers sont
+  reconvertis au chargement, et les commandes acceptent un décimal entier là où Python
+  attend un entier.
+- **Ordre** : les dictionnaires de Godot gardent l'ordre d'insertion ; les ensembles Python
+  (concessions, technologies) sont des tableaux, toujours parcourus dans l'ordre canonique.
+  Tris stables reproduits (`D.sort_desc_stable`), `min`/`max` gardent le premier élément.
+- **`log10`** n'existe pas en GDScript : `log(x) / log(10)`, qui peut différer au dernier bit,
+  sans effet constaté sur les scénarios.
+- **`None`** : `q_style = -1` remplace `None` dans `utility_base` ; la clé d'un modèle
+  hypothétique est la chaîne `"x0"`.
+
+Vérifié : les sept scénarios concordent, trimestre par trimestre
+(`godot --headless --path . --script res://tests/verifier.gd`).
+
+## 13. Règles 0.7 : trois constructeurs et emplacements (17 décembre 2026)
+
+Le moteur Godot devient la référence. Le monde porte un champ `regles` :
+
+- **"0.6"** : règles historiques. Une concession vaut un quartier (portée 100 % dans son quartier, 10 % ailleurs), Montclair seul face au joueur. Les sept scénarios issus du moteur Python tournent ainsi et restent **identiques à l'octet** (`tests/verifier.gd`).
+- **"0.7"** (parties du jeu) : chaque concession occupe un **terrain** de la carte officielle (`Company.lots`, quartier → id). Montclair (populaire) et Adler (prestige, `rd_share` 0,07) s'installent avant le joueur ; le joueur automatique s'appelle alors Minerva.
+
+Un terrain (`D.Lot`, calculé au chargement depuis `ville/cartes/officielle.json`) a :
+
+- **une portée** par quartier : dans le sien, de `LOT_OWN_MIN` (0,85, valeur 1,2) à 100 % (valeur 2,4) ; dans un autre, `LOT_SPILL` × valeur / 2 à un îlot de distance, jusqu'à zéro à 1 + `LOT_SPILL_RANGE` îlots ; le centre-ville atteint en plus chaque quartier à `LOT_CENTRE_SPILL` × valeur / 2 ; plafond `LOT_SPILL_MAX`. La couverture d'une entreprise dans un quartier est sa notoriété × la meilleure portée parmi ses concessions (au moins `COV_NO_DEALER`) ;
+- **un prix** : `DEALER_OPEN` × valeur / `LOT_COST_REF`, arrondi au millier. À la fondation, le supplément au-delà de `DEALER_OPEN` se paie ;
+- **une vitrine** (face à la mairie ou à la mer) : +`LOT_VITRINE` de notoriété visée.
+
+Commandes : `found` accepte `lots` (quartier → id) et `dealer_open` accepte `lot` ; sans terrain, le meilleur terrain libre du quartier. Un terrain occupé, d'un autre quartier ou inconnu est refusé. Une seule concession par quartier et par entreprise. Les terrains d'une entreprise en faillite redeviennent libres.
+
+IA : à la fondation, chaque quartier candidat est évalué avec son meilleur terrain libre, puis le terrain est choisi pour la première voiture (supplément étalé sur 20 trimestres) ; ensuite, au plus une ouverture par an, sur le couple quartier-terrain qui rapporte le plus une fois le terrain payé.
+
+Scénarios 0.7 (`"regles": "0.7"` dans `reference/scenarios.json`) : `trio_1950_1960`, `populaire_trio_1950_1975`, `ia_trio_1950_1975`. Leurs résultats attendus sont écrits par `tests/generer_attendus.gd` (les scénarios 0.6 ne sont jamais réécrits). `tests/diag_07.gd` résume terrains et parties année par année.
+
+Sauvegarde : `monde.regles` et `lots` par entreprise ; une sauvegarde sans `regles` est en 0.6, et le jeu la convertit en 0.7 au chargement (chaque concession reprend son terrain ou le meilleur libre).
+
+Correction 0.7a2 (audit GPT) : à la fondation d'une IA, le terrain réservé pendant le choix du quartier était exclu des terrains candidats ; quand c'était le dernier libre, la concession restait sans terrain (« concession fantôme » de Minerva dans le quartier bourgeois du scénario ia_trio) et touchait tout son quartier. Le terrain réservé est maintenant candidat, une concession sans terrain est retirée, et `tests/verifier.gd` contrôle à chaque trimestre des scénarios 0.7 qu'une concession a un terrain et qu'un terrain n'a qu'une concession. Les attendus des trois scénarios 0.7 ont été réécrits.
+
+
+## 14. Équilibrage 0.7a4 (17 décembre 2026)
+
+Banc : `tests/equilibrage.gd -- graines fin règles coût_rivaux coût_joueur` joue l'IA libre et les quatre stratégies types face à Montclair et Adler, graines aléatoires.
+
+- Constat (1950–1960, 15 parties) : à règles égales, le joueur automatique finit toujours dernier (rang moyen 3,0) ; c'était déjà le cas face à Montclair seul en 0.6 (Montclair premier dans 12 parties sur 15). Le volume populaire de Montclair et la niche de prestige d'Adler sont les deux stratégies gagnantes du moteur.
+- Un handicap de coût des concurrents (+10 %) rend la partie gagnable mais tue Montclair dans 4 parties sur 10 d'ici 1975 (guerre des prix du marché populaire). Retenu à la place : **un avantage de coût du joueur**, `Company.cost_mult`, réglé par la **difficulté** (`donnees.json`, « difficultes ») : facile 0,88, normal 0,93, difficile 1,00. Mesures 1950–1960 : joueur automatique premier dans 6/15, 3/15 et 0/15 parties ; rang moyen 1,80, 2,33 et 3,00. En 1975 (normal, 10 parties) : rang moyen 2,0, aucune faillite.
+- IA, règles 0.7 seulement : **repli** d'une entreprise en pertes sur trois trimestres et endettée au-delà de 70 % de sa ligne de crédit (fermeture de la concession la plus coûteuse, au plus une par an ; réduction d'une usine sous-employée).
+- `cost_mult` vaut 1 par défaut (multiplication exacte) : les sept scénarios 0.6 sont inchangés. Les trois scénarios 0.7 jouent en « difficile » (coût du joueur 1,00) ; leurs attendus ont été réécrits.
+
+## 15. Corrections 0.7a6 (audit GPT de la 0.7a5, 17 décembre 2026)
+
+- **Étude de marché** (`commandes.gd`, `market_study`) : chaque ligne donne deux recettes, chacune avec SA marge. La recette affichée et appliquée (`engine`, `finish`, `options`, `price`, `replaces`, `gain_here`) est optimisée pour les concessions actuelles (`reseau` = "local") ; `projet_tous` donne la recette et le gain pour des concessions dans tous les quartiers (`gain_everywhere`). Avant, la recette « tous quartiers » était affichée avec le gain de la recette locale (52 lignes sur 75 surestimées). La conception vient de l'optimiseur de l'IA (grille de prix grossière) ; son prix est ensuite affiné par `E.best_price` (pas de 2 % du coût de revient, la recherche du bouton « Proposer le prix le plus rentable » de l'écran Conception) et le gain recalculé à ce prix sur le réseau considéré. `tests/test_etude.gd` recalcule chaque gain par `E.forecast` sur son réseau et vérifie que le prix conseillé est celui que propose l'écran Conception : écart nul sur les 75 lignes (15 couples × 5 carrosseries).
+- **Réparation des sauvegardes 0.7** (`E.repair_lots`, appelée par `Jeu.charger` après la migration 0.6) : une partie valide n'est pas touchée ; une concession sans terrain valide (inconnu, d'un autre quartier, déjà pris) reçoit le meilleur terrain libre de son quartier sans frais ; sans terrain libre, elle est fermée comme une fermeture ordinaire (sa part de valeur comptable sort en cession). Chaque réparation est inscrite au journal. `tests/test_reparation_07.gd`.
+- **Repli de l'IA** : une entreprise en difficulté (`_en_difficulte` : pertes cumulées sur trois trimestres et dette au-delà de 70 % de la ligne) n'ouvre plus de concession ni n'agrandit son usine ; `_survive` renvoie l'état de repli. Scénario forcé `tests/test_repli.gd` (règle seule, puis décision complète, puis un an de difficulté) ; la branche de fermeture est exercée avec des frais de concession alourdis.
+- `tests/lancer_tests.sh` exécute toutes les vérifications avec un délai et un dossier de données isolé ; un test qui rencontre une erreur de script (et ne s'arrête donc pas) est coupé et compté en échec.
+- Les sept scénarios 0.6 et les trois scénarios 0.7 sont inchangés par ces corrections.
+
+## 16. Règles 0.8 : offres ponctuelles (17 décembre 2026)
+
+> La 0.8a8 a revu plusieurs de ces règles (match de presse, grève, flotte, transfert, outillage, terrain, fin de partie) : la **section 17** fait foi là où elle contredit celle-ci, et les valeurs de scénarios citées ici sont celles de l'époque.
+
+Objectif : des décisions qui arrivent d'elles-mêmes, avec un vrai revers, au lieu de trimestres où il n'y a rien à faire. Activées quand `World.offres_actives()` (règles ni "0.6" ni "0.7") ; les nouvelles parties sont en "0.8" et `Jeu.charger` passe les sauvegardes 0.7 en 0.8 (offres dès le trimestre suivant). Paramètres : `donnees.json`, « offres ».
+
+**Naissance** (`moteur/offres.gd`, `fin_de_trimestre`, appelé par `C.advance` après `update_events`, donc une fois le trimestre calculé et `world.t` avancé) : les offres échues disparaissent (nouvelle au joueur), puis chaque entreprise active peut en recevoir une si sa situation la justifie : usine et modèles en vente, pas de dépassement de ligne, aucune offre en attente, `pause` (3) trimestres depuis la précédente et `pause_type` (8) pour le même type ; parmi les types possibles, une offre est faite avec la probabilité `chance` (0,5). Le tirage a son propre générateur, semé par (graine, trimestre, entreprise) : la suite aléatoire du monde n'est pas touchée. Une offre porte `t` (le trimestre qui s'ouvre) et `expire` = t + 1 : on peut y répondre pendant deux trimestres (`O.tours_restants`), sinon elle expire.
+
+**Commande de flotte** (`qui` : le maire pour la commune, sinon la directrice commerciale) : pour une carrosserie utilitaire, berline ou break déjà en vente depuis deux trimestres et vendue à au moins 15 exemplaires le dernier trimestre, sans autre commande en cours. Quantité : 30 % des ventes du trimestre × 3, arrondie à 5, entre 20 et 150. Prix : prix net de commission × 0,82 à 0,92 (remise de flotte), arrondi à 10 €. Livraison en 3 trimestres par le modèle actif le plus récent de la carrosserie (`E.fleet_model`) : `E.fleet_due` = reste / trimestres restants, arrondi au-dessus ; en production automatique l'objectif l'inclut. `E.deliver_fleets` prend les voitures dans le stock juste après la production, avant le marché (elles ne sont plus en vente) ; chiffre d'affaires sans commission, coût au prix moyen du stock, garantie ; `m.last["flotte"]`. À l'échéance, pénalité de 15 % du prix par voiture manquante, plafonnée à 10 % du contrat.
+
+**Prêt d'agrandissement** (le banquier) : usine à 95 % ou plus, au moins max(20, 10 % de la production) clients perdus, aucun prêt ni agrandissement en cours, trésorerie inférieure au montant + 300 000 €. Places : 25 % de la capacité (au moins 50), au prix `CAPEX_UNIT`. Accepté : `E.buy_capacity`, la somme entre en trésorerie, et le prêt (1 % par trimestre au lieu de 1,5 % pour le découvert) est remboursé en 12 trimestres à capital constant par `E.loan_payments` (intérêts dans la ligne des intérêts, capital en sortie de trésorerie). `Company.value()` retranche le capital restant dû : accepter ne change pas la valeur.
+
+**Modernisation de l'outillage** (le directeur d'usine) : usine à 85 % ou plus deux trimestres de suite (`offres_mem["util_1"]`), trois fois au plus. Coût : capacité × 1 200 € × indice des salaires, arrondi à 10 000 €, payable si la trésorerie et le crédit disponible suffisent. Accepté : la dépense passe de la trésorerie à la valeur de l'usine (investissement amorti avec elle), et `Company.outillage` × 0,96 multiplie le coût de revient (`E.unit_cost`).
+
+**IA** (`IA.answer_offers`, au début de `ai_decide`) : flotte si la marge dépasse 5 % du prix et l'usine tourne à moins de 92 % ; prêt sauf en difficulté ; modernisation si elle se rembourse en 12 trimestres au plus et que la trésorerie dépasse le coût de 300 000 €. Compteurs `ai_mem["offres_<type>_oui|non"]`. Une offre déclinée n'est pas reproposée à un concurrent.
+
+**Commandes** : `offer_accept` et `offer_decline` (`offer` = identifiant) ; message de `O.confirmation`. **Sauvegarde** : `contrats`, `prets`, `outillage`, `outillage_n`, `offres_mem` par entreprise ; `offres` et `offre_seq` dans le monde.
+
+**Interface** : le rapport du trimestre montre chaque offre en attente (personnage, chiffres, revers, Accepter / Décliner) ; le panneau « À décider / Échéances » (`Jeu.echeances`) liste offres, livraisons de flotte, lancements, modernisations de modèles, recherche et prêts ; le bouton « Décision ▶| » joue jusqu'à 12 trimestres et s'arrête au premier rapport important. `Jeu.raison` renvoie « offre » pour une offre nouvelle ou à son dernier délai et « flotte » pour une commande échue avec pénalité.
+
+**Neutralité** : sans offre acceptée, tous les nouveaux termes valent 0 et les multiplicateurs 1 ; les sept scénarios 0.6 et les trois scénarios 0.7 restent identiques. Nouveaux scénarios 0.8 : `trio_offres_1950_1960` (le joueur scripté accepte tout : 4 commandes de flotte et 3 modernisations, Minerva à 6,91 M€ fin 1960), `trio_refus_1950_1960` (il refuse tout : 6,09 M€) et `ia_trio_offres_1950_1975`. `tests/test_offres.gd` : 23 contrôles (apparition, valeur inchangée à l'acceptation, livraisons, pénalité plafonnée, échéancier, expiration, unicité, IA, reprise). `tests/diag_offres_banc.gd` mesure ce que chaque famille rapporte, ou retire une famille.
+
+**Réglage et mesures** (banc, 15 parties par stratégie, 1950–1960, difficulté normale) : un premier jet payait les flottes 92 à 99 % du prix net, presque autant qu'une vente en concession : décliner n'était presque jamais juste. Remise portée à 8–18 % et quantité à 30 % des ventes. Résultat : joueur automatique premier dans 22 parties sur 75 (11 en règles 0.7), rang moyen 2,13 (2,40). L'écart vient surtout des flottes, et moins de leur marge que de leur effet sur la croissance : en remplissant l'usine, elles déclenchent plus tôt les agrandissements de l'IA (stratégie Innovant : 0 puis 8 victoires sur 15). À titre de comparaison, un avantage de coût réduit à 5 % (0,95 au lieu de 0,93) ramène le joueur automatique à 11 victoires sur 75, mais au rang moyen 2,65 : les parties entre IA divergent vite et le banc ne suffit pas à trancher. La difficulté n'est donc pas retouchée avant une vraie session de jeu.
+
+**Compléments 0.8a2 à 0.8a7** (nuit du 17 au 18 décembre) :
+- Une commande de flotte n'est proposée que si elle peut être livrée avant la fin de la partie, même acceptée au second trimestre ; une IA n'accepte une modernisation que si elle se rembourse avant la fin, et une commande de flotte que si elle ne dépasse pas une fois et demie sa capacité trimestrielle.
+- `O.impossible` donne la raison d'un refus ; l'interface l'affiche à côté du bouton Accepter grisé. Retirer un modèle qui livre une flotte affiche qui prend le relais, ou la pénalité à venir.
+- **Commande déclinée ou sans réponse** (`O._transmettre`) : elle passe au concurrent qui a vendu le plus de voitures de cette carrosserie au dernier trimestre et peut la prendre (aucune commande en cours, aucune offre en attente, pas de dépassement de ligne). Même client, même quantité, même remise (`remise`, gardée dans l'offre) appliquée au prix de son modèle ; chacun ne la voit qu'une fois (`de` : ceux qui l'ont déclinée). Une IA qui la reçoit répond à sa décision suivante ; le joueur, qui ne la reçoit que d'une IA pendant le calcul d'un trimestre, a ses deux trimestres à partir du suivant, avec une nouvelle « Offre à étudier ». Quand une IA accepte une commande que le joueur a laissée passer, le joueur l'apprend (« … confie à Adler sa commande de 95 breaks »). Dans le scénario `trio_refus_1950_1960`, trois des quatre commandes refusées par Minerva sont ensuite proposées à Adler.
+- **Revendication du personnel** (`qui` : le délégué du personnel ; « revendication » dans `donnees.json`) : proposée quand l'usine tourne à 80 % au moins, que les quatre derniers résultats trimestriels font un bénéfice, hors mouvement national (`world.strike` < 1) et pas dans les 8 trimestres qui suivent une grève de l'usine. Prime : capacité × 180 € × indice des salaires, arrondie à 5 000 €, au moins 10 000 €. Acceptée : `E.book(c, "prime", …)`, la prime entre dans les frais du trimestre qui se joue (`last["prime"]`, ligne « Prime exceptionnelle au personnel ») et sort de la trésorerie avec eux. Refusée ou expirée : tirage propre à l'offre (graine, trimestre, entreprise, identifiant), grève avec la probabilité 0,35 : `Company.greve_t` = le trimestre qui se joue, et `produce` réduit la capacité de 40 % ce trimestre-là (en plus d'un éventuel mouvement national). Nouvelle « Grève dans vos ateliers » (raison d'interruption « grève ») ou « Grève chez Montclair ». La carte montre la marge perdue en cas de grève au rythme du dernier trimestre (la part de la production qui dépasse les 60 % de capacité restants, appliquée à la marge brute) et le coût moyen d'un refus (35 % de cette perte) ; une IA paie si la prime ne dépasse pas ce coût moyen et qu'il lui reste 300 000 € de trésorerie. `greve_t` vaut -1 par défaut et la prime n'existe dans les comptes que si elle a été versée : les règles 0.6 et 0.7 ne changent pas.
+- **Terrain à prix d'ami** (`qui` : le maire ; « terrain » dans `donnees.json`) : à partir de 1951, pour une entreprise qui vend déjà une voiture, le maire propose, parmi les quartiers où elle n'a pas de concession, le meilleur terrain libre de celui dont la prévision (`E.dealer_forecast`, la même que l'écran Ville : clients en plus, plafonnés par l'usine, marge après les frais de la concession) rapporte le plus une fois le terrain payé sur 20 trimestres, à condition qu'elle dégage une marge ; prix demandé : 60 % du prix du terrain, arrondi au millier, avec 100 000 € de trésorerie en plus. Acceptée : `E.open_dealer` sur ce terrain à ce prix (la valeur ne bouge pas : la dépense devient valeur des concessions). Impossible si le terrain a été pris entre-temps ou si l'entreprise s'est installée dans le quartier. Une IA n'accepte que l'emplacement qu'elle aurait pris d'elle-même au prix normal, avec ses critères et à son rythme d'ouverture (`_terrain_au_prix_normal`) : sans cette règle, Montclair prenait une cinquième concession en 1953 et finissait 1975 à 44 M€ au lieu de 30. Pour le joueur, c'est une occasion d'aller plus vite, au prix de frais fixes de plus. `O._proposer` tire maintenant sa chance avant d'évaluer les types possibles (la prévision des terrains coûte cher) ; les tirages restent les mêmes.
+- **Match de presse** (journal alors nommé « Le Moniteur Automobile », renommé en 0.8a8 ; `qui` : la journaliste ; « essai » dans `donnees.json`) : le plus récent des modèles de l'entreprise en vente depuis 1 à 12 trimestres, contre le modèle le plus récent d'un concurrent dans la même carrosserie. Accepté : la rédaction note chaque voiture comme les acheteurs, `O.note_essai` = utilité de base (qualités, réputation, âge, exclusivités, sécurité) moins β × prix / budget, en moyenne sur les quartiers pondérée par leurs acheteurs ; le vainqueur gagne 5 points de réputation, le vaincu (l'entreprise qui a accepté) en perd 5. Seule l'entreprise qui accepte est touchée ; la réputation revient ensuite vers sa cible (fiabilité) à 10 % par trimestre. Décliner ne change rien. Le joueur ne voit pas les notes : il juge d'après le catalogue ; une IA connaît ses voitures et n'accepte que si elle gagne. Dans `trio_offres_1950_1960`, le joueur scripté qui accepte tout perd deux matchs et en gagne un.
+- **Transfert de technologie** (`qui` : l'ingénieur en chef ; « transfert » dans `donnees.json`) : à partir de 1952, sur la technologie en cours de recherche, sans brevet déposé, accessible et de l'année, quand il reste au moins 30 % de son coût à financer. Prix : 150 % de ce qui reste, arrondi à 5 000 €. Accepté : `rd_progress` est porté au coût, la technologie est acquise au calcul du trimestre comme une recherche ordinaire (brevet compris si l'entreprise est la première) et le prix entre dans les frais du trimestre (`last["transfert"]`, ligne « Savoir-faire acheté »). La carte nomme les concurrents qui cherchent la même technologie et sont au moins aussi avancés (`rivaux`). Une IA n'accepte que dans ce cas, avec 600 000 € de trésorerie en plus du prix. Premier réglage (125 %, dès 1950, IA dès qu'un concurrent cherchait la même chose) : les IA s'achetaient leurs premières technologies en 1950 et le joueur scripté qui refuse tout tombait de 6,1 à 2,4 M€ en 1960.
+- Banc après ces compléments (mêmes réglages) : avec six familles, joueur automatique premier dans 20 parties sur 75, rang moyen 2,11 ; avec la septième (transfert de technologie), 9 parties sur 75, rang moyen 2,13 : les IA, Montclair surtout, gagnent des courses au brevet qu'elles perdaient (Montclair premier dans 51 parties, contre 40). Pour mémoire, 0.8a1 : 22 et 2,13 ; règles 0.7 : 11 et 2,40. Au total, les offres ne rendent pas la partie plus facile pour le joueur automatique ; à vérifier par une vraie session. Réponses aux revendications : la stratégie Généraliste paie 34 fois sur 43, Montclair (marges serrées) 20 fois sur 44, Adler (marges de luxe) à chaque fois ; la décision dépend bien des marges de chacun.
+- `tests/test_offres_ui.gd` (avec affichage) parcourt l'interface des offres clic par clic ; `tests/lancer_tests.sh` compte aussi comme un échec tout test dont le journal contient une erreur de script.
+
+## 17. Corrections de la 0.8a8 après les audits de la 0.8a7 (18 décembre 2026)
+
+Deux audits indépendants de la 0.8a7 (GPT ; Claude Fable, `AUDIT_FABLE_Motor_Empire_0.8a7.md`) ont montré que tout accepter faisait mieux que choisir, et relevé des failles. Les règles 0.6 et 0.7 ne changent pas (dix scénarios identiques) ; les trois scénarios 0.8 sont régénérés. Chaque correction a son contrôle dans `tests/test_corrections_08a8.gd`.
+
+**Match de presse.** À la création de l'offre, la rédaction note les deux voitures (`O.note_essai`) aux prix du trimestre écoulé ; notes et prix sont figés dans l'offre (`note`, `note_rival`, `prix`, `rival_prix`). La chance de gagner est `proba` = 1 / (1 + exp(−(note − note adverse) / ecart)), bornée à 5–95 %, avec « ecart » = 1,0 (sur 62 matchs mesurés : 11 favoris, 23 serrés, 28 outsiders). Le verdict est tiré à l'acceptation par un générateur semé par (graine, identifiant de l'offre, entreprise) : un prix changé après coup, une réponse plus tardive ou une partie rechargée ne le changent pas. Le joueur voit le pronostic (favori ≥ 65 %, outsider ≤ 35 %, sinon serré) et les critères ; l'IA décide sur le même pronostic (acceptation à 60 % au moins) et ne connaît plus les notes. L'adversaire est la voiture de même carrosserie la plus vendue chez les concurrents. Le catalogue montre confort, fiabilité et économie des voitures concurrentes. Journal renommé « L'Écho de l'Automobile » (`offres.essai.journal`) : « Le Moniteur Automobile » est un magazine belge en activité.
+
+**Revendication et grève.** Une grève ôte 40 % de la capacité et bloque 40 % du stock d'ouverture pendant le trimestre (`produce` le retire, `run_quarter` le rend après les ventes : aucune voiture ne disparaît). La carte estime les ventes manquées avec le stock et le rythme du moment : ce qui peut sortir = 60 % du stock + min(production du dernier trimestre, 60 % de la capacité), contre les ventes du dernier trimestre ; perte = part manquée × marge brute. Mesure sur 11 situations d'usine chargée : 137 k€ annoncés pour 136 k€ réels. Le tirage de la grève est semé par la date de création de l'offre, pas par celle de la réponse. Le taux d'utilisation d'un trimestre de grève est calculé sur la capacité normale.
+
+**Flotte.** Le contrat garde le nom du modèle qui livre et la marge réalisée ; un successeur de même carrosserie qui sort pendant la commande livre le reste au prix convenu : `O.chiffres` le prévoit (`successeur`, `n_successeur`, `marge_successeur`, total recalculé), l'écran Conception et la carte l'annoncent, une nouvelle signale la relève, et la fin de commande donne la marge réalisée. Une commande transmise ne dépasse jamais le prix de l'offre d'origine (`prix_ref`). Le client est tiré par un générateur propre (il était lié au tirage qui choisit la famille).
+
+**Transfert.** La technologie est acquise à l'acceptation (`E.grant_tech` : mêmes effets que l'aboutissement d'un programme, brevet compris si personne ne l'a déposé) ; suspendre ou changer de programme ensuite n'y change rien. Le prix reste payé avec les frais du trimestre.
+
+**Outillage.** Le gain ne vaut que pour les places modernisées : `Company.outillage_eff()` = 1 − (1 − outillage) × min(1, outillage_cap / capacité), utilisé par `unit_cost` (vaut exactement 1 sans modernisation). Après un agrandissement, le directeur propose une « extension » aux places ajoutées (même prix par place et par modernisation), avant toute nouvelle modernisation.
+
+**Terrain.** Remise ramenée à 20 % (80 % du prix). La ville propose le quartier qu'elle veut animer, tiré au sort parmi ceux où l'entreprise n'a pas de concession, et non plus le meilleur pour elle : la prévision de la carte peut être mauvaise, et décliner est alors le bon choix. L'IA juge au prix demandé avec ses critères habituels (`_terrain_rentable`).
+
+**Fin de partie.** Aucune offre ne naît quand il ne reste pas deux trimestres pour répondre ; prêt, outillage, terrain et transfert ne sont plus proposés dans la dernière année.
+
+**Divers.** Deux voitures d'une même maison ne peuvent plus porter le même nom (règles 0.8). `sauvegarde.gd` contrôle la forme d'une sauvegarde avant de la reconstruire (`_defaut`) et écrit dans un fichier temporaire relu avant de remplacer l'ancien, gardé en `.bak`. Le flux de trésorerie compte le capital des prêts. Le rapport distingue les ventes aux flottes ; le bandeau affiche « Dette et prêts ». L'écran Finances tient dans 1920 × 1080 (tableau de l'étude à largeurs fixes). `tests/lancer_tests.sh` se rabat sur `--headless` sans écran ni xvfb.
+
+**Prime.** `prime_place` passe de 180 à 100 € par place d'usine : sur 31 cartes relevées, le coût moyen d'un refus valait en médiane la moitié de la prime, et payer n'était le bon choix que dans 16 % des cas.
+
+**Carte du maire.** Elle précise que la prévision vaut pour les voitures et la notoriété du jour.
+
+**Scénarios 0.8.** `trio_refus_1950_1960` reçoit un ordre de plus (`ordres_plus` dans `reference/scenarios.json`, ajouté à la liste commune pour ce seul scénario) : l'agrandissement du T3 1955, refusé faute de trésorerie, est redemandé au T1 1956. Sans lui, le joueur scripté restait à 150 voitures par trimestre avec trois modèles et quatre concessions, et finissait à 1,21 M€. Valeurs de fin : `trio_offres` Minerva 6,37 M€, Montclair 9,39, Adler 7,11 ; `trio_refus` 5,43 / 9,50 / 7,24 (règles 0.7 : 6,09 / 8,91 / 6,87) ; `ia_trio_offres_1950_1975` 20,77 / 29,70 / 22,40 (règles 0.7 : 16,81 / 31,41 / 25,03).
+
+**Mesures** (`tests/diag_politiques.gd`, 50 parties 1950–1960 par politique, difficulté normale) : suivre les cartes 6,56 M€ ; IA du jeu 6,35 ; hasard 5,80 ; tout refuser 5,58 ; tout accepter 5,53 (0.8a7 : 6,79 ; 6,25 ; 6,29 ; 5,61 ; 6,78). Le détail par famille est dans `docs/NOTES_0.8.md`. Options du banc : `politiques=` (dont `carte:<famille>`), `detail=1`, `trace=<famille>`.
+
+## 18. Réglages de la 0.8a9 (18 décembre 2026)
+
+Les règles 0.6 et 0.7 ne changent pas (dix scénarios identiques). Paramètres dans `donnees.json` (`offres.outillage`, `offres.pret`), version des données « 0.8a9 ».
+
+**Chantier d'outillage.** La modernisation était bonne dès qu'on pouvait la payer. Elle a maintenant un revers : le chantier immobilise `chantier` = 25 % de l'usine jusqu'à la fin du trimestre de l'acceptation (une extension : au prorata des places équipées). `Company.chantier_t` et `chantier_part` (sauvegardés) ; `produce` réduit la capacité comme pour une grève, sans bloquer le stock. La carte chiffre les ventes manquées avec `O.ventes_manquees` (la fonction de la grève, sans stock bloqué) et les ajoute à la dépense dans le délai de remboursement (`retour` = (coût + perte) / économie) ; l'IA garde sa règle (retour en 12 trimestres au plus), qui en tient donc compte. Mesure (`test_corrections_08a8.gd`, 7 usines chargées) : 121 k€ annoncés pour 89 k€ réels (la carte surestime d'un tiers : le stock et la production automatique amortissent mieux que le calcul du dernier trimestre). Le taux d'utilisation du trimestre est compté sur la capacité normale, ce qui retarde l'offre suivante.
+
+**Outillage : une dépense, plus un investissement.** Jusqu'à la 0.8a8, la modernisation passait par `capex` et s'ajoutait à `factory_book` : elle ne coûtait à la valeur de l'entreprise que son amortissement (2,5 % par trimestre), d'où une offre toujours bonne. Elle est maintenant inscrite aux frais du trimestre (`spend["outillage"]` → `last["outillage"]`, ligne « Modernisation de l'outillage » de l'écran Finances), payée avec eux comme le savoir-faire, et déduite du résultat imposable. Le délai de remboursement de la carte dit donc vrai pour la valeur : coût et chantier contre l'économie par trimestre, et la carte rappelle le nombre de trimestres restants. Règle de l'IA (et du joueur attentif du banc) : accepter si la dépense se rembourse dans la première moitié du temps qui reste (au plus 20 trimestres pour l'IA). Sur 10 parties où la réponse change, les modernisations des premières années (remboursées en 13 trimestres, 38 à jouer) rapportent de 0,3 à 2,5 M€ ; celles des dernières années (remboursement de 12 à 28 trimestres pour 12 à 27 à jouer) coûtent jusqu'à 0,6 M€.
+
+**Prêt du banquier.** Seuils sortis du code : usine à 90 % au moins (`util`, au lieu de 95 %), au moins max(10, 5 % de la production) clients perdus (`manque_mini`, `manque_part`, au lieu de max(20, 10 %)), trésorerie inférieure au montant + 600 000 € (`tresorerie`, au lieu de 300 000).
+
+**Carte du maire : prévision à terme.** La prévision du jour (`E.dealer_forecast`) garde la notoriété fixe, alors que chaque concession en vise 5 points de plus (`E.AW_PAR_CONCESSION`, nommée pour l'occasion sans changer le calcul ; davantage sur un terrain en vitrine). `O._terrain_a_terme` refait la prévision avec cette notoriété acquise, dans tous les quartiers, et la carte l'affiche (« À terme… »). C'est ce qui manquait au cas de GPT (profil Innovant, graine 1125, T2 1952) : −2 k€ par trimestre aujourd'hui, +16 k€ à terme. `dealer_forecast` n'est pas modifiée (l'IA et l'écran Ville s'en servent ; la changer aurait déplacé les scénarios 0.7).
+

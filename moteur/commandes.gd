@@ -1,0 +1,481 @@
+# Commandes du joueur : la seule porte d'entrée pour modifier une partie.
+# Portage de commands.py (version Python 0.4). Une commande est un dictionnaire
+# {"cmd": nom, ...arguments} ; la réponse contient toujours "ok" et "message".
+# Une commande refusée ne modifie rien. Les modèles sont désignés par leur rang
+# dans la liste des modèles de l'entreprise.
+extends RefCounted
+
+const D = preload("res://moteur/D.gd")
+const T = preload("res://moteur/types.gd")
+const E = preload("res://moteur/moteur.gd")
+const IA = preload("res://moteur/ia.gd")
+const O = preload("res://moteur/offres.gd")
+const Fmt = preload("res://moteur/fmt.gd")
+
+# arguments obligatoires et facultatifs de chaque commande (pour refuser une commande mal formée)
+const SIGNATURES := {
+	"found": [["capacity", "dealers"], ["lots"]],
+	"design_model": [["name", "body", "engine", "finish", "price"], ["options", "immediate"]],
+	"modernize_model": [["model"], ["restyle", "engine", "finish", "options", "price"]],
+	"retire": [["model"], []],
+	"set_price": [["model", "price"], []],
+	"set_production": [["model"], ["auto", "target"]],
+	"dealer_open": [["district"], ["lot"]],
+	"dealer_close": [["district"], []],
+	"change_capacity": [["delta"], []],
+	"set_research": [["tech"], []],
+	"set_rd_budget": [["amount"], []],
+	"set_ad_budget": [["amount"], []],
+	"borrow": [["amount"], []],
+	"market_study": [[], ["free"]],
+	"offer_accept": [["offer"], []],
+	"offer_decline": [["offer"], []],
+}
+
+
+static func ok(message: String = "", data: Dictionary = {}) -> Dictionary:
+	var r := {"ok": true, "message": message}
+	r.merge(data)
+	return r
+
+
+static func no(message: String) -> Dictionary:
+	return {"ok": false, "message": message}
+
+
+## Valide et applique une commande.
+static func execute(world: T.World, comp: T.Company, order: Dictionary) -> Dictionary:
+	var name = order.get("cmd")
+	if not SIGNATURES.has(name):
+		return no("Commande inconnue : %s." % str(name))
+	var sig: Array = SIGNATURES[name]
+	for k in sig[0]:
+		if not order.has(k):
+			return no("Arguments invalides pour %s : argument « %s » manquant." % [name, k])
+	for k in order:
+		if k != "cmd" and not sig[0].has(k) and not sig[1].has(k):
+			return no("Arguments invalides pour %s : argument « %s » inattendu." % [name, k])
+	if comp.bankrupt:
+		return no("L'entreprise a fait faillite.")
+	var a := order
+	match name:
+		"found": return found(world, comp, a["capacity"], a["dealers"], a.get("lots"))
+		"design_model": return design_model(world, comp, a["name"], a["body"], a["engine"], a["finish"], a["price"],
+				a.get("options", []), a.get("immediate", false))
+		"modernize_model": return modernize_model(world, comp, a["model"], a.get("restyle", false), a.get("engine"),
+				a.get("finish"), a.get("options"), a.get("price"))
+		"retire": return retire(world, comp, a["model"])
+		"set_price": return set_price(world, comp, a["model"], a["price"])
+		"set_production": return set_production(world, comp, a["model"], a.get("auto", true), a.get("target", 0))
+		"dealer_open": return dealer_open(world, comp, a["district"], a.get("lot"))
+		"offer_accept": return offer_answer(world, comp, a["offer"], true)
+		"offer_decline": return offer_answer(world, comp, a["offer"], false)
+		"dealer_close": return dealer_close(world, comp, a["district"])
+		"change_capacity": return change_capacity(world, comp, a["delta"])
+		"set_research": return set_research(world, comp, a["tech"])
+		"set_rd_budget": return set_rd_budget(world, comp, a["amount"])
+		"set_ad_budget": return set_ad_budget(world, comp, a["amount"])
+		"borrow": return borrow(world, comp, a["amount"])
+		"market_study": return market_study(world, comp, a.get("free", false))
+	return no("Commande inconnue.")
+
+
+## Fait passer un trimestre : décisions des IA, simulation, événements du trimestre suivant,
+## puis arrêt des comptes si la partie se termine.
+static func advance(world: T.World) -> void:
+	for c in world.active():
+		if c.is_ai:
+			IA.ai_decide(world, c)
+	E.run_quarter(world)
+	E.update_events(world)
+	O.fin_de_trimestre(world)
+	E.close_books(world)
+
+
+# ----------------------------------------------------------------------------- utilitaires
+## Vérité au sens de Python : null, "", 0 et false sont faux.
+static func truthy(x) -> bool:
+	match typeof(x):
+		TYPE_NIL: return false
+		TYPE_BOOL: return x
+		TYPE_INT, TYPE_FLOAT: return x != 0
+		TYPE_STRING: return not x.is_empty()
+		TYPE_ARRAY, TYPE_DICTIONARY: return not x.is_empty()
+	return true
+
+
+static func is_int(x) -> bool:
+	return typeof(x) == TYPE_INT or (typeof(x) == TYPE_FLOAT and is_finite(x) and x == floor(x))
+
+
+static func get_model(comp: T.Company, mid):
+	if is_int(mid):
+		var i := int(mid)
+		if i >= 0 and i < comp.models.size() and comp.models[i].active():
+			return comp.models[i]
+	return null
+
+
+static func number(x, lo: float, hi: float) -> bool:
+	return (typeof(x) == TYPE_INT or typeof(x) == TYPE_FLOAT) and lo <= x and x <= hi
+
+
+## Somme mobilisable pour un investissement : trésorerie plus crédit disponible.
+static func financing(comp: T.Company) -> float:
+	return comp.cash + maxf(0.0, comp.credit_line() - comp.debt)
+
+
+static func check_spec(world: T.World, comp: T.Company, body, engine, finish, options: Array):
+	if not D.BODIES.has(body) or not D.FINISHES.has(finish) or not D.ENGINES.has(engine):
+		return "Carrosserie, moteur ou finition inconnus."
+	if not D.BODIES[body].engines.has(engine):
+		return "Le moteur %s ne tient pas dans une %s." % [D.ENGINES[engine].name, D.BODIES[body].name.to_lower()]
+	if D.ENGINES[engine].year > world.year():
+		return "Le moteur %s n'est pas disponible avant %d." % [D.ENGINES[engine].name, D.ENGINES[engine].year]
+	var missing := []
+	var avail := comp.options_available()
+	for o in options:
+		if not avail.has(o):
+			missing.append(o)
+	if not missing.is_empty():
+		return "Option non maîtrisée : " + ", ".join(missing) + "."
+	return null
+
+
+# ----------------------------------------------------------------------------- fondation
+static func found(world: T.World, comp: T.Company, capacity, dealers, lots = null) -> Dictionary:
+	if comp.capacity:
+		return no("L'entreprise est déjà fondée.")
+	var caps := []
+	for tier in D.FACTORY_TIERS:
+		caps.append(tier[1])
+	if not is_int(capacity) or not caps.has(int(capacity)):
+		return no("Taille d'usine inconnue.")
+	if typeof(dealers) != TYPE_ARRAY or dealers.size() != 2 or dealers[0] == dealers[1] \
+			or not D.DISTRICT.has(dealers[0]) or not D.DISTRICT.has(dealers[1]):
+		return no("Il faut deux quartiers distincts pour les concessions de départ.")
+	var chosen := {}
+	if world.regles != "0.6":
+		if lots != null and typeof(lots) != TYPE_DICTIONARY:
+			return no("Terrains de départ invalides.")
+		for k in dealers:
+			var id = lots.get(k) if lots != null else null
+			if id == null:
+				var free := E.free_lots(world, k)
+				if free.is_empty():
+					return no("Plus aucun terrain libre dans le quartier %s." % D.DISTRICT[k].name)
+				id = free[0]
+			var err := _lot_error(world, k, id)
+			if err != "":
+				return no(err)
+			chosen[k] = id
+		var extra := 0.0
+		for k in chosen:
+			extra += maxf(0.0, D.LOTS[chosen[k]].cost - D.DEALER_OPEN)
+		var caps_cost := 0.0
+		for tier in D.FACTORY_TIERS:
+			if tier[1] == int(capacity):
+				caps_cost = int(capacity) * D.FOUNDING_UNIT
+		if D.START_ENVELOPE - caps_cost < extra:
+			return no("L'enveloppe de départ ne couvre pas ces terrains.")
+	elif lots != null:
+		return no("Les terrains ne comptent pas dans cette partie.")
+	E.found_company(comp, int(capacity))
+	comp.dealers = [dealers[0], dealers[1]]
+	if not chosen.is_empty():
+		E.found_lots(comp, chosen)
+	return ok("Usine de %d voitures par trimestre achetée, il reste %s." % [int(capacity), Fmt.money(comp.cash)],
+			{"cash": comp.cash})
+
+
+# ----------------------------------------------------------------------------- gamme
+static func design_model(world: T.World, comp: T.Company, name, body, engine, finish, price, options = [],
+		immediate = false) -> Dictionary:
+	var opts := D.ordered_options(options if typeof(options) == TYPE_ARRAY else [])
+	var err = check_spec(world, comp, body, engine, finish, opts)
+	if err != null:
+		return no(err)
+	if not number(price, 100, 1000000) or typeof(name) != TYPE_STRING or name.strip_edges().is_empty():
+		return no("Nom ou prix invalide.")
+	if truthy(immediate) and not comp.models.is_empty():
+		return no("Seule la première voiture sort immédiatement.")
+	if world.offres_actives():          # règles 0.8 : un nom désigne une seule voiture de la gamme
+		for x in comp.models:
+			if not x.retired and x.name == name.strip_edges():
+				return no("Vous avez déjà une voiture appelée %s : choisissez un autre nom." % x.name)
+	if not comp.in_dev().is_empty():
+		return no("Un modèle est déjà en développement.")
+	var spec := E.make_spec(body, engine, finish, opts, comp.passive_techs())
+	var cost := spec.dev_cost(world.t)
+	if cost > financing(comp):
+		return no("Financement insuffisant pour ce développement.")
+	var removed = E.replaced_by(comp, body)
+	var m := E.order_model(world, comp, name.strip_edges(), spec, float(price), truthy(immediate), removed)
+	if truthy(immediate):
+		comp.spend = {}
+		return ok("%s est en concession." % m.name, {"model": comp.model_id(m), "cost": cost, "replaces": null, "ready_in": 0})
+	var msg := "%s sera commercialisé dans %d trimestres" % [m.name, D.DEV_QUARTERS]
+	msg += (" et remplacera %s." % removed.name) if removed != null else "."
+	return ok(msg, {"model": comp.model_id(m), "cost": cost,
+			"replaces": comp.model_id(removed) if removed != null else null, "ready_in": D.DEV_QUARTERS})
+
+
+## Fiche d'une version modernisée : [spec, null] ou [null, message d'erreur].
+static func modernized_spec(world: T.World, comp: T.Company, m: T.Model, restyle, engine = null, finish = null,
+		options = null) -> Array:
+	if not (truthy(restyle) or truthy(engine)):
+		return [null, "Il faut au moins un restylage ou un nouveau moteur."]
+	if truthy(restyle) and m.generation >= D.MAX_GENERATIONS:
+		return [null, "%s a déjà été restylé deux fois." % m.name]
+	if finish != null and finish != m.spec.finish and not truthy(restyle):
+		return [null, "Changer de finition demande un restylage."]
+	var opts := D.ordered_options(m.spec.options if options == null else options)
+	if opts.has("injection") and not m.spec.options.has("injection") and not truthy(engine):
+		return [null, "L'injection demande un changement de moteur."]
+	var new_engine = engine if truthy(engine) else m.spec.engine
+	var new_finish = finish if truthy(finish) else m.spec.finish
+	var err = check_spec(world, comp, m.spec.body, new_engine, new_finish, opts)
+	if err != null:
+		return [null, err]
+	var passive: Array = m.spec.passive.duplicate()
+	if truthy(engine) and comp.techs.has("oht") and not passive.has("oht"):
+		passive.append("oht")
+	passive.sort()
+	return [E.make_spec(m.spec.body, new_engine, new_finish, opts, passive), null]
+
+
+static func modernize_model(world: T.World, comp: T.Company, model, restyle = false, engine = null, finish = null,
+		options = null, price = null) -> Dictionary:
+	var m = get_model(comp, model)
+	if m == null:
+		return no("Modèle inconnu ou indisponible.")
+	if m.pending:
+		return no("%s est déjà en cours de modernisation." % m.name)
+	var r := modernized_spec(world, comp, m, restyle, engine, finish, options)
+	if r[1] != null:
+		return no(r[1])
+	var spec: T.Spec = r[0]
+	if price == null:
+		price = m.price
+	if not number(price, 100, 1000000):
+		return no("Prix invalide.")
+	var cost := E.modernize_cost(world, spec, truthy(restyle), truthy(engine))
+	if cost > financing(comp):
+		return no("Financement insuffisant.")
+	E.modernize(world, comp, m, spec, float(price), truthy(restyle), truthy(engine))
+	var delay := 2 if truthy(restyle) else 1
+	return ok("Travaux lancés : la nouvelle version arrive dans %d trimestre(s). Les invendus de l'ancienne seront alors soldés à 60 %% de leur coût." % delay,
+			{"cost": cost, "ready_in": delay})
+
+
+static func retire(world: T.World, comp: T.Company, model) -> Dictionary:
+	var m = get_model(comp, model)
+	if m == null:
+		return no("Modèle inconnu ou indisponible.")
+	E.retire_model(world, comp, m)
+	return ok("%s est retiré du catalogue." % m.name)
+
+
+static func set_price(world: T.World, comp: T.Company, model, price) -> Dictionary:
+	var m = get_model(comp, model)
+	if m == null or not number(price, 100, 1000000):
+		return no("Modèle ou prix invalide.")
+	m.price = float(price)
+	return ok("%s : %s." % [m.name, Fmt.money(m.price)])
+
+
+static func set_production(world: T.World, comp: T.Company, model, auto = true, target = 0) -> Dictionary:
+	var m = get_model(comp, model)
+	if m == null or not number(target, 0, 1000000):
+		return no("Modèle ou quantité invalide.")
+	m.auto_prod = truthy(auto)
+	if not truthy(auto):
+		m.target = int(target)
+	return ok("%s : production %s" % [m.name, "automatique." if truthy(auto) else "de %d par trimestre." % m.target])
+
+
+# ----------------------------------------------------------------------------- réseau et usine
+static func dealer_open(world: T.World, comp: T.Company, district, lot = null) -> Dictionary:
+	if not D.DISTRICT.has(district) or comp.dealers.has(district):
+		return no("Quartier inconnu ou concession déjà ouverte.")
+	if world.regles == "0.6":
+		if lot != null:
+			return no("Les terrains ne comptent pas dans cette partie.")
+		if comp.cash < D.DEALER_OPEN:
+			return no("Trésorerie insuffisante.")
+		E.open_dealer(comp, district)
+		return ok("Concession ouverte : %s." % D.DISTRICT[district].name)
+	if lot == null:
+		var free := E.free_lots(world, district)
+		if free.is_empty():
+			return no("Plus aucun terrain libre dans ce quartier.")
+		lot = free[0]
+	var err := _lot_error(world, district, lot)
+	if err != "":
+		return no(err)
+	var cost: float = E.dealer_cost(world, lot)
+	if comp.cash < cost:
+		return no("Trésorerie insuffisante : ce terrain coûte %s." % Fmt.money(cost))
+	E.open_dealer(comp, district, lot, cost)
+	return ok("Concession ouverte : %s, pour %s." % [D.DISTRICT[district].name, Fmt.money(cost)], {"lot": lot, "cost": cost})
+
+
+static func _lot_error(world: T.World, district: String, lot) -> String:
+	if typeof(lot) != TYPE_STRING or not D.LOTS.has(lot):
+		return "Terrain inconnu."
+	if D.LOTS[lot].district != district:
+		return "Ce terrain n'est pas dans le quartier %s." % D.DISTRICT[district].name
+	if E.lot_owner(world, lot) != null:
+		return "Ce terrain est déjà occupé."
+	return ""
+
+
+static func dealer_close(world: T.World, comp: T.Company, district) -> Dictionary:
+	if not comp.dealers.has(district):
+		return no("Vous n'avez pas de concession dans ce quartier.")
+	E.close_dealer(comp, district)
+	return ok("Concession fermée : %s." % D.DISTRICT[district].name)
+
+
+static func change_capacity(world: T.World, comp: T.Company, delta) -> Dictionary:
+	if typeof(delta) == TYPE_BOOL or not is_int(delta) or int(delta) == 0:
+		return no("Variation de capacité invalide.")
+	var dl := int(delta)
+	if dl > 0:
+		if dl * D.CAPEX_UNIT > comp.cash:
+			return no("Trésorerie insuffisante.")
+		E.buy_capacity(comp, dl)
+		return ok("Extension commandée : +%d voitures/trim. au prochain trimestre." % dl)
+	if comp.capacity + dl < 50:
+		return no("L'usine ne peut pas descendre sous 50 voitures par trimestre.")
+	E.sell_capacity(comp, -dl)
+	return ok("Capacité ramenée à %d voitures/trim." % comp.capacity)
+
+
+# ----------------------------------------------------------------------------- recherche, publicité, banque
+static func set_research(world: T.World, comp: T.Company, tech) -> Dictionary:
+	if tech == null:
+		comp.research = null
+		return ok("Recherche suspendue.")
+	if not D.TECH.has(tech) or comp.techs.has(tech):
+		return no("Technologie inconnue ou déjà maîtrisée.")
+	if D.TECH[tech].year > world.year() + 1:
+		return no("Trop tôt : cette technologie n'est pas encore à portée.")
+	if not E.tech_terms(world, comp, tech)[0]:
+		return no("Un brevet du concurrent vous en interdit l'accès pour l'instant.")
+	comp.research = tech
+	return ok("Programme lancé : %s." % D.TECH[tech].name)
+
+
+static func set_rd_budget(world: T.World, comp: T.Company, amount) -> Dictionary:
+	if not number(amount, 0, 10000000):
+		return no("Budget invalide.")
+	comp.rd_budget = float(amount)
+	return ok("Budget de recherche : %s par trimestre." % Fmt.money(amount))
+
+
+static func set_ad_budget(world: T.World, comp: T.Company, amount) -> Dictionary:
+	if not number(amount, 0, 10000000):
+		return no("Budget invalide.")
+	comp.ad_budget = float(amount)
+	return ok("Budget publicitaire : %s par trimestre." % Fmt.money(amount))
+
+
+static func borrow(world: T.World, comp: T.Company, amount) -> Dictionary:
+	if not number(amount, -1e12, 1e12) or amount == 0:
+		return no("Montant invalide.")
+	if amount > 0 and amount > maxf(0.0, comp.credit_line() - comp.debt) + 1e-6:
+		return no("Ce montant dépasse votre ligne de crédit.")
+	if amount < 0 and -amount > minf(comp.debt, comp.cash) + 1e-6:
+		return no("Remboursement supérieur à la dette ou à la trésorerie.")
+	comp.debt += amount
+	comp.cash += amount
+	return ok("%s de %s. Dette : %s." % ["Emprunt" if amount > 0 else "Remboursement", Fmt.money(absf(amount)),
+			Fmt.money(comp.debt)])
+
+
+# ----------------------------------------------------------------------------- offres (règles 0.8)
+static func offer_answer(world: T.World, comp: T.Company, id, oui: bool) -> Dictionary:
+	if not world.offres_actives():
+		return no("Il n'y a pas d'offres dans cette partie.")
+	if not is_int(id):
+		return no("Offre inconnue.")
+	var o := O.trouver(world, comp, id)
+	if o.is_empty():
+		return no("Cette offre n'existe plus.")
+	var err := O.accepter(world, comp, id) if oui else O.refuser(world, comp, id)
+	if err != "":
+		return no(err)
+	return ok(O.confirmation(world, o, oui))
+
+
+# ----------------------------------------------------------------------------- étude de marché
+## [gain, spec, prix, modèle remplacé] de best_design, au prix le plus rentable (E.best_price) et avec le gain
+## recalculé à ce prix par la prévision du moteur.
+static func _affiner(world: T.World, comp: T.Company, design: Array, dealers) -> Array:
+	var spec: T.Spec = design[1]
+	var removed = design[3]
+	var exclude := [removed] if removed != null else []
+	var bp: Array = E.best_price(world, comp, spec, dealers, exclude, design[2])
+	var base: float = E.forecast(world, comp, null, dealers)[1]
+	return [bp[1] - base, spec, bp[0], removed]
+
+## Potentiel de chaque segment, calculé avec l'outil qu'utilise l'IA. Gratuite à la fondation seulement.
+static func market_study(world: T.World, comp: T.Company, free = false) -> Dictionary:
+	if truthy(free) and not comp.models.is_empty():
+		return no("L'étude gratuite n'est offerte qu'à la fondation.")
+	if not truthy(free):
+		if comp.cash < D.STUDY_COST:
+			return no("Trésorerie insuffisante.")
+		comp.cash -= D.STUDY_COST
+		E.book(comp, "study", D.STUDY_COST)
+	var everywhere := []
+	for d in D.DISTRICTS:
+		everywhere.append(d.key)
+	var rivals := []
+	for c in world.active():
+		if c != comp:
+			rivals.append(c)
+	var rows := []
+	for body in D.BODIES:
+		# deux recettes, chacune avec SA marge : l'une pour les concessions actuelles (appliquée par défaut),
+		# l'autre pour un réseau couvrant tous les quartiers
+		var bd: Array = IA.best_design(world, comp, everywhere, [body])
+		var here = IA.best_design(world, comp, null, [body]) if not comp.dealers.is_empty() else null
+		# la conception vient de l'optimiseur de l'IA (grille de prix grossière) ; le prix est ensuite affiné
+		# comme le fait l'écran Conception, et le gain recalculé au prix retenu, sur le réseau considéré
+		bd = _affiner(world, comp, bd, everywhere)
+		if here != null:
+			here = _affiner(world, comp, here, null)
+		var main: Array = here if here != null else bd
+		var spec: T.Spec = main[1]
+		var price: float = main[2]
+		var removed = main[3]
+		var by_d: Dictionary = E.forecast(world, comp, null, everywhere, [[spec, price]],
+				[removed] if removed != null else [])[2]
+		var shares: Dictionary = by_d.get("x0", {})
+		var keys := []
+		for d in D.DISTRICTS:
+			keys.append(shares.get(d.key, 0.0) * d.buyers(world.t))
+		var top := D.sort_desc_stable(D.DISTRICTS, keys).slice(0, 3)
+		var theirs := []
+		var others := []
+		for r in rivals:
+			for m in r.active_models():
+				if m.spec.body == body:
+					theirs.append(m)
+					others.append({"company": r.name, "name": m.name, "price": m.price})
+		var top_keys := []
+		for d in top:
+			top_keys.append(d.key)
+		var spec_all: T.Spec = bd[1]
+		rows.append({"body": body,
+				"rival": {"name": theirs[0].name, "price": theirs[0].price} if not theirs.is_empty() else null,
+				"rivals": others,
+				"reseau": "local" if here != null else "tous", "concessions": E.dealer_keys(comp),
+				"gain_here": here[0] if here != null else null, "gain_everywhere": bd[0],
+				"engine": spec.engine, "finish": spec.finish, "options": spec.options.duplicate(), "price": price,
+				"districts": top_keys, "replaces": removed.name if removed != null else null,
+				"projet_tous": {"engine": spec_all.engine, "finish": spec_all.finish, "options": spec_all.options.duplicate(),
+						"price": bd[2], "gain": bd[0], "replaces": bd[3].name if bd[3] != null else null}})
+	return ok("Étude de marché réalisée.", {"rows": rows})

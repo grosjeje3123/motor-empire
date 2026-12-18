@@ -1,0 +1,287 @@
+# Circulation en ville : trajets continus dans le réseau des rues, virages arrondis aux carrefours, voie de
+# droite, ralentissement dans les virages, distance de sécurité avec la voiture de devant et priorité à la
+# voiture déjà engagée dans un carrefour.
+#
+# Les dessins de voitures sont vus de trois quarts avant : une voiture ne peut rouler que vers le bas de l'écran
+# (+u ou +v). Les trajets avancent donc de carrefour en carrefour en tournant d'un axe à l'autre, mais jamais
+# en remontant. Quand on aura des vues arrière (ou des rendus 3D), il suffira d'ouvrir les deux autres sens.
+extends RefCounted
+
+const Ville = preload("res://ville/ville.gd")
+
+const ACCEL := 0.55                 # côtés d'îlot par seconde²
+const FREIN := 1.6
+const RAYON := 0.10                 # rayon des virages
+const ECART := 0.30                 # distance de sécurité (centre à centre)
+const ZONE := 0.16                  # rayon d'un carrefour pour la priorité
+
+var voies_par_noeud := {}
+var en_ville := {}                  # "a|b" -> true : rues bordées par la ville (les trajets n'en sortent pas)
+var effacees := 0                   # voitures disparues (impasse ou surnombre), pour les contrôles
+var autos: Array = []               # toutes les voitures, tous quartiers confondus
+var rng := RandomNumberGenerator.new()
+
+
+func _init(par_noeud: Dictionary, rues: Dictionary) -> void:
+	voies_par_noeud = par_noeud
+	for q in rues:
+		for v in rues[q]:
+			en_ville[_cle(v["a"], v["b"])] = true
+	rng.seed = 1951
+
+
+static func _cle(a: Vector2i, b: Vector2i) -> String:
+	if b.x < a.x or (b.x == a.x and b.y < a.y):
+		return "%d,%d|%d,%d" % [b.x, b.y, a.x, a.y]
+	return "%d,%d|%d,%d" % [a.x, a.y, b.x, b.y]
+
+
+func a_voie(a: Vector2i, b: Vector2i) -> bool:
+	if not en_ville.has(_cle(a, b)):
+		return false
+	for v in voies_par_noeud.get(a, []):
+		if (v["a"] == a and v["b"] == b) or (v["a"] == b and v["b"] == a):
+			return true
+	return false
+
+
+## Décalage de la voie de droite pour une rue parcourue dans la direction d (l'une des quatre), sur la ligne du
+## nœud n : centre de la chaussée, puis un quart de chaussée vers la droite du sens de marche.
+static func voie_droite(d: Vector2i, n: Vector2i) -> Vector2:
+	var selon_u := d.x != 0
+	var vo := Ville.voie(selon_u, n.y if selon_u else n.x)
+	var axe := Vector2(0, 1) if selon_u else Vector2(1, 0)
+	var droite := Vector2(-d.y, d.x)                 # repère du plan : x = u, y = v, même sens qu'à l'écran
+	return axe * float(vo["decalage"]) + droite * float(vo["chaussee"]) / 4.0
+
+
+## Trajet depuis une rue : on remonte un peu en amont, puis on descend de carrefour en carrefour, tout droit le
+## plus souvent, en tournant parfois. Rend {pts, cum, noeuds} ou {} si le trajet est trop court.
+func trajet(v: Dictionary, omni := false) -> Dictionary:
+	var a: Vector2i = v["a"]
+	var b: Vector2i = v["b"]
+	# dessins vus de face seulement : on roule vers le bas de l'écran ; modèles 3D (16 vues) : dans les deux sens
+	if (b.x < a.x or b.y < a.y) != (omni and rng.randf() < 0.5):
+		var t := a
+		a = b
+		b = t
+	var d := b - a
+	if rng.randf() < 0.5 and a_voie(a - d, a):
+		a -= d
+	var noeuds: Array = [a]
+	var dirs: Array = []
+	_avancer_chemin(noeuds, dirs, d, omni, rng.randi_range(3, 6))
+	if dirs.size() < 2:
+		return {}
+	var tr := _polyligne(noeuds, dirs)
+	tr["noeuds"] = noeuds
+	tr["dirs"] = dirs
+	return tr
+
+
+## Prolonge le chemin depuis son dernier nœud, de carrefour en carrefour (tout droit le plus souvent, en tournant
+## parfois ; demi-tour seulement dans une impasse, et seulement pour les véhicules vus sous tous les angles).
+func _avancer_chemin(noeuds: Array, dirs: Array, dir: Vector2i, omni: bool, etapes: int) -> void:
+	var n: Vector2i = noeuds[-1]
+	for etape in etapes:
+		var options := []
+		var possibles := [dir, Vector2i(dir.y, dir.x)]
+		if omni:
+			possibles = [dir, Vector2i(dir.y, -dir.x), Vector2i(-dir.y, dir.x)]
+		for o in possibles:
+			if a_voie(n, n + o):
+				options.append(o)
+		if options.is_empty() and omni and a_voie(n, n - dir) and dirs.size() > 0:
+			options.append(-dir)
+		if options.is_empty():
+			break
+		var o: Vector2i = options[0]
+		if options.size() > 1 and rng.randf() < (0.30 if o == dir else 0.5):
+			o = options[rng.randi_range(1, options.size() - 1)]
+		dirs.append(o)
+		n += o
+		noeuds.append(n)
+		dir = o
+
+
+## Polyligne d'un chemin : voie de droite, virages en arc (courbe de Bézier autour du coin).
+func _polyligne(noeuds: Array, dirs: Array) -> Dictionary:
+	var pts := PackedVector2Array()
+	var marques: Array = []          # [indice du point, nœud, tout droit ?] pour chaque carrefour traversé
+	pts.append(Ville.noeud(noeuds[0]) + voie_droite(dirs[0], noeuds[0]))
+	for i in range(1, dirs.size()):
+		var nd: Vector2i = noeuds[i]
+		var din: Vector2i = dirs[i - 1]
+		var dout: Vector2i = dirs[i]
+		var centre := Ville.noeud(nd)
+		if din == dout:
+			marques.append([pts.size(), nd, true])
+			pts.append(centre + voie_droite(din, nd))
+			continue
+		var coin := centre + voie_droite(din, nd) + voie_droite(dout, nd)
+		var p0 := coin - Vector2(din) * RAYON
+		var p2 := coin + Vector2(dout) * RAYON
+		if din == -dout:
+			# demi-tour : boucle par le carrefour
+			p0 = centre + voie_droite(din, nd) - Vector2(din) * 0.02
+			p2 = centre + voie_droite(dout, nd) + Vector2(dout) * 0.02
+			coin = centre + Vector2(din) * 0.10
+		marques.append([pts.size() + 3, nd, false])
+		for k in 7:
+			var t := k / 6.0
+			pts.append(p0.lerp(coin, t).lerp(coin.lerp(p2, t), t))
+	pts.append(Ville.noeud(noeuds[-1]) + voie_droite(dirs[-1], noeuds[-1]))
+	var cum := PackedFloat32Array([0.0])
+	for k in range(1, pts.size()):
+		cum.append(cum[k - 1] + pts[k].distance_to(pts[k - 1]))
+	var carrefours: Array = []
+	for m in marques:
+		carrefours.append({"s": cum[m[0]], "p": Ville.noeud(m[1]), "droit": m[2]})
+	return {"pts": pts, "cum": cum, "carrefours": carrefours}
+
+
+## Avant d'arriver au bout de son chemin, la voiture le prolonge : on refait la polyligne à partir de l'avant-dernier
+## nœud (le tronçon où elle roule, identique dans l'ancienne et la nouvelle) et on la replace dessus.
+func prolonger(a: Dictionary) -> bool:
+	var noeuds: Array = [a["noeuds"][-2], a["noeuds"][-1]]
+	var dirs: Array = [a["dirs"][-1]]
+	_avancer_chemin(noeuds, dirs, dirs[0], a["omni"], rng.randi_range(3, 6))
+	if dirs.size() < 2:
+		return false
+	var tr := _polyligne(noeuds, dirs)
+	var d: Vector2 = Vector2(dirs[0])
+	var s0: float = (a["p"] - tr["pts"][0]).dot(d)
+	if s0 < 0.0 or s0 > tr["cum"][1]:
+		return false
+	a["pts"] = tr["pts"]
+	a["cum"] = tr["cum"]
+	a["carrefours"] = tr["carrefours"]
+	a["noeuds"] = noeuds
+	a["dirs"] = dirs
+	a["s"] = s0
+	return true
+
+
+## Lance une voiture sur un trajet tiré depuis la rue v. Rend false si la place de départ est prise.
+func lancer(v: Dictionary, sp: Sprite2D, q: String, omni := false, vu := Rect2()) -> bool:
+	var tr := trajet(v, omni)
+	if tr.is_empty():
+		return false
+	var depart: Vector2 = tr["pts"][0]
+	# on ne fait pas naître une voiture sous les yeux du joueur
+	if vu.has_area() and vu.grow(40.0).has_point(Ville.ecran(depart.x, depart.y)):
+		return false
+	for o in autos:
+		if o["p"].distance_to(depart) < ECART * 1.2:
+			return false
+	tr["sp"] = sp
+	tr["q"] = q
+	tr["omni"] = omni
+	tr["s"] = 0.0
+	tr["v"] = 0.0
+	tr["vmax"] = 0.32 * rng.randf_range(0.85, 1.15)
+	tr["p"] = depart
+	tr["dir"] = (tr["pts"][1] - tr["pts"][0]).normalized()
+	autos.append(tr)
+	_placer(tr)
+	return true
+
+
+## Quand le parc d'un quartier baisse, les voitures en trop finissent leur chemin et s'effacent.
+func reduire(q: String, maxi: int) -> void:
+	var n := 0
+	for a in autos:
+		if a["q"] == q and not a.get("partir", false):
+			n += 1
+			if n > maxi:
+				a["partir"] = true
+
+
+func nombre(q: String) -> int:
+	var n := 0
+	for a in autos:
+		if a["q"] == q:
+			n += 1
+	return n
+
+
+func avancer(delta: float) -> void:
+	for i in range(autos.size() - 1, -1, -1):
+		var a: Dictionary = autos[i]
+		var cum: PackedFloat32Array = a["cum"]
+		var total: float = cum[-1]
+		var s: float = a["s"]
+		var cible: float = a["vmax"]
+		# ralentir avant un virage
+		for c in a["carrefours"]:
+			var dn: float = c["s"] - s
+			if not c["droit"] and dn > -0.12 and dn < 0.30:
+				cible = minf(cible, a["vmax"] * 0.5)
+			# priorité : une voiture qui coupe notre route est déjà dans le carrefour
+			# (on ne cède que si l'autre est plus engagé que soi ; après 3 s d'attente, on passe : pas d'interblocage)
+			if dn > 0.04 and dn < 0.26 and a.get("attente", 0.0) < 3.0:
+				var moi: float = a["p"].distance_to(c["p"])
+				for o in autos:
+					if o == a:
+						continue
+					var lui: float = o["p"].distance_to(c["p"])
+					if lui < ZONE and lui < moi and absf(o["dir"].dot(a["dir"])) < 0.5:
+						cible = 0.0
+		# distance de sécurité : seulement derrière une voiture qui roule dans le même sens, sur la même file
+		for o in autos:
+			if o == a:
+				continue
+			if o["dir"].dot(a["dir"]) < 0.7:
+				continue
+			var rel: Vector2 = o["p"] - a["p"]
+			var devant := rel.dot(a["dir"])
+			if devant > 0.0 and devant < ECART * 1.6 and absf(rel.cross(a["dir"])) < 0.035:
+				cible = minf(cible, a["vmax"] * clampf((devant - ECART * 0.75) / (ECART * 0.8), 0.0, 1.0))
+		a["attente"] = (a.get("attente", 0.0) + delta) if cible < 0.01 else 0.0
+		var v: float = a["v"]
+		v = v + clampf(cible - v, -FREIN * delta, ACCEL * delta)
+		a["v"] = v
+		s += v * delta
+		a["s"] = s
+		if total - s < 0.45 and not a.get("partir", false):
+			if prolonger(a):
+				cum = a["cum"]
+				total = cum[-1]
+				s = a["s"]
+			else:
+				a["partir"] = true            # impasse : elle s'efface au bout
+		if s >= total:
+			effacees += 1
+			a["sp"].queue_free()
+			autos.remove_at(i)
+			continue
+		_placer(a)
+
+
+func _placer(a: Dictionary) -> void:
+	var pts: PackedVector2Array = a["pts"]
+	var cum: PackedFloat32Array = a["cum"]
+	var s: float = a["s"]
+	var k := cum.bsearch(s)
+	k = clampi(k, 1, pts.size() - 1)
+	var l := cum[k] - cum[k - 1]
+	var t := 0.0 if l <= 0.0 else (s - cum[k - 1]) / l
+	var p := pts[k - 1].lerp(pts[k], t)
+	var d := (pts[k] - pts[k - 1]).normalized()
+	a["p"] = p
+	if d != Vector2.ZERO:
+		a["dir"] = d
+	var sp: Sprite2D = a["sp"]
+	sp.position = Ville.ecran(p.x, p.y)
+	if a["omni"]:
+		sp.frame = posmod(int(round(atan2(a["dir"].y, a["dir"].x) / (TAU / 16.0))), 16)
+	else:
+		sp.flip_h = absf(a["dir"].x) > absf(a["dir"].y)
+	var total: float = cum[-1]
+	# apparition en fondu au départ ; disparition seulement pour une voiture qui s'en va (impasse, surnombre)
+	a["age"] = a.get("age", 0.0)
+	var entree := clampf(s / 0.2, 0.0, 1.0) if a.get("debut", true) else 1.0
+	if s > 0.2:
+		a["debut"] = false
+	var sortie := clampf((total - s) / 0.25, 0.0, 1.0) if a.get("partir", false) else 1.0
+	sp.modulate.a = minf(entree, sortie)

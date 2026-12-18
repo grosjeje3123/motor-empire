@@ -1,0 +1,242 @@
+# Objets du jeu : fiche technique, modèle, entreprise, monde.
+# Portage de engine.py (version Python 0.4), champ pour champ.
+extends RefCounted
+
+const D = preload("res://moteur/D.gd")
+
+
+## Fiche technique d'une voiture : immuable, partagée par le cache de make_spec.
+class Spec:
+	var body: String
+	var engine: String
+	var finish: String
+	var options: Array       # clés, dans l'ordre de TECHS
+	var passive: Array       # clés triées
+	var mass: float
+	var power: float         # kW
+	var vmax: float          # km/h
+	var t0100: float         # s (INF si la voiture n'atteint pas 100 km/h)
+	var conso: float         # L/100 km
+	var confort: float
+	var perf: float
+	var prestige: float
+	var utilite: float
+	var fiab: float
+	var cost_parts: float    # moteur + finition + options
+	var labor: float
+
+	func label() -> String:
+		return "%s, %s, %s" % [D.BODIES[body].name, D.ENGINES[engine].name, D.FINISHES[finish].name]
+
+	func dev_cost(t: int = 0) -> float:
+		var base: float = D.BODIES[body].dev + 800 * D.ENGINES[engine].power + 60000 * options.size()
+		return base * (1 + D.DEV_INFLATION * t / 4.0)
+
+	func attr(a: String) -> float:
+		match a:
+			"confort": return confort
+			"perf": return perf
+			"prestige": return prestige
+			"utilite": return utilite
+			"fiab": return fiab
+		push_error("attribut inconnu : " + a)
+		return 0.0
+
+	func recipe() -> Array:
+		return [body, engine, finish, options.duplicate(), passive.duplicate()]
+
+
+class Model:
+	var name: String
+	var spec: Spec
+	var price: float
+	var launch_t: int
+	var dev_left: int = 0
+	var retired: bool = false
+	var auto_prod: bool = true
+	var target: int = 0
+	var stock: int = 0
+	var stock_value: float = 0.0     # coût de production des voitures en stock
+	var dev_cost: float = 0.0        # coût de développement, immobilisé...
+	var book: float = 0.0            # ... et sa valeur nette comptable restante
+	var cum_prod: int = 0
+	var q_on_sale: int = 0           # trimestres depuis le lancement
+	var q_mature: int = 0            # ... depuis la dernière modification mécanique
+	var q_style: int = 0             # ... depuis le lancement ou le dernier restylage
+	var generation: int = 1
+	var base_name: String = ""
+	var pending = null               # modernisation en cours : {spec, price, restyle, engine, left}
+	var versions: Array = []         # une entrée par version commercialisée
+	var sold_total: int = 0
+	var revenue_total: float = 0.0
+	var cost_total: float = 0.0
+	var replaces = null              # Model remplacé, ou null
+	var last: Dictionary = {}
+
+	func _init(n: String = "", s: Spec = null, p: float = 0.0, t: int = 0) -> void:
+		name = n; spec = s; price = p; launch_t = t
+
+	func active() -> bool:
+		return dev_left == 0 and not retired
+
+
+class Company:
+	var name: String
+	var is_ai: bool = true
+	var bias: Dictionary = {}
+	var cash: float = 0.0
+	var debt: float = 0.0
+	var capacity: int = 0
+	var pending_capacity: int = 0
+	var factory_book: float = 0.0
+	var dealer_book: float = 0.0
+	var tax_loss: float = 0.0
+	var dealers: Array = []          # ensemble de quartiers (ordre sans importance : voir dealer_keys)
+	var lots: Dictionary = {}        # quartier -> id du terrain de la concession (règles 0.7 ; vide en 0.6)
+	var cost_mult: float = 1.0       # coût de revient relatif (difficulté, règles 0.7 : concurrents seulement)
+	# règles 0.8 : offres acceptées
+	var contrats: Array = []         # commandes de flotte : {id, qui, body, qte, livre, prix, fin_t}
+	var prets: Array = []            # prêts : {id, capital, restant, taux, echeances, reste}
+	var outillage: float = 1.0       # coût de revient relatif après modernisations de l'outillage
+	var outillage_n: int = 0
+	var outillage_cap: int = 0           # places d'usine couvertes par l'outillage modernisé (0.8a8)
+	var greve_t: int = -1                # règles 0.8 : trimestre de grève de l'usine (-1 : aucune)
+	var chantier_t: int = -1             # règles 0.8a9 : trimestre du chantier d'outillage (-1 : aucun)
+	var chantier_part: float = 0.0       # part de la capacité immobilisée par ce chantier
+	var offres_mem: Dictionary = {}  # type -> dernier trimestre où une offre de ce type a été faite ; "_" : toutes
+	var models: Array = []
+	var techs: Array = []            # ensemble de technologies
+	var research = null              # clé ou null
+	var rd_progress: Dictionary = {}
+	var rd_budget: float = 0.0
+	var ad_budget: float = 0.0
+	var reputation: float = 50.0
+	var awareness: float = 0.6
+	var image: float = 1.0
+	var bankrupt: bool = false
+	var over_limit: int = 0
+	var last: Dictionary = {}
+	var spend: Dictionary = {}
+	var revenue_hist: Array = []
+	var pretax_hist: Array = []
+	var profit_hist: Array = []
+	var flow_hist: Array = []
+	var units_hist: Array = []
+	var ai_mem: Dictionary = {}
+
+	func _init(n: String = "", ai: bool = true, b: Dictionary = {}) -> void:
+		name = n; is_ai = ai; bias = b.duplicate()
+
+	## Coût de revient relatif dû à l'outillage : le gain ne vaut que pour les places modernisées ; un agrandissement
+	## le dilue tant que l'outillage n'est pas étendu aux nouvelles lignes. Vaut exactement 1 sans modernisation.
+	func outillage_eff() -> float:
+		if outillage >= 1.0 or capacity <= 0:
+			return 1.0
+		return 1.0 - (1.0 - outillage) * minf(1.0, float(outillage_cap) / capacity)
+
+
+	func active_models() -> Array:
+		var out := []
+		for m in models:
+			if m.active():
+				out.append(m)
+		return out
+
+	func in_dev() -> Array:
+		var out := []
+		for m in models:
+			if m.dev_left > 0:
+				out.append(m)
+		return out
+
+	func passive_techs() -> Array:
+		var out := []
+		for k in techs:
+			if D.TECH[k].kind == "passif":
+				out.append(k)
+		out.sort()
+		return out
+
+	func options_available() -> Array:
+		var out := []
+		for t in D.TECHS:
+			if t.kind == "option" and techs.has(t.key):
+				out.append(t.key)
+		return out
+
+	func credit_line() -> float:
+		return D.CREDIT_BASE + D.CREDIT_REVENUE * D.psum_last(revenue_hist, 4)
+
+	## Capitaux propres comptables : trésorerie, usine, concessions, modèles et stocks, moins la dette.
+	func value() -> float:
+		var books := []
+		var stocks := []
+		for m in models:
+			if not m.retired:
+				books.append(m.book)
+				stocks.append(m.stock_value)
+		var pret := 0.0
+		for p in prets:
+			pret += p["restant"]
+		return cash - debt - pret + factory_book + dealer_book + D.psum(books) + D.psum(stocks)
+
+	func model_id(m) -> int:
+		return models.find(m)
+
+
+class World:
+	var seed: int = 0
+	var end_t: int
+	var deterministic: bool
+	var rng := RandomNumberGenerator.new()
+	var t: int = 0
+	var companies: Array = []
+	var news: Array = []
+	var fuel: float = 1.0
+	var demand: float = 1.0
+	var eco_mult: float = 1.0
+	var steel: float = 1.0
+	var strike: float = 1.0
+	var steel_until: int = -1
+	var market: Dictionary = {}
+	var patents: Dictionary = {}     # technologie -> {"holder": Company, "t": trimestre}
+	var journal: Array = []          # [date, message]
+	var closed: bool = false
+	## "0.6" : concession = quartier, deux constructeurs (scénarios historiques) ;
+	## "0.7" : chaque concession occupe un terrain de la carte, qui fixe sa portée et son prix ;
+	## "0.8" : en plus, offres ponctuelles apportées par les personnages (moteur/offres.gd).
+	var regles: String = "0.8"
+	var offres: Array = []           # règles 0.8 : offres en attente de réponse (voir moteur/offres.gd)
+	var offre_seq: int = 0
+
+	func _init(s: int = 0, det: bool = false, end_year: int = 0) -> void:
+		seed = s
+		end_t = ((end_year if end_year else D.END_YEAR) - D.START_YEAR + 1) * 4
+		deterministic = det
+		rng.seed = s
+
+	func year() -> int:
+		return D.START_YEAR + t / 4
+
+	func date() -> String:
+		return "T%d %d" % [t % 4 + 1, year()]
+
+	func active() -> Array:
+		var out := []
+		for c in companies:
+			if not c.bankrupt:
+				out.append(c)
+		return out
+
+	func u_out() -> float:
+		return D.U_OUT + D.U_OUT_DRIFT * t / 4.0
+
+	func player():
+		for c in companies:
+			if not c.is_ai:
+				return c
+		return null
+
+	## Règles 0.8 ou plus récentes : offres ponctuelles.
+	func offres_actives() -> bool:
+		return regles != "0.6" and regles != "0.7"

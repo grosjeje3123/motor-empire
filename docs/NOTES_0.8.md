@@ -1,0 +1,129 @@
+# Motor Empire 0.8 — notes pour la relecture et la session de test
+
+État au 18 décembre 2026, version 0.8-alpha9. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 18.
+
+## Ce que la 0.8 ajoute
+
+Des **offres ponctuelles**, apportées par les personnages, chacune avec ses chiffres et son revers. Une offre
+arrive avec le rapport du trimestre, reste deux trimestres, puis expire. Au plus une offre en attente par
+entreprise ; Montclair et Adler reçoivent les mêmes et répondent selon leur intérêt. Environ dix offres par
+partie de onze ans.
+
+| Famille | Personnage | Quand | Revers |
+|---|---|---|---|
+| Commande de flotte | maire (commune) ou directrice commerciale | modèle utilitaire, berline ou break qui se vend | remise de 8 à 18 % ; voitures prises avant les concessions ; pénalité plafonnée si non livrées ; déclinée, elle part chez un concurrent |
+| Prêt d'agrandissement | banquier | usine à 90 %, clients perdus, trésorerie courte | 12 échéances à 1 % par trimestre |
+| Modernisation de l'outillage | directeur d'usine | deux trimestres à 85 % ou plus | dépense du trimestre ; chantier : un quart de l'usine arrêté ce trimestre ; −4 % de coût de revient sur les places du moment, trois fois au plus ; à étendre après un agrandissement |
+| Terrain cédé par la ville | maire | un quartier que la ville veut animer, où l'on n'a pas de concession | 80 % du prix, mais le quartier n'est pas choisi pour vous, et la concession a ses frais fixes ; la carte donne la prévision du jour et celle à terme |
+| Transfert de technologie | ingénieur en chef | à partir de 1952, recherche en cours sans brevet | 150 % de ce qui reste à financer ; acquis tout de suite |
+| Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
+| Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
+
+## Ce que la 0.8a9 règle
+
+- **Outillage** : c'était la seule offre toujours bonne, parce que la dépense s'ajoutait à la valeur de l'usine et
+  ne coûtait que son amortissement. C'est maintenant une dépense du trimestre ; le chantier arrête un quart de
+  l'usine jusqu'à la fin du trimestre, et la carte chiffre les ventes perdues (elle les surestime d'un tiers
+  environ : 121 k€ annoncés pour 89 k€ réels sur 7 usines chargées). Elle rappelle aussi le temps qui reste.
+  Règle de l'IA : accepter si la dépense se rembourse dans la première moitié du temps qui reste. Moderniser en
+  1951 rapporte jusqu'à 2,5 M€ en 1960 ; moderniser en 1957 fait perdre jusqu'à 0,6 M€.
+- **Carte du maire** : une seconde prévision, « à terme », compte la notoriété qu'apporte une concession de plus
+  (+5 points visés, davantage en vitrine), dans tous les quartiers. Le cas relevé par GPT (Innovant, graine 1125)
+  s'explique : −2 k€ par trimestre aujourd'hui, +16 k€ à terme.
+- **Prêt du banquier** : seuils assouplis (usine à 90 % au lieu de 95, moins de clients perdus, trésorerie plus
+  large). Il reste rare chez un joueur automatique, qui agrandit l'usine de lui-même.
+- **Scénario de référence « tout accepter »** : Minerva finit à 5,72 M€ au lieu de 6,37 ; ses deux
+  modernisations (1956, 1959) arrivent trop tard pour se rembourser, ce qui est l'effet recherché.
+
+## Ce que la 0.8a8 a corrigé (audits de la 0.8a7)
+
+Les deux audits de la 0.8a7 (GPT ; Claude Fable) concluaient que tout accepter faisait mieux que choisir, et
+relevaient des failles. Chaque correction a son contrôle dans `tests/test_corrections_08a8.gd`.
+
+- **Match de presse** : notes et prix figés à l'arrivée de l'offre, verdict indépendant du moment de la réponse ;
+  baisser un prix après coup ne sert plus à rien. Le joueur voit un pronostic, et l'IA décide sur ce même
+  pronostic (elle connaissait les notes). Journal renommé : « Le Moniteur Automobile » existe en Belgique.
+- **Transfert** : la technologie est acquise à l'acceptation ; on ne peut plus la payer puis la perdre en
+  suspendant le programme.
+- **Flotte** : une commande transmise d'un constructeur à l'autre ne dépasse plus le prix d'origine ; si une
+  voiture de remplacement sort pendant la commande, la carte le compte et le jeu l'annonce ; la marge réalisée
+  est donnée à la fin.
+- **Grève** : elle bloque aussi 40 % du stock (un stock plein annulait presque toute la perte), et la carte
+  chiffre la perte avec le stock du moment : 137 k€ annoncés pour 136 k€ réels sur 11 situations.
+- **Outillage** : le gain ne suit plus les agrandissements ; il faut étendre l'outillage aux nouvelles places.
+- **Terrain** : remise ramenée à 20 % ; la ville choisit le quartier, bon ou non pour vous.
+- **Prime** : 100 € par place d'usine au lieu de 180 (elle valait en médiane le double du coût moyen d'un refus).
+- **Fin de partie** : plus d'offre sans deux trimestres pour répondre ; pas d'investissement proposé la dernière année.
+- **Divers** : noms de modèles en double refusés, sauvegarde contrôlée avant lecture et écrite sans risque
+  (copie `.bak`), flux de trésorerie avec le capital des prêts, « Vos ventes … dont N aux flottes », « Dette et
+  prêts », écran Finances qui tient en 1920 × 1080, lanceur de tests utilisable sans écran ni xvfb.
+
+## Mesures (parties automatiques 1950–1960, difficulté normale, 0.8a9)
+
+Banc `tests/diag_politiques.gd` : le joueur automatique (cinq profils × dix graines) répond à ses offres selon
+une politique. Valeur finale moyenne et rangs sur 50 parties :
+
+| Politique | Valeur moyenne | 1er / 2e / 3e | 0.8a8 | 0.8a7 |
+|---|---|---|---|---|
+| Suivre les chiffres des cartes | 6,62 M€ | 10 / 29 / 11 | 6,56 | 6,79 |
+| IA du jeu | 6,36 M€ | 6 / 31 / 13 | 6,35 | 6,25 |
+| Hasard | 5,75 M€ | 10 / 16 / 24 (une faillite) | 5,80 | 6,29 |
+| Tout refuser | 5,60 M€ | 0 / 14 / 36 | 5,58 | 5,61 |
+| Tout accepter | 5,27 M€ | 12 / 24 / 14 | 5,53 | 6,78 |
+
+Suivre les cartes fait mieux que les quatre autres (contre l'IA du jeu : mieux dans 22 parties, moins bien dans
+13, pareil dans 15). Tout accepter reste le pari le plus risqué : des premières places, mais des effondrements.
+
+Famille par famille (24 parties, profils Généraliste, Innovant et Populaire ; écart moyen avec l'IA du jeu,
+puis parties meilleures / moins bonnes / inchangées) :
+
+| Famille | Toujours oui | Toujours non | Suivre la carte |
+|---|---|---|---|
+| Flotte | −52 k€ (4 / 2 / 18) | −290 k€ (5 / 19 / 0) | |
+| Outillage | −100 k€ (2 / 9 / 13) | −220 k€ (0 / 4 / 20) | ±0 (la règle de l'IA) |
+| Terrain | −583 k€ (11 / 13 / 0) | −64 k€ (1 / 4 / 19) | +416 k€ (13 / 3 / 8) |
+| Transfert | +56 k€ (6 / 5 / 13) | −750 k€ (3 / 12 / 9) | |
+| Match | −98 k€ (8 / 13 / 3) | −56 k€ (2 / 9 / 13) | |
+| Revendication | −13 k€ (6 / 15 / 3) | +4 k€ (3 / 2 / 19) | |
+| Prêt | ±0 (aucune offre de plus) | −7 k€ (0 / 1 / 23) | |
+
+Aucune famille n'est plus bonne ou mauvaise à tous les coups. Deux restent penchées : refuser un transfert est
+presque toujours une erreur (l'IA en accepte trois sur quatre), et refuser une commande de flotte coûte dans
+19 parties sur 24 même si l'accepter n'est pas toujours mieux. Match : 53 % de victoires en acceptant tout.
+Payer la prime est moins bon dans 15 parties sur 21 où la réponse change : la grève reste un risque
+modéré, ce qui convient à une revendication qu'on peut raisonnablement refuser.
+
+## Points à surveiller
+
+- **Outillage** : la carte surestime d'un tiers les ventes perdues pendant le chantier, ce qui rend l'IA et le
+  joueur attentif un peu trop prudents. À corriger si les joueurs trouvent la modernisation trop rarement rentable.
+- **Prêt du banquier** : 10 offres en 50 parties quand on accepte tout, presque aucune autrement. À mesurer avec
+  un joueur humain, qui se met plus souvent à court de trésorerie.
+- **Terrain** : la prévision « à terme » suppose la publicité du moment inchangée, et toutes deux supposent les
+  voitures d'aujourd'hui. Accepter tous les terrains reste ruineux pour le profil Innovant.
+- **IA et terrains** : l'IA n'accepte presque aucun terrain (4 sur 132). Un joueur qui lit la carte prend donc
+  un avantage sur elle ; rendre l'IA plus hardie renforcerait d'abord Montclair, déjà en tête dans deux parties
+  sur trois.
+- **Fréquence** : une offre laissée sans réponse interrompt deux fois (à son arrivée, puis au dernier délai).
+- **Scénario « tout refuser »** : le joueur scripté n'avait plus la trésorerie de son agrandissement de 1955 ; il
+  le redemande deux trimestres plus tard (`ordres_plus`). Fin 1960 : 5,43 M€, contre 5,72 en acceptant tout et
+  6,09 en règles 0.7.
+- **Noms** : Minerva, Adler et Montclair ont existé dans l'automobile ; « L'Écho de l'Automobile » est
+  provisoire (deux recherches sur le web n'ont trouvé aucun journal de ce nom, ce qui ne vaut pas vérification).
+
+## Questions pour la session de test (1950–1960, normal)
+
+1. Les offres arrivent-elles trop souvent, pas assez, au bon moment ?
+2. Les cartes donnent-elles assez d'éléments pour décider sans calculatrice ?
+3. Une décision a-t-elle semblé évidente à chaque fois (signe qu'il faut rééquilibrer) ?
+4. Le pronostic du match (favori, serré, outsider) paraît-il juste après coup ?
+5. Le banquier vous a-t-il proposé un prêt, et à un moment utile ?
+6. Le bouton « Décision ▶| » s'arrête-t-il au bon moment ?
+7. Sur tablette : lisibilité des cartes et taille des boutons Accepter / Décliner.
+
+## Vérifications
+
+`tests/lancer_tests.sh` : onze vérifications, dont treize scénarios de référence (sept historiques 0.6 identiques
+au moteur Python, trois 0.7 inchangés, trois 0.8 régénérés), les offres (`test_offres.gd`), les corrections de la
+0.8a8 et de la 0.8a9 (`test_corrections_08a8.gd`), l'interface des offres clic par clic (`test_offres_ui.gd`) et une partie
+entière jouée par l'interface avec des réponses au hasard (`test_partie_ui.gd`).

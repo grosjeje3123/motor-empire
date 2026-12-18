@@ -1,0 +1,319 @@
+# Espace 3 — Catalogue et musée : la gamme en vente, les prix, les modernisations,
+# la gamme du concurrent et l'histoire de chaque modèle.
+extends PanelContainer
+
+const D = preload("res://moteur/D.gd")
+const T = preload("res://moteur/types.gd")
+const E = preload("res://moteur/moteur.gd")
+const C = preload("res://moteur/commandes.gd")
+const S = preload("res://jeu/style.gd")
+const U = preload("res://jeu/ui.gd")
+const Fmt = preload("res://moteur/fmt.gd")
+
+var liste: VBoxContainer
+
+
+func _ready() -> void:
+	add_theme_stylebox_override("panel", S.boite(S.PAPIER, S.BORD, 0, 0, 22))
+	liste = U.vbox(14)
+	add_child(U.defilant(liste))
+	Jeu.change.connect(func(): if visible: rafraichir())
+
+
+func rafraichir() -> void:
+	if not Jeu.en_cours() or not is_inside_tree():
+		return
+	U.vider(liste)
+	var c := Jeu.joueur
+	var w := Jeu.world
+	liste.add_child(U.titre("Votre catalogue", 28, S.BORDEAUX))
+	var vivants := 0
+	for i in c.models.size():
+		var m: T.Model = c.models[i]
+		if m.retired:
+			continue
+		vivants += 1
+		liste.add_child(_carte_modele(i, m))
+	if vivants == 0:
+		liste.add_child(U.texte("Aucun modèle pour l'instant.", 17))
+	liste.add_child(U.texte("[i]Une seule voiture par carrosserie et %d au plus : un nouveau modèle remplace celui de même carrosserie à son lancement.[/i]" % D.MAX_MODELS, 15))
+
+	for r in Jeu.rivaux():
+		liste.add_child(U.separateur())
+		var h := U.hbox(10)
+		h.add_child(U.pastille(Jeu.couleur(r), Jeu.initiale(r), 28))
+		h.add_child(U.titre("La gamme " + Jeu.de(r.name), 24, Jeu.couleur(r)))
+		liste.add_child(h)
+		if r.bankrupt:
+			liste.add_child(U.texte("[i]%s a fait faillite.[/i]" % r.name, 16))
+			continue
+		var g := HFlowContainer.new()
+		g.add_theme_constant_override("h_separation", 14)
+		g.add_theme_constant_override("v_separation", 14)
+		for m in r.active_models():
+			g.add_child(_carte_rival(r, m))
+		for m in r.in_dev():
+			g.add_child(U.texte("[b]Un nouveau modèle est à l'étude chez %s.[/b]\nOn n'en sait pas plus." % r.name, 16, 240))
+		liste.add_child(g)
+
+	liste.add_child(U.separateur())
+	liste.add_child(U.titre("Le musée", 24, S.BORDEAUX))
+	liste.add_child(U.texte("Chaque version de chaque modèle, de son lancement à son retrait.", 16))
+	var t := U.grille(7)
+	for e in ["Modèle", "Version", "Sortie", "Prix de lancement", "Vendues", "Chiffre d'affaires", "Bénéfice du modèle"]:
+		t.add_child(U.label(e, 15, S.ENCRE_DOUCE, 600))
+	for m in c.models:
+		if m.versions.is_empty():
+			continue
+		var benef: float = m.revenue_total - m.cost_total
+		for k in m.versions.size():
+			var v: Dictionary = m.versions[k]
+			var fin: int = m.versions[k + 1]["sold0"] if k + 1 < m.versions.size() else m.sold_total
+			t.add_child(U.label(m.base_name if k == 0 else "", 16, S.ENCRE, 600))
+			t.add_child(U.label("%s — %s" % [v["name"], v["label"]], 15))
+			t.add_child(U.label(_date(v["t"]), 16))
+			t.add_child(U.label(Fmt.money(v["price"]), 16))
+			t.add_child(U.label(Fmt.entier(fin - v["sold0"]), 16))
+			t.add_child(U.label(Fmt.money(m.revenue_total) if k == 0 else "", 16))
+			var bl := U.label(Fmt.money(benef) if k == 0 else "", 16, S.POSITIF if benef >= 0 else S.NEGATIF, 600)
+			t.add_child(bl)
+		if m.retired:
+			for x in 7:
+				t.add_child(U.label("    retiré du catalogue" if x == 1 else "", 14, S.ENCRE_DOUCE))
+	liste.add_child(t)
+
+
+func _date(t: int) -> String:
+	return "T%d %d" % [t % 4 + 1, D.START_YEAR + t / 4]
+
+
+func _carte_modele(i: int, m: T.Model) -> Control:
+	var c := Jeu.joueur
+	var w := Jeu.world
+	var p := U.panneau(S.PAPIER_CLAIR, 14)
+	var h := U.hbox(18)
+	p.add_child(h)
+	var img := U.image("res://assets/catalogue/%s.png" % m.spec.body, Vector2(270, 180))
+	h.add_child(img)
+	var info := U.vbox(4)
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(info)
+	var tt := U.hbox(10)
+	tt.add_child(U.titre(m.name, 24))
+	tt.add_child(U.label(m.spec.label(), 15, S.ENCRE_DOUCE))
+	info.add_child(tt)
+	var etat := ""
+	if m.dev_left > 0:
+		etat = "[color=#b08a3e][b]À l'étude[/b][/color] : arrive en concession dans %d trimestre(s)." % m.dev_left
+		if m.replaces != null:
+			etat += " Il remplacera la %s." % m.replaces.name
+	else:
+		etat = "En vente depuis %s (%d ans)." % [_date(m.launch_t), m.q_on_sale / 4]
+		if m.pending:
+			etat += " [color=#b08a3e][b]%s en cours[/b][/color] : nouvelle version dans %d trimestre(s)." % [
+					"Restylage" if m.pending["restyle"] else "Changement de moteur", m.pending["left"]]
+	info.add_child(U.texte(etat, 16))
+	if m.dev_left == 0:
+		var stats := U.hbox(26)
+		var ventes := U.vbox(2)
+		ventes.add_child(U.ligne("Vendues au dernier trimestre", str(m.last.get("sold", 0))))
+		ventes.add_child(U.ligne("Clients repartis sans voiture", str(m.last.get("missed", 0)), S.NEGATIF if m.last.get("missed", 0) > 0 else S.ENCRE))
+		ventes.add_child(U.ligne("En stock", str(m.stock)))
+		ventes.add_child(U.ligne("Vendues depuis le lancement", Fmt.entier(m.sold_total)))
+		ventes.custom_minimum_size.x = 360
+		stats.add_child(ventes)
+		var eco := U.vbox(2)
+		var cout := E.unit_cost(m.spec, c, w, m.cum_prod)
+		var marge := E.unit_margin(m.price, m.spec, c, w, m.cum_prod, m.q_mature)
+		eco.add_child(U.ligne("Coût de revient", Fmt.money(cout)))
+		eco.add_child(U.ligne("Marge par voiture", Fmt.money(marge), S.POSITIF if marge > 0 else S.NEGATIF))
+		var sc := E.scores(m.spec, c, w, m.q_mature)
+		eco.add_child(U.ligne("Confort / fiabilité / économie", "%d / %d / %d" % [int(sc["confort"]), int(sc["fiab"]), int(sc["eco"])]))
+		if m.q_style >= 16:
+			eco.add_child(U.texte("[color=#a33a2a]Sa ligne vieillit (%d ans) : les acheteurs s'en lassent.[/color]" % (m.q_style / 4), 15))
+		eco.custom_minimum_size.x = 360
+		stats.add_child(eco)
+		info.add_child(stats)
+		# prix et actions
+		var act := U.hbox(6)
+		act.add_child(U.label("Prix", 17, S.ENCRE_DOUCE))
+		for d in [-500, -100]:
+			act.add_child(U.bouton(str(d), func(): Jeu.commande({"cmd": "set_price", "model": i, "price": maxf(100, m.price + d)}, false)))
+		var pl := U.label(Fmt.money(m.price), 21, S.ENCRE, 700)
+		pl.custom_minimum_size.x = 110
+		pl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		act.add_child(pl)
+		for d in [100, 500]:
+			act.add_child(U.bouton("+%d" % d, func(): Jeu.commande({"cmd": "set_price", "model": i, "price": m.price + d}, false)))
+		act.add_child(U.espace(0, 20))
+		var mod := U.bouton("Moderniser…", _moderniser.bind(i))
+		mod.disabled = m.pending != null
+		act.add_child(mod)
+		act.add_child(U.bouton("Retirer…", _retirer.bind(i)))
+		info.add_child(act)
+	return p
+
+
+func _carte_rival(r: T.Company, m: T.Model) -> Control:
+	var p := U.panneau(Color("eef1f5") if r.name != "Adler" else Color("f3edf1"), 12)
+	var v := U.vbox(2)
+	p.add_child(v)
+	v.add_child(U.image(Jeu.sprite_voiture(r, m.spec.body), Vector2(230, 170)))
+	v.add_child(U.titre(m.name, 18, Jeu.couleur(r)))
+	v.add_child(U.label(m.spec.label(), 14, S.ENCRE_DOUCE))
+	v.add_child(U.ligne("Prix", Fmt.money(m.price), S.ENCRE, 16))
+	v.add_child(U.ligne("Vendues (dernier trim.)", str(m.last.get("sold", 0)), S.ENCRE, 16))
+	v.add_child(U.ligne("Puissance / vitesse", "%d ch / %d km/h" % [int(round(m.spec.power * 1.36)), int(round(m.spec.vmax))], S.ENCRE, 16))
+	v.add_child(U.ligne("Consommation", "%s L/100" % Fmt.fr(m.spec.conso, 1), S.ENCRE, 16))
+	# les mêmes notes que pour vos voitures : ce que la presse et les acheteurs comparent
+	var sc := E.scores(m.spec, r, Jeu.world, m.q_mature)
+	v.add_child(U.ligne("Confort / fiab. / éco.", "%d / %d / %d" % [int(sc["confort"]), int(sc["fiab"]), int(sc["eco"])], S.ENCRE, 16))
+	p.custom_minimum_size.x = 260
+	return p
+
+
+func _principal():
+	return get_tree().get_first_node_in_group("principal")
+
+
+func _retirer(i: int) -> void:
+	var m: T.Model = Jeu.joueur.models[i]
+	var v := U.vbox(12)
+	v.add_child(U.titre("Retirer la %s ?" % m.name, 24, S.BORDEAUX))
+	v.add_child(U.texte("Ses %d voitures en stock seront soldées à 60 %% de leur coût, et ce qui reste de son développement (%s) sera passé en perte." % [m.stock, Fmt.money(m.book)], 17))
+	for k in Jeu.joueur.contrats:
+		if E.fleet_model(Jeu.joueur, k["body"]) != m:
+			continue
+		var reste: int = int(k["qte"]) - int(k["livre"])
+		var relais = null
+		for x in Jeu.joueur.active_models():
+			if x != m and x.spec.body == k["body"] and (relais == null or x.launch_t >= relais.launch_t):
+				relais = x
+		if relais != null:
+			v.add_child(U.texte("Elle livre la commande de flotte pour %s (%d voitures restantes) : la [b]%s[/b] prendra le relais." % [k["client"], reste, relais.name], 16))
+		else:
+			v.add_child(U.texte("[color=#a33a2a]Elle livre la commande de flotte pour %s (%d voitures restantes). Sans autre %s en vente, la pénalité tombera à l'échéance.[/color]" % [k["client"], reste, D.BODIES[k["body"]].name.to_lower()], 16))
+	var h := U.hbox(10)
+	h.add_child(U.bouton("Annuler", func(): _principal().fermer_fenetres()))
+	h.add_child(U.bouton_fort("Retirer du catalogue", func():
+		_principal().fermer_fenetres()
+		Jeu.commande({"cmd": "retire", "model": i}), S.BORDEAUX))
+	v.add_child(h)
+	_principal().fenetre(v, 560)
+
+
+# --- modernisation : restylage et/ou nouveau moteur
+var _mod := {}
+
+
+func _moderniser(i: int) -> void:
+	var m: T.Model = Jeu.joueur.models[i]
+	_mod = {"i": i, "restyle": m.generation < D.MAX_GENERATIONS, "engine": "", "finish": m.spec.finish,
+			"options": m.spec.options.duplicate(), "price": m.price}
+	_fenetre_mod()
+
+
+func _fenetre_mod() -> void:
+	var c := Jeu.joueur
+	var w := Jeu.world
+	var m: T.Model = c.models[_mod["i"]]
+	var v := U.vbox(8)
+	v.add_child(U.titre("Moderniser la %s" % m.name, 26, S.BORDEAUX))
+	v.add_child(U.texte("La version actuelle reste en vente pendant les travaux. Restylage : nouvelle ligne, finition et options, en 2 trimestres. Nouveau moteur : 1 trimestre.", 16))
+	var cr := CheckBox.new()
+	cr.text = "Restylage (%s)" % ("déjà fait deux fois" if m.generation >= D.MAX_GENERATIONS else "la ligne redevient neuve")
+	cr.button_pressed = _mod["restyle"]
+	cr.disabled = m.generation >= D.MAX_GENERATIONS
+	cr.focus_mode = Control.FOCUS_NONE
+	cr.toggled.connect(func(on): _mod["restyle"] = on; _fenetre_mod())
+	v.add_child(cr)
+	var h := U.hbox(10)
+	h.add_child(U.label("Moteur", 17, S.ENCRE_DOUCE))
+	var ob := OptionButton.new()
+	ob.focus_mode = Control.FOCUS_NONE
+	ob.add_item("Garder le %s" % D.ENGINES[m.spec.engine].name)
+	ob.set_item_metadata(0, "")
+	var sel := 0
+	for k in D.BODIES[m.spec.body].engines:
+		if k == m.spec.engine or D.ENGINES[k].year > w.year():
+			continue
+		ob.add_item("%s — %d ch" % [D.ENGINES[k].name, int(round(D.ENGINES[k].power * 1.36))])
+		ob.set_item_metadata(ob.item_count - 1, k)
+		if k == _mod["engine"]:
+			sel = ob.item_count - 1
+	ob.select(sel)
+	ob.item_selected.connect(func(idx): _mod["engine"] = ob.get_item_metadata(idx); _fenetre_mod())
+	h.add_child(ob)
+	v.add_child(h)
+	if _mod["restyle"]:
+		var hf := U.hbox(10)
+		hf.add_child(U.label("Finition", 17, S.ENCRE_DOUCE))
+		for k in D.FINISHES:
+			var cb := CheckBox.new()
+			cb.focus_mode = Control.FOCUS_NONE
+			cb.text = D.FINISHES[k].name
+			cb.button_pressed = k == _mod["finish"]
+			cb.pressed.connect(func(): _mod["finish"] = k; _fenetre_mod())
+			hf.add_child(cb)
+		v.add_child(hf)
+	var dispo := c.options_available()
+	if not dispo.is_empty():
+		var ho := U.hbox(10)
+		ho.add_child(U.label("Options", 17, S.ENCRE_DOUCE))
+		for o in dispo:
+			var cb := CheckBox.new()
+			cb.focus_mode = Control.FOCUS_NONE
+			cb.text = D.TECH[o].name
+			cb.button_pressed = _mod["options"].has(o)
+			cb.toggled.connect(func(on):
+				if on and not _mod["options"].has(o):
+					_mod["options"].append(o)
+				elif not on:
+					_mod["options"].erase(o)
+				_fenetre_mod())
+			ho.add_child(cb)
+		v.add_child(ho)
+	var hp := U.hbox(6)
+	hp.add_child(U.label("Prix de la nouvelle version", 17, S.ENCRE_DOUCE))
+	for d in [-500, -100, 100, 500]:
+		hp.add_child(U.bouton(("+%d" % d) if d > 0 else str(d), func(): _mod["price"] = maxf(100, _mod["price"] + d); _fenetre_mod()))
+	hp.add_child(U.label(Fmt.money(_mod["price"]), 19, S.ENCRE, 700))
+	v.add_child(hp)
+	v.add_child(U.separateur())
+
+	var eng = _mod["engine"] if _mod["engine"] != "" else null
+	var fin = _mod["finish"] if _mod["restyle"] else null
+	var r := C.modernized_spec(w, c, m, _mod["restyle"], eng, fin, D.ordered_options(_mod["options"]))
+	var ok := r[1] == null
+	if not ok:
+		v.add_child(U.texte("[color=#a33a2a]%s[/color]" % r[1], 16))
+	else:
+		var spec: T.Spec = r[0]
+		var cout := E.modernize_cost(w, spec, _mod["restyle"], eng != null)
+		var base: float = E.forecast(w, c)[1]
+		var nq: int = 0 if _mod["restyle"] else m.q_style
+		var new: float = E.forecast(w, c, null, null, [[spec, _mod["price"], m.cum_prod, nq]], [m])[1]
+		var sc0 := E.scores(m.spec, c, w)
+		var sc1 := E.scores(spec, c, w)
+		v.add_child(U.texte("Nouvelle version : [b]%s[/b] — %d ch, %d km/h, %s L/100, confort %d (au lieu de %d), prestige %d (au lieu de %d)." % [
+				spec.label(), int(round(spec.power * 1.36)), int(round(spec.vmax)), Fmt.fr(spec.conso, 1),
+				int(sc1["confort"]), int(sc0["confort"]), int(sc1["prestige"]), int(sc0["prestige"])], 16))
+		v.add_child(U.ligne("Coût des travaux", Fmt.money(cout)))
+		v.add_child(U.ligne("Marge supplémentaire attendue", "%s / trim." % Fmt.money(new - base), S.POSITIF if new > base else S.NEGATIF))
+		v.add_child(U.texte("[i]À l'échéance, les voitures de l'ancienne version encore en stock sont soldées à 60 % de leur coût.[/i]", 15))
+	var hb := U.hbox(10)
+	hb.add_child(U.bouton("Annuler", func(): _principal().fermer_fenetres()))
+	var go := U.bouton_fort("Lancer les travaux", func():
+		var ordre := {"cmd": "modernize_model", "model": _mod["i"], "restyle": _mod["restyle"],
+				"options": D.ordered_options(_mod["options"]), "price": _mod["price"]}
+		if eng != null:
+			ordre["engine"] = eng
+		if _mod["restyle"]:
+			ordre["finish"] = _mod["finish"]
+		var res := Jeu.commande(ordre)
+		if res["ok"]:
+			_principal().fermer_fenetres(), S.VERT)
+	go.disabled = not ok
+	hb.add_child(go)
+	v.add_child(hb)
+	_principal().fenetre(v, 820)

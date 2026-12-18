@@ -1,0 +1,125 @@
+# Compile Motor Empire pour Android (APK de test pour tablette) à chaque envoi sur main, ou à la demande.
+# L'APK est signé avec une clé de test générée pendant le run : il s'installe sur une tablette (« sources
+# inconnues » autorisées), mais il n'est pas publiable sur Google Play. Méthode reprise de Chevêche, en plus
+# simple : export Godot sans Gradle, à partir du modèle Android officiel.
+name: Android
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["docs/**", "**.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  GODOT_VERSION: "4.4.1"
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Cache de Godot
+        id: cache-godot
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}
+
+      - name: Godot et modèles d'export
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p "$HOME/godot" && cd "$HOME/godot"
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          curl -fsSL --retry 5 --retry-all-errors -o godot.zip "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip && rm godot.zip
+          curl -fsSL --retry 5 --retry-all-errors -o templates.tpz "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          dest="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$dest" && unzip -q templates.tpz && mv templates/* "$dest/" && rm -rf templates templates.tpz
+
+      - name: Préparer (kit Android, clé de test, réglages de l'éditeur)
+        run: |
+          echo "GODOT=$HOME/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64" >> "$GITHUB_ENV"
+          mkdir -p journal build
+          sdkm="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$sdkm" --licenses > /dev/null || true
+          "$sdkm" --install "platform-tools" "build-tools;34.0.0" > /dev/null
+          keytool -genkeypair -noprompt -keystore "$HOME/debug.keystore" -storepass android -keypass android \
+            -alias androiddebugkey -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
+          major_minor=$(echo "$GODOT_VERSION" | cut -d. -f1,2)
+          mkdir -p "$HOME/.config/godot"
+          {
+            echo '[gd_resource type="EditorSettings" format=3]'
+            echo ''
+            echo '[resource]'
+            echo "export/android/android_sdk_path = \"$ANDROID_HOME\""
+            echo "export/android/java_sdk_path = \"$JAVA_HOME\""
+            echo "export/android/debug_keystore = \"$HOME/debug.keystore\""
+            echo 'export/android/debug_keystore_user = "androiddebugkey"'
+            echo 'export/android/debug_keystore_pass = "android"'
+          } > "$HOME/.config/godot/editor_settings-${major_minor}.tres"
+
+      - name: Import du projet
+        run: timeout 900 "$GODOT" --headless --path . --import > journal/import.txt 2>&1 || true
+
+      # Les scénarios de référence et les offres : si le moteur a régressé, pas d'APK.
+      - name: Tests du moteur
+        timeout-minutes: 20
+        run: |
+          set -o pipefail
+          for t in verifier test_offres test_corrections_08a8; do
+            timeout 900 "$GODOT" --headless --path . --script "res://tests/$t.gd" 2>&1 | tail -25 | tee -a journal/tests.txt
+          done
+
+      - name: Exporter l'APK
+        timeout-minutes: 20
+        run: |
+          code=$(grep -A80 '^\[preset.3.options\]' export_presets.cfg | grep -m1 -oE '^version/code=[0-9]+' | cut -d= -f2)
+          nom=$(grep -A80 '^\[preset.3.options\]' export_presets.cfg | grep -m1 -oE '^version/name="[^"]+"' | cut -d'"' -f2)
+          echo "APK=MotorEmpire_${nom}.apk" >> "$GITHUB_ENV"
+          echo "VERSION_NOM=$nom" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=$code" >> "$GITHUB_ENV"
+          timeout 1100 "$GODOT" --headless --path . --export-debug "Android" "$PWD/build/MotorEmpire_${nom}.apk" 2>&1 | tee journal/export.txt
+          ls -la build/ | tee -a journal/export.txt
+          test -s "build/MotorEmpire_${nom}.apk"
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs "build/MotorEmpire_${nom}.apk" 2>&1 | head -5 | tee -a journal/export.txt
+
+      # L'APK part dans un brouillon de release (privé) : à ouvrir depuis la tablette, connecté à GitHub.
+      # On garde les trois plus récents.
+      - name: APK à télécharger (brouillon de release)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          tag="apk-${VERSION_CODE}-${GITHUB_SHA::7}"
+          gh release create "$tag" "build/$APK" --repo "$REPO" --draft --target "$GITHUB_SHA" \
+            --title "APK ${VERSION_NOM} (code ${VERSION_CODE}) · ${GITHUB_SHA::7}" \
+            --notes "APK de test pour tablette Android, signé avec une clé de test (non publiable). Commit ${GITHUB_SHA::7}, run ${{ github.run_number }}."
+          gh api "repos/$REPO/releases?per_page=100" \
+            --jq '[.[] | select(.draft and (.tag_name | startswith("apk-")))] | sort_by(.created_at) | reverse | .[3:] | .[].id' \
+            | while read -r id; do gh api -X DELETE "repos/$REPO/releases/$id"; done
+
+      # L'APK et le journal, aussi sur la branche apk (un seul commit, remplacé à chaque run) : lisibles avec git seul.
+      - name: Branche apk
+        if: always()
+        run: |
+          mkdir -p /tmp/sortie && cp -r journal /tmp/sortie/ && cp build/*.apk /tmp/sortie/ 2>/dev/null || true
+          echo "run ${{ github.run_number }} : ${{ job.status }} ($(date -u +%FT%TZ), commit ${GITHUB_SHA::7})" > /tmp/sortie/etat.txt
+          cd /tmp/sortie && git init -q && git checkout -q -b apk && git add -A
+          git -c user.name="CI Motor Empire" -c user.email="ci@users.noreply.github.com" commit -qm "APK et journal du run ${{ github.run_number }}"
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" apk

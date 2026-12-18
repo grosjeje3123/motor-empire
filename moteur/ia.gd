@@ -1,0 +1,596 @@
+# Intelligence artificielle : Montclair, Adler et les stratégies types.
+# Portage de ai.py (version Python 0.4). Elle n'utilise que les fonctions du moteur
+# ouvertes au joueur, donc les mêmes règles.
+extends RefCounted
+
+const D = preload("res://moteur/D.gd")
+const T = preload("res://moteur/types.gd")
+const E = preload("res://moteur/moteur.gd")
+const O = preload("res://moteur/offres.gd")
+
+
+## Pré-calcul du marché sans le modèle `removed` : un contexte par quartier et par
+## combinaison de concurrents que l'acheteur connaît aussi.
+## Un contexte : [quartier, beta/budget, exp(u_out), tot, incl, somme incl, own, numer, somme numer, acheteurs × prob].
+static func _design_context(world: T.World, comp: T.Company, dealers: Array, removed) -> Array:
+	var ctx := []
+	var lam := D.NEST_LAMBDA
+	var out := exp(world.u_out())
+	for d in D.DISTRICTS:
+		var cov := E.coverage(comp, d, dealers)
+		if cov <= 0:
+			continue
+		var budget: float = d.budget(world.t)
+		var mine := _entries(world, comp, d, budget, removed)
+		var rivals := []
+		for c in world.active():
+			if c == comp:
+				continue
+			var cv: float = E.coverage(c, d)
+			var e := _entries(world, c, d, budget, removed)
+			if cv > 0 and not e.is_empty():
+				rivals.append([cv, e])
+		var n: float = d.buyers(world.t) * world.demand * comp.bias.get(d.key, 1.0)
+		for mask in range(1 << rivals.size()):
+			var prob := cov
+			var tot := {}
+			var own := {}
+			for it in mine:
+				tot[it[0]] = tot.get(it[0], 0.0) + it[1]
+				own[it[0]] = own.get(it[0], 0.0) + it[1] * it[2]
+			for i in rivals.size():
+				if (mask >> i) & 1:
+					prob *= rivals[i][0]
+					for it in rivals[i][1]:
+						tot[it[0]] = tot.get(it[0], 0.0) + it[1]
+				else:
+					prob *= 1 - rivals[i][0]
+			if prob <= 0:
+				continue
+			var incl := {}
+			for g in tot:
+				incl[g] = pow(tot[g], lam)
+			var numer := {}
+			for g in own:
+				numer[g] = own[g] / tot[g] * incl[g]
+			ctx.append([d, d.beta / budget, out, tot, incl, D.psum(incl.values()), own, numer,
+					D.psum(numer.values()), n * prob])
+	return ctx
+
+
+static func _entries(world: T.World, c: T.Company, d: D.District, budget: float, removed) -> Array:
+	var lam := D.NEST_LAMBDA
+	var out := []
+	for m in c.active_models():
+		if m == removed:
+			continue
+		out.append([m.spec.body,
+				pow(exp(E.utility_base(m.spec, c, d, world, m.q_mature, m.q_style) - d.beta * m.price / budget), 1 / lam),
+				E.unit_margin(m.price, m.spec, c, world, m.cum_prod, m.q_mature)])
+	return out
+
+
+## Meilleure nouvelle voiture pour `comp` : gain de marge attendu par trimestre, en tenant compte du
+## modèle remplacé et de la cannibalisation du reste de la gamme.
+## Renvoie [gain, spec, prix, modèle remplacé] ou null.
+static func best_design(world: T.World, comp: T.Company, dealers = null, bodies = null):
+	var dl: Array = comp.dealers if dealers == null else dealers
+	var lam := D.NEST_LAMBDA
+	var base_ctx := _design_context(world, comp, dl, null)
+	if base_ctx.is_empty():
+		return null
+	var bparts := []
+	for c in base_ctx:
+		bparts.append(c[9] * c[8] / (c[2] + c[5]))
+	var base := D.psum(bparts)
+	var ctx_by_removed := {"-": base_ctx}
+	var passive := comp.passive_techs()
+	var opts := comp.options_available()
+	var engines := []
+	for k in D.ENGINES:
+		if D.ENGINES[k].year <= world.year():
+			engines.append(k)
+
+	var evaluate := func(spec: T.Spec) -> Array:
+		var removed = E.replaced_by(comp, spec.body)
+		var rkey = removed if removed != null else "-"
+		if not ctx_by_removed.has(rkey):
+			ctx_by_removed[rkey] = _design_context(world, comp, dl, removed)
+		var ctx: Array = ctx_by_removed[rkey]
+		var g := spec.body
+		var cost: float = E.unit_cost(spec, comp, world)
+		var warranty: float = E.warranty_cost(spec, comp)
+		var u0 := {}
+		for c in ctx:
+			if not u0.has(c[0].key):
+				u0[c[0].key] = E.utility_base(spec, comp, c[0], world)
+		var best = null
+		for mult in D.PRICE_GRID:
+			var price: float = D.rnd10(cost * mult)
+			var margin: float = price * (1 - D.SALES_RATE) - cost - warranty
+			var profit := 0.0
+			for c in ctx:
+				var k: float = c[1]
+				var out: float = c[2]
+				var tot: Dictionary = c[3]
+				var incl: Dictionary = c[4]
+				var own: Dictionary = c[6]
+				var numer: Dictionary = c[7]
+				var x: float = exp((u0[c[0].key] - k * price) / lam)
+				var t: float = tot.get(g, 0.0) + x
+				var i: float = pow(t, lam)
+				profit += c[9] * ((margin * x + own.get(g, 0.0)) / t * i + c[8] - numer.get(g, 0.0)) \
+						/ (out + c[5] - incl.get(g, 0.0) + i)
+			if best == null or profit - base > best[0]:
+				best = [profit - base, spec, price, removed]
+		return best
+
+	var first := []
+	var gains := []
+	for b in (bodies if bodies != null else D.BODIES.keys()):
+		for e in engines:
+			if not D.BODIES[b].engines.has(e):
+				continue
+			for f in D.FINISHES:
+				var r: Array = evaluate.call(E.make_spec(b, e, f, [], passive))
+				first.append(r)
+				gains.append(r[0])
+	first = D.sort_desc_stable(first, gains)
+	var best: Array = first[0]
+	var subsets := []
+	for r in range(1, opts.size() + 1):
+		subsets += D.combinations(opts, r)
+	for j in mini(6, first.size()):
+		var spec: T.Spec = first[j][1]
+		for options in subsets:
+			var cand: Array = evaluate.call(E.make_spec(spec.body, spec.engine, spec.finish, options, passive))
+			if cand[0] > best[0]:
+				best = cand
+	return best
+
+
+static func ai_name(comp: T.Company, spec: T.Spec) -> String:
+	var n := comp.models.size() + 1
+	return "%s %s %d" % [comp.name, D.BODIES[spec.body].name.split(" ")[0], n]
+
+
+## Règles 0.8 : l'IA répond tout de suite aux offres qu'on lui fait, avec les chiffres que voit le joueur, et
+## seulement ceux-là (elle ne connaît pas mieux que lui l'issue d'un match ou d'une grève).
+## Flotte : acceptée si la marge de la commande dépasse 5 % de son montant et que l'usine a de la marge (moins de
+## 92 %). Prêt : accepté sauf en difficulté. Outillage : accepté s'il se rembourse en trois ans au plus, avant la
+## fin, sans entamer une réserve de 300 000 €. Prime : payée si elle coûte moins que le refus en moyenne. Match :
+## accepté si le pronostic lui donne au moins six chances sur dix. Terrain et transfert : voir ci-dessous.
+static func answer_offers(world: T.World, c: T.Company) -> void:
+	for o in O.pendantes(world, c):
+		var ch := O.chiffres(world, c, o)
+		var oui := false
+		if ch.get("possible", false):
+			match o["type"]:
+				"flotte": oui = ch["total"] > 0.05 * o["prix"] * o["qte"] and c.last.get("util", 0.0) < 0.92 and o["qte"] <= 1.5 * c.capacity
+				"pret": oui = not _en_difficulte(c)
+				# 0.8a9 : la dépense (chantier compris) doit se rembourser dans la première moitié du temps qui reste
+				"outillage": oui = ch["retour"] <= minf(20.0, 0.5 * (world.end_t - world.t)) and c.cash >= o["cout"] + 300000
+				"revendication": oui = o["prime"] <= ch["esperance"] and c.cash >= o["prime"] + 300000
+				# terrain : ses critères habituels d'ouverture (rentabilité, rythme, trésorerie), au prix demandé
+				"terrain": oui = _terrain_rentable(world, c, o)
+				"essai": oui = ch["proba"] >= 0.6          # le même pronostic que le joueur
+				# course au brevet perdue d'avance sans cela, et de quoi payer largement
+				"transfert": oui = not (o["rivaux"] as Array).is_empty() and c.cash >= o["prix"] + 600000
+		var cle: String = "offres_" + o["type"] + ("_oui" if oui else "_non")
+		c.ai_mem[cle] = int(c.ai_mem.get(cle, 0)) + 1
+		if oui:
+			O.accepter(world, c, o["id"])
+		else:
+			O.refuser(world, c, o["id"])
+
+
+## L'IA ouvrirait-elle une concession sur ce terrain, au prix que demande la ville ? Mêmes critères que
+## _open_on_lot : marge prévue (avec sa préférence de quartier) après frais et prix du terrain sur LOT_PAYBACK
+## trimestres, une ouverture par an au plus, 400 000 € de trésorerie gardés, pas en difficulté.
+static func _terrain_rentable(world: T.World, c: T.Company, o: Dictionary) -> bool:
+	if _en_difficulte(c) or world.t - int(c.ai_mem.get("dealer_t", -8)) < 4 or c.cash < o["prix"] + 400000:
+		return false
+	var base: float = E.forecast(world, c)[1]
+	c.lots[o["district"]] = o["lot"]
+	var gross: float = E.forecast(world, c, null, c.dealers + [o["district"]])[1]
+	c.lots.erase(o["district"])
+	var fixed: float = E.dealer_fixed(D.DISTRICT[o["district"]], world.t)
+	var gain: float = (gross - base) * c.bias.get(o["district"], 1.0) - fixed - o["prix"] / LOT_PAYBACK
+	return gain > 0.5 * fixed
+
+
+## Décisions trimestrielles d'une entreprise pilotée par l'IA.
+static func ai_decide(world: T.World, c: T.Company) -> void:
+	var mem := c.ai_mem
+	if world.offres_actives():
+		answer_offers(world, c)
+	var annual := D.psum_last(c.revenue_hist, 4)
+	var room := c.credit_line() - c.debt
+
+	# Finance
+	if c.cash < 200000 and room > 0:
+		var amount: float = minf(room, 500000)
+		c.debt += amount
+		c.cash += amount
+	elif c.debt > 0 and c.cash > 1200000:
+		var amount: float = minf(c.debt, c.cash - 900000)
+		c.debt -= amount
+		c.cash -= amount
+
+	# Recherche et publicité
+	if c.research and not E.tech_terms(world, c, c.research)[0]:
+		c.research = null
+	if c.research == null:
+		var best_t = null
+		for t in D.TECHS:
+			if not c.techs.has(t.key) and t.year <= world.year() + 1 - int(mem.get("rd_lag", 0)) \
+					and E.tech_terms(world, c, t.key)[0]:
+				if best_t == null or t.cost < best_t.cost:
+					best_t = t
+		if best_t != null:
+			c.research = best_t.key
+	var earning: bool = D.psum_last(c.profit_hist, 4) > 0 or world.t < 8
+	var healthy: bool = c.cash > 300000 and c.debt < 0.6 * c.credit_line()
+	if healthy and earning:
+		c.rd_budget = maxf(mem.get("rd_min", 30000), mem.get("rd_share", 0.05) * annual / 4)
+	else:
+		c.rd_budget = 0
+	c.ad_budget = maxf(15000, (0.04 if healthy else 0.02) * annual / 4)
+
+	# Prix : petite optimisation locale, modèle par modèle
+	for m in c.active_models():
+		var floor_p: float = 1.15 * E.unit_cost(m.spec, c, world, m.cum_prod)
+		var best_p: float = m.price
+		var best_g = null
+		for mult in [0.95, 1.0, 1.05]:
+			var p: float = maxf(D.rnd10(floor_p + 5), D.rnd10(m.price * mult))
+			var gross: float = E.forecast(world, c, {m: p})[1]
+			if best_g == null or gross > best_g:
+				best_p = p
+				best_g = gross
+		m.price = best_p
+
+	# Capacité
+	var units: Dictionary = E.forecast(world, c)[0]
+	var ul := []
+	for m in c.active_models():
+		ul.append(units.get(m, 0.0))
+	var need: float = D.psum(ul) * 1.1
+	mem["tight"] = int(mem.get("tight", 0)) + 1 if need > 0.92 * c.capacity else 0
+	mem["slack"] = int(mem.get("slack", 0)) + 1 if need < 0.5 * c.capacity else 0
+	if mem["tight"] >= 2 and not c.pending_capacity:
+		var add: int = int(maxf(0.2 * c.capacity, need * 1.15 - c.capacity))
+		if earning and c.cash + 0.5 * maxf(0, room) > add * D.CAPEX_UNIT + 150000 \
+				and not (world.regles != "0.6" and _en_difficulte(c)):
+			E.buy_capacity(c, add)
+			mem["tight"] = 0
+		else:
+			for m in c.active_models():
+				m.price = D.rnd10(m.price * 1.03)
+	elif mem["slack"] >= 4 and c.capacity > 100:
+		E.sell_capacity(c, int(0.2 * c.capacity))
+		mem["slack"] = 0
+
+	# Règles 0.7 : une entreprise qui perd de l'argent et s'endette se replie avant la faillite,
+	# et n'ouvre aucune concession tant qu'elle est en repli
+	var en_repli := false
+	if world.regles != "0.6":
+		en_repli = _survive(world, c, mem)
+
+	# Concessions : au plus une par an, si le gain attendu couvre largement les frais
+	if world.regles != "0.6":
+		if not en_repli:
+			_open_on_lot(world, c, mem)
+	elif not c.active_models().is_empty() and world.t - int(mem.get("dealer_t", -8)) >= 4 and c.cash > D.DEALER_OPEN + 400000:
+		var base: float = E.forecast(world, c)[1]
+		var best = null
+		for d in D.DISTRICTS:
+			if c.dealers.has(d.key):
+				continue
+			var with_d: Array = c.dealers + [d.key]
+			var gross: float = E.forecast(world, c, null, with_d)[1]
+			var fixed: float = E.dealer_fixed(d, world.t)
+			var gain: float = (gross - base) * c.bias.get(d.key, 1.0) - fixed
+			if gain > 0.5 * fixed and (best == null or gain > best[0]):
+				best = [gain, d.key]
+		if best != null:
+			E.open_dealer(c, best[1])
+			mem["dealer_t"] = world.t
+
+	# Nouveau modèle
+	var active := c.active_models()
+	var since: int = world.t - int(mem.get("model_t", -99))
+	if c.in_dev().is_empty() and since >= 8:
+		var planned := mem.has("pipeline")
+		var found = next_in_pipeline(world, c) if planned else best_design(world, c)
+		if found != null:
+			var gain: float = found[0]
+			var spec: T.Spec = found[1]
+			var price: float = found[2]
+			var removed = found[3]
+			var dev: float = spec.dev_cost(world.t)
+			var young: bool = removed != null and removed.q_on_sale < 16
+			if (planned or gain * 12 > dev) and not young and c.cash + 0.5 * maxf(0, room) > dev + 400000:
+				E.order_model(world, c, ai_name(c, spec), spec, price, false, removed)
+				mem["model_t"] = world.t
+				mem["pipeline_i"] = int(mem.get("pipeline_i", 0)) + 1
+	# Restylage d'un modèle vieillissant, s'il se rembourse en deux ans
+	var doomed := []
+	for x in c.in_dev():
+		doomed.append(x.replaces)
+	for m in c.active_models():
+		if m.pending or doomed.has(m) or m.generation >= D.MAX_GENERATIONS or m.q_style < 20:
+			continue
+		var options: Array = m.spec.options.duplicate()
+		if c.techs.has("securite") and world.year() >= D.SAFETY_YEAR - 2 and not options.has("securite"):
+			options.append("securite")
+		if mem.get("options") == "toutes":
+			for o in c.options_available():
+				if not options.has(o):
+					options.append(o)
+		var spec := E.make_spec(m.spec.body, m.spec.engine, m.spec.finish, D.ordered_options(options), m.spec.passive)
+		var cost: float = E.modernize_cost(world, spec, true, false)
+		var base: float = E.forecast(world, c)[1]
+		var new: float = E.forecast(world, c, null, null, [[spec, m.price, m.cum_prod]], [m])[1]
+		if (new - base) * 8 > cost and healthy and c.cash > cost + 300000:
+			E.modernize(world, c, m, spec, m.price, true, false)
+			break
+	# Nouvelle motorisation : examinée une fois par an, et dès que le prix de l'essence bouge
+	if world.t % 4 == 1 or mem.get("fuel_seen", 1.0) != world.fuel:
+		mem["fuel_seen"] = world.fuel
+		var base: float = E.forecast(world, c)[1]
+		var best = null
+		for m in c.active_models():
+			if m.pending or doomed.has(m) or m.q_mature < 12:
+				continue
+			var passive: Array = m.spec.passive.duplicate()
+			if c.techs.has("oht") and not passive.has("oht"):
+				passive.append("oht")
+			passive.sort()
+			for engine in D.BODIES[m.spec.body].engines:
+				if engine == m.spec.engine or D.ENGINES[engine].year > world.year():
+					continue
+				var spec := E.make_spec(m.spec.body, engine, m.spec.finish, m.spec.options, passive)
+				var cost: float = E.modernize_cost(world, spec, false, true)
+				var new: float = E.forecast(world, c, null, null, [[spec, m.price, m.cum_prod, m.q_style]], [m])[1]
+				if (new - base) * 8 > cost and (best == null or new - base > best[0]):
+					best = [new - base, m, spec, cost]
+		if best != null and healthy and c.cash > best[3] + 300000:
+			E.modernize(world, c, best[1], best[2], best[1].price, false, true)
+	# Retrait d'un modèle très âgé quand la gamme compte un remplaçant
+	for m in active:
+		if m.q_on_sale >= 44 and c.active_models().size() > 1:
+			E.retire_model(world, c, m)
+
+
+## Règles 0.7 : repli d'une entreprise en difficulté (pertes sur trois trimestres et dette au-delà de 70 %
+## de la ligne de crédit) : elle ferme la concession qui lui coûte le plus (au plus une par an) et réduit
+## une usine qui tourne à moins de 70 %.
+## En difficulté : pertes cumulées sur les trois derniers trimestres et dette au-delà de 70 % de la ligne
+## de crédit (ou déjà au-delà de la ligne).
+static func _en_difficulte(c: T.Company) -> bool:
+	var losing: bool = c.profit_hist.size() >= 3 and D.psum_last(c.profit_hist, 3) < 0
+	var stressed: bool = c.debt > 0.7 * c.credit_line() or c.over_limit > 0
+	return losing and stressed
+
+
+static func _survive(world: T.World, c: T.Company, mem: Dictionary) -> bool:
+	if not _en_difficulte(c):
+		return false
+	mem["repli"] = int(mem.get("repli", 0)) + 1
+	mem["repli_t"] = world.t
+	if c.dealers.size() > 1 and world.t - int(mem.get("close_t", -8)) >= 4:
+		var base: float = E.forecast(world, c)[1]
+		var worst = null
+		for k in E.dealer_keys(c):
+			var without: Array = c.dealers.filter(func(x): return x != k)
+			var gross: float = E.forecast(world, c, null, without)[1]
+			var net: float = (base - gross) - E.dealer_fixed(D.DISTRICT[k], world.t)
+			if worst == null or net < worst[0]:
+				worst = [net, k]
+		if worst != null and worst[0] < 0:
+			E.close_dealer(c, worst[1])
+			mem["close_t"] = world.t
+	if c.last.get("util", 1.0) < 0.7 and c.capacity > 100 and not c.pending_capacity:
+		E.sell_capacity(c, int(0.2 * c.capacity))
+	return true
+
+
+## Règles 0.7 : ouvre au plus une concession par an, sur le terrain qui rapporte le plus une fois payé
+## (prix du terrain étalé sur LOT_PAYBACK trimestres), si le gain couvre largement les frais.
+const LOT_PAYBACK := 20.0
+
+
+static func _open_on_lot(world: T.World, c: T.Company, mem: Dictionary) -> void:
+	if c.active_models().is_empty() or world.t - int(mem.get("dealer_t", -8)) < 4:
+		return
+	var base: float = E.forecast(world, c)[1]
+	var best = null
+	for d in D.DISTRICTS:
+		if c.dealers.has(d.key):
+			continue
+		var fixed: float = E.dealer_fixed(d, world.t)
+		for id in E.free_lots(world, d.key):
+			var cost: float = E.dealer_cost(world, id)
+			if c.cash < cost + 400000:
+				continue
+			c.lots[d.key] = id
+			var gross: float = E.forecast(world, c, null, c.dealers + [d.key])[1]
+			c.lots.erase(d.key)
+			var gain: float = (gross - base) * c.bias.get(d.key, 1.0) - fixed - cost / LOT_PAYBACK
+			if gain > 0.5 * fixed and (best == null or gain > best[0]):
+				best = [gain, d.key, id, cost]
+	if best != null:
+		E.open_dealer(c, best[1], best[2], best[3])
+		mem["dealer_t"] = world.t
+
+
+## Règles 0.7 : un terrain pour chaque concession de départ, le meilleur pour la première voiture une
+## fois payé le supplément éventuel ; puis paiement des suppléments.
+static func _starting_lots(world: T.World, c: T.Company, spec: T.Spec, price: float) -> void:
+	for k in c.dealers.duplicate():
+		var best = null
+		c.lots.erase(k)     # le terrain réservé pendant le choix du quartier doit rester candidat
+		for id in E.free_lots(world, k):
+			c.lots[k] = id
+			var gross: float = E.forecast(world, c, null, null, [[spec, price]])[1]
+			var score: float = gross - maxf(0.0, D.LOTS[id].cost - D.DEALER_OPEN) / LOT_PAYBACK
+			if best == null or score > best[0]:
+				best = [score, id]
+		if best != null:
+			c.lots[k] = best[1]
+		else:
+			# jamais de concession sans terrain en règles 0.7 (elle toucherait tout son quartier gratuitement)
+			c.lots.erase(k)
+			c.dealers.erase(k)
+	var chosen := c.lots.duplicate()
+	c.lots.clear()
+	E.found_lots(c, chosen)
+
+
+## Quartiers de départ : en règles 0.7, chaque quartier est évalué avec son meilleur terrain libre.
+static func _try_district(world: T.World, c: T.Company, key: String) -> bool:
+	if world.regles == "0.6":
+		return true
+	var free := E.free_lots(world, key)
+	if free.is_empty():
+		return false
+	c.lots[key] = free[0]
+	return true
+
+
+## Installe une IA : ses premières concessions et sa première voiture.
+static func setup_ai(world: T.World, c: T.Company, n_dealers: int = 2) -> void:
+	for _i in n_dealers:
+		var best = null
+		for d in D.DISTRICTS:
+			if c.dealers.has(d.key) or not _try_district(world, c, d.key):
+				continue
+			var found = best_design(world, c, c.dealers + [d.key])
+			c.lots.erase(d.key)
+			var score: float = found[0] if found != null else 0.0
+			if best == null or score > best[0]:
+				best = [score, d.key]
+		c.dealers.append(best[1])
+		_try_district(world, c, best[1])
+	var bd: Array = best_design(world, c)
+	var spec: T.Spec = bd[1]
+	var price: float = bd[2]
+	var units: Dictionary = E.forecast(world, c, null, null, [[spec, price]])[0]
+	var need: float = 1.15 * D.psum(units.values())
+	_found_for(c, need)
+	if world.regles != "0.6":
+		_starting_lots(world, c, spec, price)
+	E.order_model(world, c, ai_name(c, spec), spec, price, true)
+	c.spend = {}
+	c.ai_mem["model_t"] = 0
+
+
+static func _found_for(c: T.Company, need: float) -> void:
+	var cap: int = D.FACTORY_TIERS[-1][1]
+	for tier in D.FACTORY_TIERS:
+		if tier[1] >= need:
+			cap = tier[1]
+			break
+	E.found_company(c, cap)
+
+
+## Prochaine voiture d'une stratégie type : la conception est imposée, seul le prix est choisi.
+static func next_in_pipeline(world: T.World, c: T.Company):
+	var mem := c.ai_mem
+	var plan: Array = mem["pipeline"]
+	var i: int = int(mem.get("pipeline_i", 0))
+	if i >= plan.size() or int(plan[i][0]) > world.year() or D.ENGINES[plan[i][2]].year > world.year():
+		return null
+	var body: String = plan[i][1]
+	var engine: String = plan[i][2]
+	var finish: String = plan[i][3]
+	var options := []
+	for o in c.options_available():
+		if mem.get("options") == "toutes" or o == "securite":
+			options.append(o)
+	var spec := E.make_spec(body, engine, finish, options, c.passive_techs())
+	var removed = E.replaced_by(c, body)
+	var exclude := [removed] if removed != null else []
+	var cost: float = E.unit_cost(spec, c, world)
+	var best = null
+	for mult in D.PRICE_GRID:
+		var price: float = D.rnd10(cost * mult)
+		var gross: float = E.forecast(world, c, null, null, [[spec, price]], exclude)[1]
+		if best == null or gross > best[0]:
+			best = [gross, price]
+	var base: float = E.forecast(world, c)[1]
+	return [best[0] - base, spec, best[1], removed]
+
+
+## Installe une stratégie type : deux meilleures concessions pour sa première voiture, usine adaptée.
+static func setup_archetype(world: T.World, c: T.Company, plan: Dictionary) -> void:
+	c.bias = plan["bias"].duplicate()
+	c.ai_mem["pipeline"] = plan["pipeline"].duplicate(true)
+	c.ai_mem["options"] = plan["options"]
+	c.ai_mem["rd_share"] = plan["rd_share"]
+	c.ai_mem["pipeline_i"] = 0
+	c.ai_mem["rd_min"] = plan.get("rd_min", 30000)
+	var keys := []
+	for d in D.DISTRICTS:
+		keys.append(d.key)
+	var best = null
+	for pair in D.combinations(keys, 2):
+		c.dealers = pair.duplicate()
+		c.lots.clear()
+		if not (_try_district(world, c, pair[0]) and _try_district(world, c, pair[1])):
+			continue
+		var found = next_in_pipeline(world, c)
+		if best == null or found[0] > best[0][0]:
+			best = [found, pair]
+	c.lots.clear()
+	var spec: T.Spec = best[0][1]
+	var price: float = best[0][2]
+	c.dealers = best[1].duplicate()
+	var units: Dictionary = E.forecast(world, c, null, null, [[spec, price]])[0]
+	var need: float = 1.15 * D.psum(units.values())
+	_found_for(c, need)
+	if world.regles != "0.6":
+		_starting_lots(world, c, spec, price)
+	E.order_model(world, c, ai_name(c, spec), spec, price, true)
+	c.spend = {}
+	c.ai_mem["model_t"] = 0
+	c.ai_mem["pipeline_i"] = 1
+
+
+## Règles "0.6" : Montclair seul face au joueur (ou à Adler en joueur automatique), comme les scénarios
+## historiques. Règles "0.7" et suivantes : Montclair (populaire) et Adler (haut de gamme, innovant) face au
+## joueur, qui s'installe après eux ; le joueur automatique s'appelle alors Minerva. Règles "0.8" : offres.
+static func new_world(seed: int = 0, player_ai: bool = false, archetype = null, deterministic: bool = false,
+		end_year: int = 0, rival: bool = true, regles: String = "0.8", cout_rivaux: float = 1.0,
+		cout_joueur: float = 1.0) -> T.World:
+	D.charger()
+	var world := T.World.new(seed, deterministic, end_year)
+	world.regles = regles
+	if rival:
+		var montclair := T.Company.new("Montclair", true, D.MONTCLAIR_BIAS)
+		montclair.ai_mem.merge(D.MONTCLAIR_STYLE, true)
+		if regles != "0.6":
+			montclair.cost_mult = cout_rivaux
+		world.companies.append(montclair)
+		setup_ai(world, montclair)
+		if regles != "0.6":
+			var adler := T.Company.new("Adler", true, D.ADLER_BIAS)
+			adler.ai_mem.merge(D.ADLER_STYLE, true)
+			adler.cost_mult = cout_rivaux
+			world.companies.append(adler)
+			setup_ai(world, adler)
+	if archetype != null:
+		var bot := T.Company.new(archetype)
+		if regles != "0.6":
+			bot.cost_mult = cout_joueur
+		world.companies.insert(0, bot)
+		setup_archetype(world, bot, D.ARCHETYPES[archetype])
+	elif player_ai:
+		var bot := T.Company.new("Adler", true, D.ADLER_BIAS) if regles == "0.6" else T.Company.new("Minerva", true)
+		if regles != "0.6":
+			bot.cost_mult = cout_joueur
+		world.companies.insert(0, bot)
+		setup_ai(world, bot)
+	E.update_events(world)
+	return world

@@ -1,0 +1,194 @@
+# Espace 6 — Finances et études de marché : comptes, banque, courbes, étude de marché, journal.
+extends PanelContainer
+
+const D = preload("res://moteur/D.gd")
+const T = preload("res://moteur/types.gd")
+const E = preload("res://moteur/moteur.gd")
+const S = preload("res://jeu/style.gd")
+const U = preload("res://jeu/ui.gd")
+const Fmt = preload("res://moteur/fmt.gd")
+const G = preload("res://jeu/graphique.gd")
+
+var cols: HBoxContainer
+var gauche: VBoxContainer
+var droite: VBoxContainer
+
+
+func _ready() -> void:
+	add_theme_stylebox_override("panel", S.boite(S.PAPIER, S.BORD, 0, 0, 22))
+	cols = U.hbox(28)
+	add_child(cols)
+	gauche = U.vbox(6)
+	gauche.custom_minimum_size.x = 500
+	cols.add_child(U.defilant(_marge(gauche)))
+	cols.get_child(0).custom_minimum_size.x = 540
+	cols.get_child(0).size_flags_horizontal = Control.SIZE_FILL
+	droite = U.vbox(12)
+	cols.add_child(U.defilant(_marge(droite)))
+	Jeu.change.connect(func(): if visible: rafraichir())
+
+
+## Laisse la place de la barre de défilement à droite du contenu (les montants ne passent plus dessous).
+func _marge(contenu: Control) -> MarginContainer:
+	var m := MarginContainer.new()
+	m.add_theme_constant_override("margin_right", 18)
+	m.add_child(contenu)
+	return m
+
+
+## Cellule de tableau à largeur fixe, qui passe à la ligne au lieu d'élargir le tableau.
+func _cellule(l: Label, largeur: float) -> Label:
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size.x = largeur
+	return l
+
+
+func rafraichir() -> void:
+	if not Jeu.en_cours() or not is_inside_tree():
+		return
+	_gauche()
+	_droite()
+
+
+func _gauche() -> void:
+	U.vider(gauche)
+	var c := Jeu.joueur
+	var l := c.last
+	gauche.add_child(U.titre("Compte de résultat", 24, S.BORDEAUX))
+	if not l.has("revenue"):
+		gauche.add_child(U.texte("Il apparaîtra à la fin du premier trimestre.", 16))
+	else:
+		gauche.add_child(U.label("dernier trimestre", 15, S.ENCRE_DOUCE))
+		var lignes := [["Chiffre d'affaires", l["revenue"]], ["Coût des voitures vendues", -l["cogs"]],
+				["Frais de vente (13 %)", -l["sales"]], ["Garanties", -l["warranty"]], ["Usine", -l["factory"]],
+				["Concessions", -l["dealers"]], ["Frais généraux", -l["overhead"]], ["Recherche", -l["rd"]],
+				["Publicité", -l["ads"]], ["Stockage", -l["holding"]], ["Amortissements", -l["deprec"]]]
+		var autres: float = l.get("disposal", 0.0) - l.get("study", 0.0) + l.get("licence", 0.0)
+		if absf(autres) > 0.5:
+			lignes.append(["Cessions, études, licences", autres])
+		if l.get("penalty", 0.0) > 0.5:
+			lignes.append(["Pénalités de livraison (flottes)", -l["penalty"]])
+		if l.get("prime", 0.0) > 0.5:
+			lignes.append(["Prime exceptionnelle au personnel", -l["prime"]])
+		if l.get("transfert", 0.0) > 0.5:
+			lignes.append(["Savoir-faire acheté (recherche)", -l["transfert"]])
+		if l.get("outillage", 0.0) > 0.5:
+			lignes.append(["Modernisation de l'outillage", -l["outillage"]])
+		lignes.append(["Intérêts", -l["interest"]])
+		if l["tax"] > 0:
+			lignes.append(["Impôt sur l'exercice précédent", -l["tax"]])
+		for e in lignes:
+			gauche.add_child(U.ligne(e[0], Fmt.money(e[1]), S.ENCRE if e[1] >= 0 else Color("7a4a3a"), 16))
+			if e[0] == "Chiffre d'affaires" and l.get("fleet_rev", 0.0) > 0.5:
+				gauche.add_child(U.ligne("    dont ventes aux flottes (sans commission)", Fmt.money(l["fleet_rev"]), S.ENCRE_DOUCE, 14))
+		gauche.add_child(U.separateur())
+		gauche.add_child(U.ligne("Résultat net", Fmt.money(l["profit"]), S.POSITIF if l["profit"] >= 0 else S.NEGATIF, 19))
+		var be := E.break_even(Jeu.world, c)
+		if be[1] > 0 and is_finite(be[2]):
+			gauche.add_child(U.texte("Point mort : environ [b]%d voitures[/b] par trimestre (charges fixes %s, marge moyenne %s par voiture)." % [int(ceil(be[2])), Fmt.money(be[0]), Fmt.money(be[1])], 15))
+	gauche.add_child(U.espace(6))
+	gauche.add_child(U.titre("Bilan", 22, S.BORDEAUX))
+	var livres := 0.0
+	var stocks := 0.0
+	for m in c.models:
+		if not m.retired:
+			livres += m.book
+			stocks += m.stock_value
+	gauche.add_child(U.ligne("Trésorerie", Fmt.money(c.cash), S.ENCRE, 16))
+	gauche.add_child(U.ligne("Usine", Fmt.money(c.factory_book), S.ENCRE, 16))
+	gauche.add_child(U.ligne("Concessions", Fmt.money(c.dealer_book), S.ENCRE, 16))
+	gauche.add_child(U.ligne("Études des modèles (non amorties)", Fmt.money(livres), S.ENCRE, 16))
+	gauche.add_child(U.ligne("Stocks", Fmt.money(stocks), S.ENCRE, 16))
+	gauche.add_child(U.ligne("Dette", Fmt.money(-c.debt), Color("7a4a3a"), 16))
+	var prets := 0.0
+	for pr in c.prets:
+		prets += pr["restant"]
+	if prets > 0.5:
+		gauche.add_child(U.ligne("Prêts à rembourser", Fmt.money(-prets), Color("7a4a3a"), 16))
+	gauche.add_child(U.separateur())
+	gauche.add_child(U.ligne("Valeur de l'entreprise", Fmt.money(c.value()), S.ENCRE, 19))
+	gauche.add_child(U.espace(6))
+	gauche.add_child(U.titre("Banque", 22, S.BORDEAUX))
+	var ligne := c.credit_line()
+	gauche.add_child(U.ligne("Ligne de crédit", Fmt.money(ligne), S.ENCRE, 16))
+	gauche.add_child(U.ligne("Encore disponible", Fmt.money(maxf(0, ligne - c.debt)), S.ENCRE, 16))
+	gauche.add_child(U.texte("Intérêts : %s %% par trimestre, %s %% de plus sur ce qui dépasse la ligne. Quatre trimestres de suite au-delà de la ligne : faillite. La ligne grandit avec votre chiffre d'affaires." % [Fmt.fr(D.INTEREST * 100, 1), Fmt.fr(D.INTEREST_PENALTY * 100, 1)], 15))
+	var h := U.hbox(6)
+	for a in [100000, 500000]:
+		var b := U.bouton("Emprunter " + Fmt.money_short(a), func(): Jeu.commande({"cmd": "borrow", "amount": minf(a, maxf(0, c.credit_line() - c.debt))}))
+		b.disabled = c.credit_line() - c.debt < 1000
+		h.add_child(b)
+	var rb := U.bouton("Rembourser " + Fmt.money_short(minf(c.debt, 100000)) if c.debt > 0 else "Rembourser", func():
+		Jeu.commande({"cmd": "borrow", "amount": -minf(100000.0, minf(c.debt, c.cash))}))
+	rb.disabled = c.debt <= 0 or c.cash <= 0
+	h.add_child(rb)
+	gauche.add_child(h)
+
+
+func _droite() -> void:
+	U.vider(droite)
+	var c := Jeu.joueur
+	var gr := G.new()
+	gr.custom_minimum_size = Vector2(0, 250)
+	gr.titre = "Valeur de l'entreprise"
+	gr.series = [[c.name, Jeu.historique.get(c.name, []), S.COULEUR_JOUEUR]]
+	for x in Jeu.rivaux():
+		gr.series.append([x.name, Jeu.historique.get(x.name, []), Jeu.couleur(x)])
+	droite.add_child(gr)
+	var g2 := G.new()
+	g2.custom_minimum_size = Vector2(0, 200)
+	g2.titre = "Résultat net par trimestre"
+	g2.barres = true
+	g2.series = [[c.name, c.profit_hist, S.COULEUR_JOUEUR]]
+	droite.add_child(g2)
+
+	droite.add_child(U.titre("Étude de marché", 24, S.BORDEAUX))
+	droite.add_child(U.texte("Pour chaque carrosserie, la voiture que le marché récompenserait le mieux aujourd'hui, face aux gammes de vos concurrents. Elle coûte %s." % Fmt.money(D.STUDY_COST), 16))
+	var b := U.bouton_fort("Commander une étude — %s" % Fmt.money(D.STUDY_COST), func(): Jeu.commande({"cmd": "market_study"}), S.VERT, 17)
+	b.disabled = c.cash < D.STUDY_COST
+	droite.add_child(b)
+	if not Jeu.etude.is_empty():
+		droite.add_child(U.label("Étude du %s" % Jeu.etude_date, 16, S.ENCRE_DOUCE, 600))
+		if Jeu.etude[0].has("concessions") and Jeu.etude[0]["concessions"] != E.dealer_keys(c):
+			droite.add_child(U.texte("[color=#a33a2a]Vos concessions ont changé depuis cette étude : ses recettes et ses gains supposent l'ancien réseau.[/color]", 14))
+		# largeurs fixées : le tableau tient dans la colonne quelle que soit la longueur des noms
+		const LARGEURS := [96, 270, 76, 118, 120, 200]
+		var t := U.grille(6)
+		t.add_theme_constant_override("h_separation", 10)
+		var entetes := ["Carrosserie", "Conception conseillée (vos concessions)", "Prix", "Meilleurs quartiers", "Gain avec vos concessions", "En face chez les concurrents"]
+		for i in entetes.size():
+			t.add_child(_cellule(U.label(entetes[i], 15, S.ENCRE_DOUCE, 600), LARGEURS[i]))
+		for row in Jeu.etude:
+			t.add_child(_cellule(U.label(D.BODIES[row["body"]].name, 16, S.ENCRE, 600), LARGEURS[0]))
+			var opts := ""
+			if not row["options"].is_empty():
+				opts = " + " + ", ".join(row["options"].map(func(o): return D.TECH[o].name.to_lower()))
+			var cellule := U.vbox(2)
+			cellule.custom_minimum_size.x = LARGEURS[1]
+			cellule.add_child(_cellule(U.label("%s, %s%s" % [D.ENGINES[row["engine"]].name, D.FINISHES[row["finish"]].name.to_lower(), opts], 15), LARGEURS[1]))
+			var pt: Dictionary = row.get("projet_tous", {})
+			if not pt.is_empty() and row.get("reseau", "") == "local" and (pt["engine"] != row["engine"] or pt["finish"] != row["finish"]
+					or pt["options"] != row["options"] or absf(pt["price"] - row["price"]) > 1.0):
+				var o2 := ""
+				if not pt["options"].is_empty():
+					o2 = " + " + ", ".join(pt["options"].map(func(o): return D.TECH[o].name.to_lower()))
+				cellule.add_child(U.texte("[color=#6b5d4f]Avec des concessions partout : %s, %s%s, %s → %s / trim.[/color]" % [D.ENGINES[pt["engine"]].name,
+						D.FINISHES[pt["finish"]].name.to_lower(), o2, Fmt.money(pt["price"]), Fmt.money(pt["gain"])], 13, LARGEURS[1]))
+			t.add_child(cellule)
+			t.add_child(U.label(Fmt.money(row["price"]), 16))
+			t.add_child(_cellule(U.label(", ".join(row["districts"].map(func(k): return D.DISTRICT[k].name)), 15), LARGEURS[3]))
+			var gh = row["gain_here"]
+			t.add_child(_cellule(U.label(("%s / trim." % Fmt.money(gh)) if gh != null else "—", 16, S.POSITIF if gh != null and gh > 0 else S.NEGATIF), LARGEURS[4]))
+			var face: Array = row.get("rivals", [])
+			if face.is_empty() and row["rival"] != null:
+				face = [{"company": "", "name": row["rival"]["name"], "price": row["rival"]["price"]}]
+			t.add_child(_cellule(U.label("\n".join(face.map(func(x): return "%s, %s" % [x["name"], Fmt.money(x["price"])])) if not face.is_empty() else "rien", 15), LARGEURS[5]))
+		droite.add_child(t)
+		droite.add_child(U.texte("[i]« Gain » : marge supplémentaire par trimestre de la conception conseillée, une fois la voiture rodée, avec vos concessions actuelles et après déduction de ce qu'elle prendrait à vos autres modèles. Quand un réseau couvrant tous les quartiers changerait la recette, elle est indiquée en dessous avec son propre gain. Le bouton « Appliquer ce réglage » de l'écran Conception reprend la conception conseillée pour vos concessions.[/i]", 14))
+
+	droite.add_child(U.titre("Journal", 22, S.BORDEAUX))
+	var j: Array = Jeu.world.journal
+	var lignes := []
+	for i in range(j.size() - 1, maxi(-1, j.size() - 40), -1):
+		lignes.append("[color=#8c6a2a]%s[/color]  %s" % [j[i][0], j[i][1]])
+	droite.add_child(U.texte("\n".join(lignes) if not lignes.is_empty() else "[i]Rien encore.[/i]", 15))

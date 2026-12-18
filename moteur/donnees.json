@@ -1,0 +1,1216 @@
+{
+  "_lisezmoi": "Toutes les données d'équilibrage de Motor Empire. Ce fichier est la source unique : le moteur Python le lit, le portage Godot doit lire le même. Montants en euros constants, masses en kg, puissances en kW, temps en trimestres.",
+  "version_donnees": "0.8a9",
+  "parametres": {
+    "START_YEAR": {
+      "valeur": 1950,
+      "doc": "première année de jeu",
+      "groupe": "Calendrier"
+    },
+    "END_YEAR": {
+      "valeur": 1975,
+      "doc": "dernière année ; sert aussi d'horizon aux tendances (exigences, attentes)",
+      "groupe": "Calendrier"
+    },
+    "CRR": {
+      "valeur": 0.015,
+      "doc": "résistance au roulement (pneus diagonaux)",
+      "groupe": "Physique"
+    },
+    "ETA_TRANS": {
+      "valeur": 0.85,
+      "doc": "rendement de transmission",
+      "groupe": "Physique"
+    },
+    "FUEL_MJ_L": {
+      "valeur": 32.0,
+      "doc": "pouvoir calorifique de l'essence (MJ/L)",
+      "groupe": "Physique"
+    },
+    "PAYLOAD": {
+      "valeur": 150,
+      "doc": "charge utile de référence (kg)",
+      "groupe": "Physique"
+    },
+    "MAT_COST_KG": {
+      "valeur": 1.7,
+      "doc": "matière par kg de voiture",
+      "groupe": "Coûts"
+    },
+    "START_ENVELOPE": {
+      "valeur": 3600000,
+      "doc": "capital de départ, avant l'achat de l'usine",
+      "groupe": "Coûts"
+    },
+    "FOUNDING_UNIT": {
+      "valeur": 2000,
+      "doc": "prix de l'usine de départ, par unité de capacité (voitures/trimestre)",
+      "groupe": "Coûts"
+    },
+    "CAPEX_UNIT": {
+      "valeur": 3000,
+      "doc": "extension d'usine, par unité de capacité",
+      "groupe": "Coûts"
+    },
+    "DEPREC_RATE": {
+      "valeur": 0.025,
+      "doc": "amortissement dégressif de l'usine et des concessions, par trimestre",
+      "groupe": "Coûts"
+    },
+    "DEV_AMORT_Q": {
+      "valeur": 16,
+      "doc": "amortissement linéaire du développement d'un modèle (trimestres)",
+      "groupe": "Coûts"
+    },
+    "STUDY_COST": {
+      "valeur": 30000,
+      "doc": "étude de marché",
+      "groupe": "Coûts"
+    },
+    "FACTORY_FIXED": {
+      "valeur": 300,
+      "doc": "charge fixe par unité de capacité et par trimestre",
+      "groupe": "Coûts"
+    },
+    "DEALER_OPEN": {
+      "valeur": 180000,
+      "doc": "ouverture d'une concession",
+      "groupe": "Coûts"
+    },
+    "DEALER_BASE": {
+      "valeur": 15000,
+      "doc": "charge fixe d'une concession par trimestre...",
+      "groupe": "Coûts"
+    },
+    "DEALER_PER_BUYER": {
+      "valeur": 30,
+      "doc": "... plus une part proportionnelle à la taille du quartier",
+      "groupe": "Coûts"
+    },
+    "OVERHEAD": {
+      "valeur": 40000,
+      "doc": "siège, par trimestre",
+      "groupe": "Coûts"
+    },
+    "SALES_RATE": {
+      "valeur": 0.13,
+      "doc": "frais commerciaux, en part du prix de vente",
+      "groupe": "Coûts"
+    },
+    "DEV_INFLATION": {
+      "valeur": 0.05,
+      "doc": "hausse annuelle du coût de développement (voitures plus complexes)",
+      "groupe": "Coûts"
+    },
+    "WARRANTY": {
+      "valeur": 7,
+      "doc": "coût de garantie par voiture et par point de fiabilité manquant",
+      "groupe": "Coûts"
+    },
+    "HOLDING_RATE": {
+      "valeur": 0.02,
+      "doc": "coût de stockage (part du coût unitaire, par trimestre)",
+      "groupe": "Coûts"
+    },
+    "DEV_QUARTERS": {
+      "valeur": 3,
+      "doc": "durée de développement d'un modèle",
+      "groupe": "Coûts"
+    },
+    "RESTYLE_SHARE": {
+      "valeur": 0.3,
+      "doc": "restylage : part du coût de développement d'un modèle neuf (2 trimestres)",
+      "groupe": "Coûts"
+    },
+    "ENGINE_SHARE": {
+      "valeur": 0.15,
+      "doc": "nouvelle motorisation (1 trimestre) ; les deux ensemble : 0,40",
+      "groupe": "Coûts"
+    },
+    "MAX_GENERATIONS": {
+      "valeur": 3,
+      "doc": "un modèle peut être restylé deux fois (Phase II, Phase III)",
+      "groupe": "Coûts"
+    },
+    "MAX_MODELS": {
+      "valeur": 4,
+      "doc": "nombre maximal de modèles en vente",
+      "groupe": "Coûts"
+    },
+    "INTEREST": {
+      "valeur": 0.015,
+      "doc": "par trimestre",
+      "groupe": "Coûts"
+    },
+    "INTEREST_PENALTY": {
+      "valeur": 0.03,
+      "doc": "surcoût au-delà de la ligne de crédit",
+      "groupe": "Coûts"
+    },
+    "CREDIT_BASE": {
+      "valeur": 600000,
+      "doc": "ligne de crédit...",
+      "groupe": "Coûts"
+    },
+    "CREDIT_REVENUE": {
+      "valeur": 0.5,
+      "doc": "... plus une part du chiffre d'affaires annuel",
+      "groupe": "Coûts"
+    },
+    "TAX_RATE": {
+      "valeur": 0.35,
+      "doc": "impôt sur le résultat annuel, pertes reportables, payé au 1er trimestre suivant",
+      "groupe": "Coûts"
+    },
+    "U_BASE": {
+      "valeur": 0.0,
+      "doc": "constante d'utilité (taille globale du marché)",
+      "groupe": "Marché"
+    },
+    "U_OUT": {
+      "valeur": 0.1,
+      "doc": "attrait de l'option « ne pas acheter neuf » en 1950",
+      "groupe": "Marché"
+    },
+    "U_OUT_DRIFT": {
+      "valeur": 0.09,
+      "doc": "sa hausse annuelle : le marché de l'occasion se développe",
+      "groupe": "Marché"
+    },
+    "REP_WEIGHT": {
+      "valeur": 1.2,
+      "doc": "poids de la réputation dans le choix",
+      "groupe": "Marché"
+    },
+    "COV_NO_DEALER": {
+      "valeur": 0.1,
+      "doc": "part des acheteurs atteints sans concession dans le quartier",
+      "groupe": "Marché"
+    },
+    "SPILL_RATE": {
+      "valeur": 0.6,
+      "doc": "part des acheteurs qui se reportent sur une autre voiture en cas de rupture",
+      "groupe": "Marché"
+    },
+    "NEST_LAMBDA": {
+      "valeur": 0.75,
+      "doc": "< 1 : deux voitures de même carrosserie se concurrencent davantage",
+      "groupe": "Marché"
+    },
+    "BUDGET_GROWTH": {
+      "valeur": 0.02,
+      "doc": "hausse annuelle du pouvoir d'achat... et des salaires que vous versez",
+      "groupe": "Marché"
+    },
+    "AGE_FREE_YEARS": {
+      "valeur": 4,
+      "doc": "un modèle commence à vieillir après 4 ans",
+      "groupe": "Marché"
+    },
+    "AGE_PENALTY": {
+      "valeur": 0.05,
+      "doc": "perte d'utilité par an ensuite",
+      "groupe": "Marché"
+    },
+    "AGE_PENALTY_MAX": {
+      "valeur": 0.6,
+      "doc": "plafond de la pénalité d'âge",
+      "groupe": "Marché"
+    },
+    "EXPECT_WEIGHT": {
+      "valeur": 2.5,
+      "doc": "sévérité des acheteurs envers une voiture en dessous de ce niveau",
+      "groupe": "Marché"
+    },
+    "SEGMENT_WEIGHT": {
+      "valeur": 3.0,
+      "doc": "perte d'utilité pour 100 points manquants",
+      "groupe": "Marché"
+    },
+    "SAFETY_YEAR": {
+      "valeur": 1971,
+      "doc": "la sécurité passive devient attendue",
+      "groupe": "Marché"
+    },
+    "SAFETY_PENALTY": {
+      "valeur": 0.35,
+      "doc": "perte d'utilité d'un modèle sans sécurité passive à partir de SAFETY_YEAR",
+      "groupe": "Marché"
+    },
+    "EXCLU_BONUS": {
+      "valeur": 0.12,
+      "doc": "attrait d'une technologie que le concurrent n'a pas encore, par technologie",
+      "groupe": "Marché"
+    },
+    "EXCLU_MAX": {
+      "valeur": 0.36,
+      "doc": "plafond du bonus d'exclusivité",
+      "groupe": "Marché"
+    },
+    "EXCLU_Q": {
+      "valeur": 6,
+      "doc": "brevet : exclusivité totale pendant 6 trimestres pour le premier arrivé...",
+      "groupe": "Marché"
+    },
+    "PATENT_Q": {
+      "valeur": 20,
+      "doc": "... puis licence due par les suivants jusqu'au 20e trimestre",
+      "groupe": "Marché"
+    },
+    "LICENSE_RATE": {
+      "valeur": 0.4,
+      "doc": "surcoût de la licence, reversé au titulaire du brevet",
+      "groupe": "Marché"
+    },
+    "RHO": {
+      "valeur": 1.2,
+      "doc": "masse volumique de l'air (kg/m3)",
+      "groupe": "Physique"
+    },
+    "G": {
+      "valeur": 9.81,
+      "doc": "pesanteur (m/s2)",
+      "groupe": "Physique"
+    },
+    "LOT_OWN_MIN": {
+      "valeur": 0.85,
+      "doc": "part de son quartier qu'atteint la concession la moins bien placée (la mieux placée en atteint 100 %)",
+      "groupe": "Emplacements"
+    },
+    "LOT_SPILL": {
+      "valeur": 0.3,
+      "doc": "part d'un quartier voisin (à un îlot) atteinte par une concession de valeur 2",
+      "groupe": "Emplacements"
+    },
+    "LOT_SPILL_RANGE": {
+      "valeur": 2.5,
+      "doc": "au-delà de 1 + cette distance (en îlots), une concession n'attire plus personne d'un autre quartier",
+      "groupe": "Emplacements"
+    },
+    "LOT_CENTRE_SPILL": {
+      "valeur": 0.15,
+      "doc": "part de chaque quartier atteinte par une concession du centre-ville de valeur 2",
+      "groupe": "Emplacements"
+    },
+    "LOT_SPILL_MAX": {
+      "valeur": 0.5,
+      "doc": "plafond de la part d'un autre quartier atteinte par une concession",
+      "groupe": "Emplacements"
+    },
+    "LOT_COST_REF": {
+      "valeur": 1.6,
+      "doc": "valeur d'un terrain qui coûte exactement l'ouverture d'une concession ; le prix suit la valeur",
+      "groupe": "Emplacements"
+    },
+    "LOT_VITRINE": {
+      "valeur": 0.03,
+      "doc": "notoriété visée en plus par concession face à la mairie ou face à la mer",
+      "groupe": "Emplacements"
+    }
+  },
+  "usines_depart": [
+    {
+      "nom": "Atelier",
+      "capacite": 100,
+      "usage": "petites séries, sportives, luxe"
+    },
+    {
+      "nom": "Usine régionale",
+      "capacite": 200,
+      "usage": "berlines et familiales"
+    },
+    {
+      "nom": "Grande usine",
+      "capacite": 300,
+      "usage": "production de masse"
+    }
+  ],
+  "attributs": [
+    {
+      "cle": "eco",
+      "nom": "Économie"
+    },
+    {
+      "cle": "fiab",
+      "nom": "Fiabilité"
+    },
+    {
+      "cle": "confort",
+      "nom": "Confort"
+    },
+    {
+      "cle": "perf",
+      "nom": "Performances"
+    },
+    {
+      "cle": "prestige",
+      "nom": "Prestige"
+    },
+    {
+      "cle": "utilite",
+      "nom": "Utilité"
+    }
+  ],
+  "carrosseries": {
+    "citadine": {
+      "name": "Citadine",
+      "mass": 560,
+      "cda": 0.72,
+      "confort": 30,
+      "utilite": 35,
+      "prestige": 15,
+      "labor": 650,
+      "dev": 600000,
+      "engines": [
+        "bi",
+        "4s",
+        "4m"
+      ]
+    },
+    "berline": {
+      "name": "Berline",
+      "mass": 880,
+      "cda": 0.86,
+      "confort": 55,
+      "utilite": 55,
+      "prestige": 40,
+      "labor": 850,
+      "dev": 800000,
+      "engines": [
+        "4s",
+        "4m",
+        "6",
+        "v8"
+      ]
+    },
+    "break": {
+      "name": "Break",
+      "mass": 960,
+      "cda": 0.9,
+      "confort": 50,
+      "utilite": 80,
+      "prestige": 30,
+      "labor": 900,
+      "dev": 820000,
+      "engines": [
+        "4s",
+        "4m",
+        "6",
+        "v8"
+      ]
+    },
+    "coupe": {
+      "name": "Coupé sport",
+      "mass": 800,
+      "cda": 0.62,
+      "confort": 42,
+      "utilite": 15,
+      "prestige": 70,
+      "labor": 950,
+      "dev": 900000,
+      "engines": [
+        "4s",
+        "4m",
+        "6",
+        "v8"
+      ]
+    },
+    "utilitaire": {
+      "name": "Utilitaire",
+      "mass": 1020,
+      "cda": 1.25,
+      "confort": 20,
+      "utilite": 100,
+      "prestige": 5,
+      "labor": 800,
+      "dev": 700000,
+      "engines": [
+        "bi",
+        "4s",
+        "4m",
+        "6"
+      ]
+    }
+  },
+  "moteurs": {
+    "bi": {
+      "name": "Bicylindre 0,4 L",
+      "power": 12,
+      "mass": 55,
+      "eta": 0.22,
+      "cost": 240,
+      "fiab": 86,
+      "prestige": 0,
+      "confort": -6,
+      "year": 1950
+    },
+    "4s": {
+      "name": "4 cyl. 0,8 L",
+      "power": 22,
+      "mass": 85,
+      "eta": 0.225,
+      "cost": 400,
+      "fiab": 83,
+      "prestige": 0,
+      "confort": 0,
+      "year": 1950
+    },
+    "4m": {
+      "name": "4 cyl. 1,3 L",
+      "power": 37,
+      "mass": 115,
+      "eta": 0.225,
+      "cost": 580,
+      "fiab": 81,
+      "prestige": 4,
+      "confort": 2,
+      "year": 1950
+    },
+    "6": {
+      "name": "6 cyl. 2,2 L",
+      "power": 62,
+      "mass": 175,
+      "eta": 0.215,
+      "cost": 1050,
+      "fiab": 78,
+      "prestige": 15,
+      "confort": 6,
+      "year": 1950
+    },
+    "v8": {
+      "name": "V8 3,5 L",
+      "power": 105,
+      "mass": 235,
+      "eta": 0.205,
+      "cost": 1800,
+      "fiab": 73,
+      "prestige": 30,
+      "confort": 9,
+      "year": 1953
+    }
+  },
+  "finitions": {
+    "eco": {
+      "name": "Économique",
+      "mass": 0,
+      "cost": 280,
+      "confort": -10,
+      "prestige": -10,
+      "fiab": -3
+    },
+    "std": {
+      "name": "Standard",
+      "mass": 30,
+      "cost": 650,
+      "confort": 0,
+      "prestige": 0,
+      "fiab": 0
+    },
+    "luxe": {
+      "name": "Luxe",
+      "mass": 90,
+      "cost": 1900,
+      "confort": 25,
+      "prestige": 25,
+      "fiab": 2
+    }
+  },
+  "technologies": [
+    {
+      "key": "mono",
+      "name": "Carrosserie monocoque",
+      "year": 1950,
+      "cost": 500000,
+      "kind": "passif",
+      "desc": "caisse allégée de 8 %"
+    },
+    {
+      "key": "oht",
+      "name": "Soupapes en tête",
+      "year": 1950,
+      "cost": 450000,
+      "kind": "passif",
+      "desc": "rendement et puissance en hausse"
+    },
+    {
+      "key": "chaine",
+      "name": "Chaîne d'assemblage cadencée",
+      "year": 1952,
+      "cost": 650000,
+      "kind": "usine",
+      "desc": "coût d'assemblage -15 %"
+    },
+    {
+      "key": "qualite",
+      "name": "Contrôle qualité statistique",
+      "year": 1954,
+      "cost": 550000,
+      "kind": "usine",
+      "desc": "fiabilité +5 sur toute la gamme"
+    },
+    {
+      "key": "susp",
+      "name": "Suspension indépendante",
+      "year": 1955,
+      "cost": 600000,
+      "kind": "option",
+      "desc": "confort +8, coût +120 €, +15 kg"
+    },
+    {
+      "key": "disques",
+      "name": "Freins à disque",
+      "year": 1958,
+      "cost": 700000,
+      "kind": "option",
+      "desc": "prestige +6, performances +5, coût +150 €"
+    },
+    {
+      "key": "aero",
+      "name": "Étude aérodynamique",
+      "year": 1960,
+      "cost": 750000,
+      "kind": "passif",
+      "desc": "traînée -10 %"
+    },
+    {
+      "key": "injection",
+      "name": "Injection mécanique",
+      "year": 1965,
+      "cost": 1000000,
+      "kind": "option",
+      "desc": "rendement et puissance +10 %, coût +350 €, fiabilité -5"
+    },
+    {
+      "key": "securite",
+      "name": "Sécurité passive",
+      "year": 1966,
+      "cost": 650000,
+      "kind": "option",
+      "desc": "ceintures, structure déformable (+25 kg, +100 €) ; attendue dès {SAFETY_YEAR}"
+    }
+  ],
+  "cout_options": {
+    "susp": 120,
+    "disques": 150,
+    "injection": 350,
+    "securite": 100
+  },
+  "quartiers": [
+    {
+      "key": "ouvrier",
+      "name": "Ouvrier",
+      "buyers0": 400,
+      "growth": 0.08,
+      "budget0": 5000,
+      "beta": 6.5,
+      "poids": {
+        "eco": 1.4,
+        "fiab": 1.4,
+        "confort": 0.5,
+        "perf": 0.2,
+        "prestige": 0.2,
+        "utilite": 0.8
+      }
+    },
+    {
+      "key": "residentiel",
+      "name": "Résidentiel",
+      "buyers0": 450,
+      "growth": 0.06,
+      "budget0": 8000,
+      "beta": 6.0,
+      "poids": {
+        "eco": 0.9,
+        "fiab": 1.2,
+        "confort": 1.2,
+        "perf": 0.4,
+        "prestige": 0.5,
+        "utilite": 1.3
+      }
+    },
+    {
+      "key": "bourgeois",
+      "name": "Bourgeois",
+      "buyers0": 100,
+      "growth": 0.04,
+      "budget0": 16000,
+      "beta": 4.5,
+      "poids": {
+        "eco": 0.3,
+        "fiab": 0.9,
+        "confort": 1.6,
+        "perf": 1.0,
+        "prestige": 1.8,
+        "utilite": 0.4
+      }
+    },
+    {
+      "key": "centre",
+      "name": "Centre-ville",
+      "buyers0": 250,
+      "growth": 0.06,
+      "budget0": 7000,
+      "beta": 6.0,
+      "poids": {
+        "eco": 1.2,
+        "fiab": 1.0,
+        "confort": 0.9,
+        "perf": 0.7,
+        "prestige": 0.9,
+        "utilite": 0.3
+      }
+    },
+    {
+      "key": "industriel",
+      "name": "Industriel",
+      "buyers0": 150,
+      "growth": 0.05,
+      "budget0": 7500,
+      "beta": 6.5,
+      "poids": {
+        "eco": 1.2,
+        "fiab": 1.6,
+        "confort": 0.2,
+        "perf": 0.1,
+        "prestige": 0.0,
+        "utilite": 2.2
+      }
+    },
+    {
+      "key": "touristique",
+      "name": "Touristique",
+      "buyers0": 60,
+      "growth": 0.06,
+      "budget0": 12000,
+      "beta": 5.0,
+      "poids": {
+        "eco": 0.3,
+        "fiab": 0.6,
+        "confort": 0.8,
+        "perf": 1.8,
+        "prestige": 1.5,
+        "utilite": 0.2
+      }
+    }
+  ],
+  "attentes_1975": {
+    "confort": 60.0,
+    "perf": 45.0
+  },
+  "exigences_segments": {
+    "citadine": {
+      "eco": [
+        55,
+        70
+      ]
+    },
+    "berline": {
+      "confort": [
+        40,
+        65
+      ]
+    },
+    "break": {
+      "utilite": [
+        65,
+        70
+      ],
+      "confort": [
+        30,
+        55
+      ]
+    },
+    "coupe": {
+      "perf": [
+        35,
+        65
+      ],
+      "prestige": [
+        45,
+        60
+      ]
+    },
+    "utilitaire": {
+      "utilite": [
+        80,
+        85
+      ],
+      "fiab": [
+        78,
+        84
+      ]
+    }
+  },
+  "histoire": [
+    {
+      "debut": [
+        1956,
+        4
+      ],
+      "fin": [
+        1957,
+        2
+      ],
+      "effets": {
+        "fuel": 1.25
+      },
+      "message": "Crise de Suez : l'essence se fait rare et son prix grimpe."
+    },
+    {
+      "debut": [
+        1958,
+        1
+      ],
+      "fin": [
+        1958,
+        4
+      ],
+      "effets": {
+        "demand": 0.9
+      },
+      "message": "Ralentissement économique : les ménages reportent leurs achats."
+    },
+    {
+      "debut": [
+        1963,
+        1
+      ],
+      "fin": [
+        1966,
+        4
+      ],
+      "effets": {
+        "demand": 1.07
+      },
+      "message": "Forte croissance : la demande automobile s'emballe."
+    },
+    {
+      "debut": [
+        1968,
+        2
+      ],
+      "fin": [
+        1968,
+        2
+      ],
+      "effets": {
+        "strike": 0.5,
+        "demand": 0.9
+      },
+      "message": "Grèves générales : les usines tournent au ralenti ce trimestre."
+    },
+    {
+      "debut": [
+        1973,
+        4
+      ],
+      "fin": [
+        1974,
+        4
+      ],
+      "effets": {
+        "fuel": 1.7,
+        "demand": 0.8,
+        "eco": 1.5
+      },
+      "message": "Premier choc pétrolier : le prix de l'essence s'envole et la demande chute."
+    },
+    {
+      "debut": [
+        1975,
+        1
+      ],
+      "fin": [
+        1975,
+        4
+      ],
+      "effets": {
+        "fuel": 1.55,
+        "demand": 0.9,
+        "eco": 1.4
+      },
+      "message": "L'essence reste chère : les acheteurs scrutent la consommation."
+    }
+  ],
+  "presse": {
+    "eloges": {
+      "eco": "sobre",
+      "confort": "confortable",
+      "perf": "vive",
+      "prestige": "élégante",
+      "utilite": "pratique"
+    },
+    "reproches": {
+      "eco": "gourmande",
+      "confort": "spartiate",
+      "perf": "poussive",
+      "prestige": "sans éclat",
+      "utilite": "peu logeable"
+    }
+  },
+  "ia": {
+    "grille_prix": [
+      1.3,
+      1.5,
+      1.75,
+      2.0,
+      2.3,
+      2.7,
+      3.2
+    ],
+    "montclair": {
+      "biais": {
+        "ouvrier": 2.0,
+        "residentiel": 1.5,
+        "industriel": 1.5,
+        "bourgeois": 0.3,
+        "touristique": 0.3
+      },
+      "style": {
+        "rd_share": 0.03,
+        "rd_lag": 3
+      }
+    },
+    "adler": {
+      "biais": {
+        "bourgeois": 2.0,
+        "touristique": 1.8,
+        "centre": 1.3,
+        "ouvrier": 0.4,
+        "industriel": 0.5
+      },
+      "style": {
+        "rd_share": 0.07
+      }
+    },
+    "strategies_types": {
+      "Populaire": {
+        "options": "securite",
+        "rd_share": 0.05,
+        "bias": {
+          "ouvrier": 1.5,
+          "residentiel": 1.3,
+          "centre": 1.2,
+          "industriel": 1.2,
+          "bourgeois": 0.5,
+          "touristique": 0.5
+        },
+        "pipeline": [
+          [
+            1950,
+            "citadine",
+            "4s",
+            "eco"
+          ],
+          [
+            1953,
+            "utilitaire",
+            "4s",
+            "eco"
+          ],
+          [
+            1956,
+            "berline",
+            "4s",
+            "eco"
+          ],
+          [
+            1960,
+            "citadine",
+            "4s",
+            "std"
+          ],
+          [
+            1963,
+            "break",
+            "4m",
+            "eco"
+          ],
+          [
+            1966,
+            "berline",
+            "4m",
+            "std"
+          ],
+          [
+            1969,
+            "citadine",
+            "4m",
+            "std"
+          ],
+          [
+            1972,
+            "utilitaire",
+            "4m",
+            "eco"
+          ],
+          [
+            1974,
+            "berline",
+            "4m",
+            "std"
+          ]
+        ]
+      },
+      "Innovant": {
+        "options": "toutes",
+        "rd_share": 0.08,
+        "rd_min": 70000,
+        "bias": {},
+        "pipeline": [
+          [
+            1950,
+            "berline",
+            "4m",
+            "std"
+          ],
+          [
+            1953,
+            "break",
+            "4m",
+            "std"
+          ],
+          [
+            1956,
+            "coupe",
+            "4m",
+            "std"
+          ],
+          [
+            1959,
+            "berline",
+            "6",
+            "std"
+          ],
+          [
+            1962,
+            "citadine",
+            "4m",
+            "std"
+          ],
+          [
+            1965,
+            "break",
+            "6",
+            "std"
+          ],
+          [
+            1968,
+            "berline",
+            "6",
+            "luxe"
+          ],
+          [
+            1971,
+            "coupe",
+            "6",
+            "std"
+          ],
+          [
+            1973,
+            "citadine",
+            "4m",
+            "std"
+          ]
+        ]
+      },
+      "Généraliste": {
+        "options": "toutes",
+        "rd_share": 0.06,
+        "bias": {},
+        "pipeline": [
+          [
+            1950,
+            "break",
+            "4s",
+            "eco"
+          ],
+          [
+            1952,
+            "coupe",
+            "6",
+            "luxe"
+          ],
+          [
+            1956,
+            "citadine",
+            "bi",
+            "eco"
+          ],
+          [
+            1960,
+            "berline",
+            "4m",
+            "std"
+          ],
+          [
+            1963,
+            "utilitaire",
+            "4m",
+            "eco"
+          ],
+          [
+            1967,
+            "break",
+            "4m",
+            "std"
+          ],
+          [
+            1970,
+            "citadine",
+            "4s",
+            "std"
+          ],
+          [
+            1973,
+            "berline",
+            "4m",
+            "std"
+          ]
+        ]
+      },
+      "Premium": {
+        "options": "toutes",
+        "rd_share": 0.06,
+        "bias": {
+          "bourgeois": 2.0,
+          "touristique": 1.8,
+          "centre": 1.3,
+          "ouvrier": 0.4,
+          "industriel": 0.5
+        },
+        "pipeline": [
+          [
+            1950,
+            "coupe",
+            "6",
+            "luxe"
+          ],
+          [
+            1952,
+            "berline",
+            "6",
+            "luxe"
+          ],
+          [
+            1955,
+            "break",
+            "v8",
+            "luxe"
+          ],
+          [
+            1960,
+            "coupe",
+            "v8",
+            "luxe"
+          ],
+          [
+            1963,
+            "berline",
+            "v8",
+            "luxe"
+          ],
+          [
+            1967,
+            "break",
+            "6",
+            "luxe"
+          ],
+          [
+            1970,
+            "coupe",
+            "6",
+            "luxe"
+          ],
+          [
+            1973,
+            "berline",
+            "6",
+            "luxe"
+          ]
+        ]
+      }
+    }
+  },
+  "difficultes": {
+    "_doc": "Règles 0.7 : coût de revient du joueur relatif à celui des concurrents (usine neuve, méthodes modernes). Mesuré sur tests/equilibrage.gd, 1950-1960 : le joueur automatique finit premier dans 6/15 parties en facile, 3/15 en normal, 0/15 en difficile.",
+    "facile": {
+      "nom": "Facile",
+      "cout_joueur": 0.88,
+      "desc": "Votre usine neuve produit 12 % moins cher que celles des concurrents."
+    },
+    "normal": {
+      "nom": "Normal",
+      "cout_joueur": 0.93,
+      "desc": "Votre usine neuve produit 7 % moins cher que celles des concurrents."
+    },
+    "difficile": {
+      "nom": "Difficile",
+      "cout_joueur": 1.0,
+      "desc": "Mêmes coûts que les concurrents : ni avantage ni handicap."
+    }
+  },
+  "offres": {
+    "_doc": "Règles 0.8 : offres ponctuelles faites à chaque entreprise (joueur et concurrents) d'après sa situation réelle. Au plus une offre en attente par entreprise ; une offre se répond dans les deux fenêtres de décision qui suivent, sinon elle expire.",
+    "pause": 3,
+    "pause_doc": "trimestres sans nouvelle offre après la précédente",
+    "pause_type": 8,
+    "pause_type_doc": "trimestres avant une nouvelle offre du même type",
+    "chance": 0.5,
+    "chance_doc": "probabilité qu'une offre possible soit faite un trimestre donné",
+    "flotte": {
+      "delai": 3,
+      "part": 0.30,
+      "mini": 20,
+      "maxi": 150,
+      "prix_min": 0.82,
+      "prix_max": 0.92,
+      "penalite": 0.15,
+      "penalite_plafond": 0.1,
+      "doc": "commande ferme : environ 30 % des ventes trimestrielles du modèle sur 3 trimestres (20 à 150 voitures), payée 82 à 92 % du prix net de commission (le client négocie une remise de flotte) ; par voiture non livrée à l'échéance, 15 % du prix convenu, au plus 10 % du contrat"
+    },
+    "pret": {
+      "taux": 0.01,
+      "echeances": 12,
+      "extension": 0.25,
+      "mini": 50,
+      "util": 0.9,
+      "manque_mini": 10,
+      "manque_part": 0.05,
+      "tresorerie": 600000,
+      "doc": "agrandissement financé : +25 % de capacité (au moins 50 places) payé par un prêt à 1 % par trimestre, remboursé en 12 trimestres à capital constant ; proposé quand l'usine tourne à 90 % au moins (« util »), qu'au moins max(10, 5 % de la production) clients sont repartis sans voiture (« manque_mini », « manque_part ») et que la trésorerie ne dépasse pas le montant de plus de 600 000 € (« tresorerie »)"
+    },
+    "transfert": {
+      "prime": 1.5,
+      "mini_part": 0.3,
+      "des_t": 8,
+      "doc": "transfert de technologie (l'ingénieur en chef) : un constructeur étranger cède son savoir-faire sur la technologie en cours de recherche, à partir de 1952, si aucun brevet n'existe et qu'il reste au moins 30 % de son coût à financer ; prix : 150 % de ce qui reste, arrondi à 5 000 € ; payé avec les frais du trimestre, la technologie est acquise au calcul du trimestre (et le brevet, si l'entreprise est la première)"
+    },
+    "essai": {
+      "points": 5,
+      "ecart": 1.0,
+      "journal": "L'Écho de l'Automobile",
+      "doc": "match de presse (la journaliste) : un modèle récent de l'entreprise contre la voiture de même carrosserie la plus vendue chez les concurrents ; la rédaction note comme les acheteurs (qualités, réputation, prix du trimestre écoulé), en moyenne sur les quartiers ; notes et prix sont figés dans l'offre ; chance de gagner = 1 / (1 + exp(-(note - note adverse) / ecart)), bornée à 5-95 %, annoncée par un pronostic (favori à partir de 65 %, outsider jusqu'à 35 %) ; gagné, la réputation monte de 5 points, perdu, elle baisse d'autant ; décliner ne change rien"
+    },
+    "terrain": {
+      "part": 0.8,
+      "doc": "terrain cédé par la ville : le maire cède, à 80 % de son prix, le meilleur terrain libre d'un quartier que la ville veut animer, tiré au sort parmi ceux où l'entreprise n'a pas de concession (ce n'est pas forcément un bon quartier pour elle : la carte donne la prévision) ; la concession s'ouvre à l'acceptation"
+    },
+    "revendication": {
+      "prime_place": 100,
+      "mini": 10000,
+      "risque": 0.35,
+      "greve": 0.4,
+      "util": 0.8,
+      "doc": "le délégué du personnel demande une prime exceptionnelle (100 € par place d'usine × indice des salaires, arrondie à 5 000 €, au moins 10 000 €) quand l'usine tourne à 80 % au moins et que la maison a gagné de l'argent sur l'année ; payée, elle entre dans les frais du trimestre ; refusée ou laissée sans réponse, grève avec une probabilité de 35 % : pendant un trimestre, l'usine perd 40 % de sa capacité et 40 % de son stock reste bloqué (il revient ensuite)"
+    },
+    "outillage": {
+      "gain": 0.04,
+      "cout_place": 1200,
+      "maxi": 3,
+      "util": 0.85,
+      "chantier": 0.25,
+      "doc": "modernisation : coût de revient -4 % pour 1 200 € par place de capacité (indexé sur les salaires), trois fois au plus, quand l'usine tourne à 85 % deux trimestres de suite ; depuis la 0.8a9, la dépense entre dans les frais du trimestre (elle n'ajoute rien à la valeur de l'usine) ; le chantier immobilise 25 % de l'usine pendant le trimestre de l'acceptation (une extension : au prorata des places équipées) ; le gain ne vaut que pour les places modernisées : après un agrandissement il se dilue (Company.outillage_eff) et le directeur propose d'étendre l'outillage aux places ajoutées, au même prix par place et par modernisation"
+    }
+  }
+}

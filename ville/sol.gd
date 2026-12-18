@@ -1,0 +1,540 @@
+extends Node2D
+## Sol de la ville, dessiné dans le repère du plan (unité = côté d'îlot) ; le nœud porte la projection.
+
+const V := preload("res://ville/ville.gd")
+
+const HERBE := Color("8a9d6c")
+const CHAMPS := [[Color("bcae7c"), Color("a99a68")], [Color("93a468"), Color("82945a")], [Color("aa9a7a"), Color("978766")]]
+const SOUS_BOIS := Color("6f8558")
+const HAIE := Color("5f7650")
+const COUR_FERME := Color("b3a27e")
+const TROTTOIR := Color("c0b6a6")
+const BORDURE := Color("dcd4c8")
+const JOINT := Color("a89e8e")
+const SOL_ILOT := Color("a2947c")
+const COUR := Color("b2a68e")
+const JARDIN_PRIVE := Color("86a066")
+const PELOUSE := Color("7f9a62")
+const ALLEE := Color("cdbf9c")
+const PAVE := Color("8c8680")
+const PAVE_JOINT := Color("7a746e")
+const PLACE := Color("bdb3a0")
+const BETON := Color("8e8c86")
+const TERRE := Color("9a8a6c")
+const CHAUSSEE := Color("666462")
+const CHAUSSEE_ROUTE := Color("5e5c5a")
+const RUELLE := Color("8a827a")
+const CONTRE_ALLEE := Color("b9ad98")
+const BANDE_VERTE := Color("7c9560")
+const BAS_COTE := Color("9c9a7c")
+const LIGNE := Color("d6d0c4")
+const DIGUE := Color("d8cfbe")
+const SABLE := Color("d6c896")
+const SABLE_MOUILLE := Color("b9ad86")
+const MER := Color("5f8c96")
+const MER_LARGE := Color("5b8892")
+const ECUME := Color("ced6d0")
+const RIVIERE := Color("6a8f96")
+const BERGE := Color("76885e")
+const BALLAST := Color("8b8072")
+const RAIL := Color("4a4644")
+const TRAVERSE := Color("6b5a48")
+const CHEMIN := Color("b7a37e")
+
+var ville: Node2D
+var _grain: ImageTexture
+
+
+func _ready() -> void:
+	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_grain = _texture_grain()
+
+
+## Texture de grain raccordable : nuances larges et grain fin, autour de 0,86.
+func _texture_grain() -> ImageTexture:
+	var n := 256
+	var large := FastNoiseLite.new()
+	large.seed = 1950
+	large.frequency = 0.012
+	var fin := FastNoiseLite.new()
+	fin.seed = 1951
+	fin.frequency = 0.11
+	var a := large.get_seamless_image(n, n)
+	var b := fin.get_seamless_image(n, n)
+	var img := Image.create(n, n, true, Image.FORMAT_RGB8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	for y in n:
+		for x in n:
+			var v := 0.86 + (a.get_pixel(x, y).r - 0.5) * 0.18 + (b.get_pixel(x, y).r - 0.5) * 0.12 + rng.randf_range(-0.025, 0.025)
+			img.set_pixel(x, y, Color(v, v, v))
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+
+func _poly(points: PackedVector2Array, couleur: Color, maille := 3.0) -> void:
+	if points.size() < 3:
+		return
+	var uv := PackedVector2Array()
+	for p in points:
+		uv.append(p / maille)
+	draw_colored_polygon(points, couleur, uv, _grain)
+
+
+func _rect(r: Rect2, couleur: Color, maille := 3.0) -> void:
+	_poly(PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]), couleur, maille)
+
+
+func _terrain(a: Dictionary, marge := 0.0) -> Rect2:
+	var u0 := V.bloc_u(a["i"])
+	var v0 := V.bloc_v(a["j"])
+	return Rect2(u0 - marge, v0 - marge, V.fin_u(a["i"], a["l"]) - u0 + 2.0 * marge, V.fin_v(a["j"], a["h"]) - v0 + 2.0 * marge)
+
+
+func _case(x: int, y: int) -> Rect2:
+	return Rect2(V.bloc_u(x), V.bloc_v(y), 1.0, 1.0)
+
+
+func _trace_lisse(trace: Array, pas := 6) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	var n := trace.size()
+	for k in n - 1:
+		var p0 := Vector2(trace[max(k - 1, 0)][0], trace[max(k - 1, 0)][1])
+		var p1 := Vector2(trace[k][0], trace[k][1])
+		var p2 := Vector2(trace[k + 1][0], trace[k + 1][1])
+		var p3 := Vector2(trace[min(k + 2, n - 1)][0], trace[min(k + 2, n - 1)][1])
+		for s in pas:
+			var g := p1.cubic_interpolate(p2, p0, p3, float(s) / pas)
+			pts.append(Vector2(V.axe_u(g.x), V.axe_v(g.y)))
+	pts.append(Vector2(V.axe_u(trace[n - 1][0]), V.axe_v(trace[n - 1][1])))
+	return pts
+
+
+func _draw() -> void:
+	if ville == null or ville.carte.is_empty():
+		return
+	var m := 0.6
+	var tout := Rect2(-m, -m, V.axe_u(ville.gw) + 2.0 * m, V.axe_v(ville.gh) + 2.0 * m)
+	_rect(tout, HERBE, 5.0)
+	_campagne()
+	_eau(tout)
+	_chemins()
+	_parcelles()
+	_voies()
+	_routes_courbes()
+	_voie_ferree()
+
+
+# ----------------------------------------------------------------------------- campagne
+func _campagne() -> void:
+	for a in ville.campagne:
+		var i: int = a["i"]
+		var j: int = a["j"]
+		# contour passant par tous les nœuds du bord : deux champs voisins partagent exactement leur limite
+		var poly := PackedVector2Array()
+		for x in range(i, i + a["l"]):
+			poly.append(ville.coin_champ(x, j))
+		for y in range(j, j + a["h"]):
+			poly.append(ville.coin_champ(i + a["l"], y))
+		for x in range(i + a["l"], i, -1):
+			poly.append(ville.coin_champ(x, j + a["h"]))
+		for y in range(j + a["h"], j, -1):
+			poly.append(ville.coin_champ(i, y))
+		var var_: int = a["vis"] - 1
+		var hach: int = absi((i * 73856093) ^ (j * 19349663))
+		match a["sous_type"]:
+			"bois":
+				_poly(poly, SOUS_BOIS)
+			"ferme":
+				_poly(poly, HERBE.darkened(0.03))
+				var c := Vector2(V.bloc_u(i) + 0.5, V.bloc_v(j) + 0.5)
+				_poly(PackedVector2Array([c + Vector2(-0.42, -0.42), c + Vector2(0.42, -0.40), c + Vector2(0.40, 0.42), c + Vector2(-0.44, 0.40)]), COUR_FERME, 1.5)
+			"champ":
+				# lanières de cultures, dans une direction propre à chaque champ (pas celle de la grille)
+				var angle := float(hach % 628) / 100.0
+				var dir := Vector2(cos(angle), sin(angle))
+				var perp := Vector2(-dir.y, dir.x)
+				var centre := Vector2.ZERO
+				for p in poly:
+					centre += p
+				centre /= poly.size()
+				var rayon := 0.0
+				for p in poly:
+					rayon = maxf(rayon, p.distance_to(centre))
+				var bandes: int = 3 + (hach >> 4) % 4
+				for k in bandes:
+					var c: Array = CHAMPS[(var_ + k + (hach >> 7) % 2) % 3]
+					var t0 := -rayon + 2.0 * rayon * k / bandes
+					var t1 := -rayon + 2.0 * rayon * (k + 1) / bandes
+					var bande := PackedVector2Array([centre + perp * t0 - dir * rayon, centre + perp * t1 - dir * rayon,
+							centre + perp * t1 + dir * rayon, centre + perp * t0 + dir * rayon])
+					for morceau in Geometry2D.intersect_polygons(poly, bande):
+						_poly(morceau, c[0], 2.0)
+					var n := 3
+					for s in n:
+						var t := lerpf(t0, t1, (s + 0.5) / n)
+						var ligne := PackedVector2Array([centre + perp * t - dir * rayon, centre + perp * t + dir * rayon])
+						for morceau in Geometry2D.clip_polyline_with_polygon(ligne, poly):
+							draw_polyline(morceau, c[1], 0.028)
+			_:
+				pass      # pré : l'herbe du fond
+		# haie sur le pourtour
+		var ferme := poly.duplicate()
+		ferme.append(poly[0])
+		draw_polyline(ferme, HAIE, 0.045)
+
+
+func _chemins() -> void:
+	for c in ville.chemins:
+		var pts := PackedVector2Array()
+		for k in 21:
+			var t := k / 20.0
+			pts.append(c[0].lerp(c[1], t).lerp(c[1].lerp(c[2], t), t))
+		draw_polyline(pts, CHEMIN, 0.08)
+		draw_polyline(pts, HERBE.lerp(CHEMIN, 0.5), 0.02)
+
+
+# ----------------------------------------------------------------------------- eau
+func _eau(tout: Rect2) -> void:
+	for e in ville.carte["eau"]:
+		var pts := _trace_lisse(e["trace"])
+		if e["type"] == "mer":
+			# la plage commence au pied de la digue de la promenade
+			var vo := V.voie(false, ville.ligne_cote)
+			var digue: float = V.axe_u(ville.ligne_cote) + vo["ecart"] / 2.0
+			var cote := PackedVector2Array()
+			for p in pts:
+				cote.append(Vector2(maxf(p.x, digue + 0.50), p.y))
+			for bande in [[-0.60, SABLE], [-0.08, SABLE_MOUILLE], [0.0, MER], [0.9, MER_LARGE]]:
+				var poly := PackedVector2Array([Vector2(cote[0].x + bande[0], tout.position.y)])
+				for p in cote:
+					poly.append(p + Vector2(bande[0], 0))
+				poly.append(Vector2(cote[cote.size() - 1].x + bande[0], tout.end.y))
+				poly.append(Vector2(tout.end.x, tout.end.y))
+				poly.append(Vector2(tout.end.x, tout.position.y))
+				_poly(poly, bande[1], 2.0)
+			for k in 3:
+				var ligne := PackedVector2Array()
+				for p in cote:
+					ligne.append(p + Vector2(0.05 + 0.09 * k + 0.02 * sin(p.y * 9.0 + k * 2.0), 0))
+				draw_polyline(ligne, Color(ECUME, 0.8 - 0.22 * k), 0.016)
+		else:
+			draw_polyline(pts, BERGE, 0.72)
+			draw_polyline(pts, RIVIERE, 0.56)
+			var reflet := PackedVector2Array()
+			for p in pts:
+				reflet.append(p + Vector2(0, -0.12))
+			draw_polyline(reflet, Color(ECUME, 0.25), 0.02)
+
+
+# ----------------------------------------------------------------------------- îlots et terrains
+func _parcelles() -> void:
+	for a in ville.parcelles:
+		var t := _terrain(a, V.TROT)
+		_rect(t, TROTTOIR, 1.0)
+		var pas := 0.07
+		var x := t.position.x + pas
+		while x < t.end.x:
+			draw_line(Vector2(x, t.position.y), Vector2(x, t.end.y), JOINT, 0.006)
+			x += pas
+		var y := t.position.y + pas
+		while y < t.end.y:
+			draw_line(Vector2(t.position.x, y), Vector2(t.end.x, y), JOINT, 0.006)
+			y += pas
+		draw_rect(t.grow(-0.008), BORDURE, false, 0.016)
+		var r := _terrain(a)
+		var usage: String = a.get("usage", "")
+		var fam: String = a.get("famille", "")
+		if usage == "concession":
+			_pave(r, PAVE, PAVE_JOINT, 0.1)
+		elif usage != "":
+			_rect(r, BETON, 1.5)
+		elif fam == "parc":
+			_rect(r, PELOUSE, 2.0)
+			var c := r.get_center()
+			draw_line(Vector2(r.position.x, c.y), Vector2(r.end.x, c.y), ALLEE, 0.07)
+			draw_line(Vector2(c.x, r.position.y), Vector2(c.x, r.end.y), ALLEE, 0.07)
+			draw_rect(r.grow(-0.06), ALLEE, false, 0.05)
+			draw_circle(c, 0.22, ALLEE)
+			draw_circle(c, 0.15, RIVIERE)
+		elif fam in ["bourgeois", "touristique"]:
+			_rect(r, JARDIN_PRIVE, 2.0)
+			draw_rect(r.grow(-0.02), HAIE, false, 0.035)
+		elif fam == "centre":
+			_rect(r, COUR, 1.5)
+		elif fam == "gare":
+			_rect(r, BALLAST.lightened(0.15), 1.5)
+		else:
+			_rect(r, SOL_ILOT, 1.5)
+		# potagers des corons, entre les deux rangées de maisons
+		for cx in range(a["i"], a["i"] + a["l"]):
+			for cy in range(a["j"], a["j"] + a["h"]):
+				if ville.potagers.has(Vector2i(cx, cy)):
+					_potagers(ville.potagers[Vector2i(cx, cy)], _case(cx, cy), cx * 31 + cy * 17)
+		# décors : îlots laissés sans bâtiment
+		for cx in range(a["i"], a["i"] + a["l"]):
+			for cy in range(a["j"], a["j"] + a["h"]):
+				var d: String = ville.decors.get(Vector2i(cx, cy), "")
+				if d != "":
+					_decor(d, _case(cx, cy))
+	for am in ville.amenagements:
+		_amenagement(am[0], am[1], am[2])
+
+
+func _pave(r: Rect2, fond: Color, joint: Color, pas: float) -> void:
+	_rect(r, fond, 1.0)
+	var k := r.position.x + pas
+	while k < r.end.x:
+		draw_line(Vector2(k, r.position.y), Vector2(k, r.end.y), joint, 0.006)
+		k += pas
+	k = r.position.y + pas
+	while k < r.end.y:
+		draw_line(Vector2(r.position.x, k), Vector2(r.end.x, k), joint, 0.006)
+		k += pas
+
+
+func _decor(d: String, r: Rect2) -> void:
+	match d:
+		"place":
+			_pave(r, PLACE, PLACE.darkened(0.12), 0.05)
+			draw_rect(r.grow(-0.06), PLACE.darkened(0.2), false, 0.02)
+			draw_circle(r.get_center() + Vector2(-0.22, -0.22), 0.07, PLACE.darkened(0.25))
+		"eglise":
+			_rect(r, PELOUSE, 1.5)
+		"square", "jardin":
+			_rect(r, PELOUSE, 2.0)
+			var c := r.get_center()
+			draw_line(r.position + Vector2(0.05, 0.05), r.end - Vector2(0.05, 0.05), ALLEE, 0.05)
+			draw_line(Vector2(r.end.x - 0.05, r.position.y + 0.05), Vector2(r.position.x + 0.05, r.end.y - 0.05), ALLEE, 0.05)
+			draw_circle(c, 0.12, ALLEE)
+			if d == "jardin":
+				for k in 4:
+					draw_circle(c + Vector2(cos(k * PI / 2), sin(k * PI / 2)) * 0.25, 0.06, Color("c06a5a"))
+			draw_rect(r.grow(-0.015), HAIE, false, 0.03)
+		"jardins":
+			_rect(r, TERRE, 1.5)
+			var couleurs := [Color("7c9a5a"), Color("8a6f52"), Color("98ad6a"), Color("6f8c52")]
+			var n := 6
+			for k in n:
+				var bande := Rect2(r.position.x + 0.05, r.position.y + 0.05 + k * 0.9 / n, 0.9, 0.9 / n - 0.03)
+				_rect(bande, couleurs[k % 4], 1.0)
+				for s in 4:
+					var yy := bande.position.y + (s + 0.5) * bande.size.y / 4
+					draw_line(Vector2(bande.position.x + 0.02, yy), Vector2(bande.end.x - 0.02, yy), couleurs[k % 4].darkened(0.15), 0.01)
+		"terrain_vague":
+			_rect(r, TERRE.lerp(HERBE, 0.35), 1.5)
+			for k in 7:
+				var p := r.position + Vector2(fmod(k * 0.37, 0.9) + 0.05, fmod(k * 0.53, 0.9) + 0.05)
+				draw_circle(p, 0.05 + 0.02 * (k % 3), HERBE.darkened(0.1))
+
+
+# ----------------------------------------------------------------------------- voies
+func _segment(v: Dictionary) -> Array:
+	## [axe de la voie : début, fin, selon_u, k (ligne), données de la voie]
+	var a: Vector2i = v["a"]
+	var b: Vector2i = v["b"]
+	if b.x < a.x or b.y < a.y:
+		var t := a
+		a = b
+		b = t
+	var selon_u := a.y == b.y
+	var k := a.y if selon_u else a.x
+	return [V.noeud(a), V.noeud(b), selon_u, k, V.voie(selon_u, k), a, b]
+
+
+## Rectangle d'une voie : largeur w autour de son axe (décalé de d), prolongée aux deux bouts jusqu'au milieu
+## du carrefour.
+func _bande(s: Array, w: float, d: float) -> Rect2:
+	var a: Vector2 = s[0]
+	var b: Vector2 = s[1]
+	var na: Vector2i = s[5]
+	var nb: Vector2i = s[6]
+	if s[2]:
+		var ea: float = V.voie(false, na.x)["ecart"] / 2.0
+		var eb: float = V.voie(false, nb.x)["ecart"] / 2.0
+		return Rect2(a.x - ea, a.y + d - w / 2.0, b.x - a.x + ea + eb, w)
+	var ea2: float = V.voie(true, na.y)["ecart"] / 2.0
+	var eb2: float = V.voie(true, nb.y)["ecart"] / 2.0
+	return Rect2(a.x + d - w / 2.0, a.y - ea2, w, b.y - a.y + ea2 + eb2)
+
+
+func _voies() -> void:
+	var segs := []
+	for v in ville.voies:
+		if ville.aretes_remplacees.has(V.cle_arete(v["a"], v["b"])):
+			continue
+		var s := _segment(v)
+		s.append(ville.bordee(v))
+		s.append(v["route"])
+		segs.append(s)
+	# 1. accotements : contre-allées, trottoirs, bas-côtés, digue
+	for s in segs:
+		var vo: Dictionary = s[4]
+		var couleur := TROTTOIR
+		match vo["type"]:
+			"boulevard", "avenue":
+				couleur = CONTRE_ALLEE
+			"promenade":
+				couleur = DIGUE
+			"ruelle":
+				couleur = RUELLE
+			"rurale":
+				couleur = BAS_COTE
+		if not s[7]:
+			couleur = BAS_COTE
+		_rect(_bande(s, vo["ecart"], 0.0), couleur, 1.0)
+		if vo["type"] == "boulevard" and s[7]:
+			# bandes plantées de part et d'autre de la chaussée
+			var off: float = (vo["chaussee"] / 2.0 + vo["ecart"] / 2.0) / 2.0
+			_rect(_bande(s, 0.07, off), BANDE_VERTE, 1.0)
+			_rect(_bande(s, 0.07, -off), BANDE_VERTE, 1.0)
+	# 2. chaussées, les plus étroites d'abord ; les grandes voies passent par-dessus aux carrefours
+	var ordre := ["ruelle", "rue", "rurale", "avenue", "promenade", "boulevard"]
+	for typ in ordre:
+		for s in segs:
+			var vo: Dictionary = s[4]
+			if vo["type"] != typ:
+				continue
+			var couleur := CHAUSSEE_ROUTE if s[8] else CHAUSSEE
+			if typ == "ruelle":
+				couleur = RUELLE.darkened(0.12)
+			_rect(_bande(s, vo["chaussee"], vo["decalage"]), couleur, 0.6)
+	# 3. marquage : ligne médiane des voies principales et bord de digue
+	for s in segs:
+		var vo: Dictionary = s[4]
+		if s[8] and vo["type"] in ["boulevard", "avenue", "promenade", "rurale"]:
+			var a: Vector2 = s[0]
+			var b: Vector2 = s[1]
+			var d := Vector2(0, vo["decalage"]) if s[2] else Vector2(vo["decalage"], 0)
+			for k in range(1, 6):
+				draw_line(a.lerp(b, (k + 0.2) / 7.0) + d, a.lerp(b, (k + 0.65) / 7.0) + d, LIGNE, 0.012)
+		if vo["type"] == "promenade":
+			var r := _bande(s, 0.035, vo["ecart"] / 2.0 - 0.018)
+			_rect(r, DIGUE.darkened(0.25), 1.0)
+
+
+func _routes_courbes() -> void:
+	for rr in ville.routes_rurales:
+		draw_polyline(rr, BAS_COTE, 0.28)
+		draw_polyline(rr, CHAUSSEE_ROUTE, 0.17)
+		var n: int = rr.size()
+		for k in range(1, n - 1, 2):
+			draw_line(rr[k].lerp(rr[k + 1], 0.2), rr[k].lerp(rr[k + 1], 0.75), LIGNE, 0.012)
+
+
+func _voie_ferree() -> void:
+	var traces: Array = [ville.rail] + ville.voies_gare
+	for t in traces:
+		if t.size() < 2:
+			continue
+		draw_polyline(t, BALLAST, 0.15)
+	for t in traces:
+		if t.size() < 2:
+			continue
+		# traverses
+		for k in t.size() - 1:
+			var a: Vector2 = t[k]
+			var b: Vector2 = t[k + 1]
+			var l := a.distance_to(b)
+			var dir := (b - a) / maxf(l, 0.0001)
+			var n := Vector2(-dir.y, dir.x)
+			var s := 0.0
+			while s < l:
+				var p := a + dir * s
+				draw_line(p - n * 0.06, p + n * 0.06, TRAVERSE, 0.018)
+				s += 0.055
+		for cote in [-0.032, 0.032]:
+			var rails := PackedVector2Array()
+			for k in t.size():
+				var a: Vector2 = t[maxi(k - 1, 0)]
+				var b: Vector2 = t[mini(k + 1, t.size() - 1)]
+				var dir := (b - a).normalized()
+				rails.append(t[k] + Vector2(-dir.y, dir.x) * cote)
+			draw_polyline(rails, RAIL, 0.012)
+
+
+## Jardins des corons : une bande de terre par maison, perpendiculaire aux rangées, avec planches de légumes,
+## allée centrale et clôtures.
+func _potagers(info: Array, case: Rect2, graine: int) -> void:
+	var lr: Rect2 = info[0]
+	var selon_u: bool = info[1]
+	var j := Rect2(case.position + lr.position * case.size, lr.size * case.size)
+	_rect(j, TERRE, 1.0)
+	var couleurs := [Color("7c9a5a"), Color("8a6f52"), Color("98ad6a"), Color("6f8c52"), Color("a39060")]
+	var n := 7
+	for k in n:
+		var b: Rect2
+		if selon_u:
+			b = Rect2(j.position.x + k * j.size.x / n, j.position.y, j.size.x / n, j.size.y)
+		else:
+			b = Rect2(j.position.x, j.position.y + k * j.size.y / n, j.size.x, j.size.y / n)
+		var m := b.grow(-0.012)
+		var c: Color = couleurs[(graine + k * 3) % couleurs.size()]
+		_rect(m, c, 1.0)
+		# rangs de légumes
+		for s in 5:
+			if selon_u:
+				var yy := m.position.y + (s + 0.5) * m.size.y / 5
+				draw_line(Vector2(m.position.x + 0.01, yy), Vector2(m.end.x - 0.01, yy), c.darkened(0.18), 0.008)
+			else:
+				var xx := m.position.x + (s + 0.5) * m.size.x / 5
+				draw_line(Vector2(xx, m.position.y + 0.01), Vector2(xx, m.end.y - 0.01), c.darkened(0.18), 0.008)
+		draw_rect(b, HAIE.darkened(0.2), false, 0.006)
+
+
+## Paysagisme et parkings : allées gravillonnées, pelouses tondues en bandes, parterres bordés de buis et
+## fleuris, haies taillées, parvis pavés, parkings aux places tracées.
+func _amenagement(type: String, r: Rect2, detail) -> void:
+	match type:
+		"pelouse":
+			_rect(r, PELOUSE, 1.0)
+			var k := r.position.x + 0.05
+			var clair := true
+			while k < r.end.x:
+				if clair:
+					_rect(Rect2(k, r.position.y, minf(0.05, r.end.x - k), r.size.y), PELOUSE.lightened(0.06), 1.0)
+				clair = not clair
+				k += 0.05
+		"allee":
+			_rect(r, ALLEE, 1.0)
+			draw_rect(r, ALLEE.darkened(0.12), false, 0.006)
+		"parvis":
+			_pave(r, PLACE, PLACE.darkened(0.10), 0.04)
+			draw_rect(r, BORDURE, false, 0.01)
+		"parterre":
+			_rect(r, PELOUSE.darkened(0.04), 1.0)
+			draw_rect(r.grow(-0.012), HAIE.darkened(0.15), false, 0.022)
+			var fleurs := [Color("b8463c"), Color("e8dcc0"), Color("d8a840"), Color("8a5a9a")]
+			var c := r.get_center()
+			var f := r.grow(-0.05)
+			if f.size.x > 0.04 and f.size.y > 0.04:
+				# broderie de buis : croix d'allées fines, rosace fleurie au centre, massifs aux angles
+				draw_line(Vector2(f.position.x, c.y), Vector2(f.end.x, c.y), ALLEE, 0.012)
+				draw_line(Vector2(c.x, f.position.y), Vector2(c.x, f.end.y), ALLEE, 0.012)
+				var m := minf(f.size.x, f.size.y)
+				draw_circle(c, m * 0.16, HAIE.darkened(0.15))
+				draw_circle(c, m * 0.12, fleurs[0])
+				draw_circle(c, m * 0.06, fleurs[1])
+				for k in 4:
+					var q := Vector2(f.position.x if k % 2 == 0 else f.end.x, f.position.y if k < 2 else f.end.y)
+					var b := Rect2(q.lerp(c, 0.35) - Vector2(m, m) * 0.07, Vector2(m, m) * 0.14)
+					_rect(b, fleurs[2 + k % 2].darkened(0.1), 1.0)
+		"haie":
+			_rect(r, HAIE.darkened(0.12), 1.0)
+			draw_rect(r, HAIE.lightened(0.10), false, 0.004)
+		"parking":
+			_rect(r, CHAUSSEE.lightened(0.10), 1.0)
+			draw_rect(r, BORDURE, false, 0.012)
+			var selon_u: bool = detail["selon_u"]
+			var l: float = detail["largeur"]
+			var p: float = detail["profondeur"]
+			for d0 in detail["rangees"]:
+				var longueur := r.size.y if selon_u else r.size.x
+				var n := int(floor((longueur - 0.02) / l))
+				for k in n + 1:
+					var t := 0.01 + k * l
+					if selon_u:
+						draw_line(r.position + Vector2(d0, t), r.position + Vector2(d0 + p, t), LIGNE, 0.007)
+					else:
+						draw_line(r.position + Vector2(t, d0), r.position + Vector2(t, d0 + p), LIGNE, 0.007)

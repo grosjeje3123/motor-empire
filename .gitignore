@@ -1,0 +1,10 @@
+# Godot : cache d'import et réglages locaux, régénérés à l'ouverture du projet
+.godot/
+*.tmp
+# Exports (Windows, Linux, Web, Android) : produits par Godot, pas des sources
+build/
+*.apk
+*.aab
+# Clés de signature : jamais dans le dépôt
+*.keystore
+*.jks

@@ -1,0 +1,57 @@
+#!/bin/sh
+# Exécute toutes les vérifications de Motor Empire, chacune avec un délai maximal, dans un dossier de données
+# isolé (aucune sauvegarde personnelle n'est lue ni écrite). Code de sortie : nombre de tests en échec.
+#   GODOT=/chemin/vers/godot tests/lancer_tests.sh
+# Un test GDScript qui rencontre une erreur de script ne s'arrête pas tout seul : le délai le coupe et il
+# compte comme un échec.
+cd "$(dirname "$0")/.." || exit 99
+GODOT="${GODOT:-godot}"
+DONNEES="$(mktemp -d)"
+export XDG_DATA_HOME="$DONNEES"
+echecs=0
+
+lancer() {   # nom, délai en secondes, puis la commande
+	nom="$1"; delai="$2"; shift 2
+	journal="$DONNEES/$nom.log"
+	if timeout "$delai" "$@" > "$journal" 2>&1; then
+		if grep -q "SCRIPT ERROR" "$journal"; then      # une erreur de script qui n'a pas arrêté le test
+			echecs=$((echecs + 1))
+			echo "ÉCHEC    $nom (erreur de script)"
+			grep -A2 "SCRIPT ERROR" "$journal" | head -6 | sed 's/^/           /'
+		else
+			echo "réussi   $nom"
+		fi
+	else
+		code=$?
+		echecs=$((echecs + 1))
+		if [ "$code" = 124 ]; then echo "ÉCHEC    $nom (délai de ${delai} s dépassé)"; else echo "ÉCHEC    $nom (code $code)"; fi
+		grep -E "ÉCHEC|ÉCART|SCRIPT ERROR|non conforme" "$journal" | head -8 | sed 's/^/           /'
+	fi
+}
+
+"$GODOT" --headless --path . --import > /dev/null 2>&1
+lancer verifier           1800 "$GODOT" --headless --path . --script res://tests/verifier.gd
+lancer test_sauvegarde     600 "$GODOT" --headless --path . --script res://tests/test_sauvegarde.gd
+lancer test_migration_07   300 "$GODOT" --headless --path . --script res://tests/test_migration_07.gd
+lancer test_reparation_07  300 "$GODOT" --headless --path . --script res://tests/test_reparation_07.gd
+lancer test_etude          900 "$GODOT" --headless --path . --script res://tests/test_etude.gd
+lancer test_repli          300 "$GODOT" --headless --path . --script res://tests/test_repli.gd
+lancer test_offres         300 "$GODOT" --headless --path . --script res://tests/test_offres.gd
+lancer test_corrections    400 "$GODOT" --headless --path . --script res://tests/test_corrections_08a8.gd
+# tests avec interface : sous xvfb s'il n'y a pas d'écran, sur l'écran s'il y en a un, sinon sans affichage
+if command -v xvfb-run > /dev/null 2>&1 && [ -z "$DISPLAY" ] && [ -z "$WAYLAND_DISPLAY" ]; then
+	AVANT='xvfb-run -a -s "-screen 0 1920x1080x24"'
+	MODE="--rendering-driver opengl3"
+elif [ -n "$DISPLAY" ] || [ -n "$WAYLAND_DISPLAY" ]; then
+	AVANT=""
+	MODE=""
+else
+	AVANT=""
+	MODE="--headless"
+fi
+for essai in "test_pincer 300" "test_offres_ui 300" "test_partie_ui 900"; do
+	set -- $essai
+	eval lancer "$1" "$2" $AVANT '"$GODOT"' --path . $MODE --resolution 1920x1080 --script "res://tests/$1.gd"
+done
+echo "$echecs test(s) en échec ; journaux dans $DONNEES"
+exit "$echecs"
