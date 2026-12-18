@@ -17,7 +17,12 @@ const ZONE := 0.16                  # rayon d'un carrefour pour la priorité
 
 var voies_par_noeud := {}
 var en_ville := {}                  # "a|b" -> true : rues bordées par la ville (les trajets n'en sortent pas)
-var effacees := 0                   # voitures disparues (impasse ou surnombre), pour les contrôles
+var effacees := 0                   # voitures disparues (impasse), pour les contrôles
+const DEPART := 0.035               # à chaque prolongement de trajet, part des voitures qui décident de quitter la ville
+var sorties: Array = []             # [{"noeud": Vector2i, "trace": tracé de la route, du bord de la carte vers la ville}]
+var sortie_atteinte := Callable()   # appelé quand une voiture arrive à une sortie : (voiture, indice de la sortie)
+var sorties_prises := 0             # voitures parties par une route de sortie, pour les contrôles
+var entrees := 0                    # voitures arrivées par une route
 var autos: Array = []               # toutes les voitures, tous quartiers confondus
 var rng := RandomNumberGenerator.new()
 
@@ -187,20 +192,124 @@ func lancer(v: Dictionary, sp: Sprite2D, q: String, omni := false, vu := Rect2()
 	return true
 
 
-## Quand le parc d'un quartier baisse, les voitures en trop finissent leur chemin et s'effacent.
+## Plus court chemin de carrefour en carrefour, de depart à cible, sans commencer par revenir vers « interdit »
+## (le carrefour d'où l'on vient). Rend la liste des nœuds, depart compris, ou [] s'il n'y en a pas.
+func chemin(depart: Vector2i, interdit: Vector2i, cible: Vector2i) -> Array:
+	if depart == cible:
+		return [depart]
+	var origine := {depart: depart}
+	var file: Array = [depart]
+	var tete := 0
+	while tete < file.size():
+		var n: Vector2i = file[tete]
+		tete += 1
+		for o in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]:
+			var m: Vector2i = n + o
+			if origine.has(m) or not a_voie(n, m) or (n == depart and m == interdit):
+				continue
+			origine[m] = n
+			if m == cible:
+				var out: Array = [m]
+				while out[0] != depart:
+					out.push_front(origine[out[0]])
+				return out
+			file.append(m)
+	return []
+
+
+## La voiture quitte la ville : son trajet est refait jusqu'à la sortie la plus proche (route nationale).
+func vers_sortie(a: Dictionary) -> bool:
+	var n0: Vector2i = a["noeuds"][-1]
+	var avant: Vector2i = a["noeuds"][-2]
+	var meilleur: Array = []
+	var k_m := -1
+	for k in sorties.size():
+		var c := chemin(n0, avant, sorties[k]["noeud"])
+		if c.is_empty():
+			c = chemin(n0, Vector2i(-99, -99), sorties[k]["noeud"])
+		if not c.is_empty() and (k_m < 0 or c.size() < meilleur.size()):
+			meilleur = c
+			k_m = k
+	if k_m < 0:
+		return false
+	if meilleur.size() >= 2:
+		var noeuds: Array = [avant] + meilleur
+		var dirs: Array = []
+		for i in range(1, noeuds.size()):
+			dirs.append(noeuds[i] - noeuds[i - 1])
+		var tr := _polyligne(noeuds, dirs)
+		var d: Vector2 = Vector2(dirs[0])
+		var s0: float = (a["p"] - tr["pts"][0]).dot(d)
+		if s0 < 0.0 or s0 > tr["cum"][1]:
+			return false
+		a["pts"] = tr["pts"]
+		a["cum"] = tr["cum"]
+		a["carrefours"] = tr["carrefours"]
+		a["noeuds"] = noeuds
+		a["dirs"] = dirs
+		a["s"] = s0
+	a["vers_sortie"] = k_m
+	return true
+
+
+## Une voiture arrive par la route k et entre en ville : « depuis » est sa position (repère du plan), pour un
+## raccord sans saut. Rend false si la rue est prise.
+func entrer(k: int, sp: Sprite2D, q: String, depuis: Vector2) -> bool:
+	var n: Vector2i = sorties[k]["noeud"]
+	var options: Array = []
+	for o in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]:
+		if a_voie(n, n + o):
+			options.append(o)
+	if options.is_empty():
+		return false
+	var d: Vector2i = options[rng.randi_range(0, options.size() - 1)]
+	var noeuds: Array = [n, n + d]
+	var dirs: Array = [d]
+	_avancer_chemin(noeuds, dirs, d, true, rng.randi_range(3, 6))
+	if dirs.size() < 2:
+		return false
+	var tr := _polyligne(noeuds, dirs)
+	var depart: Vector2 = tr["pts"][0]
+	for o in autos:
+		if o["p"].distance_to(depart) < ECART:
+			return false
+	tr["noeuds"] = noeuds
+	tr["dirs"] = dirs
+	tr["sp"] = sp
+	tr["q"] = q
+	tr["omni"] = true
+	tr["s"] = 0.0
+	tr["v"] = 0.3
+	tr["vmax"] = 0.32 * rng.randf_range(0.85, 1.15)
+	tr["p"] = depart
+	tr["dir"] = Vector2(d)
+	tr["debut"] = false                # elle arrive en roulant : pas d'apparition en fondu
+	tr["decal"] = depuis - depart
+	autos.append(tr)
+	_placer(tr)
+	entrees += 1
+	return true
+
+
+## Quand le parc d'un quartier baisse, les voitures en trop quittent la ville par la route (ou, sans route de
+## sortie, finissent leur chemin et s'effacent).
 func reduire(q: String, maxi: int) -> void:
 	var n := 0
 	for a in autos:
-		if a["q"] == q and not a.get("partir", false):
+		if a["q"] == q and not a.get("partir", false) and not a.get("sortir", false) and not a.has("vers_sortie"):
 			n += 1
 			if n > maxi:
-				a["partir"] = true
+				if sorties.is_empty():
+					a["partir"] = true
+				else:
+					a["sortir"] = true
 
 
+## Voitures du quartier qui y restent (celles qui s'en vont ne comptent plus).
 func nombre(q: String) -> int:
 	var n := 0
 	for a in autos:
-		if a["q"] == q:
+		if a["q"] == q and not a.get("partir", false) and not a.get("sortir", false) and not a.has("vers_sortie"):
 			n += 1
 	return n
 
@@ -243,17 +352,29 @@ func avancer(delta: float) -> void:
 		a["v"] = v
 		s += v * delta
 		a["s"] = s
-		if total - s < 0.45 and not a.get("partir", false):
-			if prolonger(a):
+		if total - s < 0.45 and not a.get("partir", false) and not a.has("vers_sortie"):
+			# au bout de son trajet : le plus souvent elle continue en ville ; parfois (ou si son quartier a trop
+			# de voitures) elle prend la route de la sortie la plus proche
+			var fait := false
+			if not sorties.is_empty() and (a.get("sortir", false) or rng.randf() < DEPART):
+				fait = vers_sortie(a)
+				a["sortir"] = false
+			if not fait:
+				fait = prolonger(a)
+			if fait:
 				cum = a["cum"]
 				total = cum[-1]
 				s = a["s"]
 			else:
 				a["partir"] = true            # impasse : elle s'efface au bout
 		if s >= total:
-			effacees += 1
-			a["sp"].queue_free()
 			autos.remove_at(i)
+			if a.has("vers_sortie") and sortie_atteinte.is_valid():
+				sorties_prises += 1
+				sortie_atteinte.call(a, a["vers_sortie"])      # elle continue sur la route, hors de la ville
+			else:
+				effacees += 1
+				a["sp"].queue_free()
 			continue
 		_placer(a)
 
@@ -272,7 +393,14 @@ func _placer(a: Dictionary) -> void:
 	if d != Vector2.ZERO:
 		a["dir"] = d
 	var sp: Sprite2D = a["sp"]
-	sp.position = Ville.ecran(p.x, p.y)
+	var vu := p
+	if a.has("decal"):                 # voiture arrivée par la route : son écart de départ se résorbe en roulant
+		var f: float = 1.0 - s / 0.6
+		if f > 0.0:
+			vu += a["decal"] * f
+		else:
+			a.erase("decal")
+	sp.position = Ville.ecran(vu.x, vu.y)
 	if a["omni"]:
 		sp.frame = posmod(int(round(atan2(a["dir"].y, a["dir"].x) / (TAU / 16.0))), 16)
 	else:

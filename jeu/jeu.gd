@@ -164,6 +164,12 @@ func sprite_voiture(c: T.Company, body: String) -> String:
 	return "res://assets/voitures/%s_%s.png" % [marque_sprite(c), body]
 
 
+## La même voiture peinte à la couleur de la marque (rendu 3D) : vitrines des concessions et fiches de la ville.
+## Les rues et les parkings prennent la planche de même nom dans assets/voitures3d/, à la même couleur.
+func sprite_marque(c: T.Company, body: String) -> String:
+	return "res://assets/voitures_marque/%s_%s.png" % [marque_sprite(c), body]
+
+
 ## Ordre du joueur, transmis au moteur. Renvoie la réponse du moteur.
 func commande(ordre: Dictionary, annoncer: bool = true) -> Dictionary:
 	if finie():
@@ -173,6 +179,10 @@ func commande(ordre: Dictionary, annoncer: bool = true) -> Dictionary:
 	var r := C.execute(world, joueur, ordre)
 	if annoncer or not r["ok"]:
 		message.emit(r["message"], r["ok"])
+	# sons : par le nœud, pas par son nom global (ce script est aussi chargé seul par des tests, sans les autoloads)
+	var sons := get_node_or_null("/root/Sons") if is_inside_tree() else null
+	if sons != null:
+		sons.commande(ordre, r)
 	if r["ok"] and ordre["cmd"] == "market_study":
 		etude = r["rows"]
 		etude_date = world.date()
@@ -196,6 +206,8 @@ func trimestre_suivant() -> void:
 	C.advance(world)
 	var nouvelles: Array = world.news.duplicate()
 	world.news.clear()
+	for tech in nouveaux_programmes():
+		nouvelles.append("Bureau d'études : un nouveau programme de recherche est à notre portée — %s." % tech.name)
 	for n in nouvelles:
 		world.journal.append([date, n])
 	for c in world.companies:
@@ -481,6 +493,41 @@ func lot_de(c: T.Company, q: String) -> String:
 	if c == null or c.bankrupt or not c.dealers.has(q):
 		return ""
 	return c.lots.get(q, "")
+
+
+## Ventes du dernier trimestre qu'on peut attribuer à la concession de c dans le quartier q : celles des quartiers
+## dont elle est la concession de la marque la mieux placée (le moteur ne retient que la meilleure portée).
+## Renvoie {ventes, marque, quartiers}.
+func ventes_concession(c: T.Company, q: String) -> Dictionary:
+	var out := {"ventes": 0.0, "marque": 0.0, "quartiers": []}
+	for d in D.DISTRICTS:
+		var mk: Dictionary = world.market.get(d.key, {})
+		var n: float = mk.get(c.name, 0.0)
+		out["marque"] += n
+		var meilleur := ""
+		var portee: float = D.COV_NO_DEALER
+		for k in c.dealers:
+			var id = c.lots.get(k)
+			var r: float = D.LOTS[id].reach.get(d.key, 0.0) if id != null and D.LOTS.has(id) else (1.0 if k == d.key else 0.0)
+			if r > portee + 1e-9:
+				portee = r
+				meilleur = k
+		if meilleur == q:
+			out["ventes"] += n
+			out["quartiers"].append(d.key)
+	return out
+
+
+## Programmes de recherche qui deviennent possibles ce trimestre (on peut s'y mettre un an avant l'année de la
+## technologie) et que le joueur ne maîtrise pas : le bureau d'études le signale.
+func nouveaux_programmes() -> Array:
+	var out := []
+	if world == null or joueur == null or world.t % 4 != 0 or world.t == 0:
+		return out
+	for tech in D.TECHS:
+		if tech.year == world.year() + 1 and not joueur.techs.has(tech.key):
+			out.append(tech)
+	return out
 
 
 ## Ouvre la concession du joueur sur un terrain précis.

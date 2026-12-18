@@ -27,9 +27,18 @@ var carte: Carte
 var panneau: VBoxContainer
 var bandeau: RichTextLabel
 var selection := ""            # quartier, usage d'usine ("usine_joueur"...), "lot:<id>" ou ""
-var mode_fondation := false     # choix des deux premières concessions
+## Fondation : choix des deux premiers terrains de concession, un par quartier.
+var mode_fondation := false:
+	set(v):
+		mode_fondation = v
+		if carte != null:
+			carte.fondation = v
+			if not v:
+				carte.lots_fondation = []
+			carte.calque.queue_redraw()
 signal fondation_change(choisis: Array)
-var choisis: Array = []
+var choisis: Array = []          # quartiers choisis, dans l'ordre
+var lots_choisis := {}           # quartier -> terrain choisi
 
 
 func _ready() -> void:
@@ -65,17 +74,40 @@ func _ready() -> void:
 
 
 func _quartier(k: String) -> void:
-	if mode_fondation:
-		if choisis.has(k):
-			choisis.erase(k)
-		else:
-			if choisis.size() >= 2:
-				choisis.pop_front()
-			choisis.append(k)
-		carte.surlignes = choisis.duplicate()
-		fondation_change.emit(choisis)
+	if mode_fondation and carte.zoom < 0.15:
+		carte.viser_quartier(k, 0.17)       # on s'approche : les terrains du quartier deviennent faciles à toucher
 	selection = k
 	rafraichir()
+
+
+## Fondation : choisit (ou retire) un terrain libre. Un terrain par quartier, deux quartiers.
+func choisir_terrain(id: String) -> void:
+	var q: String = carte.ville.parcelle(id).get("quartier", "")
+	if q == "" or Jeu.occupant(id) != null:
+		return
+	if lots_choisis.get(q, "") == id:
+		lots_choisis.erase(q)
+		choisis.erase(q)
+	else:
+		if not lots_choisis.has(q) and choisis.size() >= 2:
+			lots_choisis.erase(choisis.pop_front())
+		lots_choisis[q] = id
+		if not choisis.has(q):
+			choisis.append(q)
+	carte.lots_fondation = choisis.map(func(k): return lots_choisis[k])
+	carte.surlignes = choisis.duplicate()
+	fondation_change.emit(choisis)
+	selection = q
+	rafraichir()
+
+
+## Supplément à payer à la fondation pour les terrains choisis (au-delà d'une concession ordinaire).
+func supplement_fondation() -> float:
+	var s := 0.0
+	for q in lots_choisis:
+		if D.LOTS.has(lots_choisis[q]):
+			s += maxf(0.0, D.LOTS[lots_choisis[q]].cost - D.DEALER_OPEN)
+	return s
 
 
 func rafraichir() -> void:
@@ -236,22 +268,77 @@ func _detail_quartier(k: String) -> void:
 		var frais := E.dealer_fixed(d, w.t)
 		if c.dealers.has(k):
 			panneau.add_child(U.texte("Votre concession coûte environ [b]%s[/b] par trimestre (loyer et personnel)." % Fmt.money(frais), 16))
-			var b := U.bouton("Fermer la concession", func(): Jeu.commande({"cmd": "dealer_close", "district": k}),
-					"Sa valeur comptable restante est perdue.")
-			panneau.add_child(b)
+			var id_c: String = c.lots.get(k, "")
+			if id_c != "":
+				panneau.add_child(U.bouton("Voir votre concession", func(): selection = "lot:" + id_c; rafraichir()))
 		else:
-			var pv: Dictionary = Jeu.prevision_concession(k)
-			if pv.is_empty():
-				panneau.add_child(U.texte("[b]Plus aucun terrain libre dans ce quartier.[/b] Un terrain se libère quand un concurrent ferme sa concession ou fait faillite.", 16))
-			else:
-				_texte_prevision(pv)
-				var b := U.bouton_fort("Ouvrir une concession — " + Fmt.money(pv["prix"]),
-						func(): Jeu.commande({"cmd": "dealer_open", "district": k}), S.VERT)
-				b.disabled = c.cash < pv["prix"]
-				panneau.add_child(b)
-				panneau.add_child(U.texte("[color=#6b5d4f]Elle s'installe sur le meilleur terrain libre (%s). Pour choisir l'adresse, cliquez sur un terrain « À vendre » de la carte : chaque terrain a sa portée et son prix.[/color]" % _nom_terrain(pv["terrain"]), 14))
+			_liste_terrains(k)
 	elif mode_fondation:
-		panneau.add_child(U.texte("[b]Fondation :[/b] cliquez sur deux quartiers pour y placer vos deux premières concessions. Elles s'installent sur le meilleur terrain libre ; un terrain plus cher qu'une concession ordinaire (%s) se paie en supplément." % Fmt.money(D.DEALER_OPEN), 16))
+		_liste_terrains(k)
+
+
+## Les terrains à vendre du quartier, du meilleur au moins bon : chacun avec son adresse, son prix et son bouton.
+func _liste_terrains(k: String) -> void:
+	var libres: Array = Jeu.terrains_concession(k).filter(func(t): return Jeu.occupant(t["id"]) == null)
+	panneau.add_child(U.separateur())
+	panneau.add_child(U.titre("Terrains à vendre", 18))
+	if libres.is_empty():
+		panneau.add_child(U.texte("[b]Plus aucun terrain libre dans ce quartier.[/b] Un terrain se libère quand un concurrent ferme sa concession ou fait faillite.", 16))
+		return
+	panneau.add_child(U.texte("[color=#6b5d4f]Touchez un terrain sur la carte ou dans cette liste. Chaque adresse a sa portée et son prix.[/color]", 14))
+	var c := Jeu.joueur
+	for t in libres:
+		var id: String = t["id"]
+		var a: Dictionary = carte.ville.parcelle(id)
+		var boite := U.panneau(S.PAPIER_CLAIR if lots_choisis.get(k, "") != id else Color("f3e3a6"), 10)
+		var v := U.vbox(4)
+		boite.add_child(v)
+		var atouts := []
+		for cle in ATOUTS:
+			if a.get(cle, false):
+				atouts.append(ATOUTS[cle])
+		if atouts.is_empty():
+			atouts.append("Dans une rue du quartier")
+		v.add_child(U.label(" · ".join(atouts), 16, S.ENCRE, 600))
+		if D.LOTS.has(id):
+			var l = D.LOTS[id]
+			var portee := "%d %% du quartier à portée" % int(round(100 * l.reach.get(k, 0.0)))
+			var voisins := 0
+			for dk in l.reach:
+				if dk != k and l.reach[dk] >= 0.2:
+					voisins += 1
+			if voisins > 0:
+				portee += ", et %d quartier%s voisin%s" % [voisins, "s" if voisins > 1 else "", "s" if voisins > 1 else ""]
+			v.add_child(U.label(portee, 15, S.ENCRE_DOUCE))
+			if l.vitrine:
+				v.add_child(U.label("Vitrine : fait connaître la marque dans toute la ville", 15, S.VERT, 600))
+		var h := U.hbox(8)
+		if mode_fondation:
+			var extra: float = maxf(0.0, D.LOTS[id].cost - D.DEALER_OPEN) if D.LOTS.has(id) else 0.0
+			var prix := U.label("Compris dans la fondation" if extra < 1.0 else "Supplément : " + Fmt.money(extra), 15, S.ENCRE if extra < 1.0 else S.BORDEAUX, 600)
+			prix.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			h.add_child(prix)
+			var choisi: bool = lots_choisis.get(k, "") == id
+			h.add_child(U.bouton("Retirer" if choisi else "Choisir", func(): choisir_terrain(id)))
+		else:
+			var pv: Dictionary = Jeu.prevision_concession(k, id)
+			var gm: float = pv.get("marge", 0.0)
+			var prev := U.label("+%d clients, %s%s par trimestre" % [int(round(pv.get("clients", 0.0))), "+" if gm >= 0 else "", Fmt.money(gm)], 15,
+					S.POSITIF if gm >= 0 else S.NEGATIF, 600)
+			v.add_child(prev)
+			var prix := U.label(Fmt.money(pv.get("prix", 0.0)), 16, S.ENCRE, 700)
+			prix.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			h.add_child(prix)
+			var b := U.bouton("Ouvrir ici", func():
+				var r := Jeu.ouvrir_sur(id, k)
+				if r.get("ok", false):
+					selection = "lot:" + id
+					rafraichir())
+			b.disabled = c.cash < pv.get("prix", 0.0)
+			h.add_child(b)
+		h.add_child(U.bouton("Voir", func(): carte.viser(carte.ville.centre_parcelle(a), maxf(carte.zoom, 0.3)); selection = "lot:" + id if not mode_fondation else selection; rafraichir()))
+		v.add_child(h)
+		panneau.add_child(boite)
 
 
 # ----------------------------------------------------------------------------- une usine
@@ -282,8 +369,8 @@ func _usine(usage: String) -> void:
 
 # ----------------------------------------------------------------------------- un terrain de concession
 func _lot_choisi(id: String) -> void:
-	if mode_fondation:
-		_quartier(carte.ville.parcelle(id).get("quartier", ""))
+	if mode_fondation and Jeu.occupant(id) == null:
+		choisir_terrain(id)
 		return
 	selection = "lot:" + id
 	rafraichir()
@@ -333,6 +420,54 @@ func _texte_prevision(pv: Dictionary) -> void:
 				% [int(pv["usine"]), int(round(pv["possibles"]))], 15))
 
 
+## Fiche d'une concession : ce qu'elle expose, ce qu'elle vend, ce qu'elle coûte.
+func _concession(id: String, k: String, occ: T.Company) -> void:
+	var w := Jeu.world
+	var d: D.District = D.DISTRICT[k]
+	var a_moi := occ == Jeu.joueur
+	panneau.add_child(U.titre("En vitrine", 18))
+	var modeles: Array = occ.active_models()
+	if modeles.is_empty():
+		panneau.add_child(U.texte("[i]Aucune voiture en vente pour l'instant.[/i]", 15))
+	for m in modeles:
+		var h := U.hbox(10)
+		h.add_child(U.image(Jeu.sprite_marque(occ, m.spec.body), Vector2(150, 104)))
+		var v := U.vbox(0)
+		v.add_child(U.label(m.name, 17, S.ENCRE, 600))
+		var detail := "%s · %s" % [D.BODIES[m.spec.body].name, Fmt.money(m.price)]
+		v.add_child(U.label(detail, 15, S.ENCRE_DOUCE))
+		if m.last.has("sold"):
+			v.add_child(U.label("%d vendues au dernier trimestre%s" % [int(m.last.get("sold", 0)), " (toutes concessions)" if occ.dealers.size() > 1 else ""], 14, S.ENCRE_DOUCE))
+		h.add_child(v)
+		panneau.add_child(h)
+	panneau.add_child(U.separateur())
+	var vc: Dictionary = Jeu.ventes_concession(occ, k)
+	if vc["marque"] > 0.5:
+		panneau.add_child(U.titre("Ventes du dernier trimestre", 18))
+		panneau.add_child(U.ligne("Par cette concession", "%d voitures" % int(round(vc["ventes"]))))
+		panneau.add_child(U.ligne("Toute la marque", "%d voitures" % int(round(vc["marque"]))))
+		if not vc["quartiers"].is_empty():
+			panneau.add_child(U.texte("[color=#6b5d4f]Elle est la concession %s la plus proche pour : %s.[/color]" % [occ.name,
+					", ".join(vc["quartiers"].map(func(q): return D.DISTRICT[q].name))], 14))
+		panneau.add_child(U.separateur())
+	var frais := E.dealer_fixed(d, w.t)
+	panneau.add_child(U.ligne("Loyer et personnel", "%s par trimestre" % Fmt.money(frais)))
+	if a_moi:
+		if vc["marque"] > 0.5 and occ.last.get("units", 0) > 0:
+			var marge_u: float = (occ.last.get("revenue", 0.0) - occ.last.get("cogs", 0.0) - occ.last.get("sales", 0.0) - occ.last.get("warranty", 0.0)) / maxf(1.0, Jeu.ventes_totales(occ))
+			var net: float = vc["ventes"] * marge_u - frais
+			panneau.add_child(U.ligne("Marge de ses ventes, frais déduits", ("+" if net >= 0 else "") + Fmt.money(net), S.POSITIF if net >= 0 else S.NEGATIF))
+		if not mode_fondation and Jeu.fondee():
+			panneau.add_child(U.bouton("Fermer la concession", func():
+				var r := Jeu.commande({"cmd": "dealer_close", "district": k})
+				if r.get("ok", false):
+					selection = k
+					rafraichir(), "Sa valeur comptable restante est perdue."))
+	else:
+		panneau.add_child(U.texte("[color=#6b5d4f]Concession d'un concurrent : son terrain ne se libère que s'il la ferme ou fait faillite.[/color]", 14))
+	panneau.add_child(U.bouton("Voir la fiche du quartier", func(): selection = k; rafraichir()))
+
+
 func _terrain(id: String) -> void:
 	var a: Dictionary = carte.ville.parcelle(id)
 	if a.is_empty():
@@ -359,7 +494,11 @@ func _terrain(id: String) -> void:
 			panneau.add_child(U.texte("[b]Vitrine :[/b] une concession %s fait connaître la marque dans toute la ville (notoriété +%d points visés)." % [_nom_terrain(id), int(round(100 * D.LOT_VITRINE))], 15))
 	panneau.add_child(U.separateur())
 	if occ != null:
-		panneau.add_child(U.texte("Ce terrain est occupé par la concession %s." % occ.name, 16))
+		_concession(id, k, occ)
+		return
+	if mode_fondation:
+		var choisi: bool = lots_choisis.get(k, "") == id
+		panneau.add_child(U.bouton_fort("Retirer ce terrain" if choisi else "Choisir ce terrain", func(): choisir_terrain(id), S.VERT))
 		return
 	if not Jeu.fondee():
 		return

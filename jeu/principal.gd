@@ -264,6 +264,9 @@ func _conseil() -> void:
 			if m.stock > 2.5 * maxf(1.0, m.last.get("sold", 0)) and m.stock > 40:
 				lignes.append(["Les [b]%s[/b] s'accumulent en stock (%d) : baissez le prix ou passez en production manuelle." % [m.name, m.stock], "production"])
 				break
+		var neufs: Array = Jeu.nouveaux_programmes()
+		if not neufs.is_empty():
+			lignes.push_front(["Le bureau d'études peut maintenant travailler sur [b]%s[/b]." % ", ".join(neufs.map(func(x): return x.name)), "recherche"])
 		if c.research == null and c.rd_budget > 0:
 			lignes.append(["Votre budget de recherche ne finance aucun programme : choisissez-en un.", "recherche"])
 		if c.rd_budget == 0 and w.t >= 2:
@@ -387,6 +390,7 @@ func fenetre(contenu: Control, largeur: float = 760, voile: bool = true, ancre :
 	if toast != null:
 		toast.visible = false      # la bulle du trimestre précédent ne recouvre pas la fenêtre
 	fermer_fenetres()
+	Sons.jouer("papier", 0.7)
 	if voile:
 		var v := ColorRect.new()
 		v.color = Color(0.08, 0.07, 0.06, 0.55)
@@ -406,8 +410,13 @@ func fenetre(contenu: Control, largeur: float = 760, voile: bool = true, ancre :
 	return p
 
 
+var _etape_menu := "titre"
+
+
 func _ecran_titre() -> void:
-	var etape_avant := etape
+	if etape != "titre":
+		_etape_menu = etape        # d'où l'on vient : le guide et les réglages ramènent ici sans le perdre
+	var etape_avant := _etape_menu
 	etape = "titre"
 	_maj()
 	var v := U.vbox(14)
@@ -430,8 +439,54 @@ func _ecran_titre() -> void:
 	var b2 := U.bouton("Reprendre la partie sauvegardée", _charger, "", 19)
 	b2.disabled = not Jeu.sauvegarde_existe()
 	v.add_child(b2)
+	v.add_child(U.bouton("Guide du joueur : ce qu'on peut faire, et ce que la démonstration ne fait pas", _guide, "", 18))
+	# son : volume et coupure, gardés d'une partie à l'autre
+	var hs := U.hbox(8)
+	hs.add_child(U.label("Son", 18, S.ENCRE_DOUCE))
+	var niveau := U.label("", 18, S.ENCRE, 700)
+	niveau.custom_minimum_size.x = 150
+	niveau.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var dire := func(): niveau.text = "coupé" if Sons.coupe else "%d %%" % int(round(Sons.volume * 100))
+	dire.call()
+	var moins := U.bouton("−", func(): Sons.coupe = false; Sons.volume = Sons.volume - 0.1; Sons.enregistrer(); dire.call())
+	var plus := U.bouton("+", func(): Sons.coupe = false; Sons.volume = Sons.volume + 0.1; Sons.enregistrer(); dire.call())
+	moins.custom_minimum_size.x = 50
+	plus.custom_minimum_size.x = 50
+	hs.add_child(moins)
+	hs.add_child(niveau)
+	hs.add_child(plus)
+	hs.add_child(U.bouton("Couper / remettre", func(): Sons.coupe = not Sons.coupe; Sons.enregistrer(); dire.call()))
+	v.add_child(hs)
 	v.add_child(U.bouton("Quitter", func(): get_tree().quit(), "", 19))
 	fenetre(v, 620, false, Vector2(0.5, 0.42))
+
+
+## Guide du joueur : ce que chaque espace permet, et ce que la démonstration ne fait pas (encore).
+const GUIDE := [
+	["Le principe", "Vous dirigez un constructeur automobile de 1950 à 1960, dans une ville de six quartiers, face à [b]Montclair[/b] (bleu, populaire) et [b]Adler[/b] (prune, prestige). Le jeu avance [b]trimestre par trimestre[/b] : vous réglez ce que vous voulez, puis « Trimestre suivant ». « Un an » joue quatre trimestres ; « Décision » avance jusqu'à ce que quelque chose demande votre attention. À la fin de 1960, on compare la [b]valeur des entreprises[/b]. Une trésorerie à sec mène à la faillite."],
+	["La ville", "· Toucher un [b]quartier[/b] : ses acheteurs, ce qu'ils attendent d'une voiture, qui leur en vend.\n· Toucher un [b]terrain à vendre[/b] : son adresse, sa portée (les quartiers d'où l'on vient jusqu'à lui), son prix, la prévision de ventes ; vous y ouvrez une concession. Une seule concession par quartier et par marque.\n· Toucher une [b]concession[/b] (la vôtre ou celle d'un concurrent) : ce qu'elle expose, ce qu'elle vend, ce qu'elle coûte ; vous pouvez fermer la vôtre.\n· Toucher une [b]usine[/b] : sa capacité et son taux d'utilisation.\n· Sans rien de sélectionné : votre marque (notoriété, réputation, image) et le [b]budget de publicité[/b].\n· Les voitures qui roulent sont celles qui ont été vendues, à la couleur de leur marque : la rue montre qui gagne le quartier."],
+	["Conception", "Vous dessinez une voiture : [b]carrosserie[/b] (berline, break, coupé, citadine, utilitaire), [b]moteur[/b], [b]finition[/b], [b]options[/b], [b]prix[/b]. Le développement prend plusieurs trimestres et coûte cher. Une voiture vieillit : vous pouvez la [b]moderniser[/b] (retouche de style, autre moteur, autre finition) ou la [b]retirer[/b]. Les notes (confort, fiabilité, économie, prestige, performances, utilité) sont celles que comparent les acheteurs de chaque quartier."],
+	["Catalogue et musée", "Toutes les voitures en vente, les vôtres et celles des concurrents, avec leurs notes et leurs prix ; et les modèles retirés."],
+	["Production", "Par modèle : production [b]automatique[/b] (elle suit les ventes) ou [b]objectif[/b] fixé à la main ; le stock. Pour l'usine : [b]agrandir ou réduire[/b] la capacité (l'agrandissement arrive au trimestre suivant). Une usine pleine laisse partir des clients ; une usine à moitié vide coûte ses frais fixes."],
+	["Recherche", "Un [b]budget[/b] par trimestre et un [b]programme[/b] à la fois. Une technologie aboutie améliore vos prochaines voitures ; le premier à aboutir dépose un [b]brevet[/b] (six trimestres d'exclusivité, puis les suivants paient une licence)."],
+	["Finances et études", "Le compte de résultat, la trésorerie, la valeur de l'entreprise et son historique. Vous pouvez [b]emprunter[/b] (dans la limite de votre crédit) et commander une [b]étude de marché[/b] qui chiffre ce que chaque quartier pense de chaque voiture."],
+	["Les interventions", "De temps en temps, un personnage vient vous proposer quelque chose : commande de flotte, prêt, modernisation de l'outillage, terrain cédé par la ville, transfert de technologie, match de presse, revendication du personnel. Chaque carte donne ses chiffres et son revers ; vous avez [b]deux trimestres[/b] pour répondre, et ne rien répondre vaut refus. Montclair et Adler reçoivent les mêmes offres."],
+	["Ce que la démonstration ne fait pas encore", "· Une seule ville et onze années (1950–1960) ; deux concurrents.\n· L'[b]emplacement de l'usine[/b] est imposé ; seules les concessions se placent.\n· Pas d'atelier de réparation ni de service après-vente à gérer : la fiabilité joue sur la réputation et les frais de garantie, sans bâtiment.\n· Moderniser l'outillage, acheter un savoir-faire ou passer un essai de presse ne se décident [b]que lorsqu'un personnage le propose[/b] (prévu : ces décisions depuis les fenêtres de l'usine et de la recherche).\n· Les prix sont les mêmes dans toutes vos concessions ; pas de remises ni de promotions.\n· Pas de gestion du personnel au-delà des revendications ; pas d'exportation, de compétition ni de bourse.\n· L'apparence d'une voiture dépend de sa seule carrosserie ; sa couleur est celle de la marque.\n· Une seule sauvegarde (plus sa copie de secours).\n· Les sons sont synthétisés ; pas encore de musique.\n· Pas encore de didacticiel guidé : ce guide en tient lieu."],
+]
+
+
+func _guide() -> void:
+	var v := U.vbox(10)
+	v.add_child(U.titre("Guide du joueur", 30, S.BORDEAUX))
+	var corps := U.vbox(12)
+	for sec in GUIDE:
+		corps.add_child(U.titre(sec[0], 21))
+		corps.add_child(U.texte(sec[1], 17))
+	v.add_child(_defilant(corps, size.y - 260))
+	var h := U.hbox(10)
+	h.add_child(U.bouton_fort("Retour au menu", _ecran_titre, S.VERT, 18))
+	v.add_child(h)
+	fenetre(v, 900)
 
 
 # --- fondation : usine, puis deux quartiers, puis première voiture
@@ -528,22 +583,24 @@ func _fondation_quartiers() -> void:
 	var ville = ecrans["ville"]
 	ville.mode_fondation = true
 	ville.choisis = []
+	ville.lots_choisis = {}
 	ville.carte.surlignes = []
 	ville.selection = ""
 	ville.rafraichir()
 	_maj()
 	var v := U.vbox(8)
 	v.add_child(U.titre("Vos deux premières concessions", 22, S.BORDEAUX))
-	var info := U.texte("Cliquez sur [b]deux quartiers[/b] de la carte. Chaque concession s'installe sur le meilleur terrain libre du quartier ; " +
-			"la fondation en paie %s, un terrain plus cher se paie en supplément. " % Fmt.money(D.DEALER_OPEN) +
-			"Montclair (pastilles bleues) et Adler (pastilles prune) ont déjà pris leurs terrains.", 16, 560)
+	var info := U.texte("Choisissez [b]deux terrains[/b], dans deux quartiers différents : touchez un quartier pour vous en approcher, puis un terrain encadré de blanc " +
+			"(ou la liste à droite). La fondation paie %s par concession ; une meilleure adresse se paie en supplément. " % Fmt.money(D.DEALER_OPEN) +
+			"Montclair (bleu) et Adler (prune) ont déjà pris leurs terrains.", 16, 560)
 	v.add_child(info)
 	var h := U.hbox(10)
-	var choix := U.label("Aucun quartier choisi.", 17, S.ENCRE, 600)
+	var choix := U.label("Aucun terrain choisi.", 17, S.ENCRE, 600)
+	choix.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	choix.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(choix)
 	var ok := U.bouton_fort("Valider", func():
-		var r := Jeu.commande({"cmd": "found", "capacity": _capacite, "dealers": ville.choisis.duplicate()})
+		var r := Jeu.commande({"cmd": "found", "capacity": _capacite, "dealers": ville.choisis.duplicate(), "lots": ville.lots_choisis.duplicate()})
 		if r["ok"]:
 			ville.mode_fondation = false
 			ville.carte.surlignes = []
@@ -553,7 +610,11 @@ func _fondation_quartiers() -> void:
 	v.add_child(h)
 	ville.fondation_change.connect(func(ch):
 		ok.disabled = ch.size() != 2
-		choix.text = ("Choisis : " + " et ".join(ch.map(func(k): return D.DISTRICT[k].name))) if not ch.is_empty() else "Aucun quartier choisi.")
+		var sup: float = ville.supplement_fondation()
+		choix.text = ("Choisis : " + " et ".join(ch.map(func(k): return D.DISTRICT[k].name)) + (" — supplément %s" % Fmt.money(sup) if sup >= 1.0 else "")
+				+ (". Encore un terrain, dans un autre quartier." if ch.size() == 1 else "")) if not ch.is_empty() else "Aucun terrain choisi.")
+	var vue := U.bouton("Voir toute la ville", func(): ville.carte.ajuster(); ville.carte.calque.queue_redraw())
+	v.add_child(vue)
 	fenetre(v, 620, false, Vector2(0.42, 0.02))
 
 
@@ -587,6 +648,13 @@ func debut_partie() -> void:
 # --- rapport trimestriel
 func _rapport(r: Dictionary) -> void:
 	var important := Jeu.important(r)
+	# le trimestre s'entend : la machine à écrire, puis la caisse (ou deux notes graves si l'on perd de l'argent),
+	# et le téléphone quand quelqu'un a une offre à faire
+	if _rafale <= 0 or important:
+		Sons.jouer("trimestre", 0.8)
+		Sons.jouer_dans("caisse" if r.get("profit", 0.0) >= 0 else "perte", 0.75, 0.8)
+		if not O.pendantes(Jeu.world, Jeu.joueur).filter(func(o): return int(o.get("t", -9)) == Jeu.world.t).is_empty():
+			Sons.jouer_dans("telephone", 1.7, 0.9)
 	if not important and (_rafale > 0 or Jeu.rapports_importants):
 		_message("%s : %d voitures vendues, résultat %s." % [r["date"], r["units"] + r.get("flottes", 0), Fmt.money(r["profit"])], true)
 		return

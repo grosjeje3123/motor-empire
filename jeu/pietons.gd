@@ -10,7 +10,7 @@ const SILHOUETTES := ["homme_gris", "homme_beret", "ouvrier", "femme_rouge", "fe
 const PIED := Vector2(32, 86)
 const ECHELLE := 0.85                # taille réelle ×1,4 (les voitures sont grossies ×2 pour la lisibilité)
 const VITESSE := 0.05                # côtés d'îlot par seconde (environ 1,4 m/s)
-const NOMBRE := {"centre": 280, "touristique": 110, "ouvrier": 120, "industriel": 35, "residentiel": 45, "bourgeois": 35}
+const NOMBRE := {"centre": 350, "touristique": 150, "ouvrier": 165, "industriel": 50, "residentiel": 70, "bourgeois": 55}
 const ZOOM_MINI := 0.16
 
 var rues := {}                       # quartier -> voies

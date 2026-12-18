@@ -124,7 +124,7 @@ func _carte(t: D.Tech) -> Control:
 		if c.research == t.key:
 			bas.add_child(U.label("En cours", 17, S.OR, 700))
 		elif t.year > w.year() + 1:
-			bas.add_child(U.label("Trop tôt", 16, S.ENCRE_DOUCE))
+			bas.add_child(U.label("Le bureau d'études pourra s'y mettre en %d" % (t.year - 1), 16, S.ENCRE_DOUCE))
 		else:
 			bas.add_child(U.bouton("Lancer ce programme", func(): Jeu.commande({"cmd": "set_research", "tech": t.key})))
 	v.add_child(bas)

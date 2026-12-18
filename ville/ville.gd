@@ -1119,13 +1119,54 @@ func _concessions_occupees() -> Dictionary:
 	return res
 
 
+## Couleurs des marques pour la scène d'essai (en jeu : jeu/style.gd).
+const COULEURS_DEMO := {"minerva": Color("2f5d46"), "montclair": Color("2b4a7a"), "adler": Color("6e2f55")}
+## Enseigne de la concession, en pixels de son dessin : centre, direction, demi-longueur et demi-hauteur utiles.
+const ENSEIGNE := {"centre": Vector2(448.0, 232.5), "dir": Vector2(0.949, -0.314), "demi_l": 78.0, "demi_h": 15.0}
+## Pied du mât du drapeau, à l'angle du toit.
+const MAT := Vector2(573.0, 197.0)
+
+
 func _poser_concession(a: Dictionary, marque: String) -> void:
-	var sp := poser_concession(a, marque == "montclair", load("res://assets/voitures/%s_berline.png" % marque))
+	var sp := poser_concession(a, COULEURS_DEMO.get(marque, Color("2f5d46")), marque.capitalize(),
+			load("res://assets/voitures_marque/%s_berline.png" % marque))
 	sp.set_meta("marque", marque)
 
 
+## Nom de la marque écrit sur l'enseigne, dans l'axe de la façade.
+class _Enseigne:
+	extends Node2D
+	var texte := ""
+	var police: Font
+	var demi_l := 78.0
+	var demi_h := 15.0
+
+	func _draw() -> void:
+		if texte == "" or police == null:
+			return
+		var taille := 26
+		var w := police.get_string_size(texte, HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x
+		var f := minf(1.0, 2.0 * demi_l / maxf(1.0, w))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2(f, f))
+		draw_string(police, Vector2(-w / 2.0, taille * 0.36), texte, HORIZONTAL_ALIGNMENT_LEFT, -1, taille, Color("f8f3e8"))
+
+
+static var _police_enseigne: Font
+
+
+static func police_enseigne() -> Font:
+	if _police_enseigne == null:
+		var f := FontVariation.new()
+		f.base_font = load("res://assets/polices/Bitter.ttf")
+		f.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 700}
+		_police_enseigne = f
+	return _police_enseigne
+
+
 ## Concession sur un terrain ; voiture en vitrine si tex est donnée. Renvoie le dessin, à retirer avec queue_free().
-func poser_concession(a: Dictionary, rival: bool, tex: Texture2D, marque: String = "") -> Sprite2D:
+## La concession porte la couleur de sa marque : bandeau, enseigne (avec le nom) et liserés repeints, drapeau
+## à l'angle du toit.
+func poser_concession(a: Dictionary, couleur: Color, nom: String, tex: Texture2D) -> Sprite2D:
 	var centre := centre_parcelle(a)
 	var pointe := ecran(bloc_u(a["i"]) + 1.0, bloc_v(a["j"]) + 1.0)
 	var e: float = CONC["echelle"]
@@ -1133,28 +1174,54 @@ func poser_concession(a: Dictionary, rival: bool, tex: Texture2D, marque: String
 	_courante = a["id"]
 	var sp := _image(CONC["tex"], pointe, centre, CONC["ancre"], e)
 	_courante = avant
-	if rival:
-		sp.material = _mat_adler if marque == "adler" else _mat_rival
-	if tex == null:
-		return sp
-	var v := Sprite2D.new()
-	v.texture = tex
-	v.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	v.position = sp.offset + CONC["voiture"]
-	v.scale = Vector2.ONE * CONC["echelle_voiture"]
-	sp.add_child(v)
-	var vitre := Polygon2D.new()
-	vitre.texture = sp.texture
-	var poly := PackedVector2Array()
-	for p in VITRE:
-		poly.append(p * 640.0 / 1254.0)
-	vitre.polygon = poly
-	vitre.uv = poly
-	vitre.position = sp.offset
-	vitre.color = Color(1, 1, 1, 0.42)
-	if rival:
-		vitre.material = _mat_rival
-	sp.add_child(vitre)
+	if tex != null:
+		var v := Sprite2D.new()
+		v.texture = tex
+		v.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		v.position = sp.offset + CONC["voiture"]
+		v.scale = Vector2.ONE * CONC["echelle_voiture"]
+		sp.add_child(v)
+		var vitre := Polygon2D.new()
+		vitre.texture = sp.texture
+		var poly := PackedVector2Array()
+		for p in VITRE:
+			poly.append(p * 640.0 / 1254.0)
+		vitre.polygon = poly
+		vitre.uv = poly
+		vitre.position = sp.offset
+		vitre.color = Color(1, 1, 1, 0.42)
+		sp.add_child(vitre)
+	# couleur de la marque : le calque garde le relief du dessin, la teinte vient de modulate
+	var vif := Color(minf(1.6, couleur.r * 1.3), minf(1.6, couleur.g * 1.3), minf(1.6, couleur.b * 1.3))
+	var m := Sprite2D.new()
+	m.texture = load("res://assets/plaques/concession_marque.png")
+	m.centered = false
+	m.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	m.position = sp.offset
+	m.modulate = vif
+	sp.add_child(m)
+	var en := _Enseigne.new()
+	en.texte = nom.to_upper()
+	en.police = police_enseigne()
+	en.demi_l = ENSEIGNE["demi_l"]
+	en.demi_h = ENSEIGNE["demi_h"]
+	en.transform = Transform2D(ENSEIGNE["dir"], Vector2(0, 1), sp.offset + ENSEIGNE["centre"])
+	sp.add_child(en)
+	# drapeau
+	var pied: Vector2 = sp.offset + MAT
+	var mat := Polygon2D.new()
+	mat.polygon = PackedVector2Array([pied + Vector2(-1.6, 0), pied + Vector2(1.6, 0), pied + Vector2(1.2, -118), pied + Vector2(-1.2, -118)])
+	mat.color = Color("3d3a36")
+	sp.add_child(mat)
+	var drapeau := Polygon2D.new()
+	var h := pied + Vector2(1.2, -117)
+	drapeau.polygon = PackedVector2Array([h, h + Vector2(30, -5), h + Vector2(62, 2), h + Vector2(58, 34), h + Vector2(30, 29), h + Vector2(0, 36)])
+	drapeau.color = vif
+	sp.add_child(drapeau)
+	var pli := Polygon2D.new()
+	pli.polygon = PackedVector2Array([h + Vector2(30, -5), h + Vector2(62, 2), h + Vector2(58, 34), h + Vector2(30, 29)])
+	pli.color = Color(0, 0, 0, 0.16)
+	sp.add_child(pli)
 	return sp
 
 

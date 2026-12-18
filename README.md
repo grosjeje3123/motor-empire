@@ -1,4 +1,4 @@
-# Motor Empire — démonstration 1950-1960 (Godot 4.4), version 0.8-alpha10
+# Motor Empire — démonstration 1950-1960 (Godot 4.4), version 0.8-alpha11
 
 Jeu de gestion de constructeur automobile, successeur spirituel de *Car Tycoon*.
 Wild Minerva Studio, nom de travail.
@@ -28,8 +28,9 @@ Pour publier sur Google Play, la cible Android 16 (API 36) demandera l'export Gr
 
 ## Jouer
 
-- **Fondation** : nom de la marque, taille de l'usine, **difficulté**, deux quartiers pour les concessions
-  (clic sur la carte), puis la première voiture, préréglée par l'étude de marché offerte.
+- **Fondation** : nom de la marque, taille de l'usine, **difficulté**, puis **deux terrains précis** pour les
+  concessions, dans deux quartiers différents (un toucher sur un quartier s'en approche et liste ses terrains ;
+  un toucher sur un terrain encadré le choisit), puis la première voiture, préréglée par l'étude de marché offerte.
 - **Difficulté** : votre usine neuve produit 12 % (facile), 7 % (normal) ou 0 % (difficile) moins cher que
   celles des concurrents. C'est le seul effet du niveau.
 - **Trois constructeurs** : vous, **Montclair** (populaire, déjà installé, volumes et prix serrés) et
@@ -37,8 +38,21 @@ Pour publier sur Google Play, la cible Android 16 (API 36) demandera l'export Gr
 - **Chaque trimestre** : réglez prix, production, recherche, publicité, puis
   **Trimestre suivant** (ou la barre d'espace). Un rapport résume les ventes et les nouvelles.
 - **Carte** : molette pour zoomer, clic glissé pour déplacer ; sur tablette, glisser à un doigt et pincer à
-  deux doigts. Clic sur un quartier pour ses clients et ses concessions, sur un terrain « À vendre » pour sa
-  portée et son prix, sur une usine pour sa capacité. La circulation reflète les ventes de chaque marque.
+  deux doigts. Clic sur un quartier pour ses clients et ses terrains à vendre, sur un terrain « À vendre » pour sa
+  portée et son prix, sur une **concession** (la vôtre ou celle d'un concurrent) pour sa fiche : voitures en
+  vitrine, ventes, frais, fermeture ; sur une usine pour sa capacité.
+- **Couleurs de marque** : vert pour vous, bleu pour Montclair, prune pour Adler. Chaque concession porte sa
+  couleur (bandeau, enseigne au nom de la marque, drapeau, liseré au sol), chaque usine aussi (liseré, drapeaux,
+  étiquette), et chaque voiture vendue roule à la couleur de sa marque, dans les proportions des ventes. En vue
+  d'ensemble, un point de couleur double chaque voiture : la rue montre qui gagne le quartier.
+- **Circulation** : les voitures ne s'effacent plus sur place. Celles qui quittent la ville rejoignent la route
+  nationale par le plus court chemin et roulent jusqu'au bord de la carte ; d'autres arrivent par la même route
+  et entrent dans les rues (environ une toutes les cinq secondes dans chaque sens).
+- **Sons** : quatre ambiances se mêlent selon ce que montre la carte (ville, bord de mer, usines, campagne), et
+  l'interface a ses bruits (machine à écrire et caisse du trimestre, téléphone d'une offre, tampon, chantier,
+  klaxon d'une nouvelle voiture). Volume et coupure dans le **Menu**. Tous les sons sont synthétisés
+  (`outils/sons/generer_sons.py`) ; pas encore de musique.
+- **Guide du joueur** (dans le Menu) : ce que chaque espace permet, et ce que la démonstration ne fait pas.
 - **Emplacements** : 18 terrains de concession, une concession par quartier et par marque. Chaque terrain a
   un prix (selon sa valeur), une portée (de 85 à 100 % de son quartier, plus une part des quartiers voisins ;
   le centre-ville attire un peu tout le monde) et parfois une vitrine (face à la mairie ou à la mer : la
@@ -152,6 +166,9 @@ test qui ne répond plus et donne un code de sortie non nul si un test échoue. 
   incomplètes, écriture sans risque, flux de trésorerie, tirages), les réglages de la 0.8a9 (chantier
   d'outillage, dépense du trimestre) et les défauts relevés par l'audit de l'APK 0.8a9 (devis d'outillage
   périmé, grève après la fin, ventes aux flottes, offres sauvegardées) ;
+- `test_ville_ui.gd` (avec affichage) : choix des terrains à la fondation, clic sur une concession et sa fiche,
+  couleurs de marque (concessions, usines, voitures), dix minutes de circulation avec entrées et sorties par la
+  route, avis du bureau d'études, mélange des ambiances, guide ;
 - `test_partie_ui.gd` (avec affichage) : une partie entière jouée par l'interface, réponses au hasard, visites
   de tous les écrans, sauvegardes et reprises, jusqu'au bilan.
 

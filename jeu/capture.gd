@@ -4,6 +4,7 @@ extends Node
 
 const Ville = preload("res://ville/ville.gd")
 const O = preload("res://moteur/offres.gd")
+const E = preload("res://moteur/moteur.gd")
 
 var p
 var dossier := ""
@@ -52,11 +53,11 @@ func _scenario() -> void:
 	p._fondation_quartiers()
 	await attendre(0.3)
 	var ville = p.ecrans["ville"]
-	ville._quartier("residentiel")
-	ville._quartier("centre")
+	ville.choisir_terrain(E.free_lots(Jeu.world, "residentiel")[0])
+	ville.choisir_terrain(E.free_lots(Jeu.world, "centre")[0])
 	await attendre(0.8)
 	await photo("fondation_quartiers")
-	Jeu.commande({"cmd": "found", "capacity": 200, "dealers": ville.choisis.duplicate()})
+	Jeu.commande({"cmd": "found", "capacity": 200, "dealers": ville.choisis.duplicate(), "lots": ville.lots_choisis.duplicate()})
 	ville.mode_fondation = false
 	ville.carte.surlignes = []
 	p._fondation_voiture()

@@ -7,6 +7,7 @@ extends SceneTree
 
 const D = preload("res://moteur/D.gd")
 const O = preload("res://moteur/offres.gd")
+const E = preload("res://moteur/moteur.gd")
 
 var echecs := 0
 var p
@@ -66,9 +67,9 @@ func _essai() -> void:
 	await _attendre()
 	p._fondation_quartiers()
 	var ville = p.ecrans["ville"]
-	ville._quartier("residentiel")
-	ville._quartier("ouvrier")
-	jeu.commande({"cmd": "found", "capacity": 200, "dealers": ville.choisis.duplicate()})
+	ville.choisir_terrain(E.free_lots(jeu.world, "residentiel")[0])
+	ville.choisir_terrain(E.free_lots(jeu.world, "ouvrier")[0])
+	jeu.commande({"cmd": "found", "capacity": 200, "dealers": ville.choisis.duplicate(), "lots": ville.lots_choisis.duplicate()})
 	ville.mode_fondation = false
 	ville.carte.surlignes = []
 	p._fondation_voiture()

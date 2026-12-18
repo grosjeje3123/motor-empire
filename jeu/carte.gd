@@ -44,10 +44,17 @@ var _garees: Array = []             # voitures garées sur les parkings de la vi
 var _circulation                    # jeu/circulation.gd : trajets, virages, priorités
 var _pietons                        # jeu/pietons.gd : promeneurs sur les trottoirs
 var _essai_3d := OS.get_cmdline_user_args().has("--berlines")
+var fondation := false             # fondation : tous les terrains libres sont montrés
+var lots_fondation: Array = []     # terrains choisis à la fondation
+var _liseres: Node2D               # liseré à la couleur de la marque autour des concessions et des usines
+var _drapeaux: Node2D              # drapeaux des usines
+var _cle_marques := ""
+const SEUIL_POINTS := 0.2          # en dessous de ce zoom, chaque voiture en circulation est doublée d'un point de couleur
 var _utilisateur := false          # le joueur a déplacé ou zoomé la carte : on ne recadre plus
 
 
 func _ready() -> void:
+	add_to_group("carte")
 	clip_contents = true
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_rng.seed = 1950
@@ -60,6 +67,7 @@ func _ready() -> void:
 		push_error("Carte officielle illisible : %s" % ", ".join(pb))
 	_preparer()
 	_circulation = preload("res://jeu/circulation.gd").new(_voies_par_noeud, _rues)
+	_sorties()
 	var lieux: Array = []
 	for am in ville.amenagements:
 		if am[0] == "parvis":
@@ -84,6 +92,58 @@ func _sur_redimension() -> void:
 	if not _utilisateur and size.x > 50 and size.y > 50:
 		ajuster()
 	calque.queue_redraw()
+
+
+## Routes par lesquelles on entre en ville et on en sort : chaque route de campagne aboutit à un carrefour de la
+## ville. Les voitures qui partent la prennent jusqu'au bord de la carte ; d'autres arrivent par elle.
+func _sorties() -> void:
+	for trace: PackedVector2Array in ville.routes_rurales:
+		var bout: Vector2 = trace[-1]
+		var proche := Vector2i(-99, -99)
+		var dmin := 0.6
+		for n: Vector2i in _voies_par_noeud:
+			var d: float = Ville.noeud(n).distance_to(bout)
+			if d >= dmin:
+				continue
+			for o in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]:
+				if _circulation.a_voie(n, n + o):
+					dmin = d
+					proche = n
+					break
+		if proche == Vector2i(-99, -99):
+			continue
+		var q := ""
+		for k in _rues:
+			for v in _rues[k]:
+				if v["a"] == proche or v["b"] == proche:
+					q = k
+		_circulation.sorties.append({"noeud": proche, "trace": trace, "q": q})
+	_circulation.sortie_atteinte = _quitter_la_ville
+
+
+## Une voiture de la ville arrive à une sortie : elle continue sur la route jusqu'au bord de la carte.
+func _quitter_la_ville(a: Dictionary, k: int) -> void:
+	var trace: PackedVector2Array = _circulation.sorties[k]["trace"].duplicate()
+	trace.reverse()                    # de la ville vers le bord
+	var longueur := 0.0
+	for i in range(1, trace.size()):
+		longueur += trace[i].distance_to(trace[i - 1])
+	var dir := (trace[1] - trace[0]).normalized()
+	var depart := trace[0] + Vector2(-dir.y, dir.x) * 0.04
+	_ruraux.append({"sprite": a["sp"], "trace": trace, "s": 0.0, "longueur": longueur, "plein": true, "decal": a["p"] - depart})
+
+
+## Tire un véhicule dans une flotte, au prorata des poids : [chemin de texture, couleur de la marque ou null].
+func _tirer(flotte: Array) -> Array:
+	var poids := 0.0
+	for f in flotte:
+		poids += f[1]
+	var r := _rng.randf() * poids
+	for f in flotte:
+		r -= f[1]
+		if r <= 0:
+			return [f[0], f[2]]
+	return [flotte[0][0], flotte[0][2]]
 
 
 # ----------------------------------------------------------------------------- préparation
@@ -153,7 +213,7 @@ func rafraichir() -> void:
 			var id := Jeu.lot_de(c, q)
 			if id != "":
 				var m := _vedette(c)
-				voulues[id] = [c, Jeu.sprite_voiture(c, m.spec.body) if m else ""]
+				voulues[id] = [c, Jeu.sprite_marque(c, m.spec.body) if m else ""]
 	for id in _concessions.keys():
 		var sp: Sprite2D = _concessions[id]
 		if not voulues.has(id) or sp.get_meta("cle", "") != "%s|%s" % [voulues[id][0].name, voulues[id][1]]:
@@ -164,9 +224,10 @@ func rafraichir() -> void:
 			continue
 		var c: T.Company = voulues[id][0]
 		var chemin: String = voulues[id][1]
-		var sp := ville.poser_concession(ville.parcelle(id), c != Jeu.joueur, _texture(chemin) if chemin != "" else null, Jeu.marque_sprite(c))
+		var sp := ville.poser_concession(ville.parcelle(id), Jeu.couleur(c), c.name, _texture(chemin) if chemin != "" else null)
 		sp.set_meta("cle", "%s|%s" % [c.name, chemin])
 		_concessions[id] = sp
+	_marquer(voulues)
 	# usines : trois stades selon la capacité ; terrain vide tant qu'il n'y a pas d'usine
 	for usage in Ville.USAGES_USINE:
 		var c: T.Company = Jeu.entreprise_usine(usage)
@@ -175,6 +236,80 @@ func rafraichir() -> void:
 		ville.regler_usine(usage, f, cap > 0)
 	_garer()
 	calque.queue_redraw()
+
+
+## Couleur des marques sur la carte : un liseré au sol autour de chaque concession et de chaque usine, et deux
+## drapeaux à l'entrée des usines. Refait seulement quand les implantations changent.
+func _marquer(concessions: Dictionary) -> void:
+	var cle := ""
+	var marques: Array = []            # [parcelle, couleur, est une usine]
+	for id in concessions:
+		var c: T.Company = concessions[id][0]
+		marques.append([ville.parcelle(id), Jeu.couleur(c), false])
+		cle += "%s:%s;" % [id, c.name]
+	for usage in Ville.USAGES_USINE:
+		var c: T.Company = Jeu.entreprise_usine(usage)
+		if c == null or c.bankrupt or c.capacity <= 0:
+			continue
+		for t in ville.parcelles:
+			if t.get("usage", "") == usage:
+				marques.append([t, Jeu.couleur(c), true])
+				cle += "%s:%s;" % [usage, c.name]
+	if cle == _cle_marques and _liseres != null:
+		return
+	_cle_marques = cle
+	if _liseres == null:
+		_liseres = Node2D.new()
+		ville.add_child(_liseres)
+		ville.move_child(_liseres, ville.objets.get_index())
+		_drapeaux = Node2D.new()
+		ville.add_child(_drapeaux)
+	for n in _liseres.get_children() + _drapeaux.get_children():
+		n.queue_free()
+	for mq in marques:
+		var a: Dictionary = mq[0]
+		if a.is_empty():
+			continue
+		var col: Color = mq[1]
+		var vif := Color(minf(1.0, col.r * 1.35), minf(1.0, col.g * 1.35), minf(1.0, col.b * 1.35))
+		var u0: float = Ville.bloc_u(a["i"]) - Ville.TROT * 0.5
+		var v0: float = Ville.bloc_v(a["j"]) - Ville.TROT * 0.5
+		var u1: float = Ville.fin_u(a["i"], a["l"]) + Ville.TROT * 0.5
+		var v1: float = Ville.fin_v(a["j"], a["h"]) + Ville.TROT * 0.5
+		var l := Line2D.new()
+		l.points = PackedVector2Array([Ville.ecran(u0, v0), Ville.ecran(u1, v0), Ville.ecran(u1, v1), Ville.ecran(u0, v1)])
+		l.closed = true
+		l.width = Ville.L * (0.05 if mq[2] else 0.035)
+		l.default_color = Color(vif, 0.92)
+		l.joint_mode = Line2D.LINE_JOINT_ROUND
+		l.antialiased = true
+		_liseres.add_child(l)
+		if mq[2]:
+			for coin in [Ville.ecran(u1, v0), Ville.ecran(u0, v1)]:
+				_drapeaux.add_child(_drapeau(coin, vif, Ville.L * 0.75))
+
+
+func _drapeau(pied: Vector2, couleur: Color, hauteur: float) -> Node2D:
+	var n := Node2D.new()
+	n.position = pied
+	var mat := Polygon2D.new()
+	var e := hauteur * 0.012
+	mat.polygon = PackedVector2Array([Vector2(-e, 0), Vector2(e, 0), Vector2(e * 0.7, -hauteur), Vector2(-e * 0.7, -hauteur)])
+	mat.color = Color("3d3a36")
+	n.add_child(mat)
+	var w := hauteur * 0.52
+	var h := hauteur * 0.30
+	var d := Polygon2D.new()
+	d.polygon = PackedVector2Array([Vector2(0, -hauteur), Vector2(w * 0.5, -hauteur - h * 0.12), Vector2(w, -hauteur + h * 0.05),
+			Vector2(w * 0.94, -hauteur + h), Vector2(w * 0.5, -hauteur + h * 0.86), Vector2(0, -hauteur + h * 1.05)])
+	d.color = couleur
+	n.add_child(d)
+	var pli := Polygon2D.new()
+	pli.polygon = PackedVector2Array([Vector2(w * 0.5, -hauteur - h * 0.12), Vector2(w, -hauteur + h * 0.05),
+			Vector2(w * 0.94, -hauteur + h), Vector2(w * 0.5, -hauteur + h * 0.86)])
+	pli.color = Color(0, 0, 0, 0.16)
+	n.add_child(pli)
+	return n
 
 
 ## Parkings : chaque place est occupée ou non, par une voiture tirée du parc roulant du quartier (comme la
@@ -364,8 +499,8 @@ func _touche(p: Vector2) -> String:
 	var usage: String = parcelle.get("usage", "")
 	if usage in Ville.USAGES_USINE:
 		return usage if Jeu.en_cours() and Jeu.entreprise_usine(usage) != null else parcelle["quartier"]
-	if usage == "concession" and Jeu.en_cours() and Jeu.occupant(parcelle["id"]) == null:
-		return "lot:" + parcelle["id"]
+	if usage == "concession" and Jeu.en_cours():
+		return "lot:" + parcelle["id"]       # terrain à vendre ou concession : dans les deux cas, sa fiche
 	return parcelle["quartier"]
 
 
@@ -394,6 +529,8 @@ func _process(delta: float) -> void:
 	if not Jeu.en_cours() or not montrer_circulation or not is_visible_in_tree():
 		return
 	_circulation.avancer(delta)
+	if zoom < SEUIL_POINTS:
+		calque.queue_redraw()          # vue d'ensemble : les points de couleur suivent les voitures
 	_pietons.avancer(delta, zoom)
 	for q in _autos:
 		_circuler(q, delta)
@@ -410,7 +547,7 @@ func _flotte(k: String) -> Array:
 			var ij: PackedStringArray = key.split("|")
 			var c: T.Company = Jeu.world.companies[int(ij[0])]
 			var m: T.Model = c.models[int(ij[1])]
-			out.append([Jeu.sprite_voiture(c, m.spec.body), parc[key]])
+			out.append([Jeu.sprite_voiture(c, m.spec.body), parc[key], Jeu.couleur(c)])
 		return out
 	var mk: Dictionary = Jeu.world.market.get(k, {})
 	for c in Jeu.world.companies:
@@ -426,7 +563,7 @@ func _flotte(k: String) -> Array:
 		for m in modeles:
 			var w: float = (m.last.get("sold", 0) / total) if total > 0 else 1.0 / modeles.size()
 			if part * w > 0:
-				out.append([Jeu.sprite_voiture(c, m.spec.body), part * w])
+				out.append([Jeu.sprite_voiture(c, m.spec.body), part * w, Jeu.couleur(c)])
 	return out
 
 
@@ -454,13 +591,14 @@ func _circuler(q: String, delta: float) -> void:
 	var poids := 0.0
 	for f in flotte:
 		poids += f[1]
-	var maxi := clampi(4 + int(sqrt(poids) / 2.0), 4, 18 if q == "centre" else 14) if not Jeu.parc.get(q, {}).is_empty() else 4
+	var maxi := clampi(6 + int(sqrt(poids) * 0.65), 6, 24 if q == "centre" else 18) if not Jeu.parc.get(q, {}).is_empty() else 5
 	_attente[q] = _rng.randf_range(0.4, 1.2) * 4.0 / maxi
 	_circulation.reduire(q, maxi)
 	var n: int = _circulation.nombre(q)
 	# véhicules de ville (livraisons, autobus) : hors marché, une part de la circulation, et un peu de vie
 	# même avant les premières ventes
 	var chemin := ""
+	var marque = null                  # couleur de la marque, pour les voitures des constructeurs
 	if poids <= 0:
 		if n >= 2:
 			return
@@ -472,10 +610,12 @@ func _circuler(q: String, delta: float) -> void:
 	else:
 		var r := _rng.randf() * poids
 		chemin = flotte[0][0]
+		marque = flotte[0][2]
 		for f in flotte:
 			r -= f[1]
 			if r <= 0:
 				chemin = f[0]
+				marque = f[2]
 				break
 	# rue de départ tirée au hasard, les routes principales deux fois plus souvent
 	var rues: Array = _rues[q]
@@ -486,6 +626,8 @@ func _circuler(q: String, delta: float) -> void:
 		chemin = "res://assets/voitures/minerva_berline.png"      # film d'essai : beaucoup de berlines 3D
 	var sp := _sprite_vehicule(chemin)
 	sp.modulate.a = 0.0
+	if marque != null and not _essai_3d:
+		sp.set_meta("marque", marque)
 	ville.objets.add_child(sp)
 	var vu := Rect2()
 	if zoom >= 0.3:
@@ -517,8 +659,11 @@ func _circuler_campagne(delta: float) -> void:
 		a["s"] += delta * VITESSE * 1.5
 		var sp: Sprite2D = a["sprite"]
 		if a["s"] >= a["longueur"]:
-			sp.queue_free()
 			_ruraux.remove_at(i)
+			# arrivée en ville : la voiture continue dans les rues (si la place est libre)
+			if not (a.has("entre") and _circulation.autos.size() < 140
+					and _circulation.entrer(a["entre"], sp, _circulation.sorties[a["entre"]]["q"], a.get("vu", a["trace"][-1]))):
+				sp.queue_free()
 			continue
 		var t: PackedVector2Array = a["trace"]
 		var reste: float = a["s"]
@@ -527,6 +672,9 @@ func _circuler_campagne(delta: float) -> void:
 			if reste <= l or k == t.size() - 1:
 				var dir := (t[k] - t[k - 1]).normalized()
 				var p := t[k - 1] + dir * minf(reste, l) + Vector2(-dir.y, dir.x) * 0.04
+				if a.has("decal"):         # voiture sortie de la ville : son écart de départ se résorbe en roulant
+					p += a["decal"] * maxf(0.0, 1.0 - a["s"] / 0.6)
+				a["vu"] = p
 				sp.position = Ville.ecran(p.x, p.y)
 				if sp.hframes > 1:
 					sp.frame = posmod(int(round(atan2(dir.y, dir.x) / (TAU / 16.0))), 16)
@@ -534,33 +682,54 @@ func _circuler_campagne(delta: float) -> void:
 					sp.flip_h = Ville.ecran(dir.x, dir.y).x > 0
 				break
 			reste -= l
-		sp.modulate.a = clampf(minf(a["s"] / 0.4, (a["longueur"] - a["s"]) / 0.4), 0.0, 1.0)
+		# fondu au bord de la carte seulement : pas à la jonction avec la ville
+		var debut: float = 1.0 if a.get("plein", false) else a["s"] / 0.4
+		var fin: float = 1.0 if a.has("entre") else (a["longueur"] - a["s"]) / 0.4
+		sp.modulate.a = clampf(minf(debut, fin), 0.0, 1.0)
 	_attente_rurale -= delta
-	if _attente_rurale > 0 or ville.routes_rurales.is_empty() or _ruraux.size() >= 5:
+	var venus := 0
+	for a in _ruraux:
+		if not a.get("plein", false):
+			venus += 1
+	if _attente_rurale > 0 or ville.routes_rurales.is_empty() or venus >= 6:
 		return
-	_attente_rurale = _rng.randf_range(2.0, 5.0)
+	_attente_rurale = _rng.randf_range(1.6, 4.0)
 	var flotte := []
 	for q in Ville.QUARTIERS:
 		flotte += _flotte(q)
 	if flotte.is_empty():
 		return
-	var trace: PackedVector2Array = ville.routes_rurales[_rng.randi_range(0, ville.routes_rurales.size() - 1)]
+	var k_route := _rng.randi_range(0, ville.routes_rurales.size() - 1)
+	var trace: PackedVector2Array = ville.routes_rurales[k_route]
 	var longueur := 0.0
 	for k in range(1, trace.size()):
 		longueur += trace[k].distance_to(trace[k - 1])
-	var chemin_r: String = flotte[_rng.randi_range(0, flotte.size() - 1)][0]
+	var tire: Array = _tirer(flotte)       # au prorata du parc : les marques qui vendent le plus se voient le plus
+	var chemin_r: String = tire[0]
+	var marque = tire[1]
 	if _rng.randf() < 0.3:
 		chemin_r = "res://assets/vehicules/%s.png" % ["camion_plateau", "camion_citerne", "camion_laitier", "autobus"][_rng.randi_range(0, 3)]
+		marque = null
 	var sp := _sprite_vehicule(chemin_r)
+	var vers_ville := true                   # les tracés vont du bord de la carte vers la ville
 	if sp.hframes == 1 and Ville.ecran(trace[0].x, trace[0].y).y > Ville.ecran(trace[-1].x, trace[-1].y).y:
 		trace = trace.duplicate()
 		trace.reverse()
-	elif sp.hframes > 1 and _rng.randf() < 0.5:
+		vers_ville = false
+	elif sp.hframes > 1 and _rng.randf() < 0.35:
 		trace = trace.duplicate()
 		trace.reverse()                      # véhicule 3D : dans les deux sens
+		vers_ville = false
 	sp.modulate.a = 0.0
+	if marque != null:
+		sp.set_meta("marque", marque)
 	ville.objets.add_child(sp)
-	_ruraux.append({"sprite": sp, "trace": trace, "s": 0.0, "longueur": longueur})
+	var rural := {"sprite": sp, "trace": trace, "s": 0.0, "longueur": longueur}
+	if vers_ville and sp.hframes > 1:
+		for i in _circulation.sorties.size():
+			if _circulation.sorties[i]["trace"] == ville.routes_rurales[k_route]:
+				rural["entre"] = i           # elle entrera en ville au bout de la route
+	_ruraux.append(rural)
 
 
 # ----------------------------------------------------------------------------- calque : noms, pastilles, sélection
@@ -599,6 +768,18 @@ class _Calque:
 				var a: Dictionary = carte.ville.parcelle(t["id"])
 				_cadre_terrain(a, S.OR if t["id"] == carte.lot_choix else Color(1, 1, 1, 0.85), 3.0 if t["id"] == carte.lot_choix else 2.0)
 				_etiquette(carte.vers_ecran(carte.ville.centre_parcelle(a)) - Vector2(0, 8), "À vendre", "", f2, f2, int(13 * lisible), 0, Color("fbf6ea"), S.OR)
+		# fondation : tous les terrains libres sont montrés, ceux qu'on a choisis en or
+		if carte.fondation:
+			for q in Ville.QUARTIERS:
+				for t in Jeu.terrains_concession(q):
+					if Jeu.occupant(t["id"]) != null or carte.lots_fondation.has(t["id"]) or q == carte.choix:
+						continue
+					_cadre_terrain(carte.ville.parcelle(t["id"]), Color(1, 1, 1, 0.8), 2.0)
+			for k in carte.lots_fondation.size():
+				var a: Dictionary = carte.ville.parcelle(carte.lots_fondation[k])
+				_cadre_terrain(a, S.OR, 4.0)
+				_etiquette(carte.vers_ecran(carte.ville.centre_parcelle(a)) - Vector2(0, 8), "Votre choix n° %d" % (k + 1), "", f2, f2,
+						int(14 * lisible), 0, S.OR, S.ENCRE, [], S.ENCRE)
 		if carte.survol.begins_with("lot:"):
 			_cadre_terrain(carte.ville.parcelle(carte.survol.substr(4)), Color(1, 1, 1, 0.9), 2.0)
 		if carte.lot_choix != "" and carte.choix == "":
@@ -621,8 +802,27 @@ class _Calque:
 			var p: Vector2 = carte.vers_ecran(carte.ville.centre_parcelle(a) + Vector2(0, Ville.L * 0.45))
 			var nom: String = ("USINE %s" % c.name.to_upper()) if c.capacity > 0 else "TERRAIN INDUSTRIEL"
 			var l2 := ("%d voitures par trimestre" % c.capacity) if c.capacity > 0 else "usine à construire"
+			# étiquette pleine, à la couleur de la marque
+			var col_u: Color = Jeu.couleur(c)
 			poses.append(_etiquette(p, nom, l2, f, f2, int(15 * lisible), int(13 * lisible),
-					S.PAPIER if usage != carte.survol else Color("fbf6ea"), Jeu.couleur(c), poses, Jeu.couleur(c)))
+					col_u.lightened(0.12) if usage == carte.survol else col_u, S.PAPIER_CLAIR, poses, S.PAPIER_CLAIR, Color("e4d8bf")))
+		# vue d'ensemble : un point à la couleur de la marque sur chaque voiture en circulation
+		if z < carte.SEUIL_POINTS and carte.montrer_circulation:
+			var rp := clampf(2.2 + 9.0 * z, 2.6, 4.2)
+			for auto in carte._circulation.autos:
+				var spv: Sprite2D = auto["sp"]
+				if not is_instance_valid(spv) or not spv.has_meta("marque") or spv.modulate.a < 0.5:
+					continue
+				var pp: Vector2 = carte.vers_ecran(spv.position)
+				draw_circle(pp, rp + 1.2, Color(0.97, 0.95, 0.9, 0.9))
+				draw_circle(pp, rp, spv.get_meta("marque"))
+			for rural in carte._ruraux:
+				var spr: Sprite2D = rural["sprite"]
+				if not is_instance_valid(spr) or not spr.has_meta("marque") or spr.modulate.a < 0.5:
+					continue
+				var pr: Vector2 = carte.vers_ecran(spr.position)
+				draw_circle(pr, rp + 1.2, Color(0.97, 0.95, 0.9, 0.9))
+				draw_circle(pr, rp, spr.get_meta("marque"))
 		# pastilles des concessions
 		for id in carte._concessions:
 			var c: T.Company = Jeu.occupant(id)
@@ -651,7 +851,7 @@ class _Calque:
 
 	## Étiquette centrée sous p ; descend tant qu'elle chevauche une étiquette déjà posée. Renvoie son cadre.
 	func _etiquette(p: Vector2, l1: String, l2: String, f: Font, f2: Font, fs: int, fs2: int, fond: Color, bord: Color,
-			poses: Array = [], encre: Color = S.ENCRE) -> Rect2:
+			poses: Array = [], encre: Color = S.ENCRE, encre2: Color = S.ENCRE_DOUCE) -> Rect2:
 		var w := f.get_string_size(l1, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		var w2 := f2.get_string_size(l2, HORIZONTAL_ALIGNMENT_LEFT, -1, fs2).x if l2 != "" else 0.0
 		var lw := maxf(w, w2) + 20
@@ -668,7 +868,7 @@ class _Calque:
 		draw_rect(r, bord, false, 1.5)
 		draw_string(f, Vector2(r.get_center().x - w / 2, r.position.y + fs + 2), l1, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, encre)
 		if l2 != "":
-			draw_string(f2, Vector2(r.get_center().x - w2 / 2, r.position.y + fs + 5 + fs2), l2, HORIZONTAL_ALIGNMENT_LEFT, -1, fs2, S.ENCRE_DOUCE)
+			draw_string(f2, Vector2(r.get_center().x - w2 / 2, r.position.y + fs + 5 + fs2), l2, HORIZONTAL_ALIGNMENT_LEFT, -1, fs2, encre2)
 		return r
 
 	func _parts(k: String) -> String:

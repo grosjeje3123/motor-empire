@@ -1,6 +1,6 @@
 # Motor Empire 0.8 — notes pour la relecture et la session de test
 
-État au 18 décembre 2026, version 0.8-alpha10. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 19.
+État au 18 décembre 2026, version 0.8-alpha11. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 19.
 
 ## Ce que la 0.8 ajoute
 
@@ -18,6 +18,32 @@ partie de onze ans.
 | Transfert de technologie | ingénieur en chef | à partir de 1952, recherche en cours sans brevet | 150 % de ce qui reste à financer ; acquis tout de suite |
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
+
+## Ce que la 0.8a11 apporte (premiers retours de jeu sur tablette)
+
+Aucune règle ne change : les treize scénarios de référence et les mesures restent ceux de la 0.8a9.
+
+- **Emplacement précis** : à la fondation, on choisit les deux terrains eux-mêmes (plus « le meilleur terrain du
+  quartier ») ; ensuite, chaque quartier liste ses terrains avec prévision et bouton « Ouvrir ici ».
+- **Fiche de concession** : un toucher sur une concession, la sienne ou celle d'un concurrent, montre ses voitures
+  en vitrine, ses ventes du trimestre (celles des quartiers dont elle est la mieux placée), ses frais, sa marge,
+  et permet de fermer la sienne.
+- **Couleurs de marque** : vert, bleu, prune. Concessions (bandeau, enseigne au nom de la marque, drapeau, liseré),
+  usines (liseré, drapeaux, étiquette pleine) et voitures (les quinze modèles rendus à la couleur de leur marque ;
+  les voitures d'Adler étaient du bleu de Montclair). En vue d'ensemble, un point de couleur par voiture.
+- **Circulation** : un peu plus de voitures et de passants ; les voitures quittent la ville par la route nationale
+  (plus court chemin jusqu'à la sortie, puis la route jusqu'au bord de la carte) et y entrent de même, au lieu de
+  s'effacer sur place. Mesure : en dix minutes, 124 départs et 91 arrivées par la route, 91 voitures au plus en ville.
+- **Sons** : ambiances de ville, de mer, d'usine et de campagne mélangées selon la vue ; bruits d'interface.
+  Synthétisés, sans écoute possible de mon côté : niveaux et timbres à juger à l'oreille.
+- **Bureau d'études** : plus de « Trop tôt » ; chaque programme à venir donne son année, et l'ingénieur en chef
+  prévient le trimestre où un programme devient possible.
+- **Guide du joueur** dans le Menu : possibilités de chaque espace et limites de la démonstration.
+
+À venir (0.8a12, après maquette) : la ville en plein écran et la gestion par bâtiment, à la manière de Car Tycoon ;
+les décisions toujours possibles depuis les fenêtres (outillage, savoir-faire, essai de presse), les interventions
+restant des occasions à meilleur prix ; un didacticiel guidé. Le catalogue garde pour l'instant ses dessins aux
+couleurs d'origine pour Minerva et Montclair : seules la rue, les vitrines et les fiches sont à la couleur de la marque.
 
 ## Ce que la 0.8a10 corrige (audit de l'APK 0.8a9 par GPT)
 
