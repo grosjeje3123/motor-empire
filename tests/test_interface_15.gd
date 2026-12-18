@@ -165,6 +165,12 @@ func _essai() -> void:
 	sons.guide = true
 	await _fonder()
 	_verifier(jeu.guide_etape == 0 and p.bandeau_guide.visible, "case cochée : le guide revient")
+	# un joueur qui ne suit pas le guide : il se retire de lui-même une fois la première année passée
+	for i in 6:
+		await _trimestre()
+	await _attendre(25)
+	_verifier(jeu.world.t == 6 and jeu.guide_etape == -1 and not p.bandeau_guide.visible, "guide ignoré : il se retire au T3 1951")
+	await _fonder()
 	p._guide_arreter()
 	_verifier(jeu.guide_etape == -1 and not p.bandeau_guide.visible, "« Arrêter le guide » le ferme pour de bon")
 	ville = p.ecrans["ville"]

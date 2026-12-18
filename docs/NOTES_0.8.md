@@ -46,7 +46,7 @@ Une case à la fondation (retenue d'une partie à l'autre). Pendant 1950, un ban
 l'étape en cours : quatorze étapes — la ville, vos concessions, l'usine, la recherche, la publicité, le premier
 trimestre, le catalogue, la banque, les terrains, une deuxième voiture, les occasions et les décisions, les boutons
 « Un an » et « Décision ». Chaque étape propose d'y aller et se valide quand c'est fait ; on peut en passer une ou
-arrêter le guide. Rien n'est bloqué. L'étape en cours est sauvegardée.
+arrêter le guide ; ignoré, il se retire de lui-même au T3 1951. Rien n'est bloqué. L'étape en cours est sauvegardée.
 
 ### Mesure (parties automatiques, `tests/diag_decisions.gd`)
 

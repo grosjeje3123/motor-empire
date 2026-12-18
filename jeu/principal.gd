@@ -309,8 +309,8 @@ func _guide_maj() -> void:
 				pass                        # la fenêtre déjà ouverte ne valide pas l'étape suivante : il faudra y revenir
 			etapes = _etapes_guide()
 			Sons.jouer("valider", 0.5)
-		if Jeu.guide_etape >= etapes.size():
-			Jeu.guide_etape = -1
+		if Jeu.guide_etape >= etapes.size() or Jeu.world.t >= 6:
+			Jeu.guide_etape = -1            # terminé, ou la première année est passée depuis deux trimestres : le guide se retire
 	var montrer: bool = Jeu.guide_etape >= 0 and etape == "jeu" and not Jeu.finie()
 	if bandeau_guide.visible != montrer:
 		bandeau_guide.visible = montrer
