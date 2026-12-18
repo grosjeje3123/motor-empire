@@ -306,8 +306,8 @@ func _rapport(date: String, nouvelles: Array, en_vente: Array) -> Dictionary:
 			"manque_nouveau": manque and not dernier_rapport.get("manque", false), "revenue": joueur.last.get("revenue", 0.0),
 			"profit": joueur.last.get("profit", 0.0), "flow": joueur.last.get("flow", 0.0),
 			"units": int(joueur.last.get("units", 0)), "flottes": _livrees_flottes(), "cash": joueur.cash, "debt": joueur.debt,
-			"rival_units": int(r.last.get("units", 0)) if r else 0, "rival_revenue": r.last.get("revenue", 0.0) if r else 0.0,
-			"rivaux": rivaux().map(func(x): return {"name": x.name, "units": int(x.last.get("units", 0)),
+			"rival_units": ventes_totales(r) if r else 0, "rival_revenue": r.last.get("revenue", 0.0) if r else 0.0,
+			"rivaux": rivaux().map(func(x): return {"name": x.name, "units": ventes_totales(x),
 					"revenue": x.last.get("revenue", 0.0), "bankrupt": x.bankrupt}),
 			"nouvelles": nouvelles, "fin": finie()}
 
@@ -334,6 +334,9 @@ func charger() -> bool:
 		return false
 	world = r[0]
 	var extra: Dictionary = r[2]
+	if r.size() > 3 and String(r[3]) != "":
+		world.journal.append([world.date(), r[3]])
+		message.emit(r[3], false)
 	joueur = world.companies[int(extra.get("joueur", 0))]
 	historique = extra.get("historique", {})
 	etude = extra.get("etude", [])
@@ -411,11 +414,15 @@ func echeances() -> Array:
 	return out
 
 
+## Voitures livrées aux flottes ce trimestre, y compris par un modèle retiré depuis (0.8a10 : total tenu par le
+## moteur pendant les livraisons).
 func _livrees_flottes() -> int:
-	var n := 0
-	for m in joueur.active_models():
-		n += int(m.last.get("flotte", 0))
-	return n
+	return int(joueur.last.get("fleet_units", 0))
+
+
+## Ventes du trimestre, concessions et flottes comprises.
+func ventes_totales(c) -> int:
+	return int(c.last.get("units", 0)) + int(c.last.get("fleet_units", 0))
 
 
 ## Répond à une offre ; renvoie la réponse de la commande. La réponse entre au journal (Finances), à côté des

@@ -164,6 +164,8 @@ static func _proposer(world: T.World, c: T.Company) -> Dictionary:
 			continue
 		if type in ["pret", "outillage", "terrain", "transfert"] and world.t + 4 >= world.end_t:
 			continue          # trop tard pour qu'un investissement serve avant la fin de la partie
+		if type == "revendication" and world.t + 2 >= world.end_t:
+			continue          # 0.8a10 : sans réponse, la grève tomberait après la fin de la partie (expire + 1)
 		possibles.append(o)
 	if possibles.is_empty():
 		return {}
@@ -232,7 +234,7 @@ static func _outillage(world: T.World, c: T.Company) -> Dictionary:
 		o = {"type": "outillage", "qui": "directeur_usine", "extension": true, "places": places, "gain": 0.0,
 				"cout": maxf(10000.0, round(places * float(p["cout_place"]) * c.outillage_n * E.wage(world.t) / 5000.0) * 5000.0)}
 	elif c.outillage_n < int(p["maxi"]) and float(c.offres_mem.get("util_1", 0.0)) >= float(p["util"]):
-		o = {"type": "outillage", "qui": "directeur_usine", "gain": float(p["gain"]),
+		o = {"type": "outillage", "qui": "directeur_usine", "gain": float(p["gain"]), "places": c.capacity,
 				"cout": round(c.capacity * float(p["cout_place"]) * E.wage(world.t) / 10000.0) * 10000.0}
 	if o.is_empty() or c.cash + maxf(0.0, c.credit_line() - c.debt) < o["cout"]:
 		return {}
@@ -264,9 +266,26 @@ static func ventes_manquees(c: T.Company, part: float, stock_bloque: float) -> A
 	return [part_perdue, part_perdue * maxf(0.0, marge)]
 
 
-## Coût de revient relatif (Company.outillage_eff) une fois l'offre d'outillage acceptée : toute l'usine est couverte.
+## Niveau d'outillage (Company.outillage) une fois l'offre acceptée.
 static func _outillage_apres(c: T.Company, o: Dictionary) -> float:
 	return c.outillage if o.get("extension", false) else c.outillage * (1.0 - float(o["gain"]))
+
+
+## Places équipées une fois l'offre acceptée (0.8a10) : celles du devis, jamais plus que l'usine. Une modernisation
+## couvre les places comptées au moment du devis ; une extension ajoute les siennes à celles déjà équipées. Si l'usine
+## s'est agrandie entre-temps, les nouvelles places restent à équiper (le directeur le proposera). Devis d'avant la
+## 0.8a10 sans « places » : toute l'usine, comme alors.
+static func _outillage_cap_apres(c: T.Company, o: Dictionary) -> int:
+	if o.get("extension", false):
+		return mini(c.capacity, c.outillage_cap + int(o["places"]))
+	return mini(c.capacity, int(o.get("places", c.capacity)))
+
+
+## Coût de revient relatif sur toute l'usine une fois l'offre acceptée (comme Company.outillage_eff).
+static func _outillage_eff_apres(c: T.Company, o: Dictionary) -> float:
+	if c.capacity <= 0:
+		return 1.0
+	return 1.0 - (1.0 - _outillage_apres(c, o)) * minf(1.0, float(_outillage_cap_apres(c, o)) / c.capacity)
 
 
 ## Terrain cédé par la ville (le maire) : la ville choisit le quartier qu'elle veut animer, parmi ceux où l'entreprise
@@ -550,7 +569,7 @@ static func chiffres(world: T.World, c: T.Company, o: Dictionary) -> Dictionary:
 				cout_moyen += n * E.unit_cost(m.spec, c, world, m.cum_prod)
 			# cout_moyen est au coût de revient d'aujourd'hui ; l'offre le ramène à « apres » sur toute l'usine
 			var avant: float = c.outillage_eff()
-			var apres: float = _outillage_apres(c, o)
+			var apres: float = _outillage_eff_apres(c, o)
 			var economie: float = cout_moyen * (1.0 - apres / avant)
 			var financement: float = c.cash + maxf(0.0, c.credit_line() - c.debt)
 			# règles 0.8a9 : le chantier immobilise une part de l'usine pendant le trimestre ; les ventes manquées
@@ -558,7 +577,7 @@ static func chiffres(world: T.World, c: T.Company, o: Dictionary) -> Dictionary:
 			var part: float = part_chantier(c, o)
 			var vm: Array = ventes_manquees(c, part, 0.0)
 			return {"possible": financement >= o["cout"], "economie": economie, "baisse": 1.0 - apres / avant,
-					"chantier": part, "part_perdue": vm[0], "perte": vm[1],
+					"chantier": part, "part_perdue": vm[0], "perte": vm[1], "places": _outillage_cap_apres(c, o),
 					"retour": ((o["cout"] + vm[1]) / economie) if economie > 0 else INF}
 		"transfert":
 			var reste := E.rd_remaining(world, c) if c.research == o["tech"] else 0.0
@@ -679,10 +698,11 @@ static func accepter(world: T.World, c: T.Company, id) -> String:
 			# règles 0.8a9 : une dépense du trimestre (réglages, formation, arrêt des lignes), pas un investissement
 			# porté à la valeur de l'usine ; payée avec les frais du trimestre, comme le savoir-faire
 			E.book(c, "outillage", o["cout"])
+			var cap_apres := _outillage_cap_apres(c, o)       # avant de changer le niveau : l'extension lit l'ancien
 			if not o.get("extension", false):
 				c.outillage *= 1.0 - o["gain"]
 				c.outillage_n += 1
-			c.outillage_cap = c.capacity
+			c.outillage_cap = cap_apres
 			c.chantier_t = world.t
 			c.chantier_part = part_chantier(c, o)
 		"revendication":

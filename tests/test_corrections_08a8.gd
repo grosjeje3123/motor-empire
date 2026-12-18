@@ -64,6 +64,7 @@ func _initialize() -> void:
 	_greve()
 	_outillage()
 	_chantier()
+	_audit_08a9()
 	_homonymes()
 	_sauvegarde()
 	_compteurs()
@@ -387,6 +388,110 @@ func _chantier() -> void:
 			"perte annoncée %.0f k€, perte réelle %.0f k€ en moyenne (rapport %.2f)" % [carte / maxi(1, cas) / 1e3, reel / maxi(1, cas) / 1e3, carte / reel if reel != 0 else 0.0])
 
 
+## Défauts relevés par l'audit de GPT sur l'APK 0.8a9 (scripts usine9, controle9, flotte8).
+func _audit_08a9() -> void:
+	print("Audit 0.8a9 : devis d'outillage périmé, grève après la fin, ventes aux flottes, offres sauvegardées")
+	# devis à 200 places, usine portée à 400 avant l'acceptation (usine9)
+	var w := T.World.new(41, true, 1960)
+	for nom in ["Minerva", "Rival"]:
+		var c := T.Company.new(nom, false)
+		w.companies.append(c)
+		C.execute(w, c, {"cmd": "found", "capacity": 200, "dealers": ["residentiel", "bourgeois"]})
+		C.execute(w, c, {"cmd": "design_model", "name": "Familiale", "body": "break", "engine": "4s", "finish": "eco",
+				"price": 6040 if nom == "Minerva" else 5540, "immediate": true})
+	C.advance(w)
+	w.offres.clear()
+	var p: T.Company = w.companies[0]
+	p.last["util"] = 1.0
+	p.offres_mem["util_1"] = 1.0
+	var o := _offre(w, p, O._outillage(w, p))
+	_verifier(int(o.get("places", 0)) == 200, "le devis retient les 200 places comptées (%s)" % O.resume(o))
+	for i in 2:
+		C.execute(w, p, {"cmd": "change_capacity", "delta": 100})
+	C.advance(w)
+	var w2 := _recharger(w)
+	var o2: Dictionary = w2.offres.filter(func(x): return x["id"] == o["id"])[0] if w2.offres.any(func(x): return x["id"] == o["id"]) else {}
+	_verifier(int(o2.get("places", 0)) == 200, "le périmètre du devis survit à la sauvegarde")
+	var ch := O.chiffres(w, p, o)
+	_verifier(int(ch.get("places", 0)) == 200 and absf(ch["baisse"] - 0.02) < 1e-9,
+			"usine à %d places : la carte annonce 200 places équipées et −%.1f %% sur l'ensemble" % [p.capacity, 100 * ch.get("baisse", 0.0)])
+	var r := C.execute(w, p, {"cmd": "offer_accept", "offer": o["id"]})
+	_verifier(r["ok"] and p.outillage_cap == 200 and absf(p.spend.get("outillage", 0.0) - 240000.0) < 0.01
+			and absf(p.outillage_eff() - (1.0 - 0.04 * 0.5)) < 1e-9,
+			"accepté : 240 000 € pour 200 places, pas 400 (couverture %d, coût relatif %.3f)" % [p.outillage_cap, p.outillage_eff()])
+	_verifier(not C.execute(w, p, {"cmd": "offer_accept", "offer": o["id"]})["ok"], "double acceptation refusée")
+	p.last["util"] = 1.0
+	var ext := O._outillage(w, p)
+	_verifier(ext.get("extension", false) and int(ext["places"]) == 200, "le directeur propose ensuite d'équiper les 200 autres places (%s)" % (O.resume(ext) if not ext.is_empty() else "rien"))
+	# devis à 200 places, usine ramenée à 150 : on n'équipe que ce qui existe
+	var m := _monde(6, 5)
+	var w3: T.World = m[0]
+	var j3: T.Company = m[1]
+	j3.cash += 2000000.0
+	j3.last["util"] = 0.95
+	j3.offres_mem["util_1"] = 0.95
+	var o3 := _offre(w3, j3, O._outillage(w3, j3))
+	C.execute(w3, j3, {"cmd": "change_capacity", "delta": -50})
+	O.accepter(w3, j3, o3["id"])
+	_verifier(j3.outillage_cap == j3.capacity and j3.capacity == 150, "usine réduite à 150 places avant l'acceptation : 150 places équipées")
+
+	# revendication au T3 1960 : sans réponse, la grève tomberait après la fin ; elle n'est plus proposée (controle9)
+	var w4 := T.World.new(41, true, 1960)
+	for nom in ["Minerva", "Rival"]:
+		var c := T.Company.new(nom, false)
+		w4.companies.append(c)
+		C.execute(w4, c, {"cmd": "found", "capacity": 200, "dealers": ["residentiel", "bourgeois"]})
+		C.execute(w4, c, {"cmd": "design_model", "name": "Familiale", "body": "break", "engine": "4s", "finish": "eco",
+				"price": 6040 if nom == "Minerva" else 5540, "immediate": true})
+	C.advance(w4)
+	var p4: T.Company = w4.companies[0]
+	p4.last["util"] = 1.0
+	p4.profit_hist = [100000.0, 100000.0, 100000.0, 100000.0]
+	var tardives := 0
+	var avant := 0
+	for t_test in [40, 41, 42]:
+		w4.t = t_test
+		for i in 200:
+			w4.seed = i
+			w4.offres.clear()
+			p4.offres_mem = {}
+			p4.greve_t = -1
+			O.fin_de_trimestre(w4)
+			var a := O.pendantes(w4, p4)
+			if a.size() > 0 and a[0]["type"] == "revendication":
+				if t_test == 42:
+					tardives += 1
+				else:
+					avant += 1
+	_verifier(tardives == 0 and avant > 0, "revendications au T1-T2 1960 : %d sur 400 tirages ; au T3 1960 : %d" % [avant, tardives])
+
+	# ventes aux flottes comptées par le moteur, même par un modèle retiré depuis (flotte8)
+	var m5 := _monde(6, 5)
+	var w5: T.World = m5[0]
+	var j5: T.Company = m5[1]
+	var fam: T.Model = j5.active_models()[0]
+	j5.contrats.append({"id": 999, "qui": "maire", "client": "la commune", "body": "break", "qte": 60, "prix": 5000.0, "livre": 0,
+			"fin_t": w5.t + 2, "modele": fam.name, "marge": 0.0})
+	_avancer(w5, j5)
+	var flotte := 0
+	for x in j5.models:
+		flotte += int(x.last.get("flotte", 0))
+	_verifier(flotte > 0 and int(j5.last.get("fleet_units", -1)) == flotte,
+			"le moteur compte %d voitures livrées aux flottes ce trimestre (fleet_units = %d)" % [flotte, int(j5.last.get("fleet_units", -1))])
+
+	# offres sauvegardées : un champ indispensable manquant est refusé avant la reconstruction (controle9)
+	var m6 := _monde(6, 5)
+	var w6: T.World = m6[0]
+	var j6: T.Company = m6[1]
+	_offre(w6, j6, {"type": "essai", "qui": "journaliste", "modele": "Familiale", "body": "break", "prix": 6040.0,
+			"rival": "Montclair", "rival_modele": "Montclair Break", "rival_prix": 5900.0, "proba": 0.4})
+	var doc: Dictionary = JSON.parse_string(JSON.stringify(SV.world_to_dict(w6, {"joueur": 0})))
+	_verifier(SV.world_from_dict(doc)[0] != null, "une offre de presse complète se recharge")
+	doc["monde"]["offres"][0].erase("rival")
+	var rr := SV.world_from_dict(doc)
+	_verifier(rr[0] == null and "rival" in String(rr[1]), "sans « rival », la sauvegarde est refusée (%s)" % rr[1])
+
+
 func _homonymes() -> void:
 	print("Deux voitures ne peuvent pas porter le même nom")
 	var m := _monde(4, 5)
@@ -431,6 +536,12 @@ func _sauvegarde() -> void:
 	var neuf = SV.load(chemin)[0]
 	var ancien = SV.load(chemin + ".bak")[0]
 	_verifier(neuf != null and ancien != null and neuf.t == ancien.t + 1, "les deux fichiers se relisent, à un trimestre d'écart")
+	var abime := FileAccess.open(chemin, FileAccess.WRITE)
+	abime.store_string("{\"format\": \"motor-empire\", \"tronqu")
+	abime.close()
+	var repli := SV.load(chemin)
+	_verifier(repli[0] != null and repli[0].t == ancien.t and String(repli[3]).contains("précédente"),
+			"sauvegarde abîmée : la précédente (.bak) est reprise, avec un message (%s)" % repli[3])
 	for f in [chemin, chemin + ".bak"]:
 		DirAccess.remove_absolute(f)
 

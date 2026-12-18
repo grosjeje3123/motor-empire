@@ -786,6 +786,7 @@ static func fleet_due(k: Dictionary, t: int) -> int:
 static func deliver_fleets(world: T.World, comp: T.Company) -> void:
 	if comp.contrats.is_empty():
 		return
+	var unites := 0
 	var rev := 0.0
 	var cogs := 0.0
 	var warranty := 0.0
@@ -812,6 +813,7 @@ static func deliver_fleets(world: T.World, comp: T.Company) -> void:
 				m.revenue_total += n * k["prix"]
 				m.cost_total += m_cogs + m_warranty
 				m.last["flotte"] = int(m.last.get("flotte", 0)) + n
+				unites += n
 				rev += n * k["prix"]
 				cogs += m_cogs
 				warranty += m_warranty
@@ -833,6 +835,7 @@ static func deliver_fleets(world: T.World, comp: T.Company) -> void:
 	for k in finis:
 		comp.contrats.erase(k)
 	comp.last["fleet_rev"] = rev
+	comp.last["fleet_units"] = unites       # 0.8a10 : voitures livrées aux flottes (ventes en concession : « units »)
 	comp.last["fleet_cogs"] = cogs
 	comp.last["fleet_warranty"] = warranty
 	comp.last["penalty"] = penalty

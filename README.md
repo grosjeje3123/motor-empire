@@ -1,4 +1,4 @@
-# Motor Empire — démonstration 1950-1960 (Godot 4.4), version 0.8-alpha9
+# Motor Empire — démonstration 1950-1960 (Godot 4.4), version 0.8-alpha10
 
 Jeu de gestion de constructeur automobile, successeur spirituel de *Car Tycoon*.
 Wild Minerva Studio, nom de travail.
@@ -149,8 +149,9 @@ test qui ne répond plus et donne un code de sortie non nul si un test échoue. 
 - `test_corrections_08a8.gd` : un contrôle par défaut relevé dans les audits de la 0.8a7 (match et prix,
   transfert puis recherche suspendue, flotte transmise A → B → C avec sauvegarde entre deux refus, successeur
   en cours de commande, fin de partie, grève et stock, outillage et capacité, noms en double, sauvegardes
-  incomplètes, écriture sans risque, flux de trésorerie, tirages), et les réglages de la 0.8a9 (chantier
-  d'outillage, dépense du trimestre) ;
+  incomplètes, écriture sans risque, flux de trésorerie, tirages), les réglages de la 0.8a9 (chantier
+  d'outillage, dépense du trimestre) et les défauts relevés par l'audit de l'APK 0.8a9 (devis d'outillage
+  périmé, grève après la fin, ventes aux flottes, offres sauvegardées) ;
 - `test_partie_ui.gd` (avec affichage) : une partie entière jouée par l'interface, réponses au hasard, visites
   de tous les écrans, sauvegardes et reprises, jusqu'au bilan.
 

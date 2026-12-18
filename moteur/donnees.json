@@ -1,6 +1,6 @@
 {
   "_lisezmoi": "Toutes les données d'équilibrage de Motor Empire. Ce fichier est la source unique : le moteur Python le lit, le portage Godot doit lire le même. Montants en euros constants, masses en kg, puissances en kW, temps en trimestres.",
-  "version_donnees": "0.8a9",
+  "version_donnees": "0.8a10",
   "parametres": {
     "START_YEAR": {
       "valeur": 1950,

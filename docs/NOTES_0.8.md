@@ -1,6 +1,6 @@
 # Motor Empire 0.8 — notes pour la relecture et la session de test
 
-État au 18 décembre 2026, version 0.8-alpha9. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 18.
+État au 18 décembre 2026, version 0.8-alpha10. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 19.
 
 ## Ce que la 0.8 ajoute
 
@@ -18,6 +18,18 @@ partie de onze ans.
 | Transfert de technologie | ingénieur en chef | à partir de 1952, recherche en cours sans brevet | 150 % de ce qui reste à financer ; acquis tout de suite |
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
+
+## Ce que la 0.8a10 corrige (audit de l'APK 0.8a9 par GPT)
+
+- **Devis d'outillage périmé** : un devis pour 200 places, accepté après avoir agrandi l'usine à 400, équipait
+  les 400 pour le prix de 200. Il n'équipe plus que les places du devis ; les autres restent à équiper.
+- **Grève après la fin** : une revendication du T3 1960 laissée sans réponse faisait tomber sa grève après la
+  dernière année. Elle n'est plus proposée si tard.
+- **Ventes aux flottes** : comptées par le moteur, et additionnées partout (notification, ventes des concurrents),
+  même pour un modèle retiré dans le trimestre.
+- **Sauvegardes** : champs de chaque offre contrôlés ; sauvegarde abîmée → reprise de la précédente, avec un message.
+
+Les treize scénarios de référence et les mesures de la 0.8a9 restent valables : aucun de ces cas ne s'y présentait.
 
 ## Ce que la 0.8a9 règle
 
@@ -104,7 +116,10 @@ modéré, ce qui convient à une revendication qu'on peut raisonnablement refuse
 - **IA et terrains** : l'IA n'accepte presque aucun terrain (4 sur 132). Un joueur qui lit la carte prend donc
   un avantage sur elle ; rendre l'IA plus hardie renforcerait d'abord Montclair, déjà en tête dans deux parties
   sur trois.
-- **Fréquence** : une offre laissée sans réponse interrompt deux fois (à son arrivée, puis au dernier délai).
+- **Fréquence et répétitivité** (relevé par GPT) : une partie de onze ans ne voit souvent que quatre commandes de
+  flotte et trois terrains. Environ une offre par an et par famille active : à juger en session de jeu avant
+  d'étendre la campagne jusqu'en 1975. Une offre laissée sans réponse interrompt deux fois (à son arrivée, puis
+  au dernier délai).
 - **Scénario « tout refuser »** : le joueur scripté n'avait plus la trésorerie de son agrandissement de 1955 ; il
   le redemande deux trimestres plus tard (`ordres_plus`). Fin 1960 : 5,43 M€, contre 5,72 en acceptant tout et
   6,09 en règles 0.7.
@@ -125,5 +140,5 @@ modéré, ce qui convient à une revendication qu'on peut raisonnablement refuse
 
 `tests/lancer_tests.sh` : onze vérifications, dont treize scénarios de référence (sept historiques 0.6 identiques
 au moteur Python, trois 0.7 inchangés, trois 0.8 régénérés), les offres (`test_offres.gd`), les corrections de la
-0.8a8 et de la 0.8a9 (`test_corrections_08a8.gd`), l'interface des offres clic par clic (`test_offres_ui.gd`) et une partie
+0.8a8 à 0.8a10 (`test_corrections_08a8.gd`), l'interface des offres clic par clic (`test_offres_ui.gd`) et une partie
 entière jouée par l'interface avec des réponses au hasard (`test_partie_ui.gd`).

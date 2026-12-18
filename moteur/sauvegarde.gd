@@ -147,10 +147,28 @@ static func _defaut(doc: Dictionary) -> String:
 	for o in offres:
 		if typeof(o) != TYPE_DICTIONARY or not o.has("id") or not o.has("type") or not o.has("expire") or not noms.has(o.get("company")):
 			return "offre mal formée"
+		# 0.8a10 : les champs que lisent la carte et l'acceptation, type par type
+		if not CHAMPS_OFFRE.has(o["type"]):
+			return "offre de type inconnu"
+		for k in CHAMPS_OFFRE[o["type"]]:
+			if not o.has(k):
+				return "offre « %s » sans « %s »" % [o["type"], k]
 	var joueur = doc.get("interface", {}).get("joueur", 0) if typeof(doc.get("interface", {})) == TYPE_DICTIONARY else 0
 	if not (typeof(joueur) in [TYPE_INT, TYPE_FLOAT]) or int(joueur) < 0 or int(joueur) >= n:
 		return "joueur inconnu"
 	return ""
+
+
+## Champs indispensables de chaque type d'offre (ceux que lisent la carte, les chiffres et l'acceptation).
+const CHAMPS_OFFRE := {
+	"flotte": ["client", "body", "qte", "prix", "delai"],
+	"pret": ["places", "montant", "taux", "echeances"],
+	"outillage": ["gain", "cout"],
+	"terrain": ["district", "lot", "prix", "prix_normal"],
+	"transfert": ["tech", "prix", "rivaux"],
+	"essai": ["modele", "body", "rival", "rival_modele"],
+	"revendication": ["prime"],
+}
 
 
 ## Reconstruit une partie. Renvoie [monde, null] ou [null, message d'erreur].
@@ -241,16 +259,31 @@ static func save(world: T.World, path: String, extra: Dictionary = {}) -> String
 		DirAccess.remove_absolute(path + ".bak")
 		DirAccess.rename_absolute(path, path + ".bak")
 	if DirAccess.rename_absolute(tmp, path) != OK:
-		return "Impossible de remplacer %s." % path
+		# 0.8a10 : on remet l'ancienne sauvegarde à sa place plutôt que de laisser le joueur sans fichier
+		if not FileAccess.file_exists(path) and FileAccess.file_exists(path + ".bak"):
+			DirAccess.copy_absolute(path + ".bak", path)
+		return "Impossible de remplacer %s : l'ancienne sauvegarde est conservée." % path
 	return ""
 
 
-## Renvoie [monde, null, interface] ou [null, message d'erreur, {}].
+## Renvoie [monde, null, interface, remarque] ou [null, message d'erreur, {}, ""]. Si la sauvegarde est absente,
+## illisible ou abîmée et que la précédente (« .bak ») est bonne, c'est elle qui est reprise, avec une remarque.
 static func load(path: String) -> Array:
+	var r := _lire(path)
+	if r[0] != null:
+		return r
+	var r_bak := _lire(path + ".bak")
+	if r_bak[0] != null:
+		r_bak[3] = "%s La sauvegarde précédente a été reprise à la place." % r[1]
+		return r_bak
+	return r
+
+
+static func _lire(path: String) -> Array:
 	if not FileAccess.file_exists(path):
-		return [null, "Aucune sauvegarde trouvée.", {}]
+		return [null, "Aucune sauvegarde trouvée.", {}, ""]
 	var doc = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if doc == null:
-		return [null, "Sauvegarde illisible.", {}]
+		return [null, "Sauvegarde illisible.", {}, ""]
 	var r := world_from_dict(doc)
-	return [r[0], r[1], doc.get("interface", {}) if typeof(doc) == TYPE_DICTIONARY else {}]
+	return [r[0], r[1], doc.get("interface", {}) if typeof(doc) == TYPE_DICTIONARY else {}, ""]

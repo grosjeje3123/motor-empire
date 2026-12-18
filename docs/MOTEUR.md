@@ -345,3 +345,15 @@ Les règles 0.6 et 0.7 ne changent pas (dix scénarios identiques). Paramètres 
 
 **Carte du maire : prévision à terme.** La prévision du jour (`E.dealer_forecast`) garde la notoriété fixe, alors que chaque concession en vise 5 points de plus (`E.AW_PAR_CONCESSION`, nommée pour l'occasion sans changer le calcul ; davantage sur un terrain en vitrine). `O._terrain_a_terme` refait la prévision avec cette notoriété acquise, dans tous les quartiers, et la carte l'affiche (« À terme… »). C'est ce qui manquait au cas de GPT (profil Innovant, graine 1125, T2 1952) : −2 k€ par trimestre aujourd'hui, +16 k€ à terme. `dealer_forecast` n'est pas modifiée (l'IA et l'écran Ville s'en servent ; la changer aurait déplacé les scénarios 0.7).
 
+## 19. Corrections de la 0.8a10 après l'audit de l'APK 0.8a9 (18 décembre 2026)
+
+Audit de GPT sur l'APK (scripts `usine9`, `controle9`, `flotte8`). Les treize scénarios de référence restent identiques, y compris les trois scénarios 0.8 : aucun de ces cas ne s'y présente. Contrôles dans `tests/test_corrections_08a8.gd` (section « Audit 0.8a9 »).
+
+**Devis d'outillage périmé.** Un devis établi pour 200 places, accepté après deux agrandissements, équipait 400 places pour le prix de 200. Le devis retient maintenant ses places (`o["places"]`) ; à l'acceptation, `O._outillage_cap_apres` couvre ces places et pas plus que l'usine (une extension ajoute les siennes à celles déjà équipées). Les places ajoutées entre-temps restent à équiper, et le directeur le propose ensuite. La carte calcule l'économie avec cette couverture (`O._outillage_eff_apres`) et prévient quand le devis porte sur moins de places que l'usine n'en compte. Devis sauvegardés avant la 0.8a10 (sans « places ») : toute l'usine, comme alors.
+
+**Grève après la fin.** Une revendication proposée au T3 1960, laissée sans réponse, expirait après le dernier trimestre et sa grève tombait en T1 1961, partie finie. Plus de revendication quand `world.t + 2 >= world.end_t` (même logique que les investissements de fin de partie).
+
+**Ventes aux flottes.** Le moteur compte les voitures livrées aux flottes par entreprise pendant les livraisons (`last["fleet_units"]`, à côté de `units`, les ventes en concession, qui servent seules à l'image de marque). Le rapport, la notification abrégée et les ventes des concurrents additionnent les deux ; les livraisons d'un modèle retiré dans le trimestre ne sont plus perdues.
+
+**Sauvegardes.** `_defaut` contrôle les champs indispensables de chaque type d'offre (`SV.CHAMPS_OFFRE`) : une offre de presse sans « rival » est refusée au lieu de faire échouer la carte. Si le dernier renommage échoue, l'ancienne sauvegarde est remise en place. Au chargement, une sauvegarde absente, illisible ou abîmée cède la place à la précédente (`.bak`) si elle est bonne, avec un message au joueur et au journal.
+

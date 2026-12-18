@@ -588,7 +588,7 @@ func debut_partie() -> void:
 func _rapport(r: Dictionary) -> void:
 	var important := Jeu.important(r)
 	if not important and (_rafale > 0 or Jeu.rapports_importants):
-		_message("%s : %d voitures vendues, résultat %s." % [r["date"], r["units"], Fmt.money(r["profit"])], true)
+		_message("%s : %d voitures vendues, résultat %s." % [r["date"], r["units"] + r.get("flottes", 0), Fmt.money(r["profit"])], true)
 		return
 	_rafale = 0
 	var v := U.vbox(10)
@@ -775,7 +775,11 @@ func _carte_offre(o: Dictionary, largeur: float = 0.0) -> Control:
 			if ch.get("economie", 0.0) > 0:
 				details.append("Au rythme actuel : environ [b]%s[/b] d'économie par trimestre, soit la dépense%s remboursée en [b]%d trimestres[/b] environ. Il reste %d trimestres avant la fin de la partie." % [
 						Fmt.money(round(ch["economie"] / 100.0) * 100.0), " et le chantier" if ch.get("perte", 0.0) > 1000.0 else "", int(ceil(ch["retour"])), Jeu.world.end_t - Jeu.world.t])
-			details.append("[color=#6b5d4f]Le gain vaut pour les %d places d'aujourd'hui : si l'usine s'agrandit, les nouvelles lignes devront être équipées à leur tour.[/color]" % c.capacity)
+			var couvertes: int = int(ch.get("places", c.capacity))
+			if couvertes < c.capacity:
+				details.append("[color=#a33a2a]Le devis porte sur %d places ; l'usine en compte maintenant %d : les %d autres resteront à équiper.[/color]" % [couvertes, c.capacity, c.capacity - couvertes])
+			else:
+				details.append("[color=#6b5d4f]Le gain vaut pour les %d places d'aujourd'hui : si l'usine s'agrandit, les nouvelles lignes devront être équipées à leur tour.[/color]" % couvertes)
 			if not o.get("extension", false):
 				details.append("[color=#6b5d4f]Modernisation n° %d sur %d. La dépense entre dans les frais du trimestre : elle n'ajoute rien à la valeur de l'usine.[/color]" % [c.outillage_n + 1, int(D.OFFRES["outillage"]["maxi"])])
 		"transfert":
