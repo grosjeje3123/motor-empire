@@ -1,5 +1,6 @@
-# Espace 1 — Ville et implantation commerciale : la carte, les quartiers, les concessions.
-extends HBoxContainer
+# La ville, en plein écran : la carte, et une fiche flottante pour ce qu'on y touche (quartier, terrain,
+# concession, usine). Les bâtiments du joueur s'ouvrent en fenêtres (jeu/principal.gd).
+extends Control
 
 const D = preload("res://moteur/D.gd")
 const T = preload("res://moteur/types.gd")
@@ -41,29 +42,61 @@ var choisis: Array = []          # quartiers choisis, dans l'ordre
 var lots_choisis := {}           # quartier -> terrain choisi
 
 
-func _ready() -> void:
-	add_theme_constant_override("separation", 0)
-	var gauche := U.vbox(0)
-	gauche.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	add_child(gauche)
-	carte = Carte.new()
-	carte.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	carte.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	gauche.add_child(carte)
-	var pb := PanelContainer.new()
-	pb.add_theme_stylebox_override("panel", S.boite(Color("2a2420"), Color("4a3d33"), 1, 0, 12))
-	bandeau = U.texte("", 16)
-	bandeau.add_theme_color_override("default_color", S.PAPIER_FONCE)
-	bandeau.custom_minimum_size.y = 74
-	pb.add_child(bandeau)
-	gauche.add_child(pb)
+var fiche: PanelContainer          # fiche flottante, à droite : visible quand quelque chose est sélectionné
+var nouvelles: PanelContainer      # les dernières nouvelles, en bas à gauche
+var legende: PanelContainer
 
-	var droite := PanelContainer.new()
-	droite.add_theme_stylebox_override("panel", S.boite(S.PAPIER, S.BORD, 0, 0, 18))
-	droite.custom_minimum_size.x = 410
-	add_child(droite)
+
+func _ready() -> void:
+	carte = Carte.new()
+	carte.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(carte)
+
+	nouvelles = PanelContainer.new()
+	nouvelles.add_theme_stylebox_override("panel", S.boite(Color(0.16, 0.14, 0.12, 0.88), Color("4a3d33"), 1, 6, 10))
+	bandeau = U.texte("", 15)
+	bandeau.add_theme_color_override("default_color", S.PAPIER_FONCE)
+	bandeau.custom_minimum_size = Vector2(470, 62)
+	nouvelles.add_child(bandeau)
+	nouvelles.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	nouvelles.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	nouvelles.position = Vector2(12, -12)
+	nouvelles.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bandeau.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(nouvelles)
+
+	legende = PanelContainer.new()
+	legende.add_theme_stylebox_override("panel", S.boite(Color(0.16, 0.14, 0.12, 0.88), Color("4a3d33"), 1, 6, 10))
+	legende.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	legende.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	legende.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	legende.position = Vector2(-12, -12)
+	legende.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(legende)
+
+	fiche = PanelContainer.new()
+	fiche.add_theme_stylebox_override("panel", S.boite(S.PAPIER, S.OR, 2, 8, 16))
+	fiche.anchor_left = 1.0
+	fiche.anchor_right = 1.0
+	fiche.anchor_top = 0.0
+	fiche.anchor_bottom = 1.0
+	fiche.offset_left = -432
+	fiche.offset_right = -12
+	fiche.offset_top = 12
+	fiche.offset_bottom = -12
+	fiche.grow_horizontal = Control.GROW_DIRECTION_BEGIN       # une fiche plus large que prévu s'étend vers la carte, pas hors de l'écran
+	add_child(fiche)
+	var pile := U.vbox(6)
+	fiche.add_child(pile)
+	var tete := U.hbox(6)
+	tete.add_child(U.etire())
+	var fermer := U.bouton("Fermer  ✕", func(): selection = ""; rafraichir(), "", 15)
+	tete.add_child(fermer)
+	pile.add_child(tete)
 	panneau = U.vbox(10)
-	droite.add_child(U.defilant(panneau))
+	var defile := U.defilant(panneau)
+	defile.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	pile.add_child(defile)
 
 	carte.quartier_choisi.connect(_quartier)
 	carte.usine_choisie.connect(func(u): selection = u; rafraichir())
@@ -71,6 +104,23 @@ func _ready() -> void:
 	carte.lot_choisi.connect(_lot_choisi)
 	Jeu.change.connect(rafraichir)
 	rafraichir()
+
+
+## Les trois marques et leur couleur, rappelées au coin de la carte.
+func _legende() -> void:
+	for ch in legende.get_children():
+		legende.remove_child(ch)
+		ch.queue_free()
+	var h := U.hbox(14)
+	for c in Jeu.world.companies:
+		if c == null or (c == Jeu.joueur and not Jeu.fondee() and not mode_fondation):
+			continue
+		var l := U.hbox(6)
+		l.add_child(Jeu.pastille(c, 20))
+		var nom := U.label(c.name + (" (faillite)" if c.bankrupt else ""), 15, S.PAPIER_FONCE, 600)
+		l.add_child(nom)
+		h.add_child(l)
+	legende.add_child(h)
 
 
 func _quartier(k: String) -> void:
@@ -114,7 +164,9 @@ func rafraichir() -> void:
 	if not is_inside_tree() or not Jeu.en_cours():
 		return
 	_bandeau()
+	_legende()
 	U.vider(panneau)
+	fiche.visible = selection != "" or mode_fondation
 	if selection.begins_with("usine_"):
 		_usine(selection)
 	elif selection.begins_with("lot:"):
@@ -144,42 +196,12 @@ func _bandeau() -> void:
 
 # ----------------------------------------------------------------------------- vue d'ensemble de la marque
 func _marque() -> void:
-	var c := Jeu.joueur
 	panneau.add_child(U.titre("La ville", 26))
-	panneau.add_child(U.texte("Six quartiers, six clientèles. Cliquez sur un quartier pour voir ce que veulent ses habitants, " +
-			"qui leur vend des voitures et ce que rapporterait une concession. Glissez pour déplacer la carte, molette pour zoomer.", 16))
-	panneau.add_child(U.separateur())
-	if not Jeu.fondee():
-		return
-	panneau.add_child(U.titre("Votre marque", 21))
-	panneau.add_child(_note("Notoriété", c.awareness * 100, "Part des acheteurs qui connaissent votre marque. La publicité et les concessions la font monter."))
-	panneau.add_child(_note("Réputation", c.reputation, "Elle suit la fiabilité des voitures vendues."))
-	var img := "populaire" if c.image < 0.85 else ("haut de gamme" if c.image > 1.25 else "milieu de gamme")
-	panneau.add_child(U.ligne("Image de marque", img))
-	panneau.add_child(U.ligne("Concessions", "%d sur 6 quartiers" % c.dealers.size()))
-	panneau.add_child(U.separateur())
-	panneau.add_child(U.titre("Publicité", 19))
-	panneau.add_child(U.texte("Budget par trimestre. Il entretient la notoriété : sans publicité, elle retombe peu à peu.", 15))
-	panneau.add_child(_pas_a_pas(c.ad_budget, 5000, 0, 400000, func(v): Jeu.commande({"cmd": "set_ad_budget", "amount": v}, false)))
-	for r in Jeu.rivaux():
-		panneau.add_child(U.separateur())
-		var h := U.hbox(8)
-		h.add_child(U.pastille(Jeu.couleur(r), Jeu.initiale(r), 24))
-		h.add_child(U.titre("Concurrent : " + r.name, 19, Jeu.couleur(r)))
-		panneau.add_child(h)
-		if r.bankrupt:
-			panneau.add_child(U.texte("[i]En faillite : ses terrains sont de nouveau à vendre.[/i]", 15))
-			continue
-		panneau.add_child(U.texte("[color=#6b5d4f][i]%s[/i][/color]" % PROFILS.get(r.name, ""), 14))
-		panneau.add_child(U.ligne("Notoriété", "%d %%" % int(round(r.awareness * 100))))
-		panneau.add_child(U.ligne("Concessions", ", ".join(E.dealer_keys(r).map(func(k): return D.DISTRICT[k].name))))
-		var noms := []
-		for m in r.active_models():
-			noms.append("%s (%s)" % [m.name, Fmt.money(m.price)])
-		panneau.add_child(U.texte("[b]Gamme :[/b] " + (", ".join(noms) if not noms.is_empty() else "aucun modèle"), 15))
+	panneau.add_child(U.texte("Six quartiers, six clientèles. Touchez un quartier pour voir ce que veulent ses habitants, " +
+			"qui leur vend des voitures et ce que rapporterait une concession. Glissez pour déplacer la carte, pincez ou tournez la molette pour zoomer.", 16))
 
 
-func _note(nom: String, v: float, aide: String) -> Control:
+static func _note(nom: String, v: float, aide: String) -> Control:
 	var b := U.vbox(2)
 	var h := U.hbox()
 	var l := U.label(nom, 17, S.ENCRE_DOUCE)
@@ -193,7 +215,7 @@ func _note(nom: String, v: float, aide: String) -> Control:
 	return b
 
 
-func _pas_a_pas(valeur: float, pas: float, mini: float, maxi: float, appliquer: Callable) -> Control:
+static func _pas_a_pas(valeur: float, pas: float, mini: float, maxi: float, appliquer: Callable) -> Control:
 	var h := U.hbox(6)
 	var moins := U.bouton("−", func(): appliquer.call(maxf(mini, valeur - pas)))
 	var plus := U.bouton("+", func(): appliquer.call(minf(maxi, valeur + pas)))
@@ -239,7 +261,7 @@ func _detail_quartier(k: String) -> void:
 		panneau.add_child(U.titre("Ventes du dernier trimestre", 18))
 		for comp in w.companies:
 			var h := U.hbox(8)
-			h.add_child(U.pastille(Jeu.couleur(comp), Jeu.initiale(comp), 20))
+			h.add_child(Jeu.pastille(comp, 20))
 			var l := U.label(comp.name, 17)
 			l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			h.add_child(l)
@@ -261,7 +283,7 @@ func _detail_quartier(k: String) -> void:
 	panneau.add_child(U.titre("Concessions", 18))
 	for comp in w.companies:
 		var h := U.hbox(8)
-		h.add_child(U.pastille(Jeu.couleur(comp), Jeu.initiale(comp), 20))
+		h.add_child(Jeu.pastille(comp, 20))
 		h.add_child(U.label(comp.name + (" : présente" if comp.dealers.has(k) else " : absente"), 17))
 		panneau.add_child(h)
 	if Jeu.fondee() and not mode_fondation:
@@ -347,7 +369,7 @@ func _usine(usage: String) -> void:
 	if c == null:
 		return
 	var du_joueur := c == Jeu.joueur
-	panneau.add_child(U.titre(("Votre usine" if du_joueur else "Usine " + c.name), 26, Jeu.couleur(c)))
+	panneau.add_child(U.titre(("Votre usine" if du_joueur else "Usine " + c.name), 26, Jeu.encre(c)))
 	if c.capacity == 0:
 		panneau.add_child(U.texte("Le terrain attend votre usine : vous la choisirez à la fondation." if du_joueur else "Terrain industriel inoccupé.", 16))
 		return
@@ -360,9 +382,10 @@ func _usine(usage: String) -> void:
 	if du_joueur:
 		if c.pending_capacity:
 			panneau.add_child(U.ligne("Extension en cours", "+%d au prochain trimestre" % c.pending_capacity, S.POSITIF))
-		panneau.add_child(U.texte("La production, les stocks et l'agrandissement de l'usine se règlent dans l'onglet [b]Production[/b].", 16))
-		var b := U.bouton("Ouvrir la production", func(): get_tree().call_group("principal", "aller", "production"))
+		panneau.add_child(U.texte("La chaîne, la production, les stocks et l'agrandissement se règlent à l'intérieur. Le [b]bureau d'études[/b] est dans le même bâtiment : on y dessine les voitures et on y mène la recherche.", 16))
+		var b := U.bouton_fort("Entrer dans l'usine", func(): get_tree().call_group("principal", "aller", "usine"), S.VERT, 18)
 		panneau.add_child(b)
+		panneau.add_child(U.bouton("Monter au bureau d'études", func(): get_tree().call_group("principal", "aller", "etudes"), "", 17))
 	else:
 		panneau.add_child(U.texte("%s produit pour sa propre gamme. Une usine qui grandit annonce souvent de nouveaux modèles." % c.name, 16))
 
@@ -380,7 +403,7 @@ const ATOUTS := {"sur_route": "Sur une route principale", "angle": "À un carref
 		"face_mairie": "Face à la mairie", "face_mer": "Face à la mer"}
 
 
-func _nom_terrain(id: String) -> String:
+static func _nom_terrain(id: String) -> String:
 	if not D.LOTS.has(id):
 		return id
 	var l = D.LOTS[id]
@@ -431,7 +454,7 @@ func _concession(id: String, k: String, occ: T.Company) -> void:
 		panneau.add_child(U.texte("[i]Aucune voiture en vente pour l'instant.[/i]", 15))
 	for m in modeles:
 		var h := U.hbox(10)
-		h.add_child(U.image(Jeu.sprite_marque(occ, m.spec.body), Vector2(150, 104)))
+		h.add_child(Jeu.image_voiture(occ, m.spec.body, Vector2(150, 104), m))
 		var v := U.vbox(0)
 		v.add_child(U.label(m.name, 17, S.ENCRE, 600))
 		var detail := "%s · %s" % [D.BODIES[m.spec.body].name, Fmt.money(m.price)]
@@ -442,21 +465,28 @@ func _concession(id: String, k: String, occ: T.Company) -> void:
 		panneau.add_child(h)
 	panneau.add_child(U.separateur())
 	var vc: Dictionary = Jeu.ventes_concession(occ, k)
-	if vc["marque"] > 0.5:
-		panneau.add_child(U.titre("Ventes du dernier trimestre", 18))
+	if vc.get("nouvelle", false):
+		panneau.add_child(U.titre("Ventes", 18))
+		panneau.add_child(U.texte("Ouverte ce trimestre : [b]premier bilan au prochain trimestre[/b].", 15))
+		panneau.add_child(U.separateur())
+	elif vc["marque"] > 0.5:
+		panneau.add_child(U.titre("Ventes du dernier trimestre" + (" (estimation)" if vc.get("estimation", false) else ""), 18))
 		panneau.add_child(U.ligne("Par cette concession", "%d voitures" % int(round(vc["ventes"]))))
-		panneau.add_child(U.ligne("Toute la marque", "%d voitures" % int(round(vc["marque"]))))
+		panneau.add_child(U.ligne("Toute la marque, en concession", "%d voitures" % int(round(vc["marque"]))))
 		if not vc["quartiers"].is_empty():
-			panneau.add_child(U.texte("[color=#6b5d4f]Elle est la concession %s la plus proche pour : %s.[/color]" % [occ.name,
+			panneau.add_child(U.texte("[color=#6b5d4f]Elle était la concession %s la plus proche pour : %s.[/color]" % [occ.name,
 					", ".join(vc["quartiers"].map(func(q): return D.DISTRICT[q].name))], 14))
+		var hors: float = Jeu.ventes_hors_reseau(occ)
+		if hors >= 0.5:
+			panneau.add_child(U.texte("[color=#6b5d4f]%d autres voitures ont été achetées par des clients qu'aucune concession %s n'atteint de près.[/color]" % [int(round(hors)), occ.name], 14))
 		panneau.add_child(U.separateur())
 	var frais := E.dealer_fixed(d, w.t)
 	panneau.add_child(U.ligne("Loyer et personnel", "%s par trimestre" % Fmt.money(frais)))
 	if a_moi:
-		if vc["marque"] > 0.5 and occ.last.get("units", 0) > 0:
-			var marge_u: float = (occ.last.get("revenue", 0.0) - occ.last.get("cogs", 0.0) - occ.last.get("sales", 0.0) - occ.last.get("warranty", 0.0)) / maxf(1.0, Jeu.ventes_totales(occ))
-			var net: float = vc["ventes"] * marge_u - frais
-			panneau.add_child(U.ligne("Marge de ses ventes, frais déduits", ("+" if net >= 0 else "") + Fmt.money(net), S.POSITIF if net >= 0 else S.NEGATIF))
+		if vc["marque"] > 0.5 and occ.last.get("units", 0) > 0 and not vc.get("nouvelle", false):
+			var net: float = vc["ventes"] * Jeu.marge_detail(occ) - frais
+			panneau.add_child(U.ligne("Marge estimée de ses ventes, frais déduits", ("+" if net >= 0 else "") + Fmt.money(net), S.POSITIF if net >= 0 else S.NEGATIF))
+			panneau.add_child(U.texte("[color=#6b5d4f]Estimation : ses ventes à la marge moyenne d'une voiture vendue en concession (les flottes ne comptent pas).[/color]", 13))
 		if not mode_fondation and Jeu.fondee():
 			panneau.add_child(U.bouton("Fermer la concession", func():
 				var r := Jeu.commande({"cmd": "dealer_close", "district": k})
@@ -476,7 +506,7 @@ func _terrain(id: String) -> void:
 	var d: D.District = D.DISTRICT[k]
 	var c := Jeu.joueur
 	var occ := Jeu.occupant(id)
-	panneau.add_child(U.titre("Terrain à vendre" if occ == null else "Concession " + occ.name, 26, S.ENCRE if occ == null else Jeu.couleur(occ)))
+	panneau.add_child(U.titre("Terrain à vendre" if occ == null else "Concession " + occ.name, 26, S.ENCRE if occ == null else Jeu.encre(occ)))
 	panneau.add_child(U.ligne("Quartier", d.name))
 	var atouts := []
 	for cle in ATOUTS:

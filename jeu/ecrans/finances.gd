@@ -131,7 +131,7 @@ func _droite() -> void:
 	var gr := G.new()
 	gr.custom_minimum_size = Vector2(0, 250)
 	gr.titre = "Valeur de l'entreprise"
-	gr.series = [[c.name, Jeu.historique.get(c.name, []), S.COULEUR_JOUEUR]]
+	gr.series = [[c.name, Jeu.historique.get(c.name, []), Jeu.couleur(c)]]
 	for x in Jeu.rivaux():
 		gr.series.append([x.name, Jeu.historique.get(x.name, []), Jeu.couleur(x)])
 	droite.add_child(gr)
@@ -139,7 +139,7 @@ func _droite() -> void:
 	g2.custom_minimum_size = Vector2(0, 200)
 	g2.titre = "Résultat net par trimestre"
 	g2.barres = true
-	g2.series = [[c.name, c.profit_hist, S.COULEUR_JOUEUR]]
+	g2.series = [[c.name, c.profit_hist, Jeu.couleur(c)]]
 	droite.add_child(g2)
 
 	droite.add_child(U.titre("Étude de marché", 24, S.BORDEAUX))

@@ -213,10 +213,10 @@ func rafraichir() -> void:
 			var id := Jeu.lot_de(c, q)
 			if id != "":
 				var m := _vedette(c)
-				voulues[id] = [c, Jeu.sprite_marque(c, m.spec.body) if m else ""]
+				voulues[id] = [c, Jeu.sprite_marque(c, m.spec.body, m) if m else ""]
 	for id in _concessions.keys():
 		var sp: Sprite2D = _concessions[id]
-		if not voulues.has(id) or sp.get_meta("cle", "") != "%s|%s" % [voulues[id][0].name, voulues[id][1]]:
+		if not voulues.has(id) or sp.get_meta("cle", "") != "%s|%s|%s" % [voulues[id][0].name, voulues[id][1], Jeu.teinte]:
 			sp.queue_free()
 			_concessions.erase(id)
 	for id in voulues:
@@ -225,7 +225,9 @@ func rafraichir() -> void:
 		var c: T.Company = voulues[id][0]
 		var chemin: String = voulues[id][1]
 		var sp := ville.poser_concession(ville.parcelle(id), Jeu.couleur(c), c.name, _texture(chemin) if chemin != "" else null)
-		sp.set_meta("cle", "%s|%s" % [c.name, chemin])
+		sp.set_meta("cle", "%s|%s|%s" % [c.name, chemin, Jeu.teinte])
+		if c == Jeu.joueur and chemin != "" and sp.get_child_count() > 0:
+			sp.get_child(0).material = Jeu.materiau_peinture(chemin)      # la voiture en vitrine, à la couleur de la marque
 		_concessions[id] = sp
 	_marquer(voulues)
 	# usines : trois stades selon la capacité ; terrain vide tant qu'il n'y a pas d'usine
@@ -241,7 +243,7 @@ func rafraichir() -> void:
 ## Couleur des marques sur la carte : un liseré au sol autour de chaque concession et de chaque usine, et deux
 ## drapeaux à l'entrée des usines. Refait seulement quand les implantations changent.
 func _marquer(concessions: Dictionary) -> void:
-	var cle := ""
+	var cle := Jeu.teinte + ";"
 	var marques: Array = []            # [parcelle, couleur, est une usine]
 	for id in concessions:
 		var c: T.Company = concessions[id][0]
@@ -339,12 +341,15 @@ func _garer() -> void:
 			continue
 		var t := r.randf() * poids
 		var chemin: String = fl[0][0]
+		var marque = fl[0][2]
 		for f in fl:
 			t -= f[1]
 			if t <= 0:
 				chemin = f[0]
+				marque = f[2]
 				break
 		var sp := _sprite_vehicule(chemin)
+		_peindre(sp, chemin, marque)
 		if sp.hframes > 1:
 			# garée en épi, nez vers l'allée : un des deux sens de la rangée, au hasard
 			var d := (0 if s["flip"] else 4) + (8 if r.randf() < 0.5 else 0)
@@ -547,7 +552,7 @@ func _flotte(k: String) -> Array:
 			var ij: PackedStringArray = key.split("|")
 			var c: T.Company = Jeu.world.companies[int(ij[0])]
 			var m: T.Model = c.models[int(ij[1])]
-			out.append([Jeu.sprite_voiture(c, m.spec.body), parc[key], Jeu.couleur(c)])
+			out.append([Jeu.sprite_voiture(c, m.spec.body, m), parc[key], Jeu.couleur(c)])
 		return out
 	var mk: Dictionary = Jeu.world.market.get(k, {})
 	for c in Jeu.world.companies:
@@ -563,7 +568,7 @@ func _flotte(k: String) -> Array:
 		for m in modeles:
 			var w: float = (m.last.get("sold", 0) / total) if total > 0 else 1.0 / modeles.size()
 			if part * w > 0:
-				out.append([Jeu.sprite_voiture(c, m.spec.body), part * w, Jeu.couleur(c)])
+				out.append([Jeu.sprite_voiture(c, m.spec.body, m), part * w, Jeu.couleur(c)])
 	return out
 
 
@@ -628,12 +633,19 @@ func _circuler(q: String, delta: float) -> void:
 	sp.modulate.a = 0.0
 	if marque != null and not _essai_3d:
 		sp.set_meta("marque", marque)
+		_peindre(sp, chemin, marque)
 	ville.objets.add_child(sp)
 	var vu := Rect2()
 	if zoom >= 0.3:
 		vu = Rect2(-monde.position / zoom, size / zoom)
 	if not _circulation.lancer(v, sp, q, sp.hframes > 1, vu):
 		sp.queue_free()
+
+
+## Les voitures du joueur sortent de la planche verte (ou bleue, ligne basse) et sont repeintes à sa couleur.
+func _peindre(sp: Sprite2D, chemin: String, marque) -> void:
+	if marque is Color and Jeu.joueur != null and marque == Jeu.couleur(Jeu.joueur):
+		sp.material = Jeu.materiau_peinture(chemin)
 
 
 ## Sprite d'un véhicule : rendu 3D en 16 directions s'il existe (assets/voitures3d/), sinon le dessin vu de l'avant.
@@ -723,6 +735,7 @@ func _circuler_campagne(delta: float) -> void:
 	sp.modulate.a = 0.0
 	if marque != null:
 		sp.set_meta("marque", marque)
+		_peindre(sp, chemin_r, marque)
 	ville.objets.add_child(sp)
 	var rural := {"sprite": sp, "trace": trace, "s": 0.0, "longueur": longueur}
 	if vers_ville and sp.hframes > 1:

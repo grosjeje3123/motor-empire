@@ -420,6 +420,35 @@ func _audit_08a9() -> void:
 			and absf(p.outillage_eff() - (1.0 - 0.04 * 0.5)) < 1e-9,
 			"accepté : 240 000 € pour 200 places, pas 400 (couverture %d, coût relatif %.3f)" % [p.outillage_cap, p.outillage_eff()])
 	_verifier(not C.execute(w, p, {"cmd": "offer_accept", "offer": o["id"]})["ok"], "double acceptation refusée")
+	# audit de la 0.8a12 : la confirmation annonçait −4 % quand le moteur appliquait −2 %
+	_verifier("-2 %" in r["message"] and "200 des 400 places" in r["message"] and not ("-4 %" in r["message"]),
+			"la confirmation dit la baisse réelle et les places couvertes (« %s »)" % r["message"])
+	# ancien devis, sans « places » : repris, il s'arrête à la capacité de l'usine à ce moment-là
+	var wv := T.World.new(41, true, 1960)
+	for nom in ["Minerva", "Rival"]:
+		var cv := T.Company.new(nom, false)
+		wv.companies.append(cv)
+		C.execute(wv, cv, {"cmd": "found", "capacity": 200, "dealers": ["residentiel", "bourgeois"]})
+		C.execute(wv, cv, {"cmd": "design_model", "name": "Familiale", "body": "break", "engine": "4s", "finish": "eco", "price": 6040, "immediate": true})
+	C.advance(wv)
+	wv.offres.clear()
+	var pv: T.Company = wv.companies[0]
+	var vieux := _offre(wv, pv, {"type": "outillage", "qui": "directeur_usine", "gain": 0.04, "cout": 240000.0})
+	var wv2 := _recharger(wv)
+	var vieux2: Dictionary = wv2.offres.filter(func(x): return x["id"] == vieux["id"])[0]
+	_verifier(int(vieux2.get("places", 0)) == 200, "ancien devis sans périmètre : repris avec les 200 places de l'usine d'alors")
+	var pv2: T.Company = wv2.companies[0]
+	pv2.cash += 2000000.0
+	for i in 2:
+		C.execute(wv2, pv2, {"cmd": "change_capacity", "delta": 100})
+	wv2.offres[wv2.offres.find(vieux2)]["expire"] = wv2.t + 3
+	C.advance(wv2)
+	var rv := C.execute(wv2, pv2, {"cmd": "offer_accept", "offer": vieux["id"]})
+	_verifier(rv["ok"] and pv2.outillage_cap == 200 and pv2.capacity == 400, "… et l'usine agrandie ensuite n'est modernisée que sur ces 200 places (%s)" % rv.get("message", ""))
+	# offre de match de presse sans le personnage ni le prix adverse : la carte les lit, la sauvegarde les exige
+	var doc_e: Dictionary = SV.world_to_dict(w, {}).duplicate(true)
+	doc_e["monde"]["offres"] = [{"id": 91, "type": "essai", "company": "Minerva", "expire": 9, "body": "break", "modele": "Familiale", "rival": "Rival", "rival_modele": "Familiale"}]
+	_verifier(SV._defaut(doc_e) != "", "sauvegarde refusée : match de presse sans « qui » ni « rival_prix » (%s)" % SV._defaut(doc_e))
 	p.last["util"] = 1.0
 	var ext := O._outillage(w, p)
 	_verifier(ext.get("extension", false) and int(ext["places"]) == 200, "le directeur propose ensuite d'équiper les 200 autres places (%s)" % (O.resume(ext) if not ext.is_empty() else "rien"))

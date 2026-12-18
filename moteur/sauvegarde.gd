@@ -166,7 +166,7 @@ const CHAMPS_OFFRE := {
 	"outillage": ["gain", "cout"],
 	"terrain": ["district", "lot", "prix", "prix_normal"],
 	"transfert": ["tech", "prix", "rivaux"],
-	"essai": ["modele", "body", "rival", "rival_modele"],
+	"essai": ["qui", "modele", "body", "rival", "rival_modele", "rival_prix"],
 	"revendication": ["prime"],
 }
 
@@ -239,6 +239,14 @@ static func world_from_dict(doc) -> Array:
 	for k in state["patents"]:
 		var p: Dictionary = state["patents"][k]
 		world.patents[k] = {"holder": world.companies[int(p["holder"])], "t": int(p["t"])}
+	# devis d'outillage d'avant la 0.8a10 : il ne disait pas combien de places il couvrait. On l'arrête à la capacité
+	# de l'usine au moment de la reprise, pour qu'un agrandissement ultérieur ne soit pas modernisé au même prix.
+	for o in world.offres:
+		if o is Dictionary and o.get("type", "") == "outillage" and not o.has("places"):
+			for c in world.companies:
+				if c.name == o.get("company", ""):
+					o["places"] = c.capacity
+
 	return [world, null]
 
 

@@ -143,7 +143,11 @@ func _melanger() -> void:
 	var carte = get_tree().get_first_node_in_group("carte")
 	if carte == null or not is_instance_valid(carte) or carte.ville == null:
 		return
-	var presence := 1.0 if carte.is_visible_in_tree() else 0.3     # dans les autres espaces : la ville par la fenêtre du bureau
+	# dans la fenêtre d'un bâtiment : la ville par la fenêtre du bureau ; à l'usine, on entend l'atelier
+	var principal = get_tree().get_first_node_in_group("principal")
+	var dedans: String = principal.fenetre_ouverte if principal != null and "fenetre_ouverte" in principal else ""
+	var dehors: bool = carte.is_visible_in_tree() and dedans == ""
+	var presence := 1.0 if dehors else 0.3
 	var z: float = carte.zoom
 	var pres := clampf((z - 0.05) / 0.4, 0.0, 1.0)                   # 0 : vue d'ensemble ; 1 : au ras des toits
 	var centre: Vector2 = carte.vers_monde(carte.size / 2.0)
@@ -161,6 +165,8 @@ func _melanger() -> void:
 	_cible["mer"] = presence * prox.get("touristique", 0.0) * (0.35 + 0.65 * pres) * 0.9
 	_cible["usine"] = presence * prox.get("industriel", 0.0) * (0.3 + 0.7 * pres) * 0.85
 	_cible["campagne"] = presence * clampf(1.0 - partout * (0.5 + 0.5 * pres), 0.0, 1.0) * 0.7
-	if not carte.is_visible_in_tree():
+	if not dehors:
 		_cible["mer"] = 0.0
 		_cible["campagne"] = 0.0
+	if dedans == "usine":
+		_cible["usine"] = 0.7

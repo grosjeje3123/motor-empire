@@ -484,7 +484,7 @@ static func tours_restants(world: T.World, o: Dictionary) -> int:
 
 
 ## Ce qu'on dit au joueur une fois sa réponse donnée (o tel qu'il était avant la réponse).
-static func confirmation(world: T.World, o: Dictionary, oui: bool) -> String:
+static func confirmation(world: T.World, o: Dictionary, oui: bool, avant: Dictionary = {}) -> String:
 	match o["type"]:
 		"flotte":
 			if not oui:
@@ -497,8 +497,15 @@ static func confirmation(world: T.World, o: Dictionary, oui: bool) -> String:
 		"outillage":
 			if o.get("extension", false):
 				return "Outillage étendu à toute l'usine ; les nouvelles lignes sont arrêtées le temps du chantier, ce trimestre." if oui else "Les nouvelles lignes gardent l'ancien outillage."
-			return ("Outillage modernisé : coût de revient -%d %% dès ce trimestre ; le chantier immobilise %d %% de l'usine jusqu'à la fin du trimestre." % [
-					int(round(100 * o["gain"])), int(round(100 * float(D.OFFRES["outillage"]["chantier"])))]) if oui else "Modernisation écartée pour l'instant."
+			if not oui:
+				return "Modernisation écartée pour l'instant."
+			# la baisse annoncée est celle de toute l'usine : un devis qui ne couvre qu'une partie des places pèse moins
+			var baisse: float = float(avant.get("baisse", o["gain"]))
+			var places: int = int(avant.get("places", o.get("places", 0)))
+			var capacite: int = int(avant.get("capacite", places))
+			var sur := (" sur %d des %d places" % [places, capacite]) if places > 0 and places < capacite else ""
+			return "Outillage modernisé%s : coût de revient -%s %% sur l'ensemble de l'usine dès ce trimestre ; le chantier immobilise %d %% de l'usine jusqu'à la fin du trimestre." % [
+					sur, Fmt.fr(100.0 * baisse, 1 if absf(100.0 * baisse - round(100.0 * baisse)) > 0.05 else 0), int(round(100 * float(D.OFFRES["outillage"]["chantier"])))]
 		"transfert":
 			if oui:
 				return "Savoir-faire acheté : %s est acquise dès maintenant." % D.TECH[o["tech"]].name.to_lower()

@@ -1,4 +1,4 @@
-# Motor Empire — démonstration 1950-1960 (Godot 4.4), version 0.8-alpha12
+# Motor Empire — démonstration 1950-1960 (Godot 4.4), version 0.8-alpha13
 
 Jeu de gestion de constructeur automobile, successeur spirituel de *Car Tycoon*.
 Wild Minerva Studio, nom de travail.
@@ -28,7 +28,10 @@ Pour publier sur Google Play, la cible Android 16 (API 36) demandera l'export Gr
 
 ## Jouer
 
-- **Fondation** : nom de la marque, taille de l'usine, **difficulté**, puis **deux terrains précis** pour les
+- **La ville d'abord** (0.8a13) : la ville reste en plein écran. En bas, la **barre des bâtiments** : Usine (avec
+  sa chaîne animée), Bureau d'études (dessiner une voiture ; recherche en trois sous-catégories), Concessions
+  (marque, publicité, réseau), Catalogue, Banque, Équipe. Chaque bâtiment s'ouvre en fenêtre par-dessus la ville.
+- **Fondation** : nom de la marque, **couleur** (huit teintes d'époque) et **emblème**, taille de l'usine, **difficulté**, puis **deux terrains précis** pour les
   concessions, dans deux quartiers différents (un toucher sur un quartier s'en approche et liste ses terrains ;
   un toucher sur un terrain encadré le choisit), puis la première voiture, préréglée par l'étude de marché offerte.
 - **Difficulté** : votre usine neuve produit 12 % (facile), 7 % (normal) ou 0 % (difficile) moins cher que
@@ -41,7 +44,7 @@ Pour publier sur Google Play, la cible Android 16 (API 36) demandera l'export Gr
   deux doigts. Clic sur un quartier pour ses clients et ses terrains à vendre, sur un terrain « À vendre » pour sa
   portée et son prix, sur une **concession** (la vôtre ou celle d'un concurrent) pour sa fiche : voitures en
   vitrine, ventes, frais, fermeture ; sur une usine pour sa capacité.
-- **Couleurs de marque** : vert pour vous, bleu pour Montclair, prune pour Adler. Chaque concession porte sa
+- **Couleurs de marque** : celle que vous avez choisie pour vous (vert anglais par défaut), bleu pour Montclair, prune pour Adler. Chaque concession porte sa
   couleur (bandeau, enseigne au nom de la marque, drapeau, liseré au sol), chaque usine aussi (liseré, drapeaux,
   étiquette), et chaque voiture vendue roule à la couleur de sa marque, dans les proportions des ventes. En vue
   d'ensemble, un point de couleur double chaque voiture : la rue montre qui gagne le quartier.
@@ -122,7 +125,7 @@ Les six espaces : Ville, Conception, Catalogue et musée, Production, Recherche,
 | Dossier | Contenu |
 |---|---|
 | `moteur/` | Le moteur économique : `donnees.json` (règles et paramètres), `D.gd` (données, terrains lus sur la carte), `types.gd` (fiche, modèle, entreprise, monde), `moteur.gd` (physique, marché, terrains, flottes et prêts, comptabilité, trimestre), `offres.gd` (offres ponctuelles), `ia.gd` (Montclair, Adler, stratégies types), `commandes.gd` (ordres du joueur), `sauvegarde.gd`, `scenarios.gd`. Aucun affichage. |
-| `jeu/` | L'interface : `jeu.gd` (état partagé, seul point d'accès au moteur), `principal.gd` (barre, navigation, fondation, rapports, offres, échéances, équipe, bilan), `personnages.gd` (paroles des huit personnages), `carte.gd` (la ville), `ecrans/` (les six espaces), `style.gd` et `ui.gd`, `graphique.gd`, `capture.gd` (partie automatique photographiée). |
+| `jeu/` | L'interface : `jeu.gd` (état partagé, seul point d'accès au moteur), `principal.gd` (barre du haut, ville et fenêtres des bâtiments, fondation, rapports, offres, échéances, équipe, bilan), `personnages.gd` (paroles des huit personnages), `carte.gd` (la ville), `ecrans/` (la ville et le contenu des fenêtres), `chaine.gd` (la chaîne de montage animée), `peinture.gdshader` (voitures repeintes à la couleur de la marque), `style.gd` et `ui.gd`, `graphique.gd`, `capture.gd` (partie automatique photographiée). |
 | `ville/` | Rendu de la ville et carte officielle `ville/cartes/officielle.json` (voir `docs/CARTE_OFFICIELLE.md`). |
 | `assets/` | Bâtiments, voitures (2D et planches 3D), piétons, portraits, polices libres (licences OFL jointes). |
 | `reference/` | Les treize scénarios de référence et leurs résultats attendus (voir plus bas). |
@@ -185,11 +188,14 @@ Une partie complète photographiée : `godot --path . -- --capture=/chemin/dossi
 
 - **Pas encore de test par de vrais joueurs** : les parties automatiques mesurent la difficulté relative,
   pas le plaisir de jeu. Le jeu n'a jamais tourné sur une vraie tablette.
-- Les montants sont en euros par convention de simulation : ce n'est pas une économie historique reconstituée.
+- Les montants s'affichent en francs, mais ce n'est pas une économie historique reconstituée.
 - Godot relit mal les très petits nombres d'une sauvegarde : la partie reprise suit l'originale
   au centime près, mais pas au dernier chiffre décimal.
 - Hors mode déterministe, le hasard de Godot n'est pas celui de Python : seuls les scénarios
   déterministes se comparent entre les deux moteurs.
+- Les deux lignes de carrosserie (« ronde », « basse ») sont les deux jeux de modèles 3D existants : elles se
+  ressemblent beaucoup et n'ont aucun effet en jeu.
+- La nouvelle interface (0.8a13) n'a été vue que sur des captures en 1920 × 1080 : ni au doigt, ni sur tablette.
 - Les voitures d'Adler sont provisoires (modèles Minerva repeints en bleu nuit).
 - Les offres de la 0.8 ont été réglées sur des parties automatiques (`tests/diag_politiques.gd` : suivre les
   cartes y fait mieux que tout accepter, tout refuser ou répondre au hasard), pas encore par de vrais joueurs.

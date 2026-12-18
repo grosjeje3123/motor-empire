@@ -188,12 +188,19 @@ class _Pastille:
 	extends Control
 	var couleur := Color.WHITE
 	var lettre := ""
+	var embleme: Texture2D = null      # dessiné à la place des initiales (marque du joueur)
 
 	func _draw() -> void:
 		var r := minf(size.x, size.y) / 2
 		draw_circle(size / 2, r, couleur)
-		draw_arc(size / 2, r - 1, 0, TAU, 24, Color("f1e9d8"), 1.5, true)
+		var clair := couleur.get_luminance() > 0.55
+		draw_arc(size / 2, r - 1, 0, TAU, 32, Color("5a4f43") if clair else Color("f1e9d8"), 1.5, true)
+		var plume := Color("2d2620") if clair else Color("f8f3e8")
+		if embleme != null:
+			var cote := r * 1.28
+			draw_texture_rect(embleme, Rect2(size / 2 - Vector2(cote, cote) / 2, Vector2(cote, cote)), false, plume)
+			return
 		var f := get_theme_default_font()
 		var fs := int(r * (1.1 if lettre.length() < 2 else 0.85))
 		var w := f.get_string_size(lettre, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		draw_string(f, Vector2(size.x / 2 - w / 2, size.y / 2 + fs * 0.36), lettre, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("f8f3e8"))
+		draw_string(f, Vector2(size.x / 2 - w / 2, size.y / 2 + fs * 0.36), lettre, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, plume)

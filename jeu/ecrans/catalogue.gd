@@ -41,8 +41,8 @@ func rafraichir() -> void:
 	for r in Jeu.rivaux():
 		liste.add_child(U.separateur())
 		var h := U.hbox(10)
-		h.add_child(U.pastille(Jeu.couleur(r), Jeu.initiale(r), 28))
-		h.add_child(U.titre("La gamme " + Jeu.de(r.name), 24, Jeu.couleur(r)))
+		h.add_child(Jeu.pastille(r, 28))
+		h.add_child(U.titre("La gamme " + Jeu.de(r.name), 24, Jeu.encre(r)))
 		liste.add_child(h)
 		if r.bankrupt:
 			liste.add_child(U.texte("[i]%s a fait faillite.[/i]" % r.name, 16))
@@ -93,7 +93,7 @@ func _carte_modele(i: int, m: T.Model) -> Control:
 	var p := U.panneau(S.PAPIER_CLAIR, 14)
 	var h := U.hbox(18)
 	p.add_child(h)
-	var img := U.image("res://assets/catalogue/%s.png" % m.spec.body, Vector2(270, 180))
+	var img := Jeu.image_voiture(c, m.spec.body, Vector2(270, 180), m)
 	h.add_child(img)
 	var info := U.vbox(4)
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -159,7 +159,7 @@ func _carte_rival(r: T.Company, m: T.Model) -> Control:
 	var v := U.vbox(2)
 	p.add_child(v)
 	v.add_child(U.image(Jeu.sprite_voiture(r, m.spec.body), Vector2(230, 170)))
-	v.add_child(U.titre(m.name, 18, Jeu.couleur(r)))
+	v.add_child(U.titre(m.name, 18, Jeu.encre(r)))
 	v.add_child(U.label(m.spec.label(), 14, S.ENCRE_DOUCE))
 	v.add_child(U.ligne("Prix", Fmt.money(m.price), S.ENCRE, 16))
 	v.add_child(U.ligne("Vendues (dernier trim.)", str(m.last.get("sold", 0)), S.ENCRE, 16))

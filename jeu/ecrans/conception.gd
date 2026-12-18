@@ -20,6 +20,7 @@ var options: Array = []
 var prix := 6500.0
 var nom := ""
 var premiere := false
+var ligne := "a"                 # ligne de carrosserie (Jeu.LIGNES) : habillage, sans effet sur les notes
 var _nom_touche := false
 
 var gauche: VBoxContainer
@@ -140,6 +141,31 @@ func _gauche() -> void:
 		g.add_child(bt)
 	gauche.add_child(g)
 
+	# deux lignes par type de voiture : la silhouette qu'on verra dans les rues, à la couleur de la marque
+	gauche.add_child(U.titre("Ligne", 18))
+	var hl := U.hbox(6)
+	for l in Jeu.LIGNES:
+		var bl := Button.new()
+		bl.toggle_mode = true
+		bl.button_pressed = l[0] == ligne
+		bl.focus_mode = Control.FOCUS_NONE
+		bl.custom_minimum_size = Vector2(195, 128)
+		bl.tooltip_text = l[2] + " Affaire de goût : les notes de la voiture ne changent pas."
+		var vl := U.vbox(0)
+		vl.set_anchors_preset(Control.PRESET_FULL_RECT)
+		vl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var il := Jeu.image_voiture(Jeu.joueur, body, Vector2(180, 98), null, l[0])
+		il.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		vl.add_child(il)
+		var ll := U.label(l[1], 15, S.ENCRE, 600)
+		ll.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		ll.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		vl.add_child(ll)
+		bl.add_child(vl)
+		bl.pressed.connect(func(): ligne = l[0]; rafraichir())
+		hl.add_child(bl)
+	gauche.add_child(hl)
+
 	gauche.add_child(U.titre("Moteur", 18))
 	for k in D.ENGINES:
 		var e: D.EngineDef = D.ENGINES[k]
@@ -212,7 +238,7 @@ func _centre(spec: T.Spec) -> void:
 	h.add_child(champ_nom)
 	h.add_child(U.label(spec.label(), 16, S.ENCRE_DOUCE))
 	centre.add_child(h)
-	var img := U.image("res://assets/catalogue/%s.png" % body, Vector2(0, 360))
+	var img := Jeu.image_voiture(Jeu.joueur, body, Vector2(0, 330), null, ligne)
 	img.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	centre.add_child(img)
 
@@ -396,6 +422,10 @@ func _lancer() -> void:
 	var r := Jeu.commande({"cmd": "design_model", "name": nom.strip_edges() if nom.strip_edges() != "" else NOMS[body],
 			"body": body, "engine": engine, "finish": finish, "price": prix, "options": D.ordered_options(options),
 			"immediate": premiere})
+	if r["ok"]:
+		var m: T.Model = Jeu.joueur.models[int(r["model"])]
+		Jeu.lignes[m.base_name if m.base_name != "" else m.name] = ligne
+		Jeu.change.emit()
 	if r["ok"] and premiere:
 		premiere = false
 		get_tree().call_group("principal", "debut_partie")

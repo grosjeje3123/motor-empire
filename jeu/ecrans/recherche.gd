@@ -10,7 +10,15 @@ const Fmt = preload("res://moteur/fmt.gd")
 
 const GENRES := {"passif": "Appliquée aux nouveaux modèles", "usine": "Profite à toute la gamme", "option": "Option au choix sur vos modèles"}
 
+## Les trois familles de programmes (D.Tech.kind) : clef, nom, ce qu'elles apportent.
+const CATEGORIES := [
+	["passif", "Conception", "Ce qui améliore toutes vos prochaines voitures."],
+	["usine", "Fabrication", "Ce qui change l'usine : coûts et fiabilité de toute la gamme."],
+	["option", "Équipements", "Des options à proposer sur vos voitures."],
+]
+
 var liste: VBoxContainer
+var categorie := ""              # sous-catégorie affichée ("" : celle du programme en cours)
 
 
 func _ready() -> void:
@@ -26,7 +34,6 @@ func rafraichir() -> void:
 	U.vider(liste)
 	var c := Jeu.joueur
 	var w := Jeu.world
-	liste.add_child(U.titre("Recherche et brevets", 28, S.BORDEAUX))
 	liste.add_child(U.texte("Le premier constructeur qui aboutit dépose un [b]brevet[/b] : %d trimestres d'exclusivité, puis les suivants paient une licence de %d %% jusqu'à %d trimestres. Une technologie que vous êtes seul à offrir attire les acheteurs." % [D.EXCLU_Q, int(D.LICENSE_RATE * 100), D.PATENT_Q], 16))
 	var h := U.hbox(30)
 	liste.add_child(h)
@@ -66,12 +73,61 @@ func rafraichir() -> void:
 	h.add_child(cours)
 	liste.add_child(U.separateur())
 
-	var g := U.grille(2)
-	g.add_theme_constant_override("h_separation", 14)
-	g.add_theme_constant_override("v_separation", 14)
+	# sous-catégories : on choisit à gauche, les programmes de la catégorie s'affichent à droite
+	if categorie == "":
+		categorie = D.TECH[c.research].kind if c.research else "passif"
+		var neufs: Array = Jeu.nouveaux_programmes()
+		if not neufs.is_empty():
+			categorie = neufs[0].kind
+	var corps := U.hbox(20)
+	liste.add_child(corps)
+	var menu := U.vbox(8)
+	menu.custom_minimum_size.x = 330
+	menu.add_child(U.label("SOUS-CATÉGORIES", 14, S.ENCRE_DOUCE, 700))
+	for cat in CATEGORIES:
+		var total := 0
+		var acquis := 0
+		var possibles := 0
+		for t in D.TECHS:
+			if t.kind != cat[0]:
+				continue
+			total += 1
+			if c.techs.has(t.key):
+				acquis += 1
+			elif t.year <= w.year() + 1 and E.tech_terms(w, c, t.key)[0]:
+				possibles += 1
+		var b := Button.new()
+		b.toggle_mode = true
+		b.focus_mode = Control.FOCUS_NONE
+		b.button_pressed = cat[0] == categorie
+		b.custom_minimum_size = Vector2(330, 112)
+		b.pressed.connect(func(): categorie = cat[0]; rafraichir())
+		var bv := U.vbox(2)
+		bv.set_anchors_preset(Control.PRESET_FULL_RECT)
+		bv.offset_left = 14
+		bv.offset_top = 8
+		bv.offset_right = -10
+		bv.add_child(U.titre(cat[1], 20))
+		bv.add_child(U.label("%d maîtrisée%s sur %d" % [acquis, "s" if acquis > 1 else "", total] + (" · %d possible%s" % [possibles, "s" if possibles > 1 else ""] if possibles > 0 else ""), 15, S.POSITIF if possibles > 0 else S.ENCRE_DOUCE, 600))
+		var ch := U.label(cat[2], 14, S.ENCRE_DOUCE)
+		ch.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		bv.add_child(ch)
+		for x in bv.get_children():
+			x.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(bv)
+		menu.add_child(b)
+	corps.add_child(menu)
+	var g := U.vbox(12)
+	g.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for cat in CATEGORIES:
+		if cat[0] == categorie:
+			g.add_child(U.titre(cat[1], 22, S.BORDEAUX))
+			g.add_child(U.texte("[i]%s[/i]" % cat[2], 15))
 	for t in D.TECHS:
-		g.add_child(_carte(t))
-	liste.add_child(g)
+		if t.kind == categorie:
+			g.add_child(_carte(t))
+	corps.add_child(g)
 
 	liste.add_child(U.separateur())
 	liste.add_child(U.titre("Brevets déposés", 21))
@@ -83,7 +139,7 @@ func rafraichir() -> void:
 		var statut := "exclusivité encore %d trimestre(s)" % (D.EXCLU_Q - age) if age < D.EXCLU_Q else \
 				("licence de %d %% encore %d trimestre(s)" % [int(D.LICENSE_RATE * 100), D.PATENT_Q - age] if age < D.PATENT_Q else "tombé dans le domaine public")
 		var hh := U.hbox(8)
-		hh.add_child(U.pastille(Jeu.couleur(p["holder"]), Jeu.initiale(p["holder"]), 20))
+		hh.add_child(Jeu.pastille(p["holder"], 20))
 		hh.add_child(U.texte("[b]%s[/b] — %s, depuis %s : %s." % [D.TECH[k].name, p["holder"].name, _date(p["t"]), statut], 16))
 		liste.add_child(hh)
 
@@ -97,7 +153,7 @@ func _carte(t: D.Tech) -> Control:
 	var w := Jeu.world
 	var maitrise := c.techs.has(t.key)
 	var p := U.panneau(Color("e9f0e6") if maitrise else S.PAPIER_CLAIR, 12)
-	p.custom_minimum_size.x = 640
+	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var v := U.vbox(4)
 	p.add_child(v)
 	var h := U.hbox(8)
@@ -131,5 +187,5 @@ func _carte(t: D.Tech) -> Control:
 	if not maitrise:
 		for x in Jeu.rivaux():
 			if not x.bankrupt and x.techs.has(t.key):
-				v.add_child(U.label("%s la maîtrise déjà." % x.name, 15, Jeu.couleur(x), 600))
+				v.add_child(U.label("%s la maîtrise déjà." % x.name, 15, Jeu.encre(x), 600))
 	return p

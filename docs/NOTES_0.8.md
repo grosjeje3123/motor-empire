@@ -1,6 +1,6 @@
 # Motor Empire 0.8 — notes pour la relecture et la session de test
 
-État au 18 décembre 2026, version 0.8-alpha12. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 19.
+État au 18 décembre 2026, version 0.8-alpha13. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 20.
 
 ## Ce que la 0.8 ajoute
 
@@ -18,6 +18,62 @@ partie de onze ans.
 | Transfert de technologie | ingénieur en chef | à partir de 1952, recherche en cours sans brevet | 150 % de ce qui reste à financer ; acquis tout de suite |
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
+
+## Ce que la 0.8a13 change
+
+Première des trois livraisons de l'interface « la ville d'abord », plus les corrections de l'audit de l'APK 0.8a12
+par GPT. **Aucune règle ne change** : les treize scénarios de référence sont identiques.
+
+### Interface
+
+- **La ville en plein écran**, toujours visible. Plus de colonne de navigation : une **barre des bâtiments** en bas
+  (Ville, Usine, Bureau d'études, Concessions, Catalogue, Banque, Équipe). À gauche, flottants, les offres à décider
+  et ce que dit l'équipe ; en bas à gauche, les dernières nouvelles ; en bas à droite, les trois marques.
+- **Chaque bâtiment s'ouvre en fenêtre** par-dessus la ville, avec son titre, ses onglets et « Retour à la ville »
+  (toucher la ville autour de la fenêtre la referme aussi). Une fenêtre rouvre sur son dernier onglet.
+- **Usine** : en haut, **la chaîne animée**, en coupe — tôles, emboutissage, soudure, peinture, pose du moteur,
+  finition. Les modèles s'y suivent au prorata de ce que l'usine fabrique, à la couleur de la marque, à la cadence
+  du dernier trimestre ; une grève ou un chantier d'outillage s'y lit. Dessous : capacité, agrandissement,
+  fabrication par modèle (comme avant).
+- **Bureau d'études** : deux onglets. « Dessiner une voiture » (l'ancienne Conception) et « Recherche », rangée en
+  trois **sous-catégories** : Conception (ce qui améliore les prochaines voitures), Fabrication (l'usine, toute la
+  gamme), Équipements (les options).
+- **Concessions** : la marque (notoriété, réputation, image), le budget de publicité, la liste des concessions avec
+  ventes et marge estimée, les quartiers sans concession (« Chercher un terrain » ramène à la ville), les concurrents.
+- **Dans la ville**, la fiche d'un quartier, d'un terrain, d'une concession ou d'une usine flotte à droite et se
+  referme ; toucher son usine propose d'y entrer ou de monter au bureau d'études.
+- **Couleur et emblème à la fondation** : huit teintes d'époque (vert anglais, rouge vermillon, ivoire, noir, gris
+  perle, jaune ocre, vert canard, brun tabac ; ni le bleu de Montclair ni le prune d'Adler) et huit emblèmes
+  (chouette, écu, laurier, engrenage, soleil levant, tour, ancre, rose des vents). La couleur est celle des
+  voitures, des concessions, des drapeaux de l'usine, des points sur la carte et des graphiques. Les voitures sont
+  repeintes à l'affichage (`jeu/peinture.gdshader`) : aucune image ajoutée.
+- **Ligne de carrosserie** : deux silhouettes par type de voiture (« ronde » et « basse »), choisies à la
+  conception. Habillage seulement : les notes et les ventes n'en dépendent pas. Ce sont les deux jeux de modèles 3D
+  existants ; ils se ressemblent beaucoup. Une troisième ligne vraiment différente demande de nouveaux modèles.
+
+### Corrections de l'audit (APK 0.8a12)
+
+- **Ventes d'une concession** : le bilan de chaque concession est **arrêté à la clôture du trimestre** et
+  sauvegardé. Ouvrir ou fermer une concession ensuite ne réécrit plus le trimestre écoulé ; une concession neuve
+  affiche « premier bilan au prochain trimestre ». La marge est calculée sur les ventes en concession seules (les
+  flottes en sortent) et annoncée comme une estimation ; les achats de clients qu'aucune concession n'atteint de
+  près sont comptés à part.
+- **Outillage** : la confirmation et le journal donnent la baisse réelle sur l'ensemble de l'usine et les places
+  couvertes (« sur 200 des 400 places… −2 % »). Un ancien devis sans périmètre, repris d'une sauvegarde, s'arrête
+  à la capacité de l'usine au moment de la reprise.
+- **Copie de secours** : « Reprendre la partie sauvegardée » est proposé dès que la copie de secours existe, même
+  si le fichier principal a disparu.
+- **Sauvegarde** : un match de presse sans son personnage ni le prix de la voiture adverse est refusé.
+- **Guide** : la faillite vient de quatre trimestres de suite au-delà de la ligne de crédit, pas d'une trésorerie
+  à sec.
+
+### Ce qui n'est pas fait dans cette livraison
+
+- Les **décisions permanentes** (outillage, savoir-faire, essai de presse à tout moment, au plein tarif) et le
+  **didacticiel guidé** : deuxième livraison.
+- Mobilier urbain, circulation plus dense, cimetière : troisième livraison.
+- La **diversité des décisions** relevée par l'audit (cinq familles sur sept jamais vues dans une partie scriptée) :
+  version suivante. Rien n'a été remesuré : les fréquences sont celles de la 0.8a9.
 
 ## Ce que la 0.8a12 change
 
@@ -170,7 +226,9 @@ modéré, ce qui convient à une revendication qu'on peut raisonnablement refuse
 
 ## Vérifications
 
-`tests/lancer_tests.sh` : onze vérifications, dont treize scénarios de référence (sept historiques 0.6 identiques
+`tests/lancer_tests.sh` : treize vérifications, dont treize scénarios de référence (sept historiques 0.6 identiques
 au moteur Python, trois 0.7 inchangés, trois 0.8 régénérés), les offres (`test_offres.gd`), les corrections de la
 0.8a8 à 0.8a10 (`test_corrections_08a8.gd`), l'interface des offres clic par clic (`test_offres_ui.gd`) et une partie
 entière jouée par l'interface avec des réponses au hasard (`test_partie_ui.gd`).
+La 0.8a13 ajoute `test_interface_13.gd` : ville en plein écran, barre et fenêtres des bâtiments, chaîne, sous-catégories,
+couleur, emblème, ligne de carrosserie, bilan des concessions arrêté à la clôture, copie de secours au menu.

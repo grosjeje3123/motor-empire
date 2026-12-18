@@ -12,6 +12,7 @@ const C = preload("res://moteur/commandes.gd")
 const SV = preload("res://moteur/sauvegarde.gd")
 const Fmt = preload("res://moteur/fmt.gd")
 const S = preload("res://jeu/style.gd")
+const U = preload("res://jeu/ui.gd")
 
 const FICHIER := "user://motor_empire_sauvegarde.json"
 const FIN := 1960
@@ -29,6 +30,7 @@ var etude: Array = []             # dernière étude de marché (lignes)
 var etude_date := ""
 var dernier_rapport := {}
 var parc := {}                    # quartier -> {"entreprise|modèle": voitures en circulation}
+var bilans := {}                  # entreprise -> bilan des concessions arrêté à la clôture du dernier trimestre
 var rapports_importants := false  # n'ouvrir le rapport que pour les trimestres qui comptent
 ## Depuis la 0.7, le moteur connaît le terrain de chaque concession (Company.lots) : il fixe sa portée et son prix.
 var _terrains := {}               # quartier -> terrains de concession de la carte, meilleure valeur d'abord
@@ -58,7 +60,9 @@ func nouvelle_partie(nom: String, graine: int = -1) -> void:
 	etude_date = ""
 	dernier_rapport = {}
 	parc = {}
+	bilans = {}
 	voix = {}
+	lignes = {}
 	world.news.clear()
 	change.emit()
 
@@ -122,10 +126,88 @@ func de(nom: String) -> String:
 	return ("d'" if nom.left(1).to_lower() in ["a", "e", "i", "o", "u", "y", "é", "è", "â", "ê", "î", "ô", "û"] else "de ") + nom
 
 
+# ----------------------------------------------------------------------------- identité de la marque du joueur
+## Huit teintes d'époque : clef, nom, couleur d'interface (carte, drapeaux, pastilles), peinture des voitures.
+## Ni le bleu de Montclair ni le prune d'Adler : une marque se reconnaît à sa couleur.
+const TEINTES := [
+	["vert", "Vert anglais", "2f5d46", "1f4f36"],
+	["rouge", "Rouge vermillon", "a8362c", "8f2a22"],
+	["ivoire", "Ivoire", "cdbf98", "d6c9a4"],
+	["noir", "Noir", "2a2623", "1c1a19"],
+	["gris", "Gris perle", "7f888c", "8b9498"],
+	["ocre", "Jaune ocre", "b8862b", "b98a2e"],
+	["canard", "Vert canard", "1d8478", "167468"],
+	["tabac", "Brun tabac", "6e4a2c", "5f3f25"],
+]
+const EMBLEMES := [["chouette", "La chouette"], ["ecu", "L'écu"], ["laurier", "Le laurier"], ["engrenage", "L'engrenage"],
+		["soleil", "Le soleil levant"], ["tour", "La tour"], ["ancre", "L'ancre"], ["rose", "La rose des vents"]]
+## Deux lignes de carrosserie par type de voiture (habillage : aucune différence pour le moteur de jeu).
+const LIGNES := [["a", "Ligne ronde", "Pavillon haut, dos rond : la silhouette des années d'après-guerre."],
+		["b", "Ligne basse", "Pavillon plus bas, arrière fuyant : une allure plus tendue."]]
+var teinte := "vert"
+var embleme := "chouette"
+var lignes := {}                  # nom de base du modèle -> "a" ou "b"
+var _materiaux := {}
+
+
+func _teinte() -> Array:
+	for t in TEINTES:
+		if t[0] == teinte:
+			return t
+	return TEINTES[0]
+
+
 func couleur(c: T.Company) -> Color:
 	if c == joueur:
-		return S.COULEUR_JOUEUR
+		return Color(_teinte()[2])
 	return S.COULEUR_ADLER if c != null and c.name == "Adler" else S.COULEUR_RIVAL
+
+
+## La couleur de la marque pour écrire sur le papier : assombrie si elle est trop claire (ivoire, gris).
+func encre(c: T.Company) -> Color:
+	var k := couleur(c)
+	return k.darkened(0.5) if k.get_luminance() > 0.45 else k
+
+
+func peinture() -> Color:
+	return Color(_teinte()[3])
+
+
+func texture_embleme() -> Texture2D:
+	return load("res://assets/emblemes/%s.png" % embleme)
+
+
+## Pastille d'une marque : l'emblème pour le joueur, les initiales pour ses concurrents.
+func pastille(c: T.Company, diametre: float = 24) -> Control:
+	var p := U.pastille(couleur(c), initiale(c), diametre)
+	if c == joueur:
+		p.set("embleme", texture_embleme())
+	return p
+
+
+## Ligne de carrosserie d'un modèle du joueur (« a » par défaut).
+func ligne_de(m: T.Model) -> String:
+	if m == null:
+		return "a"
+	return String(lignes.get(m.base_name if m.base_name != "" else m.name, "a"))
+
+
+## Matériau qui repeint un rendu de voiture à la couleur du joueur ; null si le rendu a déjà la bonne couleur.
+## Les rendus « minerva_* » sont verts, les « montclair_* » (ligne basse) sont bleus.
+func materiau_peinture(chemin: String) -> Material:
+	var bleu := chemin.get_file().begins_with("montclair_")
+	if not bleu and teinte == "vert":
+		return null
+	var cle := "%s|%s" % [teinte, bleu]
+	if not _materiaux.has(cle):
+		var m := ShaderMaterial.new()
+		m.shader = load("res://jeu/peinture.gdshader")
+		m.set_shader_parameter("teinte_source", 0.6034 if bleu else 0.4132)
+		m.set_shader_parameter("valeur_source", 0.44 if bleu else 0.31)
+		var p := peinture()
+		m.set_shader_parameter("cible", Vector3(p.r, p.g, p.b))
+		_materiaux[cle] = m
+	return _materiaux[cle]
 
 
 ## Initiale de la marque ; deux lettres si une autre marque commence pareil (Minerva, Montclair).
@@ -136,9 +218,11 @@ func initiale(c: T.Company) -> String:
 	return c.name.left(1).to_upper()
 
 
-func marque_sprite(c: T.Company) -> String:
+## Préfixe des rendus d'une voiture : le joueur roule en « minerva » (ligne ronde) ou « montclair » (ligne basse),
+## repeints à sa couleur ; Adler et Montclair ont leurs propres planches.
+func marque_sprite(c: T.Company, m: T.Model = null) -> String:
 	if c == joueur:
-		return "minerva"
+		return "montclair" if ligne_de(m) == "b" else "minerva"
 	return "adler" if c.name == "Adler" else "montclair"
 
 
@@ -161,14 +245,30 @@ func entreprise_usine(usage: String) -> T.Company:
 	return r[i - 1] if i > 0 and i - 1 < r.size() else null
 
 
-func sprite_voiture(c: T.Company, body: String) -> String:
-	return "res://assets/voitures/%s_%s.png" % [marque_sprite(c), body]
+func sprite_voiture(c: T.Company, body: String, m: T.Model = null) -> String:
+	return "res://assets/voitures/%s_%s.png" % [marque_sprite(c, m), body]
 
 
 ## La même voiture peinte à la couleur de la marque (rendu 3D) : vitrines des concessions et fiches de la ville.
 ## Les rues et les parkings prennent la planche de même nom dans assets/voitures3d/, à la même couleur.
-func sprite_marque(c: T.Company, body: String) -> String:
-	return "res://assets/voitures_marque/%s_%s.png" % [marque_sprite(c), body]
+func sprite_marque(c: T.Company, body: String, m: T.Model = null) -> String:
+	return "res://assets/voitures_marque/%s_%s.png" % [marque_sprite(c, m), body]
+
+
+## Image d'une voiture pour les fiches et les fenêtres : rendu 3D à la couleur de la marque.
+func image_voiture(c: T.Company, body: String, taille: Vector2, m: T.Model = null, ligne: String = "") -> TextureRect:
+	var chemin := sprite_marque(c, body, m)
+	if c == joueur and ligne != "":
+		chemin = "res://assets/voitures_marque/%s_%s.png" % ["montclair" if ligne == "b" else "minerva", body]
+	var img := U.image(chemin, taille)
+	# les rendus laissent une large marge autour de la voiture : on la rogne, la même pour toutes
+	var rogne := AtlasTexture.new()
+	rogne.atlas = img.texture
+	rogne.region = Rect2(34, 26, 320, 288)
+	img.texture = rogne
+	if c == joueur:
+		img.material = materiau_peinture(chemin)
+	return img
 
 
 ## Ordre du joueur, transmis au moteur. Renvoie la réponse du moteur.
@@ -216,6 +316,7 @@ func trimestre_suivant() -> void:
 			historique[c.name] = []
 		historique[c.name].append(c.value())
 	_maj_parc(en_vente)
+	_clore_concessions()
 	dernier_rapport = _rapport(date, nouvelles, en_vente[world.companies.find(joueur)])
 	change.emit()
 	trimestre_joue.emit(dernier_rapport)
@@ -328,7 +429,8 @@ func _rapport(date: String, nouvelles: Array, en_vente: Array) -> Dictionary:
 # ----------------------------------------------------------------------------- sauvegarde
 func sauver() -> bool:
 	var err := SV.save(world, FICHIER, {"joueur": world.companies.find(joueur), "historique": historique,
-			"etude": etude, "etude_date": etude_date, "parc": parc, "rapports_importants": rapports_importants, "difficulte": difficulte, "voix": voix})
+			"etude": etude, "etude_date": etude_date, "parc": parc, "rapports_importants": rapports_importants, "difficulte": difficulte, "voix": voix,
+			"teinte": teinte, "embleme": embleme, "lignes": lignes, "bilans": bilans})
 	if err != "":
 		message.emit(err, false)
 		return false
@@ -336,8 +438,9 @@ func sauver() -> bool:
 	return true
 
 
+## Vrai aussi quand seule la copie de secours reste : charger() sait la reprendre (0.8a13).
 func sauvegarde_existe() -> bool:
-	return FileAccess.file_exists(FICHIER)
+	return FileAccess.file_exists(FICHIER) or FileAccess.file_exists(FICHIER + ".bak")
 
 
 func charger() -> bool:
@@ -360,6 +463,11 @@ func charger() -> bool:
 	parc = extra.get("parc", {})
 	rapports_importants = extra.get("rapports_importants", false)
 	voix = extra.get("voix", {})
+	teinte = String(extra.get("teinte", "vert"))
+	embleme = String(extra.get("embleme", "chouette"))
+	lignes = extra.get("lignes", {}) if extra.get("lignes", {}) is Dictionary else {}
+	_materiaux = {}
+	bilans = extra.get("bilans", {}) if extra.get("bilans", {}) is Dictionary else {}
 	_migrer_lots(extra.get("lots", {}))
 	for n in E.repair_lots(world):
 		world.journal.append([world.date(), n])
@@ -503,6 +611,20 @@ func lot_de(c: T.Company, q: String) -> String:
 ## dont elle est la concession de la marque la mieux placée (le moteur ne retient que la meilleure portée).
 ## Renvoie {ventes, marque, quartiers}.
 func ventes_concession(c: T.Company, q: String) -> Dictionary:
+	var b: Dictionary = bilans.get(c.name, {})
+	if int(b.get("t", -1)) == world.t:
+		if b.has(q):
+			return b[q]
+		# ouverte depuis la clôture : elle n'a rien vendu au trimestre dernier
+		return {"ventes": 0.0, "marque": float(b.get("marque", 0.0)), "quartiers": [], "nouvelle": true}
+	var out := _attribution(c, q)
+	out["estimation"] = true        # pas de bilan arrêté (ancienne sauvegarde) : calcul d'après le réseau d'aujourd'hui
+	return out
+
+
+## Ventes du dernier trimestre que le réseau de c amène à sa concession du quartier q : pour chaque quartier
+## d'acheteurs, la concession de la marque qui les atteint le mieux.
+func _attribution(c: T.Company, q: String) -> Dictionary:
 	var out := {"ventes": 0.0, "marque": 0.0, "quartiers": []}
 	for d in D.DISTRICTS:
 		var mk: Dictionary = world.market.get(d.key, {})
@@ -520,6 +642,39 @@ func ventes_concession(c: T.Company, q: String) -> Dictionary:
 			out["ventes"] += n
 			out["quartiers"].append(d.key)
 	return out
+
+
+## À la clôture du trimestre : ce que chaque concession a vendu, avec le réseau qui existait pendant ce trimestre.
+## Ouvrir ou fermer une concession ensuite ne réécrit pas ce bilan (0.8a13).
+func _clore_concessions() -> void:
+	bilans = {}
+	for c in world.companies:
+		if c == null:
+			continue
+		var b := {"t": world.t, "marque": 0.0, "hors": 0.0}
+		var attribue := 0.0
+		for q in c.dealers:
+			b[q] = _attribution(c, q)
+			b["marque"] = b[q]["marque"]
+			attribue += b[q]["ventes"]
+		b["hors"] = maxf(0.0, float(b["marque"]) - attribue)     # acheteurs venus sans concession de proximité
+		bilans[c.name] = b
+
+
+## Ventes au détail que personne n'amène à une concession de proximité (acheteurs des quartiers hors de portée).
+func ventes_hors_reseau(c: T.Company) -> float:
+	var b: Dictionary = bilans.get(c.name, {})
+	return float(b.get("hors", 0.0)) if int(b.get("t", -1)) == world.t else 0.0
+
+
+## Marge d'une voiture vendue en concession au dernier trimestre (les flottes ne comptent pas) : prix moins coût
+## de fabrication, commission de vente et garantie.
+func marge_detail(c: T.Company) -> float:
+	var n: float = float(c.last.get("units", 0))
+	if n <= 0.0:
+		return 0.0
+	return ((c.last.get("revenue", 0.0) - c.last.get("fleet_rev", 0.0)) - (c.last.get("cogs", 0.0) - c.last.get("fleet_cogs", 0.0))
+			- c.last.get("sales", 0.0) - (c.last.get("warranty", 0.0) - c.last.get("fleet_warranty", 0.0))) / n
 
 
 ## Programmes de recherche qui deviennent possibles ce trimestre (on peut s'y mettre un an avant l'année de la

@@ -47,6 +47,15 @@ func _scenario() -> void:
 	p.fermer_fenetres()
 	await attendre(1.5)
 	await photo("carte_vide")
+	# « -- --capture=DOSSIER --teinte=rouge » : la même visite avec une autre couleur de marque, en ligne basse
+	var autre_teinte := ""
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--teinte="):
+			autre_teinte = arg.get_slice("=", 1)
+	if autre_teinte != "":
+		Jeu.teinte = autre_teinte
+		Jeu.embleme = "tour"
+		Jeu._materiaux = {}
 	p._fondation_usine()
 	await attendre(0.3)
 	await photo("fondation_usine")
@@ -67,6 +76,8 @@ func _scenario() -> void:
 	conc.finish = "eco"
 	conc.nom = "Familiale"
 	conc.prix = 6040
+	if autre_teinte != "":
+		conc.ligne = "b"
 	conc.rafraichir()
 	await attendre(0.3)
 	await photo("premiere_voiture")
@@ -141,6 +152,9 @@ func _scenario() -> void:
 	p.aller("finances")
 	await attendre(0.3)
 	await photo("finances")
+	p.aller("reseau")
+	await attendre(0.3)
+	await photo("concessions")
 	p._annuaire()
 	await attendre(0.4)
 	await photo("equipe")

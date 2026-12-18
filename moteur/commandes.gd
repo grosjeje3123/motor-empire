@@ -403,10 +403,13 @@ static func offer_answer(world: T.World, comp: T.Company, id, oui: bool) -> Dict
 	var o := O.trouver(world, comp, id)
 	if o.is_empty():
 		return no("Cette offre n'existe plus.")
+	# 0.8a13 : la baisse réelle et les places couvertes se lisent avant l'acceptation, qui change l'usine
+	var avant := O.chiffres(world, comp, o) if oui and o.get("type", "") == "outillage" else {}
+	avant["capacite"] = comp.capacity
 	var err := O.accepter(world, comp, id) if oui else O.refuser(world, comp, id)
 	if err != "":
 		return no(err)
-	return ok(O.confirmation(world, o, oui))
+	return ok(O.confirmation(world, o, oui, avant))
 
 
 # ----------------------------------------------------------------------------- étude de marché

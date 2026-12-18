@@ -13,20 +13,39 @@ const O = preload("res://moteur/offres.gd")
 
 const ECRANS := [
 	["ville", "Ville", "res://jeu/ecrans/ville.gd"],
-	["conception", "Conception", "res://jeu/ecrans/conception.gd"],
+	["conception", "Dessiner une voiture", "res://jeu/ecrans/conception.gd"],
 	["catalogue", "Catalogue et musée", "res://jeu/ecrans/catalogue.gd"],
 	["production", "Production", "res://jeu/ecrans/production.gd"],
 	["recherche", "Recherche", "res://jeu/ecrans/recherche.gd"],
 	["finances", "Finances et études", "res://jeu/ecrans/finances.gd"],
+	["reseau", "Réseau et publicité", "res://jeu/ecrans/reseau.gd"],
+]
+## La ville reste à l'écran ; chaque bâtiment s'ouvre en fenêtre par-dessus, avec ses onglets.
+## [clef, nom sur la barre, titre de la fenêtre, onglets (clefs d'ECRANS)]
+const FENETRES := [
+	["usine", "Usine", "Usine %s", ["production"]],
+	["etudes", "Bureau d'études", "Bureau d'études", ["conception", "recherche"]],
+	["reseau", "Concessions", "Concessions %s", ["reseau"]],
+	["catalogue", "Catalogue", "Catalogue et musée", ["catalogue"]],
+	["finances", "Banque", "Banque et comptes", ["finances"]],
 ]
 
 var barre: PanelContainer
-var corps: HBoxContainer
-var nav: VBoxContainer
 var zone: Control
 var ecrans := {}
-var boutons_nav := {}
-var courant := ""
+var boutons_nav := {}             # barre des bâtiments : clef de fenêtre (ou « ville ») -> bouton
+var courant := ""                 # écran affiché : « ville », ou l'onglet ouvert d'une fenêtre
+var fenetre_ouverte := ""         # clef de FENETRES, ou "" quand on est dans la ville
+var cadre: Control                # la fenêtre de bâtiment et son voile
+var hote: Control                 # où se posent les écrans des onglets
+var titre_cadre: Label
+var sous_titre_cadre: Label
+var pastille_cadre: Control
+var onglets: HBoxContainer
+var retour_ville: Button
+var barre_bas: PanelContainer
+var cote: VBoxContainer           # à gauche de la ville : « À décider » et l'équipe
+var _onglet_de := {}              # fenêtre -> dernier onglet ouvert
 var calque_fenetres: Control
 var toast: Label
 var conseil: VBoxContainer
@@ -52,15 +71,14 @@ func _ready() -> void:
 	add_child(racine)
 	barre = _barre()
 	racine.add_child(barre)
-	corps = U.hbox(0)
-	corps.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	racine.add_child(corps)
-	corps.add_child(_navigation())
 	zone = Control.new()
 	zone.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	zone.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	zone.clip_contents = true
-	corps.add_child(zone)
+	racine.add_child(zone)
+	_cote()
+	_cadre()
+	_barre_bas()
 
 	calque_fenetres = Control.new()
 	calque_fenetres.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -104,7 +122,7 @@ func _barre() -> PanelContainer:
 	var h := U.hbox(16)
 	p.add_child(h)
 	var marque := U.hbox(10)
-	stats["pastille"] = U.pastille(S.COULEUR_JOUEUR, "M", 34)
+	stats["pastille"] = U.pastille(S.COULEUR_JOUEUR, "M", 38)
 	marque.add_child(stats["pastille"])
 	var t := U.vbox(0)
 	stats["nom"] = U.titre("Motor Empire", 22, S.PAPIER_CLAIR)
@@ -157,6 +175,8 @@ func _maj() -> void:
 	stats["date"].text = "Faillite" if Jeu.en_faillite() else (w.date() if not Jeu.finie() else "Fin 1960")
 	stats["reste"].text = "trimestre %d sur %d" % [mini(w.t + 1, w.end_t), w.end_t]
 	stats["pastille"].lettre = Jeu.initiale(c)
+	stats["pastille"].couleur = Jeu.couleur(c) if etape != "titre" else S.COULEUR_JOUEUR
+	stats["pastille"].embleme = Jeu.texture_embleme() if etape != "titre" else null
 	stats["pastille"].queue_redraw()
 	var j := etape == "jeu" or etape == "fin"
 	stats["cash"].text = Fmt.money(c.cash) if j else "—"
@@ -175,69 +195,244 @@ func _maj() -> void:
 	bouton_suivant.disabled = not j or Jeu.finie()
 	bouton_annee.disabled = bouton_suivant.disabled
 	bouton_decision.disabled = bouton_suivant.disabled
+	_entete_cadre()
+	_boutons_bas()
 	_conseil()
 	_decider()
 
 
-# ----------------------------------------------------------------------------- navigation
-func _navigation() -> Control:
-	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", S.boite(Color("e8dfcb"), S.BORD, 0, 0, 12))
-	p.custom_minimum_size.x = 236
-	nav = U.vbox(6)
-	p.add_child(nav)
-	for e in ECRANS:
-		var b := U.bouton(e[1], aller.bind(e[0]), "", 18)
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.toggle_mode = true
-		b.custom_minimum_size.y = 46
-		nav.add_child(b)
-		boutons_nav[e[0]] = b
-	nav.add_child(U.espace(10))
-	# sous les boutons : « À décider » puis l'équipe, dans une zone qui défile si la place manque
-	var bas := ScrollContainer.new()
-	bas.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	bas.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var pile := U.vbox(10)
-	pile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bas.add_child(pile)
-	nav.add_child(bas)
+# ----------------------------------------------------------------------------- la ville et ses fenêtres
+## Colonne flottante, à gauche de la ville : les offres à décider, puis ce que dit l'équipe.
+func _cote() -> void:
+	var defile := ScrollContainer.new()
+	defile.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	defile.anchor_bottom = 1.0
+	defile.offset_left = 12
+	defile.offset_top = 12
+	defile.offset_right = 12 + 330
+	defile.offset_bottom = -106
+	defile.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	zone.add_child(defile)
+	cote = U.vbox(10)
+	cote.custom_minimum_size.x = 322
+	cote.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	defile.add_child(cote)
 	var dp := U.panneau(Color("f7ecd2"), 12)
+	dp.add_theme_stylebox_override("panel", S.boite(Color("f7ecd2"), S.OR, 2, 8, 12))
 	decider = U.vbox(6)
 	dp.add_child(decider)
-	pile.add_child(dp)
+	cote.add_child(dp)
 	dp.visible = false
 	var cp := U.panneau(Color("fbf6ea"), 12)
-	var cv := U.vbox(4)
-	cv.add_child(U.titre("Votre équipe", 17, S.BORDEAUX))
+	cp.add_theme_stylebox_override("panel", S.boite(Color(0.984, 0.965, 0.918, 0.96), S.BORD, 1, 8, 12))
 	conseil = U.vbox(6)
-	cv.add_child(conseil)
-	cv.add_child(U.bouton("Toute l'équipe", _annuaire, "", 15))
-	cp.add_child(cv)
-	pile.add_child(cp)
-	return p
+	cp.add_child(conseil)
+	cote.add_child(cp)
 
 
-func aller(nom: String) -> void:
-	if etape.begins_with("fondation") and not (nom == "ville" or (etape == "fondation_voiture" and nom == "conception")):
-		return
-	for k in ecrans:
-		ecrans[k].visible = false
+## La fenêtre d'un bâtiment : un voile sur la ville (le toucher referme), un cadre, un titre, des onglets.
+func _cadre() -> void:
+	cadre = Control.new()
+	cadre.set_anchors_preset(Control.PRESET_FULL_RECT)
+	cadre.visible = false
+	zone.add_child(cadre)
+	var voile := ColorRect.new()
+	voile.color = Color(0.08, 0.07, 0.06, 0.45)
+	voile.set_anchors_preset(Control.PRESET_FULL_RECT)
+	voile.gui_input.connect(func(ev):
+		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT and etape in ["jeu", "fin"]:
+			aller("ville"))
+	cadre.add_child(voile)
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", S.boite(S.PAPIER, S.OR, 2, 8, 0))
+	p.set_anchors_preset(Control.PRESET_FULL_RECT)
+	p.offset_left = 96
+	p.offset_right = -96
+	p.offset_top = 12
+	p.offset_bottom = -112
+	cadre.add_child(p)
+	var v := U.vbox(0)
+	p.add_child(v)
+	var tete := PanelContainer.new()
+	tete.add_theme_stylebox_override("panel", S.boite(Color("e8dfcb"), S.BORD, 0, 0, 12))
+	v.add_child(tete)
+	var h := U.hbox(12)
+	tete.add_child(h)
+	pastille_cadre = U.pastille(S.VERT, "", 40)
+	h.add_child(pastille_cadre)
+	var t := U.vbox(0)
+	titre_cadre = U.titre("", 24)
+	t.add_child(titre_cadre)
+	sous_titre_cadre = U.label("", 15, S.ENCRE_DOUCE)
+	t.add_child(sous_titre_cadre)
+	h.add_child(t)
+	h.add_child(U.espace(0, 20))
+	onglets = U.hbox(6)
+	onglets.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(onglets)
+	h.add_child(U.etire())
+	retour_ville = U.bouton_fort("Retour à la ville  ✕", aller.bind("ville"), S.BARRE, 17)
+	retour_ville.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(retour_ville)
+	hote = Control.new()
+	hote.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	hote.clip_contents = true
+	v.add_child(hote)
+
+
+## Barre des bâtiments, en bas de la ville : on entre dans un bâtiment en le touchant ici ou sur la carte.
+func _barre_bas() -> void:
+	barre_bas = PanelContainer.new()
+	barre_bas.add_theme_stylebox_override("panel", S.boite(Color(0.16, 0.14, 0.12, 0.92), Color("4a3d33"), 1, 10, 8))
+	barre_bas.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	barre_bas.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	barre_bas.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	barre_bas.position.y = -8
+	zone.add_child(barre_bas)
+	var h := U.hbox(8)
+	barre_bas.add_child(h)
+	var liste := [["ville", "Ville"]]
+	for f in FENETRES:
+		liste.append([f[0], f[1]])
+	liste.append(["equipe", "Équipe"])
+	for e in liste:
+		var cle: String = e[0]
+		var b := Button.new()
+		b.toggle_mode = cle != "equipe"
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(118, 84)
+		b.pressed.connect(_annuaire if cle == "equipe" else aller.bind(cle))
+		var v := U.vbox(4)
+		v.set_anchors_preset(Control.PRESET_FULL_RECT)
+		v.alignment = BoxContainer.ALIGNMENT_CENTER
+		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var ic := U.image("res://assets/icones/%s.png" % cle, Vector2(38, 38), S.ENCRE)
+		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.add_child(ic)
+		var l := U.label(e[1], 15, S.ENCRE, 700)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.add_child(l)
+		b.add_child(v)
+		h.add_child(b)
+		boutons_nav[cle] = b
+
+
+## Fenêtre qui contient un écran : clef de FENETRES, ou "" pour la ville.
+func _fenetre_de(nom: String) -> Array:
+	for f in FENETRES:
+		if f[0] == nom or nom in f[3]:
+			return f
+	return []
+
+
+func _ecran(nom: String) -> Control:
 	if not ecrans.has(nom):
 		for e in ECRANS:
 			if e[0] == nom:
-				var scr = load(e[2])
-				var n: Control = scr.new()
+				var n: Control = load(e[2]).new()
 				n.set_anchors_preset(Control.PRESET_FULL_RECT)
-				zone.add_child(n)
+				(zone if nom == "ville" else hote).add_child(n)
+				if nom == "ville":
+					zone.move_child(n, 0)
 				ecrans[nom] = n
-	ecrans[nom].visible = true
+	return ecrans.get(nom)
+
+
+## Va dans la ville (« ville »), ouvre la fenêtre d'un bâtiment (« usine », « etudes »…) ou directement un de
+## ses onglets (« production », « recherche »…).
+func aller(nom: String) -> void:
+	if etape.begins_with("fondation") and not (nom == "ville" or (etape == "fondation_voiture" and nom == "conception")):
+		_boutons_bas()
+		return
+	if etape == "titre" and nom != "ville":
+		_boutons_bas()
+		return
+	_ecran("ville").visible = true
+	var f := _fenetre_de(nom)
+	if f.is_empty():
+		nom = "ville"
+		fenetre_ouverte = ""
+		cadre.visible = false
+	else:
+		fenetre_ouverte = f[0]
+		if nom == f[0]:
+			nom = _onglet_de.get(f[0], f[3][0])
+		_onglet_de[f[0]] = nom
+		for k in ecrans:
+			if k != "ville":
+				ecrans[k].visible = false
+		cadre.visible = true
+		_ecran(nom).visible = true
+		if not Sons.coupe and courant != nom:
+			Sons.jouer("papier", 0.5)
 	courant = nom
-	for k in boutons_nav:
-		boutons_nav[k].set_pressed_no_signal(k == nom)
+	_entete_cadre()
+	_boutons_bas()
 	if ecrans[nom].has_method("rafraichir"):
 		ecrans[nom].rafraichir()
 	_conseil()
+
+
+func _boutons_bas() -> void:
+	for k in boutons_nav:
+		if boutons_nav[k].toggle_mode:
+			boutons_nav[k].set_pressed_no_signal(k == (fenetre_ouverte if fenetre_ouverte != "" else "ville"))
+		boutons_nav[k].disabled = k != "ville" and etape != "jeu" and etape != "fin"
+		boutons_nav[k].modulate.a = 0.45 if boutons_nav[k].disabled else 1.0
+
+
+## Titre, sous-titre et onglets de la fenêtre ouverte.
+func _entete_cadre() -> void:
+	if fenetre_ouverte == "" or not Jeu.en_cours():
+		return
+	var f := _fenetre_de(fenetre_ouverte)
+	var c := Jeu.joueur
+	titre_cadre.text = String(f[2]) % c.name if "%s" in String(f[2]) else String(f[2])
+	pastille_cadre.set("couleur", Jeu.couleur(c))
+	pastille_cadre.set("embleme", Jeu.texture_embleme())
+	pastille_cadre.queue_redraw()
+	var sous := ""
+	match fenetre_ouverte:
+		"usine":
+			sous = "%d voitures par trimestre" % c.capacity + (" · utilisée à %d %%" % int(round(100 * c.last["util"])) if c.last.has("util") else "")
+		"etudes":
+			sous = "%s, %s" % [P.nom(P.pour_ecran("recherche")), P.fonction(P.pour_ecran("recherche")).to_lower()]
+		"reseau":
+			sous = "%d concession%s sur 6 quartiers" % [c.dealers.size(), "s" if c.dealers.size() > 1 else ""]
+		"catalogue":
+			sous = "%d modèle%s en vente" % [c.active_models().size(), "s" if c.active_models().size() > 1 else ""]
+		"finances":
+			sous = "%s, %s" % [P.nom(P.pour_ecran("finances")), P.fonction(P.pour_ecran("finances")).to_lower()]
+	if etape == "fondation_voiture":
+		sous = "Votre première voiture"
+	sous_titre_cadre.text = sous
+	U.vider(onglets)
+	var noms := {}
+	for e in ECRANS:
+		noms[e[0]] = e[1]
+	onglets.visible = f[3].size() > 1 and etape == "jeu"
+	for k in f[3]:
+		var b := U.bouton(noms[k], aller.bind(k), "", 17)
+		b.toggle_mode = true
+		b.set_pressed_no_signal(k == courant)
+		b.custom_minimum_size.y = 42
+		onglets.add_child(b)
+	retour_ville.visible = etape != "fondation_voiture"
+
+
+## Referme la fenêtre ouverte et montre un quartier (« centre »), un terrain (« lot:<id> ») ou une usine dans la ville.
+func montrer_en_ville(selection: String) -> void:
+	aller("ville")
+	var ville = ecrans["ville"]
+	ville.selection = selection
+	if selection.begins_with("lot:"):
+		var a: Dictionary = ville.carte.ville.parcelle(selection.substr(4))
+		if not a.is_empty():
+			ville.carte.viser(ville.carte.ville.centre_parcelle(a), maxf(ville.carte.zoom, 0.3))
+	elif D.DISTRICT.has(selection):
+		ville.carte.viser_quartier(selection, maxf(ville.carte.zoom, 0.17))
+	ville.rafraichir()
 
 
 func _conseil() -> void:
@@ -375,6 +570,9 @@ func _reconstruire_ecrans() -> void:
 		ecrans[k].queue_free()
 	ecrans = {}
 	courant = ""
+	fenetre_ouverte = ""
+	_onglet_de = {}
+	cadre.visible = false
 
 
 # ----------------------------------------------------------------------------- fenêtres
@@ -463,15 +661,17 @@ func _ecran_titre() -> void:
 
 ## Guide du joueur : ce que chaque espace permet, et ce que la démonstration ne fait pas (encore).
 const GUIDE := [
-	["Le principe", "Vous dirigez un constructeur automobile de 1950 à 1960, dans une ville de six quartiers, face à [b]Montclair[/b] (bleu, populaire) et [b]Adler[/b] (prune, prestige). Le jeu avance [b]trimestre par trimestre[/b] : vous réglez ce que vous voulez, puis « Trimestre suivant ». « Un an » joue quatre trimestres ; « Décision » avance jusqu'à ce que quelque chose demande votre attention. À la fin de 1960, on compare la [b]valeur des entreprises[/b]. Une trésorerie à sec mène à la faillite."],
-	["La ville", "· Toucher un [b]quartier[/b] : ses acheteurs, ce qu'ils attendent d'une voiture, qui leur en vend.\n· Toucher un [b]terrain à vendre[/b] : son adresse, sa portée (les quartiers d'où l'on vient jusqu'à lui), son prix, la prévision de ventes ; vous y ouvrez une concession. Une seule concession par quartier et par marque.\n· Toucher une [b]concession[/b] (la vôtre ou celle d'un concurrent) : ce qu'elle expose, ce qu'elle vend, ce qu'elle coûte ; vous pouvez fermer la vôtre.\n· Toucher une [b]usine[/b] : sa capacité et son taux d'utilisation.\n· Sans rien de sélectionné : votre marque (notoriété, réputation, image) et le [b]budget de publicité[/b].\n· Les voitures qui roulent sont celles qui ont été vendues, à la couleur de leur marque : la rue montre qui gagne le quartier."],
-	["Conception", "Vous dessinez une voiture : [b]carrosserie[/b] (berline, break, coupé, citadine, utilitaire), [b]moteur[/b], [b]finition[/b], [b]options[/b], [b]prix[/b]. Le développement prend plusieurs trimestres et coûte cher. Une voiture vieillit : vous pouvez la [b]moderniser[/b] (retouche de style, autre moteur, autre finition) ou la [b]retirer[/b]. Les notes (confort, fiabilité, économie, prestige, performances, utilité) sont celles que comparent les acheteurs de chaque quartier."],
-	["Catalogue et musée", "Toutes les voitures en vente, les vôtres et celles des concurrents, avec leurs notes et leurs prix ; et les modèles retirés."],
-	["Production", "Par modèle : production [b]automatique[/b] (elle suit les ventes) ou [b]objectif[/b] fixé à la main ; le stock. Pour l'usine : [b]agrandir ou réduire[/b] la capacité (l'agrandissement arrive au trimestre suivant). Une usine pleine laisse partir des clients ; une usine à moitié vide coûte ses frais fixes."],
-	["Recherche", "Un [b]budget[/b] par trimestre et un [b]programme[/b] à la fois. Une technologie aboutie améliore vos prochaines voitures ; le premier à aboutir dépose un [b]brevet[/b] (six trimestres d'exclusivité, puis les suivants paient une licence)."],
-	["Finances et études", "Le compte de résultat, la trésorerie, la valeur de l'entreprise et son historique. Vous pouvez [b]emprunter[/b] (dans la limite de votre crédit) et commander une [b]étude de marché[/b] qui chiffre ce que chaque quartier pense de chaque voiture."],
+	["Le principe", "Vous dirigez un constructeur automobile de 1950 à 1960, dans une ville de six quartiers, face à [b]Montclair[/b] (bleu, populaire) et [b]Adler[/b] (prune, prestige). Le jeu avance [b]trimestre par trimestre[/b] : vous réglez ce que vous voulez, puis « Trimestre suivant ». « Un an » joue quatre trimestres ; « Décision » avance jusqu'à ce que quelque chose demande votre attention. À la fin de 1960, on compare la [b]valeur des entreprises[/b]. Une trésorerie à sec ne suffit pas à vous couler : le découvert devient une dette ; c'est [b]quatre trimestres de suite au-delà de votre ligne de crédit[/b] qui mènent à la faillite."],
+	["La ville et la barre des bâtiments", "La ville reste toujours à l'écran. En bas, la [b]barre des bâtiments[/b] : Usine, Bureau d'études, Concessions, Catalogue, Banque, Équipe. Chaque bâtiment s'ouvre en fenêtre par-dessus la ville ; « Retour à la ville », ou toucher la ville autour de la fenêtre, la referme. À gauche, ce que votre équipe a à vous dire et les offres [b]à décider[/b]."],
+	["Dans la ville", "· Toucher un [b]quartier[/b] : ses acheteurs, ce qu'ils attendent d'une voiture, qui leur en vend.\n· Toucher un [b]terrain à vendre[/b] : son adresse, sa portée (les quartiers d'où l'on vient jusqu'à lui), son prix, la prévision de ventes ; vous y ouvrez une concession. Une seule concession par quartier et par marque.\n· Toucher une [b]concession[/b] (la vôtre ou celle d'un concurrent) : ce qu'elle expose, ce qu'elle a vendu au dernier trimestre, ce qu'elle coûte ; vous pouvez fermer la vôtre. Une concession qui vient d'ouvrir donne son premier bilan au trimestre suivant.\n· Toucher votre [b]usine[/b] : on y entre, ou on monte au bureau d'études.\n· Les voitures qui roulent sont celles qui ont été vendues, à la couleur de leur marque : la rue montre qui gagne le quartier."],
+	["Votre marque", "À la fondation, vous choisissez un [b]nom[/b], une [b]couleur[/b] parmi huit teintes d'époque et un [b]emblème[/b]. La couleur est celle de vos voitures, de vos concessions et des drapeaux de votre usine ; elle ne change plus en cours de partie."],
+	["L'usine", "En haut, [b]la chaîne[/b] : vos modèles y avancent de poste en poste, au rythme de la production. Par modèle : production [b]automatique[/b] (elle suit les ventes) ou [b]objectif[/b] fixé à la main ; le stock. Pour l'usine : [b]agrandir ou réduire[/b] la capacité (l'agrandissement arrive au trimestre suivant). Une usine pleine laisse partir des clients ; une usine à moitié vide coûte ses frais fixes."],
+	["Le bureau d'études", "Deux onglets.\n· [b]Dessiner une voiture[/b] : type de carrosserie (berline, break, coupé, citadine, utilitaire), [b]ligne[/b] (ronde ou basse : affaire de goût, les notes ne changent pas), moteur, finition, options, prix. Le développement prend plusieurs trimestres et coûte cher. Les notes (confort, fiabilité, économie, prestige, performances, utilité) sont celles que comparent les acheteurs de chaque quartier.\n· [b]Recherche[/b] : un budget par trimestre et un programme à la fois, rangés en trois sous-catégories — [b]Conception[/b] (vos prochaines voitures), [b]Fabrication[/b] (l'usine, toute la gamme), [b]Équipements[/b] (des options). Le premier à aboutir dépose un [b]brevet[/b] : six trimestres d'exclusivité, puis les suivants paient une licence."],
+	["Concessions", "Votre marque (notoriété, réputation, image), le [b]budget de publicité[/b], la liste de vos concessions avec leurs ventes et leur marge estimée, les quartiers où vous n'êtes pas, et ce que font vos concurrents."],
+	["Catalogue et musée", "Toutes les voitures en vente, les vôtres et celles des concurrents, avec leurs notes et leurs prix ; et les modèles retirés. C'est ici qu'on change un [b]prix[/b], qu'on [b]modernise[/b] une voiture (retouche de style, autre moteur, autre finition) ou qu'on la [b]retire[/b]."],
+	["La banque", "Le compte de résultat, la trésorerie, la valeur de l'entreprise et son historique. Vous pouvez [b]emprunter[/b] (dans la limite de votre crédit) et commander une [b]étude de marché[/b] qui chiffre ce que chaque quartier pense de chaque voiture."],
 	["Les interventions", "De temps en temps, un personnage vient vous proposer quelque chose : commande de flotte, prêt, modernisation de l'outillage, terrain cédé par la ville, transfert de technologie, match de presse, revendication du personnel. Chaque carte donne ses chiffres et son revers ; vous avez [b]deux trimestres[/b] pour répondre, et ne rien répondre vaut refus. Montclair et Adler reçoivent les mêmes offres."],
-	["Ce que la démonstration ne fait pas encore", "· Une seule ville et onze années (1950–1960) ; deux concurrents.\n· L'[b]emplacement de l'usine[/b] est imposé ; seules les concessions se placent.\n· Pas d'atelier de réparation ni de service après-vente à gérer : la fiabilité joue sur la réputation et les frais de garantie, sans bâtiment.\n· Moderniser l'outillage, acheter un savoir-faire ou passer un essai de presse ne se décident [b]que lorsqu'un personnage le propose[/b] (prévu : ces décisions depuis les fenêtres de l'usine et de la recherche).\n· Les prix sont les mêmes dans toutes vos concessions ; pas de remises ni de promotions.\n· Pas de gestion du personnel au-delà des revendications ; pas d'exportation, de compétition ni de bourse.\n· L'apparence d'une voiture dépend de sa seule carrosserie ; sa couleur est celle de la marque.\n· Les montants sont en [b]francs[/b], à l'échelle du nouveau franc de 1960 pendant toute la partie : avant 1960, on comptait en anciens francs, cent fois plus (une petite voiture valait alors plus de 400 000 F).\n· Une seule sauvegarde (plus sa copie de secours).\n· Les sons sont synthétisés ; pas encore de musique.\n· Pas encore de didacticiel guidé : ce guide en tient lieu."],
+	["Ce que la démonstration ne fait pas encore", "· Une seule ville et onze années (1950–1960) ; deux concurrents.\n· L'[b]emplacement de l'usine[/b] est imposé ; seules les concessions se placent.\n· Pas d'atelier de réparation ni de service après-vente à gérer : la fiabilité joue sur la réputation et les frais de garantie, sans bâtiment.\n· Moderniser l'outillage, acheter un savoir-faire ou passer un essai de presse ne se décident [b]que lorsqu'un personnage le propose[/b] (prévu pour la prochaine version : ces décisions à tout moment, depuis les fenêtres de l'usine et du bureau d'études).\n· Les prix sont les mêmes dans toutes vos concessions ; pas de remises ni de promotions.\n· Pas de gestion du personnel au-delà des revendications ; pas d'exportation, de compétition ni de bourse.\n· Deux [b]lignes[/b] de carrosserie par type, proches l'une de l'autre et sans effet sur les ventes ; une seule couleur par marque.\n· Les montants sont en [b]francs[/b], à l'échelle du nouveau franc de 1960 pendant toute la partie : avant 1960, on comptait en anciens francs, cent fois plus (une petite voiture valait alors plus de 400 000 F).\n· Une seule sauvegarde (plus sa copie de secours).\n· Les sons sont synthétisés ; pas encore de musique.\n· Pas encore de didacticiel guidé : ce guide en tient lieu."],
 ]
 
 
@@ -503,15 +703,90 @@ func _fondation_usine() -> void:
 	var v := U.vbox(12)
 	v.add_child(U.titre("Fondez votre marque", 32, S.BORDEAUX))
 	v.add_child(U.texte("Vous disposez de [b]%s[/b] pour l'usine, le développement de votre première voiture et les premiers mois d'exploitation." % Fmt.money(D.START_ENVELOPE), 18))
+	# l'identité de la marque : nom, couleur, emblème — et ce que ça donne sur une voiture
+	var ident := U.hbox(24)
+	v.add_child(ident)
+	var choix := U.vbox(8)
+	choix.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ident.add_child(choix)
+	var apercu := U.vbox(2)
+	apercu.custom_minimum_size.x = 250
+	ident.add_child(apercu)
+	var montrer := func():
+		U.vider(apercu)
+		var hp := U.hbox(10)
+		hp.alignment = BoxContainer.ALIGNMENT_CENTER
+		hp.add_child(Jeu.pastille(Jeu.joueur, 54))
+		var np := U.titre(_nom_marque if _nom_marque != "" else "Votre marque", 24, Jeu.encre(Jeu.joueur))
+		hp.add_child(np)
+		apercu.add_child(hp)
+		apercu.add_child(Jeu.image_voiture(Jeu.joueur, "berline", Vector2(250, 150)))
+		_maj()
 	var h := U.hbox(10)
-	h.add_child(U.label("Nom de la marque", 18, S.ENCRE_DOUCE))
+	var ln := U.label("Nom", 18, S.ENCRE_DOUCE)
+	ln.custom_minimum_size.x = 84
+	h.add_child(ln)
 	var nom := LineEdit.new()
 	nom.text = _nom_marque
 	nom.max_length = 18
 	nom.custom_minimum_size.x = 260
-	nom.text_changed.connect(func(s): _nom_marque = s.strip_edges())
+	nom.text_changed.connect(func(s): _nom_marque = s.strip_edges(); montrer.call())
 	h.add_child(nom)
-	v.add_child(h)
+	choix.add_child(h)
+	var hc := U.hbox(6)
+	var lc := U.label("Couleur", 18, S.ENCRE_DOUCE)
+	lc.custom_minimum_size.x = 84
+	hc.add_child(lc)
+	var gc := ButtonGroup.new()
+	var nom_teinte := U.label("", 16, S.ENCRE, 600)
+	for t in Jeu.TEINTES:
+		var cle: String = t[0]
+		var bc := Button.new()
+		bc.toggle_mode = true
+		bc.button_group = gc
+		bc.focus_mode = Control.FOCUS_NONE
+		bc.custom_minimum_size = Vector2(46, 46)
+		bc.tooltip_text = t[1]
+		bc.button_pressed = cle == Jeu.teinte
+		for etat in ["normal", "hover", "pressed"]:
+			bc.add_theme_stylebox_override(etat, S.boite(Color(t[2]), S.ENCRE if etat == "pressed" else S.BORD, 4 if etat == "pressed" else 1, 23, 0))
+		bc.pressed.connect(func():
+			Jeu.teinte = cle
+			Jeu._materiaux = {}
+			nom_teinte.text = t[1]
+			montrer.call())
+		hc.add_child(bc)
+		if cle == Jeu.teinte:
+			nom_teinte.text = t[1]
+	hc.add_child(nom_teinte)
+	choix.add_child(hc)
+	var he := U.hbox(6)
+	var le := U.label("Emblème", 18, S.ENCRE_DOUCE)
+	le.custom_minimum_size.x = 84
+	he.add_child(le)
+	var ge := ButtonGroup.new()
+	for e in Jeu.EMBLEMES:
+		var cle_e: String = e[0]
+		var be := Button.new()
+		be.toggle_mode = true
+		be.button_group = ge
+		be.focus_mode = Control.FOCUS_NONE
+		be.custom_minimum_size = Vector2(52, 52)
+		be.tooltip_text = e[1]
+		be.button_pressed = cle_e == Jeu.embleme
+		var ie := U.image("res://assets/emblemes/%s.png" % cle_e, Vector2(36, 36), S.ENCRE)
+		ie.set_anchors_preset(Control.PRESET_FULL_RECT)
+		ie.offset_left = 8
+		ie.offset_top = 8
+		ie.offset_right = -8
+		ie.offset_bottom = -8
+		ie.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		be.add_child(ie)
+		be.pressed.connect(func(): Jeu.embleme = cle_e; montrer.call())
+		he.add_child(be)
+	choix.add_child(he)
+	choix.add_child(U.texte("[color=#6b5d4f]Vos voitures, vos concessions et votre usine porteront cette couleur dans la ville. Montclair roule en bleu, Adler en prune.[/color]", 15))
+	montrer.call()
 	v.add_child(U.titre("Choisissez votre usine", 22))
 	var cartes := U.hbox(12)
 	var groupe := ButtonGroup.new()
@@ -569,7 +844,7 @@ func _fondation_usine() -> void:
 			return
 		_fondation_quartiers(), S.VERT, 19)
 	v.add_child(suite)
-	fenetre(v, 840)
+	fenetre(v, 900)
 
 
 func _fondation_quartiers() -> void:
@@ -632,6 +907,8 @@ func debut_partie() -> void:
 	etape = "jeu"
 	fermer_fenetres()
 	aller("ville")
+	ecrans["ville"].selection = ""          # la ville dégagée pour commencer
+	ecrans["ville"].rafraichir()
 	_maj()
 	var v := U.vbox(10)
 	v.add_child(U.titre("Votre marque est née", 28, S.BORDEAUX))
@@ -639,7 +916,7 @@ func debut_partie() -> void:
 	v.add_child(U.texte(("[b]%s[/b] est en concession. Il vous reste %s.\n\n" +
 			"Chaque trimestre : réglez vos prix, votre production et votre recherche, puis cliquez sur [b]Trimestre suivant[/b]. " +
 			"Le moteur calcule alors les ventes, quartier par quartier, face à Montclair et Adler.\n\n" +
-			"Pensez à lancer un programme de recherche (onglet Recherche) et à surveiller le conseiller, en bas à gauche.")
+			"Tout se trouve dans la [b]barre des bâtiments[/b], en bas : l'usine, le bureau d'études (pensez à y lancer un programme de recherche), vos concessions, le catalogue, la banque. Votre équipe vous parle en haut à gauche.")
 			% [Jeu.joueur.active_models()[0].name, Fmt.money(Jeu.joueur.cash)], 18))
 	v.add_child(U.bouton_fort("C'est parti", fermer_fenetres, S.VERT, 19))
 	fenetre(v, 640)
@@ -997,7 +1274,7 @@ func _fin() -> void:
 	var G = load("res://jeu/graphique.gd")
 	var gr: Control = G.new()
 	gr.custom_minimum_size = Vector2(700, 260)
-	gr.series = [[c.name, Jeu.historique.get(c.name, []), S.COULEUR_JOUEUR]]
+	gr.series = [[c.name, Jeu.historique.get(c.name, []), Jeu.couleur(c)]]
 	for x in Jeu.rivaux():
 		gr.series.append([x.name, Jeu.historique.get(x.name, []), Jeu.couleur(x)])
 	gr.titre = "Valeur de l'entreprise"

@@ -7,6 +7,7 @@ const E = preload("res://moteur/moteur.gd")
 const S = preload("res://jeu/style.gd")
 const U = preload("res://jeu/ui.gd")
 const Fmt = preload("res://moteur/fmt.gd")
+const Chaine = preload("res://jeu/chaine.gd")
 
 var liste: VBoxContainer
 
@@ -24,12 +25,13 @@ func rafraichir() -> void:
 	U.vider(liste)
 	var c := Jeu.joueur
 	var w := Jeu.world
-	liste.add_child(U.titre("Production", 28, S.BORDEAUX))
+	liste.add_child(U.titre("La chaîne, ce trimestre", 22, S.BORDEAUX))
+	liste.add_child(_chaine(c, w))
 	var haut := U.hbox(24)
 	liste.add_child(haut)
 	# l'usine
 	var f := clampf(0.62 + 0.38 * (c.capacity - 100) / 200.0, 0.55, 1.2)
-	var img := U.image("res://assets/plaques/usine.png", Vector2(420, 420) * (0.7 + 0.3 * f))
+	var img := U.image("res://assets/plaques/usine.png", Vector2(330, 330) * (0.7 + 0.3 * f))
 	haut.add_child(img)
 	var info := U.vbox(6)
 	info.custom_minimum_size.x = 520
@@ -120,3 +122,56 @@ func rafraichir() -> void:
 			liste.add_child(U.texte("Outillage modernisé %d fois sur %d des %d places : coût de revient −%s %% (ce serait −%s %% avec toute l'usine équipée)." % [
 					c.outillage_n, couvert, c.capacity, Fmt.fr(100.0 * (1.0 - c.outillage_eff()), 1), Fmt.fr(100.0 * (1.0 - c.outillage), 1)], 15))
 	liste.add_child(U.texte("[i]Le coût unitaire baisse avec la production cumulée (apprentissage) et monte avec les salaires. Un stock coûte 2 % de sa valeur par trimestre.[/i]", 15))
+
+
+## La chaîne animée : les modèles s'y suivent au prorata de ce que l'usine fabrique, à la cadence du trimestre.
+func _chaine(c: T.Company, w: T.World) -> Control:
+	var ch := Chaine.new()
+	ch.couleur = Jeu.peinture()
+	var file := []
+	var total := 0.0
+	var parts := []
+	var units: Dictionary = E.forecast(w, c)[0]
+	for m in c.active_models():
+		var n: float = float(m.last.get("prod", 0)) if m.last.has("prod") else units.get(m, 0.0)
+		if not m.auto_prod:
+			n = maxf(n, float(m.target))
+		parts.append([m.spec.body, maxf(n, 0.0)])
+		total += maxf(n, 0.0)
+	if total <= 0.0:
+		for m in c.active_models():
+			file.append(m.spec.body)
+	else:
+		# douze voitures qui se suivent, réparties comme la production
+		for p in parts:
+			for k in int(round(12.0 * p[1] / total)):
+				file.append(p[0])
+		var melange := []
+		var types := {}
+		for b in file:
+			types[b] = types.get(b, 0) + 1
+		while not types.is_empty():                 # on alterne les types plutôt que de les grouper
+			for b in types.keys():
+				melange.append(b)
+				types[b] -= 1
+				if types[b] <= 0:
+					types.erase(b)
+		file = melange
+	if file.is_empty():
+		file = ["berline"]
+	ch.file = file
+	var util: float = c.last.get("util", 0.6) if c.last.has("util") else 0.6
+	ch.cadence = clampf(util, 0.0, 1.0) if not c.active_models().is_empty() else 0.0
+	if c.active_models().is_empty():
+		ch.arret = "Aucun modèle en fabrication"
+	elif c.greve_t >= 0 and c.greve_t == w.t - 1:
+		ch.arret = "Grève au dernier trimestre"
+		ch.cadence *= 0.5
+	elif c.chantier_t >= 0 and c.chantier_t == w.t:
+		ch.arret = "Chantier d'outillage : une partie de la chaîne est arrêtée"
+		ch.cadence *= 1.0 - c.chantier_part
+	var cadre := PanelContainer.new()
+	cadre.add_theme_stylebox_override("panel", S.boite(Color("4b4640"), Color("2e2b28"), 2, 6, 4))
+	ch.clip_contents = true
+	cadre.add_child(ch)
+	return cadre

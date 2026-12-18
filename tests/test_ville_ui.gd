@@ -200,7 +200,12 @@ func _essai() -> void:
 		jeu.world.t = garde
 	p.aller("recherche")
 	await _attendre()
-	txt = _textes(p.ecrans["recherche"])
+	txt = ""
+	for cat in ["passif", "usine", "option"]:          # 0.8a13 : les programmes sont rangés en trois sous-catégories
+		p.ecrans["recherche"].categorie = cat
+		p.ecrans["recherche"].rafraichir()
+		await _attendre()
+		txt += _textes(p.ecrans["recherche"])
 	_verifier(not ("Trop tôt" in txt) and "bureau d'études pourra s'y mettre en" in txt, "les programmes à venir donnent leur année, plus « Trop tôt »")
 
 	print("Monnaie")

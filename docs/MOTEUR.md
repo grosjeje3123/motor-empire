@@ -357,3 +357,19 @@ Audit de GPT sur l'APK (scripts `usine9`, `controle9`, `flotte8`). Les treize sc
 
 **Sauvegardes.** `_defaut` contrôle les champs indispensables de chaque type d'offre (`SV.CHAMPS_OFFRE`) : une offre de presse sans « rival » est refusée au lieu de faire échouer la carte. Si le dernier renommage échoue, l'ancienne sauvegarde est remise en place. Au chargement, une sauvegarde absente, illisible ou abîmée cède la place à la précédente (`.bak`) si elle est bonne, avec un message au joueur et au journal.
 
+## 20. Corrections de la 0.8a13 après l'audit de l'APK 0.8a12 (18 décembre 2026)
+
+Aucune règle ne change ; les treize scénarios de référence sont identiques.
+
+- `commandes.gd`, `offer_answer` : pour un devis d'outillage, les chiffres de la carte (`O.chiffres`) sont lus
+  **avant** l'acceptation et passés à `O.confirmation(world, o, oui, avant)`. Le message donne la baisse réelle sur
+  l'ensemble de l'usine (`baisse`) et, si le devis ne couvre pas toute l'usine, « sur N des M places ».
+- `sauvegarde.gd` : un devis d'outillage sans `places` (avant la 0.8a10) reçoit à la reprise la capacité de l'usine
+  du moment ; `CHAMPS_OFFRE["essai"]` exige aussi `qui` et `rival_prix`, que lit la carte.
+- Hors moteur (`jeu/jeu.gd`) : `_clore_concessions()` arrête à la clôture de chaque trimestre ce que chaque
+  concession a vendu (`bilans`, sauvegardé avec l'interface) ; `ventes_concession()` lit ce bilan, répond
+  `nouvelle` pour une concession ouverte depuis, et ne recalcule d'après le réseau du jour (`estimation`) que pour
+  une sauvegarde sans bilan. `marge_detail()` : marge d'une voiture vendue en concession, flottes exclues.
+  `sauvegarde_existe()` est vrai aussi quand seule la copie `.bak` reste.
+- Couleur, emblème et lignes de carrosserie (`teinte`, `embleme`, `lignes`) vivent dans la partie « interface » de
+  la sauvegarde : le moteur ne les connaît pas.
