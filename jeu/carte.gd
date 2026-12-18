@@ -15,6 +15,11 @@ signal vide_choisi
 
 const ZOOM_MIN := 0.025
 const ZOOM_MAX := 1.1
+## Voitures en circulation, au plus : par quartier (le centre est plus animé ; un petit quartier en reçoit moins :
+## « par_rue » voitures par rue) et dans toute la ville.
+## (réglables : tests/diag_circulation.gd les fait varier pour mesurer les bouchons)
+var densite := {"base": 10, "racine": 1.3, "centre": 50, "quartier": 36, "par_rue": 0.75}
+const AUTOS_MAXI := 280
 const VITESSE := 0.32               # voitures : côtés d'îlot par seconde
 
 var monde := Node2D.new()
@@ -43,6 +48,7 @@ var _rng := RandomNumberGenerator.new()
 var _garees: Array = []             # voitures garées sur les parkings de la ville
 var _circulation                    # jeu/circulation.gd : trajets, virages, priorités
 var _pietons                        # jeu/pietons.gd : promeneurs sur les trottoirs
+var _mobilier                       # jeu/mobilier.gd : réverbères, bancs, boîtes aux lettres…
 var _essai_3d := OS.get_cmdline_user_args().has("--berlines")
 var fondation := false             # fondation : tous les terrains libres sont montrés
 var lots_fondation: Array = []     # terrains choisis à la fondation
@@ -78,6 +84,8 @@ func _ready() -> void:
 	for d in ville.digues:
 		lieux.append(d)
 	_pietons = preload("res://jeu/pietons.gd").new(_rues, ville.objets, lieux)
+	_mobilier = preload("res://jeu/mobilier.gd").new(ville)
+	_mobilier.regler(zoom)
 	calque.carte = self
 	calque.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	calque.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -537,6 +545,7 @@ func _process(delta: float) -> void:
 	if zoom < SEUIL_POINTS:
 		calque.queue_redraw()          # vue d'ensemble : les points de couleur suivent les voitures
 	_pietons.avancer(delta, zoom)
+	_mobilier.regler(zoom)
 	for q in _autos:
 		_circuler(q, delta)
 	_circuler_campagne(delta)
@@ -596,7 +605,9 @@ func _circuler(q: String, delta: float) -> void:
 	var poids := 0.0
 	for f in flotte:
 		poids += f[1]
-	var maxi := clampi(6 + int(sqrt(poids) * 0.65), 6, 24 if q == "centre" else 18) if not Jeu.parc.get(q, {}).is_empty() else 5
+	# 0.8a14 : des rues plus pleines (la circulation ne compare plus chaque voiture qu'à ses voisines)
+	var plafond: int = mini(densite["centre"] if q == "centre" else densite["quartier"], int(_rues[q].size() * densite["par_rue"]))
+	var maxi := clampi(int(densite["base"]) + int(sqrt(poids) * densite["racine"]), mini(int(densite["base"]), plafond), plafond) if not Jeu.parc.get(q, {}).is_empty() else 8
 	_attente[q] = _rng.randf_range(0.4, 1.2) * 4.0 / maxi
 	_circulation.reduire(q, maxi)
 	var n: int = _circulation.nombre(q)
@@ -673,7 +684,7 @@ func _circuler_campagne(delta: float) -> void:
 		if a["s"] >= a["longueur"]:
 			_ruraux.remove_at(i)
 			# arrivée en ville : la voiture continue dans les rues (si la place est libre)
-			if not (a.has("entre") and _circulation.autos.size() < 140
+			if not (a.has("entre") and _circulation.autos.size() < AUTOS_MAXI
 					and _circulation.entrer(a["entre"], sp, _circulation.sorties[a["entre"]]["q"], a.get("vu", a["trace"][-1]))):
 				sp.queue_free()
 			continue
@@ -703,7 +714,7 @@ func _circuler_campagne(delta: float) -> void:
 	for a in _ruraux:
 		if not a.get("plein", false):
 			venus += 1
-	if _attente_rurale > 0 or ville.routes_rurales.is_empty() or venus >= 6:
+	if _attente_rurale > 0 or ville.routes_rurales.is_empty() or venus >= 9:
 		return
 	_attente_rurale = _rng.randf_range(1.6, 4.0)
 	var flotte := []

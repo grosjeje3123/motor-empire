@@ -174,3 +174,12 @@ Circulation : priorité au véhicule le plus engagé dans le carrefour, attente 
 distance de sécurité limitée aux véhicules de même sens sur la même file.
 réduction : planches 3D divisées par 2 (Lanczos) après rendu ; sp.scale ×2 dans carte.gd
 - Plan de la ville : outils/plan_ville.gd (vue de dessus du sol de la carte officielle, îlots par quartier, repères, échelle).
+
+# Cimetière (îlot entier)
+
+Source : `outils/batiments/cimetiere/source.png` (dessin GPT d'un îlot complet, fond blanc). `decoupe.py` retire le
+fond relié au bord, mesure les deux bases du mur près de la pointe avant (pentes 0,774 et 0,745 ; le portail creuse
+le mur de droite plus loin, d'où l'ajustement limité au début de chaque côté), redresse à 0,63 des deux côtés
+(verticales gardées) et réduit pour que le losange fasse 640 px. Sprite : `assets/plaques/cimetiere.png`, ancre à la
+pointe avant. Placement (`ville.gd`, `_reperes_campagne`) : le champ libre le plus proche du centre, 90 % de la case,
+pelouse dessous. Choisi après la mine, le village et le moulin : leurs places ne changent pas.

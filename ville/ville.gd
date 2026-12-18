@@ -35,6 +35,8 @@ const CONC := {"tex": "res://assets/plaques/concession.png", "ancre": Vector2(31
 const VITRE := [Vector2(395, 590), Vector2(850, 545), Vector2(1150, 470), Vector2(1165, 730), Vector2(1000, 870),
 		Vector2(790, 905), Vector2(395, 855)]
 const BOSQUET_BAS := Vector2(485.5, 834.0)
+## Cimetière : pointe avant du mur dans le dessin ; le losange y fait 640 px, on lui donne 90 % d'un îlot.
+const CIMETIERE := {"ancre": Vector2(313.1, 502.2), "echelle": 0.9 * 685.0 / 640.0}
 const VOITURE := 0.145 * L / 300.0    # une voiture de 4 m fait 300 px dans son image
 ## Immeubles mitoyens du centre (planche 1) : ancre = coin au sol avant, puis largeurs au sol en pixels de l'image
 ## (face gauche = façade ou arrière, face droite = pignon). « a » = vue côté rue, « b » = vue côté cour.
@@ -157,6 +159,7 @@ var digues: Array = []            # tronçons de digue bordés par la ville (pou
 var stationnements: Array = []     # places de parking : {"p": point du plan, "flip": voiture selon u ?, "q": quartier}
 var potagers := {}                # case -> [Rect2 des jardins dans la case, rangées selon u ?]
 var case_mine := Vector2i(-1, -1)      # fosse de mine et terril (pour les captures)
+var case_cimetiere := Vector2i(-1, -1)
 var _case_casino := Vector2i(-1, -1)
 var _uniques := {}                # bâtiments limités en nombre : nom -> nombre posé
 var decors := {}                  # case -> "place", "square", "jardin", "jardins", "terrain_vague" (îlot laissé sans bâtiment)
@@ -1665,8 +1668,8 @@ func _front_de_mer() -> void:
 		var vb := bloc_v(y) + 1.0 + TROT
 		if bati:
 			digues.append(Rect2(x0 + 0.03, va, maxf(x1 - x0 - 0.06, 0.05), vb - va))
-		if bati:
-			# réverbères sur la digue
+		if bati and demo:
+			# réverbères sur la digue (en jeu : de vrais réverbères, jeu/mobilier.gd)
 			var v := va + 0.2
 			while v < vb:
 				_volume_plan(Rect2(x1 - 0.06, v, 0.010, 0.010), 0.10, Color("4a4a48"))
@@ -1762,6 +1765,13 @@ func _reperes_campagne() -> void:
 	var moulin := _plus_loin(libres, ouv, pris)
 	if not moulin.is_empty():
 		_monument("moulin", moulin["i"], moulin["j"], Vector2(0.55, 0.55), 0.6)
+	# cimetière : à la lisière, la case libre la plus proche du centre (dessin d'un îlot entier, outils/batiments/cimetiere)
+	var cim := _plus_proche(libres, centre, pris)
+	if not cim.is_empty():
+		case_cimetiere = Vector2i(cim["i"], cim["j"])
+		_amenager("pelouse", cim["i"], cim["j"], Rect2(0.02, 0.02, 0.96, 0.96))
+		var pointe := ecran(bloc_u(cim["i"]) + 0.95, bloc_v(cim["j"]) + 0.95)
+		_image("res://assets/plaques/cimetiere.png", pointe, pointe, CIMETIERE["ancre"], CIMETIERE["echelle"])
 	# garde-barrière : là où la voie ferrée coupe une route redessinée, sinon à la sortie de la gare
 	for tr in routes_rurales:
 		for k in range(1, tr.size()):

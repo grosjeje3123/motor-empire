@@ -1,6 +1,6 @@
 # Motor Empire 0.8 — notes pour la relecture et la session de test
 
-État au 18 décembre 2026, version 0.8-alpha13. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 20.
+État au 18 décembre 2026, version 0.8-alpha14. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 20.
 
 ## Ce que la 0.8 ajoute
 
@@ -18,6 +18,37 @@ partie de onze ans.
 | Transfert de technologie | ingénieur en chef | à partir de 1952, recherche en cours sans brevet | 150 % de ce qui reste à financer ; acquis tout de suite |
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
+
+## Ce que la 0.8a14 change : la ville vivante
+
+Aucune règle ne change (treize scénarios de référence identiques) ; tout est affichage.
+
+- **Mobilier urbain** (`jeu/mobilier.gd`, dessins `outils/mobilier/generer.py`) : 412 réverbères (un par pâté de
+  maisons et par trottoir, en quinconce ; d'autres le long de la digue), 30 bancs (place du marché, squares, jardins,
+  parvis, front de mer tournés vers le large), 17 boîtes aux lettres bleues (elles ne deviennent jaunes qu'en 1962),
+  7 colonnes d'affichage au centre et au bord de mer, 9 bornes-fontaines au quartier ouvrier et dans les squares.
+  Posé d'après la carte, sans hasard : la ville est la même à chaque partie. Masqué en vue d'ensemble (zoom < 0,2),
+  comme les piétons.
+- **Circulation plus dense et sans bouchons** :
+  - chaque voiture ne se compare plus qu'aux voitures des cases voisines (avant : toutes contre toutes) ;
+  - plafonds relevés : 50 voitures au centre, 36 par quartier, au plus 0,75 voiture par rue (le petit quartier
+    bourgeois n'en reçoit donc que 20), contre 24 et 18 ;
+  - une voiture **ne s'engage plus dans un carrefour dont la sortie est prise** : c'est ce qui formait des
+    embouteillages qui ne se défaisaient jamais (la mesure en a trouvé aussi avec les anciens plafonds) ;
+  - dernier recours : une voiture immobile depuis douze secondes se range et s'efface.
+- **Cimetière** : le dessin fourni (îlot entier) est détouré, redressé à la projection du jeu
+  (`outils/batiments/cimetiere/decoupe.py`) et posé à la lisière de la ville, sur le champ le plus proche du centre.
+
+Mesures (`tests/diag_circulation.gd`, même partie, T1 1956, douze minutes de circulation simulée, machine de
+développement) :
+
+| | voitures en ville | à l'arrêt | pas de circulation |
+|---|---|---|---|
+| 0.8a13 | 138 | 9 à 19 % selon le quartier, bouchons durables | 5,6 ms |
+| 0.8a14 | 236 | 2 à 3 % (les priorités aux carrefours) | 2,7 ms |
+
+Six à huit voitures retirées par le dernier recours en douze minutes. Le temps par image sur tablette n'a pas été
+mesuré : ces chiffres viennent d'un ordinateur, sans carte graphique.
 
 ## Ce que la 0.8a13 change
 

@@ -18,6 +18,8 @@ const ZONE := 0.16                  # rayon d'un carrefour pour la priorité
 var voies_par_noeud := {}
 var en_ville := {}                  # "a|b" -> true : rues bordées par la ville (les trajets n'en sortent pas)
 var effacees := 0                   # voitures disparues (impasse), pour les contrôles
+var rangees := 0                    # voitures retirées d'un bouchon après PATIENCE secondes d'arrêt, pour les contrôles
+const PATIENCE := 12.0
 const DEPART := 0.035               # à chaque prolongement de trajet, part des voitures qui décident de quitter la ville
 var sorties: Array = []             # [{"noeud": Vector2i, "trace": tracé de la route, du bord de la carte vers la ville}]
 var sortie_atteinte := Callable()   # appelé quand une voiture arrive à une sortie : (voiture, indice de la sortie)
@@ -314,13 +316,48 @@ func nombre(q: String) -> int:
 	return n
 
 
+## Les voitures ne regardent que leurs voisines : la ville est découpée en cases de CASE côté d'îlot, et chaque
+## voiture ne compare sa position qu'à celles des neuf cases autour d'elle (0.8a14 ; avant, toutes contre toutes).
+## CASE couvre la plus longue portée utile : la distance de sécurité (ECART × 1,6) et un carrefour vu de 0,26 + ZONE.
+const CASE := 0.5
+var _grille := {}
+
+
+func _ranger() -> void:
+	_grille.clear()
+	for a in autos:
+		var p: Vector2 = a["p"]
+		var cle := Vector2i(floori(p.x / CASE), floori(p.y / CASE))
+		a["case"] = cle
+		var l = _grille.get(cle)
+		if l == null:
+			_grille[cle] = [a]
+		else:
+			l.append(a)
+
+
+func _voisines(a: Dictionary) -> Array:
+	var c: Vector2i = a["case"]
+	var out: Array = []
+	for dx in range(-1, 2):
+		for dy in range(-1, 2):
+			var l = _grille.get(Vector2i(c.x + dx, c.y + dy))
+			if l != null:
+				out.append_array(l)
+	return out
+
+
 func avancer(delta: float) -> void:
+	_ranger()
 	for i in range(autos.size() - 1, -1, -1):
 		var a: Dictionary = autos[i]
 		var cum: PackedFloat32Array = a["cum"]
 		var total: float = cum[-1]
 		var s: float = a["s"]
 		var cible: float = a["vmax"]
+		var ap: Vector2 = a["p"]
+		var adir: Vector2 = a["dir"]
+		var proches: Array = _voisines(a)
 		# ralentir avant un virage
 		for c in a["carrefours"]:
 			var dn: float = c["s"] - s
@@ -329,24 +366,45 @@ func avancer(delta: float) -> void:
 			# priorité : une voiture qui coupe notre route est déjà dans le carrefour
 			# (on ne cède que si l'autre est plus engagé que soi ; après 3 s d'attente, on passe : pas d'interblocage)
 			if dn > 0.04 and dn < 0.26 and a.get("attente", 0.0) < 3.0:
-				var moi: float = a["p"].distance_to(c["p"])
-				for o in autos:
-					if o == a:
+				var cp: Vector2 = c["p"]
+				var moi: float = ap.distance_to(cp)
+				for o in proches:
+					if o == a or o.has("finie"):
 						continue
-					var lui: float = o["p"].distance_to(c["p"])
-					if lui < ZONE and lui < moi and absf(o["dir"].dot(a["dir"])) < 0.5:
+					var lui: float = (o["p"] as Vector2).distance_to(cp)
+					if lui < ZONE and lui < moi and absf((o["dir"] as Vector2).dot(adir)) < 0.5:
+						cible = 0.0
+			# on ne s'engage pas dans un carrefour dont la sortie est prise : une voiture arrêtée juste après, sur notre
+			# file, nous laisserait en travers et bloquerait la rue transversale (c'est ainsi que naissent les bouchons)
+			if dn > 0.04 and dn < 0.26:
+				var apres: Array = _sur_trajet(a, c["s"] + 0.27)
+				for o in proches:
+					if o == a or o.has("finie") or o["v"] > 0.03:
+						continue
+					if (o["p"] as Vector2).distance_to(apres[0]) < 0.12 and (o["dir"] as Vector2).dot(apres[1]) > 0.7:
 						cible = 0.0
 		# distance de sécurité : seulement derrière une voiture qui roule dans le même sens, sur la même file
-		for o in autos:
-			if o == a:
+		for o in proches:
+			if o == a or o.has("finie"):
 				continue
-			if o["dir"].dot(a["dir"]) < 0.7:
+			if (o["dir"] as Vector2).dot(adir) < 0.7:
 				continue
-			var rel: Vector2 = o["p"] - a["p"]
-			var devant := rel.dot(a["dir"])
-			if devant > 0.0 and devant < ECART * 1.6 and absf(rel.cross(a["dir"])) < 0.035:
+			var rel: Vector2 = (o["p"] as Vector2) - ap
+			var devant := rel.dot(adir)
+			if devant > 0.0 and devant < ECART * 1.6 and absf(rel.cross(adir)) < 0.035:
 				cible = minf(cible, a["vmax"] * clampf((devant - ECART * 0.75) / (ECART * 0.8), 0.0, 1.0))
 		a["attente"] = (a.get("attente", 0.0) + delta) if cible < 0.01 else 0.0
+		# dernier recours : une voiture immobile depuis longtemps (rues saturées) se range et disparaît en fondu
+		if a["attente"] > PATIENCE and not a.has("fondu"):
+			a["fondu"] = 1.0
+		if a.has("fondu"):
+			a["fondu"] -= delta
+			if a["fondu"] <= 0.0:
+				autos.remove_at(i)
+				a["finie"] = true
+				rangees += 1
+				a["sp"].queue_free()
+				continue
 		var v: float = a["v"]
 		v = v + clampf(cible - v, -FREIN * delta, ACCEL * delta)
 		a["v"] = v
@@ -369,6 +427,7 @@ func avancer(delta: float) -> void:
 				a["partir"] = true            # impasse : elle s'efface au bout
 		if s >= total:
 			autos.remove_at(i)
+			a["finie"] = true                 # encore dans la grille jusqu'au prochain pas : les autres l'ignorent
 			if a.has("vers_sortie") and sortie_atteinte.is_valid():
 				sorties_prises += 1
 				sortie_atteinte.call(a, a["vers_sortie"])      # elle continue sur la route, hors de la ville
@@ -377,6 +436,18 @@ func avancer(delta: float) -> void:
 				a["sp"].queue_free()
 			continue
 		_placer(a)
+
+
+## Point et direction du trajet d'une voiture à l'abscisse s (bornée à la fin du trajet).
+func _sur_trajet(a: Dictionary, s: float) -> Array:
+	var pts: PackedVector2Array = a["pts"]
+	var cum: PackedFloat32Array = a["cum"]
+	s = minf(s, cum[-1])
+	var k := clampi(cum.bsearch(s), 1, pts.size() - 1)
+	var l := cum[k] - cum[k - 1]
+	var t := 0.0 if l <= 0.0 else (s - cum[k - 1]) / l
+	var d := (pts[k] - pts[k - 1]).normalized()
+	return [pts[k - 1].lerp(pts[k], t), d if d != Vector2.ZERO else a["dir"]]
 
 
 func _placer(a: Dictionary) -> void:
@@ -412,4 +483,4 @@ func _placer(a: Dictionary) -> void:
 	if s > 0.2:
 		a["debut"] = false
 	var sortie := clampf((total - s) / 0.25, 0.0, 1.0) if a.get("partir", false) else 1.0
-	sp.modulate.a = minf(entree, sortie)
+	sp.modulate.a = minf(minf(entree, sortie), a.get("fondu", 1.0))

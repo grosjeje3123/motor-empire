@@ -147,7 +147,24 @@ func _essai() -> void:
 	_verifier(carte._circulation.sorties_prises >= 5 and carte._circulation.entrees >= 3,
 			"dix minutes de circulation : %d voitures parties par la route, %d arrivées, %d effacées dans une impasse" % [
 			carte._circulation.sorties_prises, carte._circulation.entrees, carte._circulation.effacees])
-	_verifier(maxi_autos <= 150 and carte._circulation.autos.size() >= 20, "la circulation reste bornée (%d voitures au plus, %d à la fin)" % [maxi_autos, carte._circulation.autos.size()])
+	_verifier(maxi_autos <= 300 and carte._circulation.autos.size() >= 20, "la circulation reste bornée (%d voitures au plus, %d à la fin)" % [maxi_autos, carte._circulation.autos.size()])
+	# 0.8a14 : rues plus pleines, mais pas de bouchon — peu de voitures à l'arrêt, presque aucune retirée d'un embouteillage
+	var arret := 0
+	for a3 in carte._circulation.autos:
+		if a3["v"] < 0.01:
+			arret += 1
+	_verifier(arret * 8 <= carte._circulation.autos.size() and carte._circulation.rangees <= 20,
+			"pas d'embouteillage : %d voitures à l'arrêt sur %d, %d retirées d'un bouchon en dix minutes" % [arret, carte._circulation.autos.size(), carte._circulation.rangees])
+	var mob = carte._mobilier
+	_verifier(mob != null and mob.compte.get("reverbere", 0) >= 200 and mob.compte.get("banc_face", 0) >= 10 and mob.compte.get("boite_lettres", 0) >= 5
+			and mob.compte.get("colonne", 0) >= 2 and mob.compte.get("fontaine", 0) >= 2, "mobilier urbain posé : %s" % (str(mob.compte) if mob else "aucun"))
+	var zoom_avant: float = carte.zoom
+	mob.regler(0.1)
+	var cache: bool = not mob.sprites[0].visible
+	mob.regler(0.5)
+	_verifier(cache and mob.sprites[0].visible, "le mobilier est masqué de loin et montré de près")
+	mob.regler(zoom_avant)
+	_verifier(carte.ville.case_cimetiere.x >= 0 and ResourceLoader.exists("res://assets/plaques/cimetiere.png"), "le cimetière est posé à la lisière de la ville (case %s)" % str(carte.ville.case_cimetiere))
 	var saut := 0.0
 	for a2 in carte._circulation.autos:
 		if a2.has("decal"):
