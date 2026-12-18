@@ -476,6 +476,95 @@ static func resume(o: Dictionary) -> String:
 	return ""
 
 
+# ----------------------------------------------------------------------------- décisions permanentes (0.8a15)
+## Ce que les personnages proposent parfois peut aussi se décider à tout moment, au plein tarif (D.OFFRES["permanent"]) :
+## « outillage » (moderniser, ou d'abord étendre l'outillage aux places ajoutées), « transfert » (arg : clef de la
+## technologie), « essai » (arg : nom du modèle). Renvoie une offre prête à être acceptée, marquée « permanente », ou {}
+## si la décision n'est pas possible (pourquoi : refus_permanente). Les occasions des personnages restent moins chères.
+static func permanente(world: T.World, c: T.Company, type: String, arg = null) -> Dictionary:
+	if not world.offres_actives() or c.capacity <= 0 or not D.OFFRES.has("permanent"):
+		return {}
+	var p: Dictionary = D.OFFRES["permanent"]
+	match type:
+		"outillage":
+			var q: Dictionary = D.OFFRES["outillage"]
+			var k: float = float(p["outillage"])
+			if c.outillage_n > 0 and c.outillage_cap < c.capacity:
+				var places: int = c.capacity - c.outillage_cap
+				return {"type": "outillage", "qui": "directeur_usine", "extension": true, "places": places, "gain": 0.0, "permanente": true,
+						"cout": maxf(10000.0, round(places * float(q["cout_place"]) * k * c.outillage_n * E.wage(world.t) / 5000.0) * 5000.0)}
+			if c.outillage_n >= int(q["maxi"]):
+				return {}
+			return {"type": "outillage", "qui": "directeur_usine", "gain": float(q["gain"]), "places": c.capacity, "permanente": true,
+					"cout": round(c.capacity * float(q["cout_place"]) * k * E.wage(world.t) / 10000.0) * 10000.0}
+		"transfert":
+			if typeof(arg) != TYPE_STRING or not D.TECH.has(arg) or c.techs.has(arg) or world.patents.has(arg):
+				return {}
+			if world.year() < D.TECH[arg].year or world.t < int(D.OFFRES["transfert"].get("des_t", 0)):
+				return {}
+			var tt: Array = E.tech_terms(world, c, arg)
+			var reste: float = maxf(0.0, tt[1] - c.rd_progress.get(arg, 0.0)) if tt[0] else 0.0
+			if reste <= 0.0:
+				return {}
+			return {"type": "transfert", "qui": "ingenieur", "tech": arg, "rivaux": [], "permanente": true,
+					"prix": maxf(10000.0, round(reste * float(p["transfert"]) / 5000.0) * 5000.0)}
+		"essai":
+			if typeof(arg) != TYPE_STRING or world.t - int(c.offres_mem.get("essai_perm", -99)) < int(p["essai_delai"]):
+				return {}
+			var m = _modele(c, arg)
+			if m == null or not m.active() or m.q_on_sale < 1:
+				return {}
+			var meilleur = null
+			for r in world.active():
+				if r == c:
+					continue
+				var rm = E.fleet_model(r, m.spec.body)
+				if rm != null and rm.q_on_sale >= 1 and (meilleur == null or int(rm.last.get("sold", 0)) > int(meilleur[1].last.get("sold", 0))):
+					meilleur = [r, rm]
+			if meilleur == null:
+				return {}
+			var note := note_essai(world, c, m)
+			var note_rival := note_essai(world, meilleur[0], meilleur[1])
+			var proba: float = 1.0 / (1.0 + exp(-(note - note_rival) / float(D.OFFRES["essai"]["ecart"])))
+			return {"type": "essai", "qui": "journaliste", "modele": m.name, "body": m.spec.body, "prix": m.price,
+					"rival": meilleur[0].name, "rival_modele": meilleur[1].name, "rival_prix": meilleur[1].price,
+					"note": note, "note_rival": note_rival, "proba": clampf(proba, 0.05, 0.95), "permanente": true,
+					"cout": round(float(p["essai"]) * E.wage(world.t) / 1000.0) * 1000.0}
+	return {}
+
+
+## Pourquoi une décision permanente n'est pas possible (à afficher à la place du bouton).
+static func refus_permanente(world: T.World, c: T.Company, type: String, arg = null) -> String:
+	if not world.offres_actives() or not D.OFFRES.has("permanent"):
+		return "Cette décision n'existe pas dans cette partie."
+	match type:
+		"outillage":
+			if c.outillage_n >= int(D.OFFRES["outillage"]["maxi"]):
+				return "L'outillage a déjà été modernisé %d fois : il n'y a plus rien à gagner de ce côté." % c.outillage_n
+		"transfert":
+			if typeof(arg) != TYPE_STRING or not D.TECH.has(arg):
+				return "Technologie inconnue."
+			if c.techs.has(arg):
+				return "Vous maîtrisez déjà cette technologie."
+			if world.patents.has(arg):
+				return "Un brevet la protège : aucun constructeur étranger ne peut vous céder ce savoir-faire."
+			if world.year() < D.TECH[arg].year:
+				return "Personne ne maîtrise encore cette technologie : rien à acheter avant %d." % D.TECH[arg].year
+			if world.t < int(D.OFFRES["transfert"].get("des_t", 0)):
+				return "Les constructeurs étrangers ne cèdent leur savoir-faire qu'à partir de %d." % (D.START_YEAR + int(D.OFFRES["transfert"]["des_t"]) / 4)
+		"essai":
+			var delai: int = int(D.OFFRES["permanent"]["essai_delai"]) - (world.t - int(c.offres_mem.get("essai_perm", -99)))
+			if delai > 0:
+				return "La rédaction ne revient pas avant %d trimestre%s." % [delai, "s" if delai > 1 else ""]
+			var m = _modele(c, arg) if typeof(arg) == TYPE_STRING else null
+			if m == null or not m.active():
+				return "Ce modèle n'est pas en vente."
+			if m.q_on_sale < 1:
+				return "La voiture vient de sortir : la rédaction l'essaiera au trimestre prochain."
+			return "Aucun concurrent ne vend de voiture de cette carrosserie : pas d'adversaire pour le match."
+	return "Décision impossible pour l'instant."
+
+
 ## Trimestres où l'on peut encore répondre, celui-ci compris : 2 quand l'offre arrive, 1 au dernier délai.
 ## (Une offre naît après le calcul d'un trimestre, avec t = le trimestre qui s'ouvre et expire = t + 1 ;
 ## sans réponse, elle disparaît après le calcul du trimestre expire.)
@@ -587,15 +676,22 @@ static func chiffres(world: T.World, c: T.Company, o: Dictionary) -> Dictionary:
 					"chantier": part, "part_perdue": vm[0], "perte": vm[1], "places": _outillage_cap_apres(c, o),
 					"retour": ((o["cout"] + vm[1]) / economie) if economie > 0 else INF}
 		"transfert":
-			var reste := E.rd_remaining(world, c) if c.research == o["tech"] else 0.0
 			var financement: float = c.cash + maxf(0.0, c.credit_line() - c.debt)
+			if o.get("permanente", false):
+				# décision permanente : n'importe quelle technologie accessible, pas seulement le programme en cours
+				var tt: Array = E.tech_terms(world, c, o["tech"])
+				var a_payer: float = maxf(0.0, tt[1] - c.rd_progress.get(o["tech"], 0.0)) if tt[0] else 0.0
+				return {"possible": a_payer > 0 and not c.techs.has(o["tech"]) and not world.patents.has(o["tech"]) and financement >= o["prix"],
+						"reste": a_payer, "trimestres": (ceil(a_payer / c.rd_budget) if c.rd_budget > 0 else INF)}
+			var reste := E.rd_remaining(world, c) if c.research == o["tech"] else 0.0
 			return {"possible": c.research == o["tech"] and reste > 0 and not world.patents.has(o["tech"]) and financement >= o["prix"],
 					"reste": reste, "trimestres": (ceil(reste / c.rd_budget) if c.rd_budget > 0 else INF)}
 		"essai":
 			var m = _modele(c, o["modele"])
 			var rm = _modele(_entreprise(world, o["rival"]), o["rival_modele"])
 			var proba: float = float(o.get("proba", 0.5))
-			return {"possible": m != null and rm != null, "proba": proba, "pronostic": pronostic(proba)}
+			var payable: bool = c.cash + maxf(0.0, c.credit_line() - c.debt) >= float(o.get("cout", 0.0))
+			return {"possible": m != null and rm != null and payable, "proba": proba, "pronostic": pronostic(proba)}
 		"terrain":
 			var libre: bool = E.lot_owner(world, o["lot"]) == null and not c.dealers.has(o["district"])
 			var pv := E.dealer_forecast(world, c, o["district"], o["lot"]) if libre else {}
@@ -662,12 +758,18 @@ static func impossible(world: T.World, c: T.Company, o: Dictionary) -> String:
 		"revendication":
 			return "Financement insuffisant pour verser la prime."
 		"transfert":
+			if o.get("permanente", false):
+				if world.patents.has(o["tech"]):
+					return "Un brevet protège déjà cette technologie."
+				return "Financement insuffisant (trésorerie et crédit disponible)."
 			if c.research != o["tech"] or E.rd_remaining(world, c) <= 0:
 				return "Vous ne travaillez plus sur cette technologie."
 			if world.patents.has(o["tech"]):
 				return "Un concurrent a déposé le brevet entre-temps."
 			return "Financement insuffisant (trésorerie et crédit disponible)."
 		"essai":
+			if _modele(c, o["modele"]) != null and _modele(_entreprise(world, o["rival"]), o["rival_modele"]) != null:
+				return "Financement insuffisant pour inviter la rédaction."
 			return "L'une des deux voitures n'est plus en vente : le match est annulé."
 		"terrain":
 			if c.dealers.has(o["district"]):
@@ -718,6 +820,9 @@ static func accepter(world: T.World, c: T.Company, id) -> String:
 			E.grant_tech(world, c, o["tech"])        # acquise tout de suite : rien ne peut plus la faire manquer
 			E.book(c, "transfert", o["prix"])
 		"essai":
+			if float(o.get("cout", 0.0)) > 0.0:                 # essai demandé par l'entreprise : elle reçoit la rédaction
+				E.book(c, "essai", o["cout"])
+				c.offres_mem["essai_perm"] = world.t
 			var hasard := RandomNumberGenerator.new()          # tirage fixé par l'offre : rejouer ne change pas le verdict
 			hasard.seed = hash([world.seed, int(o["id"]), c.name, "essai"])
 			o["gagne"] = hasard.randf() < float(o.get("proba", 0.5))

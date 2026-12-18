@@ -373,3 +373,21 @@ Aucune règle ne change ; les treize scénarios de référence sont identiques.
   `sauvegarde_existe()` est vrai aussi quand seule la copie `.bak` reste.
 - Couleur, emblème et lignes de carrosserie (`teinte`, `embleme`, `lignes`) vivent dans la partie « interface » de
   la sauvegarde : le moteur ne les connaît pas.
+
+## 21. Décisions permanentes (0.8a15, 18 décembre 2026)
+
+Règles 0.8 seulement (`world.offres_actives()`). Paramètres : `donnees.json`, `offres.permanent`
+(`outillage` 1,25 ; `transfert` 2,0 ; `essai` 20 000 ; `essai_delai` 4).
+
+- `O.permanente(world, c, type, arg)` fabrique une offre « permanente » au plein tarif, ou `{}` ;
+  `O.refus_permanente` dit pourquoi. Types : `outillage` (modernisation, ou extension tant que des places ne sont pas
+  couvertes ; pas de condition d'utilisation ; trois modernisations au plus), `transfert` (arg : clef de technologie ;
+  année atteinte, pas de brevet, à partir de `des_t` ; prix : 200 % de ce qui reste à financer, quel que soit le
+  programme en cours), `essai` (arg : nom du modèle en vente depuis un trimestre au moins ; adversaire : la voiture de
+  même carrosserie la plus vendue ; un par an, mémoire `offres_mem["essai_perm"]`).
+- `C.decide` (commande `decide`, arguments `kind` et `arg`) pose l'offre et l'accepte sur-le-champ par `O.accepter` :
+  mêmes effets que l'occasion (chantier d'outillage, technologie et brevet acquis, verdict tiré d'après l'identifiant).
+  En cas de refus, rien ne reste en attente.
+- L'essai demandé est une dépense du trimestre (`spend["essai"]` → `last["essai"]`, comptée avec la prime, le
+  savoir-faire et l'outillage).
+- Les IA n'appellent pas `decide` : les scénarios de référence sont inchangés.

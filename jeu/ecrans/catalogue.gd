@@ -9,6 +9,8 @@ const C = preload("res://moteur/commandes.gd")
 const S = preload("res://jeu/style.gd")
 const U = preload("res://jeu/ui.gd")
 const Fmt = preload("res://moteur/fmt.gd")
+const O = preload("res://moteur/offres.gd")
+const P = preload("res://jeu/personnages.gd")
 
 var liste: VBoxContainer
 
@@ -150,6 +152,17 @@ func _carte_modele(i: int, m: T.Model) -> Control:
 		mod.disabled = m.pending != null
 		act.add_child(mod)
 		act.add_child(U.bouton("Retirer…", _retirer.bind(i)))
+		if w.offres_actives():
+			# décision permanente : faire essayer la voiture par la presse (ou l'invitation de la journaliste, gratuite)
+			var occ: Dictionary = Jeu.occasion("essai", m.name)
+			if not occ.is_empty():
+				act.add_child(U.bouton_fort("Match de presse : invitation en attente", func(): _principal()._fenetre_offre(occ), S.VERT, 16))
+			else:
+				var be := U.bouton("Essai de presse…", _essai.bind(i))
+				var essai := O.permanente(w, c, "essai", m.name)
+				be.disabled = essai.is_empty()
+				be.tooltip_text = O.refus_permanente(w, c, "essai", m.name) if essai.is_empty() else "Faire comparer la %s à sa concurrente par %s." % [m.name, D.OFFRES["essai"]["journal"]]
+				act.add_child(be)
 		info.add_child(act)
 	return p
 
@@ -200,6 +213,36 @@ func _retirer(i: int) -> void:
 		Jeu.commande({"cmd": "retire", "model": i}), S.BORDEAUX))
 	v.add_child(h)
 	_principal().fenetre(v, 560)
+
+
+## Essai de presse demandé par la marque (0.8a15) : même match que celui que propose parfois la journaliste, mais on
+## paie la réception de la rédaction, et pas plus d'une fois par an.
+func _essai(i: int) -> void:
+	var m: T.Model = Jeu.joueur.models[i]
+	var w := Jeu.world
+	var o := O.permanente(w, Jeu.joueur, "essai", m.name)
+	if o.is_empty():
+		Jeu.message.emit(O.refus_permanente(w, Jeu.joueur, "essai", m.name), false)
+		return
+	var ch := O.chiffres(w, Jeu.joueur, o)
+	var pts := int(D.OFFRES["essai"]["points"])
+	var v := U.vbox(12)
+	v.add_child(U.titre("Faire essayer la %s par la presse" % m.name, 24, S.BORDEAUX))
+	v.add_child(_principal()._parole("journaliste", "« Vous m'invitez ? Entendu. Je mettrai votre %s (%s) face à %s (%s), et j'écrirai ce que j'en pense. »" % [
+			m.name, Fmt.money(o["prix"]), O.voiture(o["rival_modele"], o["rival"]), Fmt.money(o["rival_prix"])], 16, 84, 520))
+	v.add_child(U.texte("La rédaction note comme les acheteurs : qualités, réputation, prix. Elle vous donne [b]%s[/b]%s.\n· Gagné : la réputation de la marque monte de [b]%d points[/b].\n· Perdu : elle baisse d'autant.\nRecevoir la rédaction coûte [b]%s[/b]. Elle ne reviendra pas avant un an." % [
+			ch["pronostic"], {"favori": " : votre voiture est la mieux notée", "outsider": " : la voiture adverse est mieux notée", "serré": " : les deux voitures se valent"}.get(ch["pronostic"], ""),
+			pts, Fmt.money(o["cout"])], 16))
+	v.add_child(U.texte("[color=#6b5d4f]Quand %s vous invite d'elle-même, le match est gratuit.[/color]" % P.nom("journaliste"), 14))
+	var h := U.hbox(10)
+	h.add_child(U.bouton("Plus tard", func(): _principal().fermer_fenetres()))
+	var b := U.bouton_fort("Inviter la journaliste — %s" % Fmt.money(o["cout"]), func():
+		_principal().fermer_fenetres()
+		Jeu.decider("essai", m.name), S.VERT)
+	b.disabled = not ch.get("possible", false)
+	h.add_child(b)
+	v.add_child(h)
+	_principal().fenetre(v, 680)
 
 
 # --- modernisation : restylage et/ou nouveau moteur

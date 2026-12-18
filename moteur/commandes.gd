@@ -30,6 +30,7 @@ const SIGNATURES := {
 	"market_study": [[], ["free"]],
 	"offer_accept": [["offer"], []],
 	"offer_decline": [["offer"], []],
+	"decide": [["kind"], ["arg"]],
 }
 
 
@@ -70,6 +71,7 @@ static func execute(world: T.World, comp: T.Company, order: Dictionary) -> Dicti
 		"dealer_open": return dealer_open(world, comp, a["district"], a.get("lot"))
 		"offer_accept": return offer_answer(world, comp, a["offer"], true)
 		"offer_decline": return offer_answer(world, comp, a["offer"], false)
+		"decide": return decide(world, comp, a["kind"], a.get("arg"))
 		"dealer_close": return dealer_close(world, comp, a["district"])
 		"change_capacity": return change_capacity(world, comp, a["delta"])
 		"set_research": return set_research(world, comp, a["tech"])
@@ -392,6 +394,35 @@ static func borrow(world: T.World, comp: T.Company, amount) -> Dictionary:
 	comp.cash += amount
 	return ok("%s de %s. Dette : %s." % ["Emprunt" if amount > 0 else "Remboursement", Fmt.money(absf(amount)),
 			Fmt.money(comp.debt)])
+
+
+# ----------------------------------------------------------------------------- décisions permanentes (règles 0.8a15)
+## Outillage, savoir-faire ou essai de presse, décidés par l'entreprise au plein tarif : la décision devient une offre
+## acceptée sur-le-champ (mêmes effets, mêmes contrôles, même confirmation que l'occasion d'un personnage).
+static func decide(world: T.World, comp: T.Company, kind, arg) -> Dictionary:
+	if not world.offres_actives():
+		return no("Cette décision n'existe pas dans cette partie.")
+	if typeof(kind) != TYPE_STRING or not (kind in ["outillage", "transfert", "essai"]):
+		return no("Décision inconnue.")
+	var o := O.permanente(world, comp, kind, arg)
+	if o.is_empty():
+		return no(O.refus_permanente(world, comp, kind, arg))
+	var refus := O.impossible(world, comp, o)
+	if refus != "":
+		return no(refus)
+	world.offre_seq += 1
+	o["id"] = world.offre_seq
+	o["company"] = comp.name
+	o["t"] = world.t
+	o["expire"] = world.t
+	world.offres.append(o)
+	var avant := O.chiffres(world, comp, o) if kind == "outillage" else {}
+	avant["capacite"] = comp.capacity
+	var err := O.accepter(world, comp, o["id"])
+	if err != "":
+		world.offres.erase(o)
+		return no(err)
+	return ok(O.confirmation(world, o, true, avant), {"offre": o})
 
 
 # ----------------------------------------------------------------------------- offres (règles 0.8)

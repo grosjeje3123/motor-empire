@@ -1,6 +1,6 @@
 # Motor Empire 0.8 — notes pour la relecture et la session de test
 
-État au 18 décembre 2026, version 0.8-alpha14. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 20.
+État au 18 décembre 2026, version 0.8-alpha15. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 21.
 
 ## Ce que la 0.8 ajoute
 
@@ -18,6 +18,55 @@ partie de onze ans.
 | Transfert de technologie | ingénieur en chef | à partir de 1952, recherche en cours sans brevet | 150 % de ce qui reste à financer ; acquis tout de suite |
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
+
+## Ce que la 0.8a15 change : décisions permanentes et première année guidée
+
+**Règles** : trois commandes nouvelles pour le joueur (`decide`), tarifs dans `donnees.json` (`offres.permanent`).
+Les treize scénarios de référence restent identiques : les concurrents n'utilisent pas ces décisions, et aucun
+scénario ne les joue.
+
+### Décisions permanentes
+
+Ce que trois personnages proposent parfois se décide aussi à tout moment, depuis les fenêtres, au plein tarif.
+Mêmes effets, mêmes contrôles et même confirmation que l'occasion ; quand une occasion est en attente, la fenêtre
+la rappelle (« Occasion »), puisqu'elle est moins chère.
+
+| Décision | Où | Plein tarif | L'occasion du personnage |
+|---|---|---|---|
+| Moderniser l'outillage (ou l'étendre aux places ajoutées) | Usine | 125 % du devis : 1 500 F par place, indexé sur les salaires | devis du directeur d'usine, quand l'usine tourne à 85 % deux trimestres de suite |
+| Acheter un savoir-faire | Bureau d'études, Recherche | 200 % de ce qui reste à financer ; toute technologie accessible et sans brevet, à partir de 1952 | 150 %, sur le seul programme en cours |
+| Faire essayer une voiture par la presse | Catalogue | 20 000 F (indexé), une fois par an au plus | gratuit, quand la journaliste invite |
+
+La carte de l'usine donne la baisse réelle, les places couvertes, le chantier, le délai de remboursement et les
+trimestres qui restent ; elle dit quand il est trop tard pour s'y retrouver.
+
+### Première année guidée
+
+Une case à la fondation (retenue d'une partie à l'autre). Pendant 1950, un bandeau sous la barre du haut donne
+l'étape en cours : quatorze étapes — la ville, vos concessions, l'usine, la recherche, la publicité, le premier
+trimestre, le catalogue, la banque, les terrains, une deuxième voiture, les occasions et les décisions, les boutons
+« Un an » et « Décision ». Chaque étape propose d'y aller et se valide quand c'est fait ; on peut en passer une ou
+arrêter le guide. Rien n'est bloqué. L'étape en cours est sauvegardée.
+
+### Mesure (parties automatiques, `tests/diag_decisions.gd`)
+
+Dix-huit parties (six graines, trois profils de joueur automatique), valeur de l'entreprise fin 1960 comparée à la
+même partie sans décision permanente (5,61 M€ en moyenne). Les offres des personnages sont laissées à la logique des IA.
+
+| Politique | Écart moyen | Mieux / pire / égal | Décisions par partie |
+|---|---|---|---|
+| outillage dès 1952, sans regarder la carte | −120 k€ | 11 / 4 / 3 | 0,8 |
+| outillage quand la carte annonce un remboursement en moins de la moitié du temps restant | **+621 k€** | 13 / 4 / 1 | 4,2 |
+| outillage dès qu'on peut le payer | +144 k€ | 10 / 8 / 0 | 8,3 |
+| acheter chaque savoir-faire dès qu'on a 500 k€ de marge | +159 k€ | 13 / 5 / 0 | 4,6 |
+| essai de presse quand on est favori | +275 k€ | 8 / 6 / 4 | 4,6 |
+| essai de presse chaque année, quel que soit le pronostic | −60 k€ | 9 / 9 / 0 | 9,0 |
+
+Lecture : lire la carte paie, décider à l'aveugle non — c'est le but. Mais **l'outillage suivi à la carte vaut
+environ 11 % de valeur en plus**, et les concurrents n'ont pas ces décisions : c'est un avantage net pour un joueur
+attentif. Deux réglages possibles si c'est trop : relever le plein tarif (150 % au lieu de 125 %), ou donner les
+décisions permanentes aux IA (les trois scénarios de référence 0.8 seraient alors à régénérer). Dix-huit parties
+seulement : les écarts de moins de 200 k€ ne sont pas sûrs.
 
 ## Ce que la 0.8a14 change : la ville vivante
 
@@ -100,9 +149,8 @@ par GPT. **Aucune règle ne change** : les treize scénarios de référence sont
 
 ### Ce qui n'est pas fait dans cette livraison
 
-- Les **décisions permanentes** (outillage, savoir-faire, essai de presse à tout moment, au plein tarif) et le
-  **didacticiel guidé** : deuxième livraison.
-- Mobilier urbain, circulation plus dense, cimetière : troisième livraison.
+- Les **décisions permanentes** et le **didacticiel guidé** : faits dans la 0.8a15.
+- Mobilier urbain, circulation plus dense, cimetière : faits dans la 0.8a14.
 - La **diversité des décisions** relevée par l'audit (cinq familles sur sept jamais vues dans une partie scriptée) :
   version suivante. Rien n'a été remesuré : les fréquences sont celles de la 0.8a9.
 
@@ -261,5 +309,6 @@ modéré, ce qui convient à une revendication qu'on peut raisonnablement refuse
 au moteur Python, trois 0.7 inchangés, trois 0.8 régénérés), les offres (`test_offres.gd`), les corrections de la
 0.8a8 à 0.8a10 (`test_corrections_08a8.gd`), l'interface des offres clic par clic (`test_offres_ui.gd`) et une partie
 entière jouée par l'interface avec des réponses au hasard (`test_partie_ui.gd`).
-La 0.8a13 ajoute `test_interface_13.gd` : ville en plein écran, barre et fenêtres des bâtiments, chaîne, sous-catégories,
+La 0.8a15 ajoute `test_decisions.gd` (moteur : tarifs, effets, délais, refus) et `test_interface_15.gd` (bandeau du guide
+étape par étape, décisions depuis les fenêtres). La 0.8a13 ajoute `test_interface_13.gd` : ville en plein écran, barre et fenêtres des bâtiments, chaîne, sous-catégories,
 couleur, emblème, ligne de carrosserie, bilan des concessions arrêté à la clôture, copie de secours au menu.

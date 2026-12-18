@@ -46,6 +46,10 @@ var retour_ville: Button
 var barre_bas: PanelContainer
 var cote: VBoxContainer           # à gauche de la ville : « À décider » et l'équipe
 var _onglet_de := {}              # fenêtre -> dernier onglet ouvert
+var bandeau_guide: PanelContainer  # première année guidée : l'étape en cours, sous la barre du haut
+var _guide_vu := {}               # ce que le joueur a déjà fait pendant l'étape en cours (fenêtres ouvertes…)
+var _guide_affiche := -2          # étape dessinée dans le bandeau
+var _guide_horloge := 0.0
 var calque_fenetres: Control
 var toast: Label
 var conseil: VBoxContainer
@@ -71,6 +75,10 @@ func _ready() -> void:
 	add_child(racine)
 	barre = _barre()
 	racine.add_child(barre)
+	bandeau_guide = PanelContainer.new()
+	bandeau_guide.add_theme_stylebox_override("panel", S.boite(Color("f7ecd2"), S.OR, 2, 0, 10))
+	bandeau_guide.visible = false
+	racine.add_child(bandeau_guide)
 	zone = Control.new()
 	zone.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	zone.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -199,6 +207,162 @@ func _maj() -> void:
 	_boutons_bas()
 	_conseil()
 	_decider()
+
+
+# ----------------------------------------------------------------------------- première année guidée
+## Le didacticiel : une suite d'étapes pendant la première année (1950). Chaque étape dit quoi faire, propose d'y
+## aller, et se valide toute seule quand c'est fait ; on peut en passer une ou tout arrêter. Rien n'est bloqué :
+## le joueur garde la main sur tout le reste. [personnage, titre, texte, [libellé du bouton, destination], condition]
+func _etapes_guide() -> Array:
+	var c := Jeu.joueur
+	var w := Jeu.world
+	var ville = ecrans.get("ville")
+	var sel: String = ville.selection if ville != null else ""
+	return [
+		["maire", "La ville", "Voici la ville : six quartiers, six clientèles. [b]Touchez un quartier[/b] pour voir ses acheteurs, ce qu'ils attendent d'une voiture et qui leur en vend. Glissez pour vous déplacer, pincez ou tournez la molette pour zoomer.",
+				[], D.DISTRICT.has(sel) or _guide_vu.has("quartier")],
+		["concessionnaire", "Vos concessions", "Vos voitures se vendent dans vos concessions, à la couleur de votre marque. [b]Touchez l'une des vôtres[/b] sur la carte : sa vitrine, ce qu'elle vend, ce qu'elle coûte.",
+				["Montrer ma concession", "guide:concession"], (sel.begins_with("lot:") and Jeu.occupant(sel.substr(4)) == c) or _guide_vu.has("concession")],
+		["directeur_usine", "L'usine", "L'usine fabrique ce que vos concessions vendent. [b]Entrez-y[/b] : la chaîne, la production par modèle (en automatique, elle suit la demande), l'agrandissement. Une usine pleine laisse partir des clients ; une usine à moitié vide coûte ses frais fixes.",
+				["Entrer dans l'usine", "usine"], _guide_vu.has("usine")],
+		["ingenieur", "La recherche", "Sans recherche, vos concurrents déposeront les brevets avant vous. Au [b]bureau d'études[/b], onglet Recherche : [b]lancez un programme[/b] et donnez-lui un budget par trimestre.",
+				["Ouvrir la recherche", "recherche"], c.research != null and c.rd_budget > 0],
+		["directrice", "La publicité et le réseau", "On n'achète pas une marque qu'on ne connaît pas. Dans la fenêtre [b]Concessions[/b] : votre notoriété, le [b]budget de publicité[/b], vos points de vente et ceux de vos concurrents.",
+				["Ouvrir les concessions", "reseau"], _guide_vu.has("reseau")],
+		["maire", "Passer au trimestre suivant", "Tout est réglé pour ce trimestre. Touchez [b]Trimestre suivant[/b], en haut à droite : le moteur calcule les ventes quartier par quartier, face à Montclair et Adler, puis vous donne le bilan.",
+				[], w.t >= 1],
+		["directrice", "Lire le bilan : le catalogue", "Premier bilan. Dans le [b]Catalogue[/b] : les ventes de chaque voiture, sa marge, son stock, et son [b]prix[/b], qui vaut pour toutes vos concessions. Trop cher, on n'achète pas ; trop bas, vous ne gagnez rien.",
+				["Ouvrir le catalogue", "catalogue"], _guide_vu.has("catalogue")],
+		["banquier", "Lire le bilan : la banque", "À la [b]Banque[/b] : le compte de résultat, la trésorerie et le [b]point mort[/b], c'est-à-dire le nombre de ventes qui couvre vos charges fixes. Les premières années se jouent souvent à perte : surveillez la trésorerie.",
+				["Ouvrir la banque", "finances"], _guide_vu.has("finances")],
+		["maire", "Deuxième trimestre", "Ajustez ce que vous voulez (prix, publicité, recherche), puis [b]Trimestre suivant[/b].",
+				[], w.t >= 2],
+		["concessionnaire", "S'étendre : un terrain", "Chaque quartier où vous n'êtes pas est un marché presque perdu. [b]Touchez un terrain « À vendre »[/b] : son prix, les clients à sa portée, la prévision de ventes. Rien ne vous oblige à l'acheter tout de suite.",
+				["Me montrer un terrain", "guide:terrain"], (sel.begins_with("lot:") and Jeu.occupant(sel.substr(4)) == null) or c.dealers.size() >= 3 or _guide_vu.has("terrain")],
+		["ingenieur", "Une deuxième voiture", "Une seule voiture ne plaît pas à tout le monde. Au bureau d'études, onglet [b]Dessiner une voiture[/b] : type, ligne, moteur, finition, prix. La colonne de droite prévoit ventes et marge. Son étude prend trois trimestres et coûte cher : à lancer quand la trésorerie le permet.",
+				["Ouvrir la planche à dessin", "conception"], _guide_vu.has("conception")],
+		["maire", "Troisième trimestre", "[b]Trimestre suivant[/b] quand vous êtes prêt.",
+				[], w.t >= 3],
+		["journaliste", "Les occasions et les décisions", "De temps en temps, quelqu'un vient avec une [b]occasion[/b] (commande de flotte, terrain, devis d'outillage…) : elle s'affiche à gauche, « À décider », avec ses chiffres et son revers ; deux trimestres pour répondre. Moderniser l'outillage (usine), acheter un savoir-faire (recherche) ou faire essayer une voiture par la presse (catalogue) se décident aussi [b]à tout moment[/b], mais plus cher.",
+				["J'ai compris", "guide:ok"], _guide_vu.has("ok")],
+		["maire", "Aller plus vite", "« [b]Un an[/b] » joue quatre trimestres d'affilée ; « [b]Décision[/b] » avance jusqu'à ce que quelque chose demande votre attention. L'[b]Équipe[/b], en bas, vous dit où regarder ; le guide du joueur est dans le Menu. Bonne route : rendez-vous fin 1960.",
+				["Terminer", "guide:fin"], _guide_vu.has("fin") or w.t >= 5],
+	]
+
+
+func _guide_demarrer() -> void:
+	Jeu.guide_etape = 0 if Sons.guide else -1
+	_guide_vu = {}
+	_guide_affiche = -2
+	_guide_maj()
+
+
+func _guide_arreter() -> void:
+	Jeu.guide_etape = -1
+	_guide_maj()
+
+
+func _guide_passer() -> void:
+	if Jeu.guide_etape >= 0:
+		Jeu.guide_etape += 1
+		_guide_vu = {}
+		_guide_maj()
+
+
+func _guide_action(cible: String) -> void:
+	var ville = ecrans.get("ville")
+	match cible:
+		"guide:concession":
+			var q: String = Jeu.joueur.dealers[0] if not Jeu.joueur.dealers.is_empty() else ""
+			if q != "":
+				montrer_en_ville("lot:" + Jeu.lot_de(Jeu.joueur, q))
+			_guide_vu["concession"] = true
+		"guide:terrain":
+			for d in D.DISTRICTS:
+				if not Jeu.joueur.dealers.has(d.key) and not E.free_lots(Jeu.world, d.key).is_empty():
+					montrer_en_ville("lot:" + String(E.free_lots(Jeu.world, d.key)[0]))
+					break
+			_guide_vu["terrain"] = true
+		"guide:ok":
+			_guide_vu["ok"] = true
+		"guide:fin":
+			_guide_vu["fin"] = true
+		_:
+			aller(cible)
+	if ville != null:
+		_guide_maj()
+
+
+## Fait avancer le didacticiel (étapes accomplies) et redessine le bandeau si l'étape a changé.
+func _guide_maj() -> void:
+	if bandeau_guide == null:
+		return
+	if Jeu.guide_etape >= 0 and etape == "jeu" and Jeu.en_cours() and not Jeu.finie():
+		if fenetre_ouverte != "":
+			_guide_vu[fenetre_ouverte] = true
+			_guide_vu[courant] = true
+		var etapes := _etapes_guide()
+		while Jeu.guide_etape >= 0 and Jeu.guide_etape < etapes.size() and etapes[Jeu.guide_etape][4]:
+			Jeu.guide_etape += 1
+			_guide_vu = {}
+			if fenetre_ouverte != "":
+				pass                        # la fenêtre déjà ouverte ne valide pas l'étape suivante : il faudra y revenir
+			etapes = _etapes_guide()
+			Sons.jouer("valider", 0.5)
+		if Jeu.guide_etape >= etapes.size():
+			Jeu.guide_etape = -1
+	var montrer: bool = Jeu.guide_etape >= 0 and etape == "jeu" and not Jeu.finie()
+	if bandeau_guide.visible != montrer:
+		bandeau_guide.visible = montrer
+	if not montrer:
+		_guide_affiche = -2
+		return
+	if _guide_affiche == Jeu.guide_etape:
+		return
+	_guide_affiche = Jeu.guide_etape
+	for ch in bandeau_guide.get_children():
+		bandeau_guide.remove_child(ch)
+		ch.queue_free()
+	var etapes := _etapes_guide()
+	var e: Array = etapes[Jeu.guide_etape]
+	var h := U.hbox(14)
+	bandeau_guide.add_child(h)
+	var cadre_p := PanelContainer.new()
+	cadre_p.add_theme_stylebox_override("panel", S.boite(Color("fbf6ea"), S.BORD, 1, 2, 2))
+	cadre_p.add_child(U.image(P.portrait(e[0]), Vector2(64, 64)))
+	cadre_p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(cadre_p)
+	var v := U.vbox(2)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var tete := U.hbox(10)
+	tete.add_child(U.label("PREMIÈRE ANNÉE · ÉTAPE %d SUR %d" % [Jeu.guide_etape + 1, etapes.size()], 13, S.ENCRE_DOUCE, 700))
+	tete.add_child(U.label("%s, %s" % [P.nom(e[0]), P.fonction(e[0]).to_lower()], 13, S.ENCRE_DOUCE))
+	v.add_child(tete)
+	v.add_child(U.titre(e[1], 20, S.BORDEAUX))
+	var t := U.texte(e[2], 16)
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_child(t)
+	h.add_child(v)
+	var boutons := U.vbox(6)
+	boutons.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	if not (e[3] as Array).is_empty():
+		var b := U.bouton_fort(e[3][0], _guide_action.bind(e[3][1]), S.VERT, 17)
+		b.custom_minimum_size.x = 250
+		boutons.add_child(b)
+	var bas := U.hbox(6)
+	bas.add_child(U.bouton("Passer l'étape", _guide_passer, "", 14))
+	bas.add_child(U.bouton("Arrêter le guide", _guide_arreter, "Vous le retrouverez à la prochaine nouvelle partie ; le guide du joueur reste dans le Menu.", 14))
+	boutons.add_child(bas)
+	h.add_child(boutons)
+
+
+func _process(delta: float) -> void:
+	if Jeu.guide_etape < 0 and not bandeau_guide.visible:
+		return
+	_guide_horloge += delta
+	if _guide_horloge >= 0.3:
+		_guide_horloge = 0.0
+		_guide_maj()
 
 
 # ----------------------------------------------------------------------------- la ville et ses fenêtres
@@ -562,7 +726,10 @@ func _charger() -> void:
 		etape = "jeu"
 		_reconstruire_ecrans()
 		aller("ville")
+		_guide_vu = {}
+		_guide_affiche = -2
 		_maj()
+		_guide_maj()
 
 
 func _reconstruire_ecrans() -> void:
@@ -671,7 +838,9 @@ const GUIDE := [
 	["Catalogue et musée", "Toutes les voitures en vente, les vôtres et celles des concurrents, avec leurs notes et leurs prix ; et les modèles retirés. C'est ici qu'on change un [b]prix[/b], qu'on [b]modernise[/b] une voiture (retouche de style, autre moteur, autre finition) ou qu'on la [b]retire[/b]."],
 	["La banque", "Le compte de résultat, la trésorerie, la valeur de l'entreprise et son historique. Vous pouvez [b]emprunter[/b] (dans la limite de votre crédit) et commander une [b]étude de marché[/b] qui chiffre ce que chaque quartier pense de chaque voiture."],
 	["Les interventions", "De temps en temps, un personnage vient vous proposer quelque chose : commande de flotte, prêt, modernisation de l'outillage, terrain cédé par la ville, transfert de technologie, match de presse, revendication du personnel. Chaque carte donne ses chiffres et son revers ; vous avez [b]deux trimestres[/b] pour répondre, et ne rien répondre vaut refus. Montclair et Adler reçoivent les mêmes offres."],
-	["Ce que la démonstration ne fait pas encore", "· Une seule ville et onze années (1950–1960) ; deux concurrents.\n· L'[b]emplacement de l'usine[/b] est imposé ; seules les concessions se placent.\n· Pas d'atelier de réparation ni de service après-vente à gérer : la fiabilité joue sur la réputation et les frais de garantie, sans bâtiment.\n· Moderniser l'outillage, acheter un savoir-faire ou passer un essai de presse ne se décident [b]que lorsqu'un personnage le propose[/b] (prévu pour la prochaine version : ces décisions à tout moment, depuis les fenêtres de l'usine et du bureau d'études).\n· Les prix sont les mêmes dans toutes vos concessions ; pas de remises ni de promotions.\n· Pas de gestion du personnel au-delà des revendications ; pas d'exportation, de compétition ni de bourse.\n· Deux [b]lignes[/b] de carrosserie par type, proches l'une de l'autre et sans effet sur les ventes ; une seule couleur par marque.\n· Les montants sont en [b]francs[/b], à l'échelle du nouveau franc de 1960 pendant toute la partie : avant 1960, on comptait en anciens francs, cent fois plus (une petite voiture valait alors plus de 400 000 F).\n· Une seule sauvegarde (plus sa copie de secours).\n· Les sons sont synthétisés ; pas encore de musique.\n· Pas encore de didacticiel guidé : ce guide en tient lieu."],
+	["Les décisions permanentes", "Trois de ces interventions se décident aussi [b]à tout moment[/b], sans attendre qu'on vous les propose, mais plus cher :\n· [b]Moderniser l'outillage[/b] (fenêtre de l'usine) : coût de revient −4 % sur les places du moment, trois fois au plus ; 25 % de plus que le devis du directeur d'usine.\n· [b]Acheter un savoir-faire[/b] (bureau d'études, Recherche) : une technologie accessible et sans brevet, acquise sur-le-champ pour deux fois ce qui reste à financer (une fois et demie quand l'ingénieur le propose).\n· [b]Faire essayer une voiture par la presse[/b] (Catalogue) : le même match que celui de la journaliste, mais vous payez la réception, et une fois par an au plus.\nQuand une occasion est en attente, la fenêtre la rappelle : c'est la même décision, moins chère."],
+	["La première année guidée", "À la fondation, une case à cocher : pendant 1950, un bandeau sous la barre du haut vous dit quoi regarder, étape par étape (la ville, vos concessions, l'usine, la recherche, la publicité, le bilan, la banque, les terrains, une deuxième voiture, les occasions). Chaque étape se valide quand c'est fait ; on peut en passer une ou arrêter le guide."],
+	["Ce que la démonstration ne fait pas encore", "· Une seule ville et onze années (1950–1960) ; deux concurrents.\n· L'[b]emplacement de l'usine[/b] est imposé ; seules les concessions se placent.\n· Pas d'atelier de réparation ni de service après-vente à gérer : la fiabilité joue sur la réputation et les frais de garantie, sans bâtiment.\n· Les prix sont les mêmes dans toutes vos concessions ; pas de remises ni de promotions.\n· Pas de gestion du personnel au-delà des revendications ; pas d'exportation, de compétition ni de bourse.\n· Deux [b]lignes[/b] de carrosserie par type, proches l'une de l'autre et sans effet sur les ventes ; une seule couleur par marque.\n· Les montants sont en [b]francs[/b], à l'échelle du nouveau franc de 1960 pendant toute la partie : avant 1960, on comptait en anciens francs, cent fois plus (une petite voiture valait alors plus de 400 000 F).\n· Une seule sauvegarde (plus sa copie de secours).\n· Les sons sont synthétisés ; pas encore de musique.\n· Montclair et Adler ne prennent pas de décisions permanentes : ils n'ont que les occasions de leurs personnages."],
 ]
 
 
@@ -838,6 +1007,13 @@ func _fondation_usine() -> void:
 	v.add_child(hd)
 	aide.text = "[i]%s[/i]" % D.DIFFICULTES.get(Jeu.difficulte, {}).get("desc", "")
 	v.add_child(aide)
+	var cg := CheckBox.new()
+	cg.text = "Première année guidée : on m'explique quoi regarder, étape par étape"
+	cg.focus_mode = Control.FOCUS_NONE
+	cg.button_pressed = Sons.guide
+	cg.add_theme_font_size_override("font_size", 17)
+	cg.toggled.connect(func(on): Sons.guide = on; Sons.enregistrer())
+	v.add_child(cg)
 	var suite := U.bouton_fort("Continuer : choisir deux quartiers", func():
 		if _nom_marque == "" or _nom_marque.to_lower() in ["montclair", "adler"]:
 			_message("Choisissez un autre nom de marque.", false)
@@ -909,6 +1085,7 @@ func debut_partie() -> void:
 	aller("ville")
 	ecrans["ville"].selection = ""          # la ville dégagée pour commencer
 	ecrans["ville"].rafraichir()
+	_guide_demarrer()
 	_maj()
 	var v := U.vbox(10)
 	v.add_child(U.titre("Votre marque est née", 28, S.BORDEAUX))
@@ -918,6 +1095,8 @@ func debut_partie() -> void:
 			"Le moteur calcule alors les ventes, quartier par quartier, face à Montclair et Adler.\n\n" +
 			"Tout se trouve dans la [b]barre des bâtiments[/b], en bas : l'usine, le bureau d'études (pensez à y lancer un programme de recherche), vos concessions, le catalogue, la banque. Votre équipe vous parle en haut à gauche.")
 			% [Jeu.joueur.active_models()[0].name, Fmt.money(Jeu.joueur.cash)], 18))
+	if Sons.guide:
+		v.add_child(U.texte("[color=#6b5d4f]La première année est [b]guidée[/b] : un bandeau, en haut, vous dit quoi regarder, étape par étape. Vous pouvez l'arrêter à tout moment.[/color]", 15))
 	v.add_child(U.bouton_fort("C'est parti", fermer_fenetres, S.VERT, 19))
 	fenetre(v, 640)
 

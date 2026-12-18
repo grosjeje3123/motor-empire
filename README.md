@@ -1,4 +1,4 @@
-# Motor Empire — démonstration 1950-1960 (Godot 4.4), version 0.8-alpha14
+# Motor Empire — démonstration 1950-1960 (Godot 4.4), version 0.8-alpha15
 
 Jeu de gestion de constructeur automobile, successeur spirituel de *Car Tycoon*.
 Wild Minerva Studio, nom de travail.
@@ -48,6 +48,10 @@ Pour publier sur Google Play, la cible Android 16 (API 36) demandera l'export Gr
   couleur (bandeau, enseigne au nom de la marque, drapeau, liseré au sol), chaque usine aussi (liseré, drapeaux,
   étiquette), et chaque voiture vendue roule à la couleur de sa marque, dans les proportions des ventes. En vue
   d'ensemble, un point de couleur double chaque voiture : la rue montre qui gagne le quartier.
+- **Décisions permanentes** (0.8a15) : moderniser l'outillage (usine), acheter un savoir-faire (recherche), faire essayer
+  une voiture par la presse (catalogue) se décident à tout moment, au plein tarif ; les occasions des personnages
+  restent moins chères.
+- **Première année guidée** (0.8a15) : un bandeau, étape par étape, pendant 1950 ; case à cocher à la fondation.
 - **Ville vivante** (0.8a14) : réverbères, bancs, boîtes aux lettres, colonnes d'affichage et bornes-fontaines, visibles
   de près ; un cimetière à la lisière ; des rues presque deux fois plus fréquentées, sans embouteillage (une voiture
   ne s'engage pas dans un carrefour dont la sortie est prise).

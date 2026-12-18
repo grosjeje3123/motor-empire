@@ -60,6 +60,7 @@ func nouvelle_partie(nom: String, graine: int = -1) -> void:
 	etude_date = ""
 	dernier_rapport = {}
 	parc = {}
+	guide_etape = -1
 	bilans = {}
 	voix = {}
 	lignes = {}
@@ -144,6 +145,8 @@ const EMBLEMES := [["chouette", "La chouette"], ["ecu", "L'écu"], ["laurier", "
 ## Deux lignes de carrosserie par type de voiture (habillage : aucune différence pour le moteur de jeu).
 const LIGNES := [["a", "Ligne ronde", "Pavillon haut, dos rond : la silhouette des années d'après-guerre."],
 		["b", "Ligne basse", "Pavillon plus bas, arrière fuyant : une allure plus tendue."]]
+## Première année guidée (jeu/principal.gd) : -1 si le didacticiel est arrêté ou terminé, sinon l'étape en cours.
+var guide_etape := -1
 var teinte := "vert"
 var embleme := "chouette"
 var lignes := {}                  # nom de base du modèle -> "a" ou "b"
@@ -430,7 +433,7 @@ func _rapport(date: String, nouvelles: Array, en_vente: Array) -> Dictionary:
 func sauver() -> bool:
 	var err := SV.save(world, FICHIER, {"joueur": world.companies.find(joueur), "historique": historique,
 			"etude": etude, "etude_date": etude_date, "parc": parc, "rapports_importants": rapports_importants, "difficulte": difficulte, "voix": voix,
-			"teinte": teinte, "embleme": embleme, "lignes": lignes, "bilans": bilans})
+			"teinte": teinte, "embleme": embleme, "lignes": lignes, "bilans": bilans, "guide_etape": guide_etape})
 	if err != "":
 		message.emit(err, false)
 		return false
@@ -467,6 +470,7 @@ func charger() -> bool:
 	embleme = String(extra.get("embleme", "chouette"))
 	lignes = extra.get("lignes", {}) if extra.get("lignes", {}) is Dictionary else {}
 	_materiaux = {}
+	guide_etape = int(extra.get("guide_etape", -1))
 	bilans = extra.get("bilans", {}) if extra.get("bilans", {}) is Dictionary else {}
 	_migrer_lots(extra.get("lots", {}))
 	for n in E.repair_lots(world):
@@ -556,6 +560,30 @@ func repondre(id: int, oui: bool) -> Dictionary:
 	if r.get("ok", false):
 		world.journal.append([world.date(), r["message"]])
 	return r
+
+
+## Décision permanente (outillage, savoir-faire, essai de presse), au plein tarif. Entre au journal comme une réponse.
+func decider(kind: String, arg = null) -> Dictionary:
+	var ordre := {"cmd": "decide", "kind": kind}
+	if arg != null:
+		ordre["arg"] = arg
+	var r := commande(ordre)
+	if r.get("ok", false):
+		world.journal.append([world.date(), r["message"]])
+	return r
+
+
+## L'occasion en attente d'un personnage pour ce genre de décision (moins chère que la décision permanente), ou {}.
+func occasion(type: String, arg = null) -> Dictionary:
+	for o in O.pendantes(world, joueur):
+		if o["type"] != type:
+			continue
+		if type == "transfert" and o.get("tech") != arg:
+			continue
+		if type == "essai" and o.get("modele") != arg:
+			continue
+		return o
+	return {}
 
 
 # ----------------------------------------------------------------------------- lectures utiles aux écrans

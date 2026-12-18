@@ -8,6 +8,8 @@ const S = preload("res://jeu/style.gd")
 const U = preload("res://jeu/ui.gd")
 const Fmt = preload("res://moteur/fmt.gd")
 const Chaine = preload("res://jeu/chaine.gd")
+const O = preload("res://moteur/offres.gd")
+const P = preload("res://jeu/personnages.gd")
 
 var liste: VBoxContainer
 
@@ -31,10 +33,10 @@ func rafraichir() -> void:
 	liste.add_child(haut)
 	# l'usine
 	var f := clampf(0.62 + 0.38 * (c.capacity - 100) / 200.0, 0.55, 1.2)
-	var img := U.image("res://assets/plaques/usine.png", Vector2(330, 330) * (0.7 + 0.3 * f))
+	var img := U.image("res://assets/plaques/usine.png", Vector2(250, 250) * (0.7 + 0.3 * f))
 	haut.add_child(img)
 	var info := U.vbox(6)
-	info.custom_minimum_size.x = 520
+	info.custom_minimum_size.x = 500
 	haut.add_child(info)
 	info.add_child(U.titre("Votre usine", 22))
 	info.add_child(U.ligne("Capacité", "%d voitures par trimestre" % c.capacity))
@@ -42,7 +44,7 @@ func rafraichir() -> void:
 		info.add_child(U.ligne("Extension commandée", "+%d au prochain trimestre" % c.pending_capacity, S.POSITIF))
 	var util: float = c.last.get("util", 0.0)
 	info.add_child(U.ligne("Utilisation au dernier trimestre", "%d %%" % int(round(util * 100))))
-	info.add_child(U.jauge(util * 100, S.NEGATIF if util > 0.97 else S.VERT, -1, 500, 14))
+	info.add_child(U.jauge(util * 100, S.NEGATIF if util > 0.97 else S.VERT, -1, 480, 14))
 	info.add_child(U.ligne("Frais fixes de l'usine", "%s par trimestre" % Fmt.money(c.capacity * D.FACTORY_FIXED * E.wage(w.t))))
 	var units: Dictionary = E.forecast(w, c)[0]
 	var prevu := 0.0
@@ -65,6 +67,8 @@ func rafraichir() -> void:
 	red.disabled = c.capacity - 50 < 50
 	b.add_child(red)
 	info.add_child(b)
+
+	_decisions(haut, c, w)
 
 	liste.add_child(U.separateur())
 	liste.add_child(U.titre("Fabrication par modèle", 22))
@@ -175,3 +179,56 @@ func _chaine(c: T.Company, w: T.World) -> Control:
 	ch.clip_contents = true
 	cadre.add_child(ch)
 	return cadre
+
+
+
+## Décisions de l'usine, possibles à tout moment (0.8a15) : moderniser l'outillage au plein tarif. Si le directeur
+## d'usine a un devis en attente, il est rappelé ici : c'est la même modernisation, moins chère.
+func _decisions(haut: HBoxContainer, c: T.Company, w: T.World) -> void:
+	if not w.offres_actives():
+		return
+	var p := U.panneau(S.PAPIER_CLAIR, 14)
+	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	p.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	var v := U.vbox(6)
+	p.add_child(v)
+	haut.add_child(p)
+	v.add_child(U.label("DÉCISIONS DE L'USINE, POSSIBLES À TOUT MOMENT", 14, S.ENCRE_DOUCE, 700))
+	var o := O.permanente(w, c, "outillage")
+	if o.is_empty():
+		v.add_child(U.titre("Moderniser l'outillage", 20))
+		v.add_child(U.texte(O.refus_permanente(w, c, "outillage"), 15))
+		return
+	var ch := O.chiffres(w, c, o)
+	var tete := U.hbox(10)
+	var t := U.titre("Étendre l'outillage aux nouvelles lignes" if o.get("extension", false) else "Moderniser l'outillage", 20)
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tete.add_child(t)
+	tete.add_child(U.label(Fmt.money(o["cout"]), 20, S.ENCRE, 700))
+	v.add_child(tete)
+	var txt := "Coût de revient [b]−%s %%[/b] sur l'ensemble de l'usine (%d places équipées sur %d). " % [Fmt.fr(100.0 * ch.get("baisse", 0.0), 1), int(ch.get("places", c.capacity)), c.capacity]
+	var part: int = int(round(100.0 * ch.get("chantier", 0.0)))
+	if part > 0:
+		txt += "Le chantier arrête %d %% de l'usine ce trimestre" % part
+		txt += (" : environ %s de marge perdue. " % Fmt.money(round(ch["perte"] / 1000.0) * 1000.0)) if ch.get("perte", 0.0) > 1000.0 else " ; votre stock suffit à servir les clients. "
+	if ch.get("economie", 0.0) > 0 and is_finite(ch.get("retour", INF)):
+		var reste: int = w.end_t - w.t
+		var retour: int = int(ceil(ch["retour"]))
+		txt += "Environ %s d'économie par trimestre : remboursé en [b]%d trimestres[/b] ; il en reste %d." % [Fmt.money(round(ch["economie"] / 100.0) * 100.0), retour, reste]
+		if retour > reste:
+			txt += " [color=#a33a2a]Trop tard pour s'y retrouver avant la fin de 1960.[/color]"
+	else:
+		txt += "Au rythme actuel de l'usine, l'économie est trop faible pour rembourser la dépense."
+	v.add_child(U.texte(txt, 15))
+	var occ: Dictionary = Jeu.occasion("outillage")
+	var boutons := U.hbox(8)
+	if not occ.is_empty():
+		v.add_child(U.texte("[color=#8c6a2a][b]Occasion.[/b] %s a un devis à [b]%s[/b], valable jusqu'au %s.[/color]" % [P.nom("directeur_usine"), Fmt.money(occ["cout"]), Jeu.date_t(int(occ["expire"]))], 15))
+		boutons.add_child(U.bouton_fort("Étudier son devis", func(): get_tree().call_group("principal", "_fenetre_offre", occ), S.VERT, 16))
+	var b := U.bouton("Moderniser au plein tarif — %s" % Fmt.money(o["cout"]) if not occ.is_empty() else "Moderniser — %s" % Fmt.money(o["cout"]), func(): Jeu.decider("outillage"), "Le directeur d'usine propose parfois la même modernisation 20 % moins cher, quand l'usine tourne à plein.", 16)
+	b.disabled = not ch.get("possible", false)
+	boutons.add_child(b)
+	v.add_child(boutons)
+	if not ch.get("possible", false):
+		v.add_child(U.texte("[color=#a33a2a]Financement insuffisant (trésorerie et crédit disponible).[/color]", 14))
+	v.add_child(U.texte("[color=#6b5d4f]Trois modernisations au plus (%d faite%s). Quand l'usine tourne à plein deux trimestres de suite, %s vient proposer la même, 20 %% moins cher.[/color]" % [c.outillage_n, "s" if c.outillage_n > 1 else "", P.nom("directeur_usine")], 13))

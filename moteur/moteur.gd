@@ -908,6 +908,8 @@ static func run_quarter(world: T.World) -> void:
 			c.last["transfert"] = c.spend["transfert"]
 		if c.spend.has("outillage"):         # règles 0.8a9 : modernisation de l'outillage
 			c.last["outillage"] = c.spend["outillage"]
+		if c.spend.has("essai"):             # règles 0.8a15 : essai de presse demandé par l'entreprise
+			c.last["essai"] = c.spend["essai"]
 		if c.spend.has("pret"):              # règles 0.8 : capital d'un prêt encaissé à l'acceptation
 			c.last["loan_in"] = c.spend["pret"]
 		c.spend = {}
@@ -1059,7 +1061,7 @@ static func run_quarter(world: T.World) -> void:
 		cogs += c.last.get("fleet_cogs", 0.0)
 		warranty += c.last.get("fleet_warranty", 0.0)
 		var penalty: float = c.last.get("penalty", 0.0)
-		var prime: float = c.last.get("prime", 0.0) + c.last.get("transfert", 0.0) + c.last.get("outillage", 0.0)   # 0.8 : prime, savoir-faire, outillage
+		var prime: float = c.last.get("prime", 0.0) + c.last.get("transfert", 0.0) + c.last.get("outillage", 0.0) + c.last.get("essai", 0.0)   # 0.8 : prime, savoir-faire, outillage, essai de presse
 		var loan := loan_payments(world, c)
 		var rd: float = c.last["rd"]
 		var ads: float = c.ad_budget

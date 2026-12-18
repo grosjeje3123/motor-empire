@@ -26,12 +26,17 @@ var _dernier := {}                 # effet -> instant du dernier départ (ms), c
 var _horloge := 0.0
 
 
+## Réglage gardé avec ceux du son : la première année d'une nouvelle partie est-elle guidée ?
+var guide := true
+
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var cf := ConfigFile.new()
 	if cf.load(REGLAGES) == OK:
 		volume = float(cf.get_value("son", "volume", 0.7))
 		coupe = bool(cf.get_value("son", "coupe", false))
+		guide = bool(cf.get_value("jeu", "guide", true))
 	for nom in AMBIANCES:
 		var p := AudioStreamPlayer.new()
 		var s = _charger("ambiance_" + nom)
@@ -74,6 +79,7 @@ func enregistrer() -> void:
 	var cf := ConfigFile.new()
 	cf.set_value("son", "volume", volume)
 	cf.set_value("son", "coupe", coupe)
+	cf.set_value("jeu", "guide", guide)
 	cf.save(REGLAGES)
 
 

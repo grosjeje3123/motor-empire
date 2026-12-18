@@ -1,6 +1,6 @@
 {
   "_lisezmoi": "Toutes les données d'équilibrage de Motor Empire. Ce fichier est la source unique : le moteur Python le lit, le portage Godot doit lire le même. Montants en euros constants, masses en kg, puissances en kW, temps en trimestres.",
-  "version_donnees": "0.8a10",
+  "version_donnees": "0.8a15",
   "parametres": {
     "START_YEAR": {
       "valeur": 1950,
@@ -1186,6 +1186,7 @@
       "des_t": 8,
       "doc": "transfert de technologie (l'ingénieur en chef) : un constructeur étranger cède son savoir-faire sur la technologie en cours de recherche, à partir de 1952, si aucun brevet n'existe et qu'il reste au moins 30 % de son coût à financer ; prix : 150 % de ce qui reste, arrondi à 5 000 € ; payé avec les frais du trimestre, la technologie est acquise au calcul du trimestre (et le brevet, si l'entreprise est la première)"
     },
+    "permanent": {"outillage": 1.25, "transfert": 2.0, "essai": 20000, "essai_delai": 4, "doc": "décisions permanentes (0.8a15) : ce que les personnages proposent parfois se décide aussi à tout moment, au plein tarif — moderniser l'outillage à 125 % du prix du directeur d'usine (soit 1 500 € par place), sans condition d'utilisation ; acheter le savoir-faire d'une technologie accessible et sans brevet à 200 % de ce qui reste à financer (150 % quand l'ingénieur le propose) ; faire essayer un modèle par la presse pour 20 000 € (gratuit quand la journaliste le propose), une fois par an au plus ; les concurrents n'en usent pas"},
     "essai": {
       "points": 5,
       "ecart": 1.0,

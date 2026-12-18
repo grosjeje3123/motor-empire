@@ -7,6 +7,8 @@ const E = preload("res://moteur/moteur.gd")
 const S = preload("res://jeu/style.gd")
 const U = preload("res://jeu/ui.gd")
 const Fmt = preload("res://moteur/fmt.gd")
+const O = preload("res://moteur/offres.gd")
+const P = preload("res://jeu/personnages.gd")
 
 const GENRES := {"passif": "Appliquée aux nouveaux modèles", "usine": "Profite à toute la gamme", "option": "Option au choix sur vos modèles"}
 
@@ -184,6 +186,23 @@ func _carte(t: D.Tech) -> Control:
 		else:
 			bas.add_child(U.bouton("Lancer ce programme", func(): Jeu.commande({"cmd": "set_research", "tech": t.key})))
 	v.add_child(bas)
+	# décision permanente : acheter le savoir-faire tout de suite, au double de ce qui reste à financer
+	if not maitrise and tt[0] and w.offres_actives():
+		var achat := O.permanente(w, c, "transfert", t.key)
+		var occ: Dictionary = Jeu.occasion("transfert", t.key)
+		if not achat.is_empty() or not occ.is_empty():
+			var ha := U.hbox(8)
+			var la := U.texte("[color=#6b5d4f]Ou l'acquérir tout de suite auprès d'un constructeur étranger%s.[/color]" % (", avec le brevet si vous êtes le premier" if not w.patents.has(t.key) else ""), 14)
+			la.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			ha.add_child(la)
+			if not occ.is_empty():
+				ha.add_child(U.bouton_fort("Occasion : %s — étudier" % Fmt.money(occ["prix"]), func(): get_tree().call_group("principal", "_fenetre_offre", occ), S.VERT, 15))
+			if not achat.is_empty():
+				var ba := U.bouton("Acheter le savoir-faire — %s" % Fmt.money(achat["prix"]), func(): Jeu.decider("transfert", t.key),
+						"Deux fois ce qui reste à financer. %s propose parfois le programme en cours à une fois et demie." % P.nom("ingenieur"), 15)
+				ba.disabled = not O.chiffres(w, c, achat).get("possible", false)
+				ha.add_child(ba)
+			v.add_child(ha)
 	if not maitrise:
 		for x in Jeu.rivaux():
 			if not x.bankrupt and x.techs.has(t.key):
