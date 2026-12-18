@@ -41,6 +41,9 @@ static func snapshot(world: T.World) -> Dictionary:
 			companies[-1]["offres"] = {"contrats": c.contrats.map(func(k): return [k["body"], int(k["qte"]), int(k["livre"]), k["prix"], int(k["fin_t"])]),
 					"prets": c.prets.map(func(p): return [p["capital"], p["restant"], int(p["reste"])]),
 					"outillage": c.outillage, "outillage_n": c.outillage_n, "outillage_cap": c.outillage_cap}
+		if world.coups_actifs():
+			companies[-1]["coups"] = {"frais": c.last.get("coups", 0.0), "securite": c.securite, "sabotage_t": c.sabotage_t,
+					"espions": c.espions.keys(), "avancement": c.rd_progress.duplicate()}
 		if world.regles != "0.6":
 			var lots := []
 			for k in E.dealer_keys(c):

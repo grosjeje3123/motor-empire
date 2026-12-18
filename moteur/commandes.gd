@@ -10,6 +10,7 @@ const T = preload("res://moteur/types.gd")
 const E = preload("res://moteur/moteur.gd")
 const IA = preload("res://moteur/ia.gd")
 const O = preload("res://moteur/offres.gd")
+const K = preload("res://moteur/coups.gd")
 const Fmt = preload("res://moteur/fmt.gd")
 
 # arguments obligatoires et facultatifs de chaque commande (pour refuser une commande mal formée)
@@ -31,6 +32,8 @@ const SIGNATURES := {
 	"offer_accept": [["offer"], []],
 	"offer_decline": [["offer"], []],
 	"decide": [["kind"], ["arg"]],
+	"coup": [["kind", "target"], []],
+	"set_security": [["on"], []],
 }
 
 
@@ -72,6 +75,8 @@ static func execute(world: T.World, comp: T.Company, order: Dictionary) -> Dicti
 		"offer_accept": return offer_answer(world, comp, a["offer"], true)
 		"offer_decline": return offer_answer(world, comp, a["offer"], false)
 		"decide": return decide(world, comp, a["kind"], a.get("arg"))
+		"coup": return coup(world, comp, a["kind"], a["target"])
+		"set_security": return set_security(world, comp, a["on"])
 		"dealer_close": return dealer_close(world, comp, a["district"])
 		"change_capacity": return change_capacity(world, comp, a["delta"])
 		"set_research": return set_research(world, comp, a["tech"])
@@ -88,6 +93,7 @@ static func advance(world: T.World) -> void:
 	for c in world.active():
 		if c.is_ai:
 			IA.ai_decide(world, c)
+	K.debut_de_trimestre(world)          # règles 0.9 : service de sécurité, coups bas des concurrents
 	E.run_quarter(world)
 	E.update_events(world)
 	O.fin_de_trimestre(world)
@@ -394,6 +400,29 @@ static func borrow(world: T.World, comp: T.Company, amount) -> Dictionary:
 	comp.cash += amount
 	return ok("%s de %s. Dette : %s." % ["Emprunt" if amount > 0 else "Remboursement", Fmt.money(absf(amount)),
 			Fmt.money(comp.debt)])
+
+
+# ----------------------------------------------------------------------------- coups bas (règles 0.9)
+static func coup(world: T.World, comp: T.Company, kind, target) -> Dictionary:
+	if not world.coups_actifs():
+		return no("Ces pratiques n'existent pas dans cette partie.")
+	if typeof(kind) != TYPE_STRING or not K.TYPES.has(kind) or typeof(target) != TYPE_STRING:
+		return no("Coup inconnu.")
+	var cible: T.Company = null
+	for c in world.companies:
+		if c != null and c.name == target:
+			cible = c
+	var r := K.lancer(world, comp, kind, cible)
+	if not r.get("ok", false):
+		return no(r.get("message", "Coup impossible."))
+	return ok(r["message"], {"reussi": r["reussi"], "decouvert": r["decouvert"], "cout": r["cout"]})
+
+
+static func set_security(world: T.World, comp: T.Company, on) -> Dictionary:
+	if not world.coups_actifs():
+		return no("Ce service n'existe pas dans cette partie.")
+	comp.securite = truthy(on)
+	return ok(("Service de sécurité engagé : %s par trimestre." % Fmt.money(K.cout_securite(world))) if comp.securite else "Service de sécurité congédié.")
 
 
 # ----------------------------------------------------------------------------- décisions permanentes (règles 0.8a15)

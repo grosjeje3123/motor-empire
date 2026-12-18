@@ -58,6 +58,11 @@ static func world_to_dict(world: T.World, extra: Dictionary = {}) -> Dictionary:
 		d["chantier_t"] = c.chantier_t
 		d["chantier_part"] = c.chantier_part
 		d["offres_mem"] = c.offres_mem.duplicate(true)
+		d["coups_mem"] = c.coups_mem.duplicate(true)
+		d["securite"] = c.securite
+		d["sabotage_t"] = c.sabotage_t
+		d["sabotage_part"] = c.sabotage_part
+		d["espions"] = c.espions.duplicate(true)
 		var techs := []
 		for t in D.TECHS:
 			if c.techs.has(t.key):
@@ -210,6 +215,11 @@ static func world_from_dict(doc) -> Array:
 		c.chantier_t = int(cd.get("chantier_t", -1))
 		c.chantier_part = float(cd.get("chantier_part", 0.0))
 		c.offres_mem = cd.get("offres_mem", {}).duplicate(true)
+		c.coups_mem = cd.get("coups_mem", {}).duplicate(true) if cd.get("coups_mem", {}) is Dictionary else {}
+		c.securite = bool(cd.get("securite", false))
+		c.sabotage_t = int(cd.get("sabotage_t", -1))
+		c.sabotage_part = float(cd.get("sabotage_part", 0.0))
+		c.espions = cd.get("espions", {}).duplicate(true) if cd.get("espions", {}) is Dictionary else {}
 		c.techs = cd["techs"].duplicate()
 		for md in cd["models"]:
 			var m := T.Model.new(md["name"], E.spec_from(md["spec"]), md["price"], int(md["launch_t"]))

@@ -1,6 +1,6 @@
 {
   "_lisezmoi": "Toutes les données d'équilibrage de Motor Empire. Ce fichier est la source unique : le moteur Python le lit, le portage Godot doit lire le même. Montants en euros constants, masses en kg, puissances en kW, temps en trimestres.",
-  "version_donnees": "0.8a15",
+  "version_donnees": "0.9a1",
   "parametres": {
     "START_YEAR": {
       "valeur": 1950,
@@ -1150,6 +1150,13 @@
       "desc": "Mêmes coûts que les concurrents : ni avantage ni handicap."
     }
   },
+  "coups": {"doc": "règles 0.9 : coups bas entre constructeurs. Un coup par entreprise et par trimestre ; le même coup contre la même cible : pas avant « pause » trimestres. Coûts indexés sur les salaires. Tirage propre au coup (graine, trimestre, auteur, cible) : recharger ne change pas l'issue. Espionnage : réussi, on voit les modèles à l'étude de la cible pendant un an et l'on copie « part » du coût d'une technologie qu'elle maîtrise ou cherche ; découvert, amende de « amende » fois le coût et réputation en baisse. Débauchage : réussi, le programme de recherche de la cible recule de « recul » de son coût et le nôtre avance de « elan » ; raté, on perd « frais_echec » de la prime. Sabotage : réussi, l'usine de la cible perd « part » de sa capacité ce trimestre et la remise en état lui coûte « reparation » par place arrêtée (indexé sur les salaires) ; découvert, amende fixe et réputation en forte baisse. Service de sécurité : coût par trimestre ; les coups contre l'entreprise réussissent « reussite » fois moins et sont découverts « decouvert » fois plus. Les IA : à partir de « des_t », « chance » par trimestre de tenter un coup, « premier » fois sur dix contre le constructeur le mieux valorisé, sinon contre un autre au hasard ; jamais un coup qui ne rapporterait rien (rien à copier, usine qui a de la marge).",
+  	"pause": 4,
+  	"espionnage": {"cout": 50000, "reussite": 0.7, "decouvert": 0.2, "part": 0.35, "amende": 2.0, "reputation": 3},
+  	"debauchage": {"cout": 100000, "reussite": 0.6, "frais_echec": 0.3, "recul": 0.3, "elan": 0.25},
+  	"sabotage": {"cout": 80000, "reussite": 0.6, "decouvert": 0.3, "part": 0.5, "reparation": 1500, "amende": 150000, "reputation": 4},
+  	"securite": {"cout": 6000, "reussite": 0.4, "decouvert": 2.0},
+  	"ia": {"chance": 0.06, "des_t": 8, "premier": 0.6}},
   "offres": {
     "_doc": "Règles 0.8 : offres ponctuelles faites à chaque entreprise (joueur et concurrents) d'après sa situation réelle. Au plus une offre en attente par entreprise ; une offre se répond dans les deux fenêtres de décision qui suivent, sinon elle expire.",
     "pause": 3,
@@ -1186,7 +1193,7 @@
       "des_t": 8,
       "doc": "transfert de technologie (l'ingénieur en chef) : un constructeur étranger cède son savoir-faire sur la technologie en cours de recherche, à partir de 1952, si aucun brevet n'existe et qu'il reste au moins 30 % de son coût à financer ; prix : 150 % de ce qui reste, arrondi à 5 000 € ; payé avec les frais du trimestre, la technologie est acquise au calcul du trimestre (et le brevet, si l'entreprise est la première)"
     },
-    "permanent": {"outillage": 1.25, "transfert": 2.0, "essai": 20000, "essai_delai": 4, "doc": "décisions permanentes (0.8a15) : ce que les personnages proposent parfois se décide aussi à tout moment, au plein tarif — moderniser l'outillage à 125 % du prix du directeur d'usine (soit 1 500 € par place), sans condition d'utilisation ; acheter le savoir-faire d'une technologie accessible et sans brevet à 200 % de ce qui reste à financer (150 % quand l'ingénieur le propose) ; faire essayer un modèle par la presse pour 20 000 € (gratuit quand la journaliste le propose), une fois par an au plus ; les concurrents n'en usent pas"},
+    "permanent": {"outillage": 1.25, "outillage_09": 1.5, "transfert": 2.0, "essai": 20000, "essai_delai": 4, "doc": "décisions permanentes (0.8a15) : ce que les personnages proposent parfois se décide aussi à tout moment, au plein tarif — moderniser l'outillage à 125 % du prix du directeur d'usine (soit 1 500 € par place), sans condition d'utilisation ; acheter le savoir-faire d'une technologie accessible et sans brevet à 200 % de ce qui reste à financer (150 % quand l'ingénieur le propose) ; faire essayer un modèle par la presse pour 20 000 € (gratuit quand la journaliste le propose), une fois par an au plus ; les concurrents n'en usent pas ; règles 0.9 : outillage à 150 % (« outillage_09 »), l'avantage mesuré à 125 % étant trop net"},
     "essai": {
       "points": 5,
       "ecart": 1.0,

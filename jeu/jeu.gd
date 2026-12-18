@@ -8,6 +8,7 @@ const T = preload("res://moteur/types.gd")
 const E = preload("res://moteur/moteur.gd")
 const IA = preload("res://moteur/ia.gd")
 const O = preload("res://moteur/offres.gd")
+const K = preload("res://moteur/coups.gd")
 const C = preload("res://moteur/commandes.gd")
 const SV = preload("res://moteur/sauvegarde.gd")
 const Fmt = preload("res://moteur/fmt.gd")
@@ -49,7 +50,7 @@ var voix := {}                    # ce que les personnages ont déjà dit (voir 
 func nouvelle_partie(nom: String, graine: int = -1) -> void:
 	if graine < 0:
 		graine = randi() % 1000000
-	world = IA.new_world(graine, false, null, false, FIN)
+	world = IA.new_world(graine, false, null, false, FIN, true, "0.9")       # 0.9 : offres, décisions permanentes, coups bas
 	joueur = T.Company.new(nom, false)
 	regler_difficulte(difficulte)
 	world.companies.insert(0, joueur)
@@ -476,8 +477,8 @@ func charger() -> bool:
 	for n in E.repair_lots(world):
 		world.journal.append([world.date(), n])
 		message.emit(n, false)
-	if world.regles == "0.7":
-		world.regles = "0.8"      # les parties 0.7 reprises reçoivent désormais des offres
+	if world.regles == "0.7" or world.regles == "0.8":
+		world.regles = "0.9"      # les parties reprises reçoivent les offres (0.8) et les coups bas (0.9)
 	difficulte = extra.get("difficulte", "difficile" if is_equal_approx(joueur.cost_mult, 1.0) else "normal")
 	dernier_rapport = {}
 	message.emit("Partie reprise : %s." % world.date(), true)
@@ -571,6 +572,21 @@ func decider(kind: String, arg = null) -> Dictionary:
 	if r.get("ok", false):
 		world.journal.append([world.date(), r["message"]])
 	return r
+
+
+## Coup bas contre un concurrent (règles 0.9) ; entre au journal.
+func coup(kind: String, cible: T.Company) -> Dictionary:
+	var r := commande({"cmd": "coup", "kind": kind, "target": cible.name}, false)
+	if r.get("ok", false):
+		world.journal.append([world.date(), _sans_balises(r["message"])])
+		change.emit()
+	else:
+		message.emit(r.get("message", ""), false)
+	return r
+
+
+func _sans_balises(t: String) -> String:
+	return t.replace("[b]", "").replace("[/b]", "")
 
 
 ## L'occasion en attente d'un personnage pour ce genre de décision (moins chère que la décision permanente), ou {}.

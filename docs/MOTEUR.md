@@ -391,3 +391,29 @@ Règles 0.8 seulement (`world.offres_actives()`). Paramètres : `donnees.json`, 
 - L'essai demandé est une dépense du trimestre (`spend["essai"]` → `last["essai"]`, comptée avec la prime, le
   savoir-faire et l'outillage).
 - Les IA n'appellent pas `decide` : les scénarios de référence sont inchangés.
+
+## 22. Règles 0.9 : coups bas (0.9a1, 18 décembre 2026)
+
+`world.regles == "0.9"` (`World.coups_actifs()`) ; tout ce qui vaut en 0.8 vaut en 0.9. Module `moteur/coups.gd`,
+paramètres `donnees.json`, « coups ».
+
+- `K.chiffres(world, c, type, cible)` : prix, chances, risque, gain attendu, et la raison si le coup est impossible
+  (un seul coup par trimestre et par entreprise ; même coup, même cible : `pause` trimestres ; financement ; pas de
+  débauchage sans programme en cours chez la cible).
+- `K.lancer` : deux tirages (réussite, découverte) d'un hasard propre au coup, `hash([graine, t, auteur, type, cible])`.
+  Espionnage : `espions[cible] = t + 4` et avance de recherche plafonnée à 95 % du coût. Débauchage : recul chez la
+  cible, avance chez l'auteur. Sabotage : `sabotage_t`, `sabotage_part` chez la cible, lus par `produce` comme le
+  chantier d'outillage. Découvert : amende et réputation. Dépense : `spend["coups"]` → `last["coups"]`.
+- `K.debut_de_trimestre` (appelé par `C.advance` après les décisions des IA) : le service de sécurité se paie ; chaque
+  IA peut tenter un coup contre l'entreprise la mieux valorisée (trésorerie d'au moins quatre fois le prix plus l'amende).
+- Commandes : `coup` (`kind`, `target`), `set_security` (`on`). Champs sauvegardés de l'entreprise : `coups_mem`,
+  `securite`, `sabotage_t`, `sabotage_part`, `espions`.
+- Scénarios : la photographie d'un trimestre ajoute, en 0.9 seulement, les frais de coups, la sécurité, le trimestre
+  de sabotage, les espions et l'avancement de la recherche.
+- `K.chiffres` donne aussi, pour le sabotage, `util` (taux d'emploi de l'usine visée au trimestre précédent) et `perte`
+  (voitures qu'elle perdrait : capacité × (util − (1 − part)), 0 si elle a de la marge). `K._utile` : les IA ne tentent
+  qu'un coup qui rapporte (recherche à copier, programme à retarder, perte > 0). Cible des IA : le mieux valorisé avec
+  la probabilité `ia.premier`, sinon un autre constructeur au hasard.
+- Espionnage : la technologie copiée est d'abord notre programme en cours si la cible le maîtrise ou le cherche.
+- Outillage permanent : coefficient `offres.permanent.outillage_09` (1,5) en règles 0.9, `outillage` (1,25) avant.
+- Sabotage réussi : la victime paie la remise en état, `reparation` × part × capacité, indexée (`spend["coups"]`).

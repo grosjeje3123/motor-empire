@@ -74,6 +74,8 @@ func _gauche() -> void:
 			lignes.append(["Savoir-faire acheté (recherche)", -l["transfert"]])
 		if l.get("outillage", 0.0) > 0.5:
 			lignes.append(["Modernisation de l'outillage", -l["outillage"]])
+		if l.get("coups", 0.0) > 0.5:
+			lignes.append(["Affaires réservées (sécurité, coups bas, amendes)", -l["coups"]])
 		if l.get("essai", 0.0) > 0.5:
 			lignes.append(["Essai de presse (réception de la rédaction)", -l["essai"]])
 		lignes.append(["Intérêts", -l["interest"]])

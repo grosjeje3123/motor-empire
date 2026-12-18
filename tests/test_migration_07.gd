@@ -27,7 +27,7 @@ func _init() -> void:
 	print("repris : ", ok, " règles ", jeu.world.regles)
 	for c in jeu.world.companies:
 		print("  ", c.name, " ", E.dealer_keys(c), " ", c.lots)
-	var bon: bool = ok and jeu.world.regles == "0.8" and jeu.joueur.lots.get("centre") == "t2"
+	var bon: bool = ok and jeu.world.regles == "0.9" and jeu.joueur.lots.get("centre") == "t2"
 	for c in jeu.world.companies:
 		for k in c.dealers:
 			bon = bon and c.lots.has(k)

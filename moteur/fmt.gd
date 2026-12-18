@@ -45,3 +45,8 @@ static func fr(x: float, nd: int = 1) -> String:
 
 static func entier(x: float) -> String:
 	return groupe(int(round(x)))
+
+
+## « de Montclair », « d'Adler » : la préposition élidée devant une voyelle.
+static func de(nom: String) -> String:
+	return ("d'" if nom.left(1).to_lower() in ["a", "e", "i", "o", "u", "y", "é", "è", "â", "ê", "î", "ô", "û", "h"] else "de ") + nom

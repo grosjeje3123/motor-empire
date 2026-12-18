@@ -10,6 +10,7 @@ const S = preload("res://jeu/style.gd")
 const U = preload("res://jeu/ui.gd")
 const Fmt = preload("res://moteur/fmt.gd")
 const O = preload("res://moteur/offres.gd")
+const K = preload("res://moteur/coups.gd")
 const P = preload("res://jeu/personnages.gd")
 
 var liste: VBoxContainer
@@ -55,7 +56,12 @@ func rafraichir() -> void:
 		for m in r.active_models():
 			g.add_child(_carte_rival(r, m))
 		for m in r.in_dev():
-			g.add_child(U.texte("[b]Un nouveau modèle est à l'étude chez %s.[/b]\nOn n'en sait pas plus." % r.name, 16, 240))
+			if K.voit_projets(Jeu.world, Jeu.joueur, r):
+				# espionnage réussi : on sait ce qui se prépare
+				g.add_child(U.texte("[b]À l'étude chez %s (source : notre informateur)[/b]\n%s, %s\nprix visé %s, en concession dans %d trimestre%s." % [r.name, m.name, m.spec.label(),
+						Fmt.money(m.price), m.dev_left, "s" if m.dev_left > 1 else ""], 16, 300))
+			else:
+				g.add_child(U.texte("[b]Un nouveau modèle est à l'étude chez %s.[/b]\nOn n'en sait pas plus." % r.name, 16, 240))
 		liste.add_child(g)
 
 	liste.add_child(U.separateur())

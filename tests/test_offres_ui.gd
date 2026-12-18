@@ -93,7 +93,7 @@ func _essai() -> void:
 	await _attendre()
 	p.fermer_fenetres()
 	jeu.world.offres.clear()
-	_verifier(p.etape == "jeu" and jeu.world.regles == "0.8" and jeu.joueur.models.size() == 1, "partie 0.8 fondée avec une voiture")
+	_verifier(p.etape == "jeu" and jeu.world.regles == "0.9" and jeu.joueur.models.size() == 1, "partie 0.9 fondée avec une voiture")
 	jeu.trimestre_suivant()
 	await _attendre()
 	p.fermer_fenetres()

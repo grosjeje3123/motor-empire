@@ -78,6 +78,50 @@
    "nom": "ia_trio_offres_1950_1975",
    "strategie": null,
    "regles": "0.8"
+  },
+  {
+   "nom": "trio_coups_1950_1960",
+   "fin": 1960,
+   "joueur": "Minerva",
+   "concurrent": true,
+   "regles": "0.9",
+   "offres": "accepter",
+   "ordres": "@ordres_minerva",
+   "ordres_plus": [
+    {
+     "t": 10,
+     "cmd": "coup",
+     "kind": "espionnage",
+     "target": "Montclair"
+    },
+    {
+     "t": 14,
+     "cmd": "coup",
+     "kind": "debauchage",
+     "target": "Adler"
+    },
+    {
+     "t": 18,
+     "cmd": "coup",
+     "kind": "sabotage",
+     "target": "Montclair"
+    },
+    {
+     "t": 20,
+     "cmd": "set_security",
+     "on": true
+    },
+    {
+     "t": 26,
+     "cmd": "decide",
+     "kind": "outillage"
+    }
+   ]
+  },
+  {
+   "nom": "ia_trio_coups_1950_1975",
+   "strategie": null,
+   "regles": "0.9"
   }
  ],
  "ordres_minerva": [

@@ -10,9 +10,12 @@ const O = preload("res://moteur/offres.gd")
 const TOUTES := ["libre", "Populaire", "Innovant", "Généraliste", "Premium"]
 
 
+var regles := "0.8"
+
+
 func partie(strat: String, g: int, politique: String) -> Array:
 	var idx := TOUTES.find(strat)
-	var w := IA.new_world(1000 + 37 * g + idx * 7, false, strat, false, 1960, true, "0.8", 1.0, 0.93)
+	var w := IA.new_world(1000 + 37 * g + idx * 7, false, strat, false, 1960, true, regles, 1.0, 0.93)
 	var j = w.companies[0]
 	var faites := 0
 	while w.t < w.end_t:
@@ -66,6 +69,7 @@ func _initialize() -> void:
 		var kv := arg.split("=")
 		match kv[0]:
 			"politiques": politiques = Array(kv[1].split(","))
+			"regles": regles = kv[1]
 			"graines": graines = int(kv[1])
 			"strategies": strategies = Array(kv[1].split(","))
 	var base := {}

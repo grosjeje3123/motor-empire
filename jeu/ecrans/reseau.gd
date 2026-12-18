@@ -8,6 +8,7 @@ const S = preload("res://jeu/style.gd")
 const U = preload("res://jeu/ui.gd")
 const Fmt = preload("res://moteur/fmt.gd")
 const V = preload("res://jeu/ecrans/ville.gd")
+const K = preload("res://moteur/coups.gd")
 
 var gauche: VBoxContainer
 var centre: VBoxContainer
@@ -59,6 +60,17 @@ func _marque() -> void:
 	gauche.add_child(U.titre("Publicité", 21))
 	gauche.add_child(U.texte("Budget par trimestre. Il entretient la notoriété : sans publicité, elle retombe peu à peu.", 15))
 	gauche.add_child(V._pas_a_pas(c.ad_budget, 5000, 0, 400000, func(v): Jeu.commande({"cmd": "set_ad_budget", "amount": v}, false)))
+	if Jeu.world.coups_actifs():
+		gauche.add_child(U.separateur())
+		gauche.add_child(U.titre("Service de sécurité", 21))
+		gauche.add_child(U.texte("Gardiens, coffres, enquêtes à l'embauche : les coups bas de vos concurrents réussissent bien moins souvent (quatre fois sur dix de leurs chances) et sont deux fois plus souvent découverts. Ils visent surtout le constructeur le mieux valorisé : à engager quand vous prenez la tête. [b]%s par trimestre.[/b]" % Fmt.money(K.cout_securite(Jeu.world)), 15))
+		var cs := CheckBox.new()
+		cs.text = "Service engagé" if c.securite else "Engager un service de sécurité"
+		cs.focus_mode = Control.FOCUS_NONE
+		cs.button_pressed = c.securite
+		cs.add_theme_font_size_override("font_size", 17)
+		cs.toggled.connect(func(on): Jeu.commande({"cmd": "set_security", "on": on}))
+		gauche.add_child(cs)
 	gauche.add_child(U.separateur())
 	gauche.add_child(U.texte("[color=#6b5d4f]Les prix se règlent dans le [b]Catalogue[/b] : un prix vaut pour toutes vos concessions.[/color]", 15))
 	gauche.add_child(U.bouton("Ouvrir le catalogue", func(): get_tree().call_group("principal", "aller", "catalogue"), "", 16))
@@ -137,4 +149,6 @@ func _concurrents() -> void:
 		for m in r.active_models():
 			noms.append("%s (%s)" % [m.name, Fmt.money(m.price)])
 		droite.add_child(U.texte("[b]Gamme :[/b] " + (", ".join(noms) if not noms.is_empty() else "aucun modèle"), 15))
+		if Jeu.world.coups_actifs():
+			droite.add_child(U.bouton("Ouvrir son dossier…", func(): get_tree().call_group("principal", "_dossier", r), "Ce qu'on sait de lui, et ce qu'on peut tenter contre lui.", 15))
 		droite.add_child(U.separateur())

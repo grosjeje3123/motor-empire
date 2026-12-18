@@ -488,7 +488,7 @@ static func permanente(world: T.World, c: T.Company, type: String, arg = null) -
 	match type:
 		"outillage":
 			var q: Dictionary = D.OFFRES["outillage"]
-			var k: float = float(p["outillage"])
+			var k: float = float(p.get("outillage_09", p["outillage"])) if world.coups_actifs() else float(p["outillage"])
 			if c.outillage_n > 0 and c.outillage_cap < c.capacity:
 				var places: int = c.capacity - c.outillage_cap
 				return {"type": "outillage", "qui": "directeur_usine", "extension": true, "places": places, "gain": 0.0, "permanente": true,

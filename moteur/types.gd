@@ -104,6 +104,12 @@ class Company:
 	var chantier_t: int = -1             # règles 0.8a9 : trimestre du chantier d'outillage (-1 : aucun)
 	var chantier_part: float = 0.0       # part de la capacité immobilisée par ce chantier
 	var offres_mem: Dictionary = {}  # type -> dernier trimestre où une offre de ce type a été faite ; "_" : toutes
+	# règles 0.9 : coups bas
+	var coups_mem: Dictionary = {}   # "type|cible" -> trimestre du dernier coup ; "_" : dernier coup, tous types
+	var securite: bool = false       # service de sécurité (coût par trimestre) : protège des coups des concurrents
+	var sabotage_t: int = -1         # trimestre où l'usine est sabotée (-1 : jamais)
+	var sabotage_part: float = 0.0   # part de la capacité perdue ce trimestre-là
+	var espions: Dictionary = {}     # nom du concurrent -> dernier trimestre où l'on voit ses modèles à l'étude
 	var models: Array = []
 	var techs: Array = []            # ensemble de technologies
 	var research = null              # clé ou null
@@ -240,3 +246,7 @@ class World:
 	## Règles 0.8 ou plus récentes : offres ponctuelles.
 	func offres_actives() -> bool:
 		return regles != "0.6" and regles != "0.7"
+
+	## Règles 0.9 ou plus récentes : coups bas entre constructeurs.
+	func coups_actifs() -> bool:
+		return regles != "0.6" and regles != "0.7" and regles != "0.8"

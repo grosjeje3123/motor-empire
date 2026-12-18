@@ -1,6 +1,6 @@
-# Motor Empire 0.8 — notes pour la relecture et la session de test
+# Motor Empire 0.8 et 0.9 — notes pour la relecture et la session de test
 
-État au 18 décembre 2026, version 0.8-alpha15. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 21.
+État au 18 décembre 2026, version 0.9-alpha1. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 22.
 
 ## Ce que la 0.8 ajoute
 
@@ -18,6 +18,67 @@ partie de onze ans.
 | Transfert de technologie | ingénieur en chef | à partir de 1952, recherche en cours sans brevet | 150 % de ce qui reste à financer ; acquis tout de suite |
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
+
+## Ce que la 0.9a1 ajoute : les coups bas
+
+Premier volet de la 0.9 (viendront ensuite les concessions gérées une par une, puis l'après-vente). **Nouvelles
+règles « 0.9 »** : les parties neuves s'y jouent, les sauvegardes 0.8 y passent à la reprise. Les treize scénarios
+de référence (règles 0.6, 0.7, 0.8) sont identiques ; deux scénarios 0.9 s'y ajoutent (`trio_coups_1950_1960`,
+`ia_trio_coups_1950_1975`), soit quinze.
+
+Depuis la fenêtre Concessions, ou en touchant l'usine d'un concurrent : **« Ouvrir son dossier »**. Le dossier donne
+ce qu'on sait de lui (valeur, usine, gamme, recherche, projets si un espion les a vus) et trois coups, un seul par
+trimestre, le même contre la même cible une fois par an au plus. Coûts indexés sur les salaires.
+
+| Coup | Prix (1950) | Réussite | Réussi | Découvert |
+|---|---|---|---|---|
+| Espionnage industriel | 50 000 F | 70 % | projets de modèles du concurrent connus un an (dossier et catalogue) ; 35 % du coût d'une technologie qu'il maîtrise ou cherche, copiés — notre programme en cours d'abord, s'il le connaît | 20 % : amende de deux fois le prix, réputation −3 |
+| Débauchage d'un ingénieur | 100 000 F | 60 % | son programme de recherche recule de 30 % de son coût, le nôtre avance de 25 % | jamais (rien d'illégal) ; refusé, il reste 30 % de la prime |
+| Sabotage de l'usine | 80 000 F | 60 % | son usine perd la moitié de sa capacité ce trimestre et paie la remise en état (1 500 F par place arrêtée) | 30 % : 150 000 F d'amende, réputation −4 |
+
+- **Le dossier chiffre le coup avant de payer** : la recherche à gagner, le retard infligé, et pour le sabotage le nombre
+  de voitures que le concurrent perdrait vraiment — une usine qui ne tourne pas à plein rattrape sans rien perdre, et
+  le dossier le dit en rouge.
+- **Service de sécurité** (fenêtre Concessions, 6 000 F par trimestre) : les coups contre vous n'ont plus que 40 % de
+  leurs chances et sont découverts deux fois plus souvent.
+- **Les concurrents en usent aussi** : à partir de 1952, chacun a 6 % de chance par trimestre de tenter un coup, six
+  fois sur dix contre le constructeur le mieux valorisé, sinon contre un autre. Ils ne paient jamais un coup qui ne
+  rapporterait rien. Vous apprenez un débauchage ou un sabotage réussi ; un espionnage resté secret ne se voit pas.
+  Ils n'engagent pas de service de sécurité.
+- L'issue est tirée d'après la partie, le trimestre, l'auteur et la cible : recharger ne la change pas.
+- La dépense (prix, amende, sécurité) est au compte de résultat : « Affaires réservées ».
+- **Outillage au plein tarif : 150 % du devis en règles 0.9** (125 % en 0.8), l'avantage mesuré en 0.8a15 étant trop net.
+
+### Mesure (parties automatiques, `tests/diag_coups.gd`)
+
+Dix-huit parties (trois stratégies, six graines), joueur automatique du banc, 1950–1960. Compte direct par coup tenté
+(réussi ou non), coup « visé » : tenté seulement là où le dossier annonce un gain.
+
+| Coup visé | Coups par partie | Dépensé par coup (prix, frais, amendes) | Obtenu par coup |
+|---|---|---|---|
+| Espionnage (la cible connaît notre programme en cours) | 7,4 | 79 k€ | 130 k€ de recherche copiée |
+| Débauchage (deux programmes en cours) | 10,4 | 79 k€ | 81 k€ de recherche gagnée, 89 k€ de retard chez lui |
+| Sabotage (usine qui tourne à plein) | 12,7 | 127 k€ | chez lui : 164 k€ de réparations et 65 voitures perdues |
+
+- **En valeur d'entreprise fin 1960, aucune de ces politiques ne paie** : −0,56 M€ (espionnage), −0,59 M€ (débauchage),
+  −2,1 M€ (sabotage) par rapport à la même partie sans coup. Le joueur automatique tente un coup dès qu'il est
+  possible, sept à treize fois en dix ans ; la recherche gagnée n'est pas de l'argent dans ses mains (il ne réduit pas
+  son budget), les amendes et la réputation perdue en sont. Un coup est un outil pour un moment précis, pas une rente.
+- **Le sabotage coûte à son auteur à peu près ce qu'il coûte à la victime.** C'est une arme pour départager une course
+  en tête, jamais un placement. Avant correction, il ne coûtait presque rien à la victime (elle rattrapait sa
+  production sur son stock) : d'où la remise en état à sa charge.
+- **Service de sécurité** : −34 k€ en dix ans (9 parties meilleures, 9 moins bonnes), pour 1,2 coup tenté contre le
+  joueur par partie. Une assurance à peu près à son prix pour un constructeur qui n'est pas en tête ; elle vaut
+  davantage en tête, où les coups se concentrent.
+- **Règles 0.9 contre 0.8, sans rien faire** : 5,00 M€ en moyenne contre 5,61. L'écart tient à deux parties sur dix-huit
+  où le joueur automatique s'effondre (relevé partie par partie avec un réglage intermédiaire) ; les autres bougent de
+  ±0,3 M€. Les coups entre concurrents rendent les parties plus heurtées ; à surveiller en jeu réel.
+- **Outillage à 150 %** (`diag_decisions.gd regles=0.9`) : en suivant la fiche, 2,3 modernisations par partie au lieu de
+  4,2, et 7 parties meilleures, 5 moins bonnes, 6 égales (13, 4, 1 à 125 %). L'écart moyen reste positif (+0,8 M€) mais
+  il est porté par quelques parties : non concluant sur dix-huit.
+- Limites : les chiffres d'espionnage et de débauchage datent d'avant les deux derniers réglages (cible des
+  concurrents, remise en état), qui ne changent pas leur compte par coup. Le joueur automatique lance aussi, comme
+  un concurrent, ses propres coups au hasard : les écarts de valeur sont donc bruités. Rien n'a été joué à la main.
 
 ## Ce que la 0.8a15 change : décisions permanentes et première année guidée
 
@@ -309,6 +370,7 @@ modéré, ce qui convient à une revendication qu'on peut raisonnablement refuse
 au moteur Python, trois 0.7 inchangés, trois 0.8 régénérés), les offres (`test_offres.gd`), les corrections de la
 0.8a8 à 0.8a10 (`test_corrections_08a8.gd`), l'interface des offres clic par clic (`test_offres_ui.gd`) et une partie
 entière jouée par l'interface avec des réponses au hasard (`test_partie_ui.gd`).
-La 0.8a15 ajoute `test_decisions.gd` (moteur : tarifs, effets, délais, refus) et `test_interface_15.gd` (bandeau du guide
+La 0.9a1 ajoute `test_coups.gd` (moteur : issues, coûts, délais, sécurité, concurrents) et `test_interface_09.gd`
+(dossier, coups, sécurité). La 0.8a15 ajoute `test_decisions.gd` (moteur : tarifs, effets, délais, refus) et `test_interface_15.gd` (bandeau du guide
 étape par étape, décisions depuis les fenêtres). La 0.8a13 ajoute `test_interface_13.gd` : ville en plein écran, barre et fenêtres des bâtiments, chaîne, sous-catégories,
 couleur, emblème, ligne de carrosserie, bilan des concessions arrêté à la clôture, copie de secours au menu.

@@ -1,4 +1,4 @@
-# Motor Empire — démonstration 1950-1960 (Godot 4.4), version 0.8-alpha15
+# Motor Empire — démonstration 1950-1960 (Godot 4.4), version 0.9-alpha1
 
 Jeu de gestion de constructeur automobile, successeur spirituel de *Car Tycoon*.
 Wild Minerva Studio, nom de travail.
@@ -48,6 +48,8 @@ Pour publier sur Google Play, la cible Android 16 (API 36) demandera l'export Gr
   couleur (bandeau, enseigne au nom de la marque, drapeau, liseré au sol), chaque usine aussi (liseré, drapeaux,
   étiquette), et chaque voiture vendue roule à la couleur de sa marque, dans les proportions des ventes. En vue
   d'ensemble, un point de couleur double chaque voiture : la rue montre qui gagne le quartier.
+- **Coups bas** (0.9a1) : espionnage, débauchage d'un ingénieur, sabotage, depuis le dossier d'un concurrent ; chacun a
+  son prix, ses chances et son risque d'être découvert. Les concurrents en usent aussi ; un service de sécurité en protège.
 - **Décisions permanentes** (0.8a15) : moderniser l'outillage (usine), acheter un savoir-faire (recherche), faire essayer
   une voiture par la presse (catalogue) se décident à tout moment, au plein tarif ; les occasions des personnages
   restent moins chères.
@@ -131,11 +133,11 @@ Les six espaces : Ville, Conception, Catalogue et musée, Production, Recherche,
 
 | Dossier | Contenu |
 |---|---|
-| `moteur/` | Le moteur économique : `donnees.json` (règles et paramètres), `D.gd` (données, terrains lus sur la carte), `types.gd` (fiche, modèle, entreprise, monde), `moteur.gd` (physique, marché, terrains, flottes et prêts, comptabilité, trimestre), `offres.gd` (offres ponctuelles), `ia.gd` (Montclair, Adler, stratégies types), `commandes.gd` (ordres du joueur), `sauvegarde.gd`, `scenarios.gd`. Aucun affichage. |
+| `moteur/` | Le moteur économique : `donnees.json` (règles et paramètres), `D.gd` (données, terrains lus sur la carte), `types.gd` (fiche, modèle, entreprise, monde), `moteur.gd` (physique, marché, terrains, flottes et prêts, comptabilité, trimestre), `offres.gd` (offres ponctuelles, décisions permanentes), `coups.gd` (coups bas, règles 0.9), `ia.gd` (Montclair, Adler, stratégies types), `commandes.gd` (ordres du joueur), `sauvegarde.gd`, `scenarios.gd`. Aucun affichage. |
 | `jeu/` | L'interface : `jeu.gd` (état partagé, seul point d'accès au moteur), `principal.gd` (barre du haut, ville et fenêtres des bâtiments, fondation, rapports, offres, échéances, équipe, bilan), `personnages.gd` (paroles des huit personnages), `carte.gd` (la ville), `ecrans/` (la ville et le contenu des fenêtres), `chaine.gd` (la chaîne de montage animée), `peinture.gdshader` (voitures repeintes à la couleur de la marque), `style.gd` et `ui.gd`, `graphique.gd`, `capture.gd` (partie automatique photographiée). |
 | `ville/` | Rendu de la ville et carte officielle `ville/cartes/officielle.json` (voir `docs/CARTE_OFFICIELLE.md`). |
 | `assets/` | Bâtiments, voitures (2D et planches 3D), piétons, portraits, polices libres (licences OFL jointes). |
-| `reference/` | Les treize scénarios de référence et leurs résultats attendus (voir plus bas). |
+| `reference/` | Les quinze scénarios de référence et leurs résultats attendus (voir plus bas). |
 | `tests/` | Vérifications automatiques ; `lancer_tests.sh` les exécute toutes. |
 | `outils/` | Générateur de villes, découpe des planches, rendu des voitures 3D (non exportés avec le jeu). |
 | `docs/MOTEUR.md` | Conventions et règles du moteur, y compris les règles 0.7 (sections 13 à 15) et 0.8 (section 16). |
@@ -154,7 +156,7 @@ Depuis ce dossier, sous Linux ou macOS, avec l'exécutable de Godot dans `GODOT`
 Le lanceur utilise un dossier de données isolé (aucune sauvegarde personnelle n'est touchée), coupe tout
 test qui ne répond plus et donne un code de sortie non nul si un test échoue. Il exécute :
 
-- `verifier.gd` : les **treize scénarios de référence**. Les sept scénarios historiques (règles 0.6, deux
+- `verifier.gd` : les **quinze scénarios de référence** (treize jusqu'aux règles 0.8, deux en règles 0.9 depuis la 0.9a1). Les sept scénarios historiques (règles 0.6, deux
   constructeurs) concordent avec l'ancien moteur Python au centime près. Les trois scénarios à trois
   constructeurs (règles 0.7) et les trois scénarios avec offres (règles 0.8 : joueur scripté qui accepte
   tout, qui refuse tout, partie entre IA jusqu'en 1975) ont pour référence le moteur Godot lui-même : ils

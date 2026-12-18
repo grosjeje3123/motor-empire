@@ -10,6 +10,7 @@ const U = preload("res://jeu/ui.gd")
 const Fmt = preload("res://moteur/fmt.gd")
 const P = preload("res://jeu/personnages.gd")
 const O = preload("res://moteur/offres.gd")
+const K = preload("res://moteur/coups.gd")
 
 const ECRANS := [
 	["ville", "Ville", "res://jeu/ecrans/ville.gd"],
@@ -839,8 +840,9 @@ const GUIDE := [
 	["La banque", "Le compte de résultat, la trésorerie, la valeur de l'entreprise et son historique. Vous pouvez [b]emprunter[/b] (dans la limite de votre crédit) et commander une [b]étude de marché[/b] qui chiffre ce que chaque quartier pense de chaque voiture."],
 	["Les interventions", "De temps en temps, un personnage vient vous proposer quelque chose : commande de flotte, prêt, modernisation de l'outillage, terrain cédé par la ville, transfert de technologie, match de presse, revendication du personnel. Chaque carte donne ses chiffres et son revers ; vous avez [b]deux trimestres[/b] pour répondre, et ne rien répondre vaut refus. Montclair et Adler reçoivent les mêmes offres."],
 	["Les décisions permanentes", "Trois de ces interventions se décident aussi [b]à tout moment[/b], sans attendre qu'on vous les propose, mais plus cher :\n· [b]Moderniser l'outillage[/b] (fenêtre de l'usine) : coût de revient −4 % sur les places du moment, trois fois au plus ; 25 % de plus que le devis du directeur d'usine.\n· [b]Acheter un savoir-faire[/b] (bureau d'études, Recherche) : une technologie accessible et sans brevet, acquise sur-le-champ pour deux fois ce qui reste à financer (une fois et demie quand l'ingénieur le propose).\n· [b]Faire essayer une voiture par la presse[/b] (Catalogue) : le même match que celui de la journaliste, mais vous payez la réception, et une fois par an au plus.\nQuand une occasion est en attente, la fenêtre la rappelle : c'est la même décision, moins chère."],
+	["Les coups bas", "Depuis la fenêtre [b]Concessions[/b] (ou l'usine d'un concurrent sur la carte), « Ouvrir son dossier » : ce qu'on sait de lui, et trois coups, un seul par trimestre.\n· [b]Espionnage[/b] : ses projets de modèles connus pendant un an, et une part de recherche copiée. Découvert : amende et réputation ternie.\n· [b]Débauchage[/b] : son programme de recherche recule, le vôtre avance. Rien d'illégal ; refusé, il reste les frais.\n· [b]Sabotage[/b] : son usine perd la moitié de sa capacité un trimestre et il paie la remise en état. Fait le plus mal à une usine qui tourne à plein : le dossier le dit. Le plus risqué : découvert, grosse amende et réputation en baisse.\nUn coup ne rapporte que bien visé : le dossier chiffre ce qu'il y a à gagner avant de payer.\nMontclair et Adler en usent aussi, surtout contre le constructeur le mieux valorisé. Un [b]service de sécurité[/b] (fenêtre Concessions) réduit leurs chances de plus de moitié."],
 	["La première année guidée", "À la fondation, une case à cocher : pendant 1950, un bandeau sous la barre du haut vous dit quoi regarder, étape par étape (la ville, vos concessions, l'usine, la recherche, la publicité, le bilan, la banque, les terrains, une deuxième voiture, les occasions). Chaque étape se valide quand c'est fait ; on peut en passer une ou arrêter le guide."],
-	["Ce que la démonstration ne fait pas encore", "· Une seule ville et onze années (1950–1960) ; deux concurrents.\n· L'[b]emplacement de l'usine[/b] est imposé ; seules les concessions se placent.\n· Pas d'atelier de réparation ni de service après-vente à gérer : la fiabilité joue sur la réputation et les frais de garantie, sans bâtiment.\n· Les prix sont les mêmes dans toutes vos concessions ; pas de remises ni de promotions.\n· Pas de gestion du personnel au-delà des revendications ; pas d'exportation, de compétition ni de bourse.\n· Deux [b]lignes[/b] de carrosserie par type, proches l'une de l'autre et sans effet sur les ventes ; une seule couleur par marque.\n· Les montants sont en [b]francs[/b], à l'échelle du nouveau franc de 1960 pendant toute la partie : avant 1960, on comptait en anciens francs, cent fois plus (une petite voiture valait alors plus de 400 000 F).\n· Une seule sauvegarde (plus sa copie de secours).\n· Les sons sont synthétisés ; pas encore de musique.\n· Montclair et Adler ne prennent pas de décisions permanentes : ils n'ont que les occasions de leurs personnages."],
+	["Ce que la démonstration ne fait pas encore", "· Une seule ville et onze années (1950–1960) ; deux concurrents.\n· L'[b]emplacement de l'usine[/b] est imposé ; seules les concessions se placent.\n· Pas d'atelier de réparation ni de service après-vente à gérer : la fiabilité joue sur la réputation et les frais de garantie, sans bâtiment.\n· Les prix sont les mêmes dans toutes vos concessions ; pas de remises ni de promotions.\n· Pas de gestion du personnel au-delà des revendications ; pas d'exportation, de compétition ni de bourse.\n· Deux [b]lignes[/b] de carrosserie par type, proches l'une de l'autre et sans effet sur les ventes ; une seule couleur par marque.\n· Les montants sont en [b]francs[/b], à l'échelle du nouveau franc de 1960 pendant toute la partie : avant 1960, on comptait en anciens francs, cent fois plus (une petite voiture valait alors plus de 400 000 F).\n· Une seule sauvegarde (plus sa copie de secours).\n· Les sons sont synthétisés ; pas encore de musique.\n· Montclair et Adler ne prennent pas de décisions permanentes : ils n'ont que les occasions de leurs personnages. Ils n'engagent pas non plus de service de sécurité."],
 ]
 
 
@@ -1395,6 +1397,113 @@ func _fenetre_offre(o: Dictionary) -> void:
 	b.size_flags_horizontal = Control.SIZE_SHRINK_END
 	v.add_child(b)
 	fenetre(v, 760)
+
+
+## Dossier d'un concurrent (règles 0.9) : ce qu'on sait de lui, ses projets si un espion les a vus, et les trois coups
+## bas qu'on peut tenter, chacun avec son prix, ses chances et ce qu'on risque.
+func _dossier(r: T.Company) -> void:
+	if r == null or not Jeu.world.coups_actifs() or etape != "jeu":
+		return
+	var w := Jeu.world
+	var c := Jeu.joueur
+	var v := U.vbox(10)
+	var tete := U.hbox(10)
+	tete.add_child(Jeu.pastille(r, 40))
+	tete.add_child(U.titre("Dossier %s" % r.name, 28, Jeu.encre(r)))
+	v.add_child(tete)
+	var corps := U.vbox(10)
+	v.add_child(_defilant(corps, size.y - 300))
+	var infos := U.hbox(30)
+	var g := U.vbox(2)
+	g.custom_minimum_size.x = 380
+	g.add_child(U.ligne("Valeur de l'entreprise", Fmt.money(r.value())))
+	g.add_child(U.ligne("Usine", "%d voitures par trimestre" % r.capacity))
+	g.add_child(U.ligne("Notoriété", "%d %%" % int(round(r.awareness * 100))))
+	g.add_child(U.ligne("Réputation", "%d / 100" % int(round(r.reputation))))
+	infos.add_child(g)
+	var d := U.vbox(4)
+	d.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var noms := []
+	for m in r.active_models():
+		noms.append("%s (%s)" % [m.name, Fmt.money(m.price)])
+	d.add_child(U.texte("[b]Gamme :[/b] " + (", ".join(noms) if not noms.is_empty() else "aucun modèle"), 15))
+	d.add_child(U.texte("[b]Recherche :[/b] " + (D.TECH[r.research].name if r.research != null else "aucun programme en cours") + (". Service de sécurité en place." if r.securite else ""), 15))
+	if K.voit_projets(w, c, r):
+		var projets := []
+		for m in r.in_dev():
+			projets.append("%s, %s, prix visé %s, dans %d trimestre%s" % [m.name, m.spec.label(), Fmt.money(m.price), m.dev_left, "s" if m.dev_left > 1 else ""])
+		d.add_child(U.texte("[b]Projets (notre informateur, jusqu'au %s) :[/b] %s" % [Jeu.date_t(int(c.espions[r.name])), " ; ".join(projets) if not projets.is_empty() else "aucun modèle à l'étude"], 15))
+	else:
+		d.add_child(U.texte("[color=#6b5d4f][b]Projets :[/b] on n'en sait rien. Un espion nous le dirait.[/color]", 15))
+	infos.add_child(d)
+	corps.add_child(infos)
+	corps.add_child(U.separateur())
+	corps.add_child(U.titre("Les coups bas", 21, S.BORDEAUX))
+	corps.add_child(U.texte("[color=#6b5d4f]Un seul coup par trimestre. Montclair et Adler ne s'en privent pas : un [b]service de sécurité[/b] (fenêtre Concessions) vous en protège. L'issue est tirée une fois pour toutes : recharger la partie n'y change rien.[/color]", 14))
+	for type in K.TYPES:
+		var ch := K.chiffres(w, c, type, r)
+		var pc := U.panneau(S.PAPIER_CLAIR, 12)
+		var cv := U.vbox(4)
+		pc.add_child(cv)
+		var ht := U.hbox(10)
+		var tt := U.titre(K.NOMS[type], 19)
+		tt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		ht.add_child(tt)
+		ht.add_child(U.label(Fmt.money(ch.get("cout", 0.0)), 19, S.ENCRE, 700))
+		cv.add_child(ht)
+		var txt := ""
+		match type:
+			"espionnage":
+				txt = "Un homme à nous dans son bureau d'études. Réussi : ses projets de modèles connus pendant un an"
+				txt += (", et [b]%s[/b] de recherche gagnés sur %s." % [Fmt.money(ch["gain"]), D.TECH[ch["tech"]].name.to_lower()]) if ch.get("tech", "") != "" else " ; côté technique, il n'a rien que nous n'ayons déjà."
+			"debauchage":
+				txt = "Une offre à l'un de ses ingénieurs. Réussi : son programme de recherche prend du retard"
+				txt += (" (%s perdus)" % Fmt.money(ch["recul"])) if ch.get("recul", 0.0) > 0 else ""
+				txt += (", le nôtre avance de [b]%s[/b]." % Fmt.money(ch["elan"])) if ch.get("elan", 0.0) > 0 else " ; [color=#a33a2a]nous n'avons aucun programme à lui confier[/color]."
+				txt += " Refusé : il reste %s de frais d'approche. Rien d'illégal." % Fmt.money(ch.get("frais_echec", 0.0))
+			"sabotage":
+				txt = "Une nuit, quelques hommes, du sable dans les machines. Réussi : son usine perd [b]%d %%[/b] de sa capacité ce trimestre et paie la remise en état ([b]%s[/b])." % [int(round(100 * ch.get("part", 0.0))), Fmt.money(ch.get("reparation", 0.0))]
+				if int(ch.get("perte", 0)) > 0:
+					txt += " Elle a tourné à %d %% le trimestre dernier : environ [b]%d voitures[/b] de moins pour lui." % [int(round(100 * ch.get("util", 0.0))), int(ch["perte"])]
+				else:
+					txt += " [color=#a33a2a]Elle n'a tourné qu'à %d %% le trimestre dernier : elle a de la marge, il rattraperait sa production ; il ne lui en coûterait que les réparations.[/color]" % int(round(100 * ch.get("util", 0.0)))
+		cv.add_child(U.texte(txt, 15))
+		var risque := "Chance de réussir : [b]%d %%[/b]." % int(round(100 * ch.get("reussite", 0.0)))
+		if ch.get("decouvert", 0.0) > 0:
+			risque += " Risque d'être découvert : [b]%d %%[/b] — alors %s d'amende et %d points de réputation perdus." % [int(round(100 * ch["decouvert"])), Fmt.money(ch.get("amende", 0.0)), int(ch.get("reputation", 0.0))]
+		if ch.get("garde", false):
+			risque += " [color=#a33a2a]Son service de sécurité veille.[/color]"
+		cv.add_child(U.texte(risque, 15))
+		var hb := U.hbox(10)
+		var b := U.bouton_fort("Tenter — %s" % Fmt.money(ch.get("cout", 0.0)), func(): _tenter(type, r), S.BARRE, 16)
+		b.disabled = not ch.get("possible", false)
+		hb.add_child(b)
+		if not ch.get("possible", false):
+			var lr := U.texte("[color=#a33a2a]%s[/color]" % ch.get("raison", ""), 14)
+			lr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			hb.add_child(lr)
+		cv.add_child(hb)
+		corps.add_child(pc)
+	var bf := U.bouton("Fermer", fermer_fenetres, "", 16)
+	bf.size_flags_horizontal = Control.SIZE_SHRINK_END
+	v.add_child(bf)
+	fenetre(v, 940)
+
+
+func _tenter(type: String, r: T.Company) -> void:
+	var res: Dictionary = Jeu.coup(type, r)
+	if not res.get("ok", false):
+		return
+	Sons.jouer("tampon" if res.get("reussi", false) and not res.get("decouvert", false) else "froisse", 0.8)
+	var v := U.vbox(12)
+	v.add_child(U.titre(K.NOMS[type], 26, S.BORDEAUX))
+	v.add_child(U.texte(res["message"], 18))
+	v.add_child(U.texte("[color=#6b5d4f]Dépense du trimestre : %s.[/color]" % Fmt.money(res.get("cout", 0.0)), 15))
+	var h := U.hbox(10)
+	h.add_child(U.bouton("Rouvrir le dossier", func(): _dossier(r), "", 16))
+	h.add_child(U.bouton_fort("Fermer", fermer_fenetres, S.VERT, 17))
+	v.add_child(h)
+	fenetre(v, 640)
 
 
 ## Toute l'équipe : ce que chacun dirait si on venait le voir maintenant.

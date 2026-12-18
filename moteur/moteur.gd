@@ -718,6 +718,8 @@ static func produce(world: T.World, comp: T.Company) -> void:
 		cap = int(cap * (1.0 - greve))
 	if comp.chantier_t == world.t:       # règles 0.8a9 : chantier de modernisation de l'outillage
 		cap = int(cap * (1.0 - comp.chantier_part))
+	if comp.sabotage_t == world.t:       # règles 0.9 : sabotage de l'usine par un concurrent
+		cap = int(cap * (1.0 - comp.sabotage_part))
 	var want := 0
 	for m in models:
 		want += m.target
@@ -910,6 +912,8 @@ static func run_quarter(world: T.World) -> void:
 			c.last["outillage"] = c.spend["outillage"]
 		if c.spend.has("essai"):             # règles 0.8a15 : essai de presse demandé par l'entreprise
 			c.last["essai"] = c.spend["essai"]
+		if c.spend.has("coups"):             # règles 0.9 : coups bas, amendes, service de sécurité
+			c.last["coups"] = c.spend["coups"]
 		if c.spend.has("pret"):              # règles 0.8 : capital d'un prêt encaissé à l'acceptation
 			c.last["loan_in"] = c.spend["pret"]
 		c.spend = {}
@@ -1061,7 +1065,7 @@ static func run_quarter(world: T.World) -> void:
 		cogs += c.last.get("fleet_cogs", 0.0)
 		warranty += c.last.get("fleet_warranty", 0.0)
 		var penalty: float = c.last.get("penalty", 0.0)
-		var prime: float = c.last.get("prime", 0.0) + c.last.get("transfert", 0.0) + c.last.get("outillage", 0.0) + c.last.get("essai", 0.0)   # 0.8 : prime, savoir-faire, outillage, essai de presse
+		var prime: float = c.last.get("prime", 0.0) + c.last.get("transfert", 0.0) + c.last.get("outillage", 0.0) + c.last.get("essai", 0.0) + c.last.get("coups", 0.0)   # 0.8 : prime, savoir-faire, outillage, essai de presse ; 0.9 : coups bas
 		var loan := loan_payments(world, c)
 		var rd: float = c.last["rd"]
 		var ads: float = c.ad_budget

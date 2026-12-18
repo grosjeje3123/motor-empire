@@ -225,7 +225,7 @@ func _decisions(haut: HBoxContainer, c: T.Company, w: T.World) -> void:
 	if not occ.is_empty():
 		v.add_child(U.texte("[color=#8c6a2a][b]Occasion.[/b] %s a un devis à [b]%s[/b], valable jusqu'au %s.[/color]" % [P.nom("directeur_usine"), Fmt.money(occ["cout"]), Jeu.date_t(int(occ["expire"]))], 15))
 		boutons.add_child(U.bouton_fort("Étudier son devis", func(): get_tree().call_group("principal", "_fenetre_offre", occ), S.VERT, 16))
-	var b := U.bouton("Moderniser au plein tarif — %s" % Fmt.money(o["cout"]) if not occ.is_empty() else "Moderniser — %s" % Fmt.money(o["cout"]), func(): Jeu.decider("outillage"), "Le directeur d'usine propose parfois la même modernisation 20 % moins cher, quand l'usine tourne à plein.", 16)
+	var b := U.bouton("Moderniser au plein tarif — %s" % Fmt.money(o["cout"]) if not occ.is_empty() else "Moderniser — %s" % Fmt.money(o["cout"]), func(): Jeu.decider("outillage"), "Le directeur d'usine propose parfois la même modernisation un tiers moins cher, quand l'usine tourne à plein.", 16)
 	b.disabled = not ch.get("possible", false)
 	boutons.add_child(b)
 	v.add_child(boutons)

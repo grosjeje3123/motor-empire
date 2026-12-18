@@ -388,6 +388,8 @@ func _usine(usage: String) -> void:
 		panneau.add_child(U.bouton("Monter au bureau d'études", func(): get_tree().call_group("principal", "aller", "etudes"), "", 17))
 	else:
 		panneau.add_child(U.texte("%s produit pour sa propre gamme. Une usine qui grandit annonce souvent de nouveaux modèles." % c.name, 16))
+		if Jeu.world.coups_actifs() and Jeu.fondee():
+			panneau.add_child(U.bouton("Ouvrir le dossier %s…" % Jeu.de(c.name), func(): get_tree().call_group("principal", "_dossier", c), "Ce qu'on sait de lui, et ce qu'on peut tenter contre lui.", 16))
 
 
 # ----------------------------------------------------------------------------- un terrain de concession
