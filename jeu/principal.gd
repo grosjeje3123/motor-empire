@@ -50,7 +50,9 @@ var cote: VBoxContainer           # à gauche de la ville : « À décider » et
 var _onglet_de := {}              # fenêtre -> dernier onglet ouvert
 var bandeau_guide: PanelContainer  # première année guidée : l'étape en cours, sous la barre du haut
 var _guide_vu := {}               # ce que le joueur a déjà fait pendant l'étape en cours (fenêtres ouvertes…)
-var _guide_affiche := -2          # étape dessinée dans le bandeau
+var _guide_affiche := ""          # ce que le bandeau montre : numéro d'étape, ou « lecon:<id> »
+var _lecon_cle := ""              # trimestre et nombre de leçons vues pour lesquels _lecon a été cherchée
+var _lecon: Array = []            # leçon à donner : [id, personnage, titre, texte, [bouton, action]], ou []
 var _guide_horloge := 0.0
 var calque_fenetres: Control
 var toast: Label
@@ -254,13 +256,67 @@ func _etapes_guide() -> Array:
 
 func _guide_demarrer() -> void:
 	Jeu.guide_etape = 0 if Sons.guide else -1
+	Jeu.lecons = Sons.guide
+	Jeu.lecons_vues = {}
 	_guide_vu = {}
-	_guide_affiche = -2
+	_guide_affiche = ""
+	_lecon_cle = ""
 	_guide_maj()
 
 
 func _guide_arreter() -> void:
 	Jeu.guide_etape = -1
+	Jeu.lecons = false
+	_guide_maj()
+
+
+## Après la première année, le guide revient une fois pour chaque chose nouvelle, quand la partie y arrive : les coups
+## bas (1952), un hall trop petit pour la gamme, un atelier qui se paierait, le service de sécurité quand on prend la
+## tête. Une leçon à la fois ; cherchée une fois par trimestre.
+func _lecon_en_cours() -> Array:
+	var w := Jeu.world
+	var c := Jeu.joueur
+	if not Jeu.lecons or w == null or c == null or w.t < 6 or Jeu.finie() or c.bankrupt:
+		return []
+	var cle := "%d|%d" % [w.t, Jeu.lecons_vues.size()]
+	if cle == _lecon_cle:
+		return _lecon
+	_lecon_cle = cle
+	_lecon = []
+	var vues: Dictionary = Jeu.lecons_vues
+	var rival := _meilleur_rival()
+	if w.coups_actifs() and w.t >= 8 and not vues.has("dossier") and rival != null:
+		_lecon = ["dossier", "journaliste", "Tous les coups ne sont pas permis… mais ils se font",
+				"Espionnage, débauchage d'un ingénieur, sabotage : vos concurrents s'y mettent, et vous le pouvez aussi. [b]Ouvrez le dossier d'un concurrent[/b] : ce qu'on sait de lui, et pour chaque coup son prix, ses chances et son risque. Un coup ne paie que bien visé.",
+				["Ouvrir le dossier %s" % rival.name, "lecon:dossier"]]
+		return _lecon
+	if w.reseau_actif() and not vues.has("hall"):
+		var n: int = c.active_models().size()
+		for k in E.dealer_keys(c):
+			if c.halls.has(k) and n > c.halls[k]["vitrine"].size():
+				_lecon = ["hall", "concessionnaire", "Un hall trop petit pour la gamme",
+						"Vous vendez %d modèles, mais le hall de la concession %s n'en expose que %d : les autres s'y commandent sur catalogue, à peu près deux fois moins. Dans [b]Gérer la concession[/b] : choisir ce qu'on expose, agrandir le hall, accorder une remise locale. Chaque réglage est chiffré avant d'être décidé." % [
+						n, O.du(k), c.halls[k]["vitrine"].size()], ["Gérer la concession", "lecon:hall:" + k]]
+				return _lecon
+	if w.apres_vente_actif() and not vues.has("atelier"):
+		var prix := R.cout_atelier(w)
+		for k in E.dealer_keys(c):
+			if c.halls.has(k) and not c.halls[k].get("atelier", false):
+				var ch := R.chiffres_atelier(w, c, k)
+				if float(ch["gain_terme"]) * float(D.APRES_VENTE["retour"]) > prix:
+					_lecon = ["atelier", "concessionnaire", "Nos voitures s'entretiennent ailleurs",
+							"%s voitures %s roulent autour de la concession %s, et leurs propriétaires vont chez des garagistes indépendants. Un [b]atelier[/b] les ferait revenir chez nous, et rassurerait les acheteurs. La fenêtre de la concession dit ce qu'il rapporterait aujourd'hui et dans deux ans." % [
+							Fmt.entier(int(round(ch["parc"]))), c.name, O.du(k)], ["Voir ce qu'un atelier rapporterait", "lecon:atelier:" + k]]
+					return _lecon
+	if w.coups_actifs() and w.t >= 8 and not vues.has("securite") and not c.securite and rival != null and c.value() > rival.value():
+		_lecon = ["securite", "banquier", "En tête, donc visé",
+				"Vous voilà le constructeur le mieux valorisé de la ville : c'est vous que viseront les coups bas. Un [b]service de sécurité[/b] (fenêtre Concessions) les fait échouer bien plus souvent, pour %s par trimestre." % Fmt.money(K.cout_securite(w)),
+				["Ouvrir les concessions", "lecon:securite"]]
+	return _lecon
+
+
+func _lecon_vue(id: String) -> void:
+	Jeu.lecons_vues[id] = true
 	_guide_maj()
 
 
@@ -289,8 +345,19 @@ func _guide_action(cible: String) -> void:
 			_guide_vu["ok"] = true
 		"guide:fin":
 			_guide_vu["fin"] = true
+		"lecon:dossier":
+			Jeu.lecons_vues["dossier"] = true
+			_dossier(_meilleur_rival())
+		"lecon:securite":
+			Jeu.lecons_vues["securite"] = true
+			aller("reseau")
 		_:
-			aller(cible)
+			if cible.begins_with("lecon:"):          # lecon:hall:<quartier>, lecon:atelier:<quartier>
+				var parts := cible.split(":")
+				Jeu.lecons_vues[parts[1]] = true
+				_concession(parts[2])
+			else:
+				aller(cible)
 	if ville != null:
 		_guide_maj()
 
@@ -313,20 +380,23 @@ func _guide_maj() -> void:
 			Sons.jouer("valider", 0.5)
 		if Jeu.guide_etape >= etapes.size() or Jeu.world.t >= 6:
 			Jeu.guide_etape = -1            # terminé, ou la première année est passée depuis deux trimestres : le guide se retire
-	var montrer: bool = Jeu.guide_etape >= 0 and etape == "jeu" and not Jeu.finie()
+	var lecon: Array = _lecon_en_cours() if Jeu.guide_etape < 0 and etape == "jeu" and Jeu.en_cours() and fenetre_ouverte == "" else []
+	var montrer: bool = (Jeu.guide_etape >= 0 or not lecon.is_empty()) and etape == "jeu" and not Jeu.finie()
 	if bandeau_guide.visible != montrer:
 		bandeau_guide.visible = montrer
 	if not montrer:
-		_guide_affiche = -2
+		_guide_affiche = ""
 		return
-	if _guide_affiche == Jeu.guide_etape:
+	var cle_aff: String = str(Jeu.guide_etape) if Jeu.guide_etape >= 0 else "lecon:" + String(lecon[0])
+	if _guide_affiche == cle_aff:
 		return
-	_guide_affiche = Jeu.guide_etape
+	_guide_affiche = cle_aff
 	for ch in bandeau_guide.get_children():
 		bandeau_guide.remove_child(ch)
 		ch.queue_free()
-	var etapes := _etapes_guide()
-	var e: Array = etapes[Jeu.guide_etape]
+	var etapes := _etapes_guide() if Jeu.guide_etape >= 0 else []
+	# même bandeau pour une étape de la première année et pour une leçon : [personnage, titre, texte, [bouton, action]]
+	var e: Array = etapes[Jeu.guide_etape] if Jeu.guide_etape >= 0 else [lecon[1], lecon[2], lecon[3], lecon[4]]
 	var h := U.hbox(14)
 	bandeau_guide.add_child(h)
 	var cadre_p := PanelContainer.new()
@@ -337,7 +407,7 @@ func _guide_maj() -> void:
 	var v := U.vbox(2)
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var tete := U.hbox(10)
-	tete.add_child(U.label("PREMIÈRE ANNÉE · ÉTAPE %d SUR %d" % [Jeu.guide_etape + 1, etapes.size()], 13, S.ENCRE_DOUCE, 700))
+	tete.add_child(U.label(("PREMIÈRE ANNÉE · ÉTAPE %d SUR %d" % [Jeu.guide_etape + 1, etapes.size()]) if Jeu.guide_etape >= 0 else "À SAVOIR", 13, S.ENCRE_DOUCE, 700))
 	tete.add_child(U.label("%s, %s" % [P.nom(e[0]), P.fonction(e[0]).to_lower()], 13, S.ENCRE_DOUCE))
 	v.add_child(tete)
 	v.add_child(U.titre(e[1], 20, S.BORDEAUX))
@@ -352,14 +422,18 @@ func _guide_maj() -> void:
 		b.custom_minimum_size.x = 250
 		boutons.add_child(b)
 	var bas := U.hbox(6)
-	bas.add_child(U.bouton("Passer l'étape", _guide_passer, "", 14))
-	bas.add_child(U.bouton("Arrêter le guide", _guide_arreter, "Vous le retrouverez à la prochaine nouvelle partie ; le guide du joueur reste dans le Menu.", 14))
+	if Jeu.guide_etape >= 0:
+		bas.add_child(U.bouton("Passer l'étape", _guide_passer, "", 14))
+		bas.add_child(U.bouton("Arrêter le guide", _guide_arreter, "Vous le retrouverez à la prochaine nouvelle partie ; le guide du joueur reste dans le Menu.", 14))
+	else:
+		bas.add_child(U.bouton("J'ai compris", _lecon_vue.bind(String(lecon[0])), "", 14))
+		bas.add_child(U.bouton("Ne plus rien m'expliquer", _guide_arreter, "Le guide du joueur reste dans le Menu.", 14))
 	boutons.add_child(bas)
 	h.add_child(boutons)
 
 
 func _process(delta: float) -> void:
-	if Jeu.guide_etape < 0 and not bandeau_guide.visible:
+	if Jeu.guide_etape < 0 and not Jeu.lecons and not bandeau_guide.visible:
 		return
 	_guide_horloge += delta
 	if _guide_horloge >= 0.3:
@@ -729,7 +803,7 @@ func _charger() -> void:
 		_reconstruire_ecrans()
 		aller("ville")
 		_guide_vu = {}
-		_guide_affiche = -2
+		_guide_affiche = ""
 		_maj()
 		_guide_maj()
 
@@ -842,6 +916,7 @@ const GUIDE := [
 	["Les interventions", "De temps en temps, un personnage vient vous proposer quelque chose : commande de flotte, prêt, modernisation de l'outillage, terrain cédé par la ville, transfert de technologie, match de presse, revendication du personnel. Chaque carte donne ses chiffres et son revers ; vous avez [b]deux trimestres[/b] pour répondre, et ne rien répondre vaut refus. Montclair et Adler reçoivent les mêmes offres."],
 	["Les décisions permanentes", "Trois de ces interventions se décident aussi [b]à tout moment[/b], sans attendre qu'on vous les propose, mais plus cher :\n· [b]Moderniser l'outillage[/b] (fenêtre de l'usine) : coût de revient −4 % sur les places du moment, trois fois au plus ; 25 % de plus que le devis du directeur d'usine.\n· [b]Acheter un savoir-faire[/b] (bureau d'études, Recherche) : une technologie accessible et sans brevet, acquise sur-le-champ pour deux fois ce qui reste à financer (une fois et demie quand l'ingénieur le propose).\n· [b]Faire essayer une voiture par la presse[/b] (Catalogue) : le même match que celui de la journaliste, mais vous payez la réception, et une fois par an au plus.\nQuand une occasion est en attente, la fenêtre la rappelle : c'est la même décision, moins chère."],
 	["Les concessions une par une", "Chaque quartier achète à votre concession [b]la plus proche[/b]. Dans la fenêtre [b]Concessions[/b] (ou sur la concession, dans la ville), « Gérer la concession » ouvre son bilan : ventes par modèle, marge, loyer, résultat.\n· [b]Le hall[/b] n'expose que deux modèles (trois sur un terrain en vue). Les autres s'y vendent sur catalogue, à peu près deux fois moins. Le concessionnaire expose de lui-même ce que ses acheteurs demandent le plus ; vous pouvez choisir à sa place — une berline chère dans le quartier bourgeois rapporte parfois plus que la voiture la plus demandée.\n· [b]Agrandir le hall[/b] : une place de plus, jusqu'à cinq. La fenêtre dit en combien de trimestres elle se paie.\n· [b]Remise locale[/b] : 3, 5, 8 ou 10 % sur tous les modèles, pour les acheteurs de cette concession seulement. Une remise attire moins qu'une baisse de prix affichée du même montant : elle sert à ajuster un quartier, pas à remplacer le bon prix. La fenêtre chiffre les ventes gagnées et la marge, avant de décider.\nSans rien régler, le réseau tourne : les halls sont tenus automatiquement, sans remise. Vos concurrents agrandissent leurs halls et règlent leurs remises une fois par an."],
+	["Salon et rallye", "Deux occasions reviennent selon la saison. Au printemps ou à l'été, la directrice commerciale propose un [b]grand stand au Salon de l'automobile[/b] : la notoriété monte tout de suite, puis revient peu à peu vers son niveau habituel ; la carte chiffre ce que le stand rapporterait. En fin d'année, l'ingénieur en chef propose d'engager votre voiture la plus performante dans un [b]rallye[/b] : une victoire de classe fait connaître la marque et grandit sa réputation, un abandon sur panne l'abîme. Les chances sont sur la carte.\nLes occasions tournent : une famille déjà vue revient moins vite, pour laisser la place aux autres."],
 	["Ateliers et après-vente", "Chaque voiture que vous vendez reste des années dans les rues. Une concession peut ouvrir un [b]atelier[/b] (fenêtre « Gérer la concession ») : les voitures de votre marque qui roulent dans ses quartiers y viennent à l'entretien, chaque trimestre.\n· Il coûte son prix d'ouverture et un loyer de mécaniciens : tant que peu de vos voitures roulent dans ces quartiers, il perd de l'argent. La fenêtre chiffre son résultat aujourd'hui et dans deux ans, au rythme de vos ventes.\n· Une marque qu'on peut faire réparer près de chez soi se vend mieux : l'atelier attire aussi des acheteurs.\n· [b]Tarif[/b] : modéré (plus de clients reviennent, plus d'acheteurs attirés), normal, ou élevé (chaque entretien rapporte plus, mais moins de clients reviennent).\nMontclair et Adler ouvrent leurs ateliers quand ils se paient, et règlent leur tarif chaque année."],
 	["Les coups bas", "Depuis la fenêtre [b]Concessions[/b] (ou l'usine d'un concurrent sur la carte), « Ouvrir son dossier » : ce qu'on sait de lui, et trois coups, un seul par trimestre.\n· [b]Espionnage[/b] : ses projets de modèles connus pendant un an, et une part de recherche copiée. Découvert : amende et réputation ternie.\n· [b]Débauchage[/b] : son programme de recherche recule, le vôtre avance. Rien d'illégal ; refusé, il reste les frais.\n· [b]Sabotage[/b] : son usine perd la moitié de sa capacité un trimestre et il paie la remise en état. Fait le plus mal à une usine qui tourne à plein : le dossier le dit. Le plus risqué : découvert, grosse amende et réputation en baisse.\nUn coup ne rapporte que bien visé : le dossier chiffre ce qu'il y a à gagner avant de payer.\nMontclair et Adler en usent aussi, surtout contre le constructeur le mieux valorisé. Un [b]service de sécurité[/b] (fenêtre Concessions) réduit leurs chances de plus de moitié."],
 	["La première année guidée", "À la fondation, une case à cocher : pendant 1950, un bandeau sous la barre du haut vous dit quoi regarder, étape par étape (la ville, vos concessions, l'usine, la recherche, la publicité, le bilan, la banque, les terrains, une deuxième voiture, les occasions). Chaque étape se valide quand c'est fait ; on peut en passer une ou arrêter le guide."],
@@ -1322,6 +1397,26 @@ func _carte_offre(o: Dictionary, largeur: float = 0.0) -> Control:
 			if not rivaux.is_empty():
 				details.append("[color=#a33a2a]On dit que %s y travaille aussi : le premier arrivé dépose le brevet (%d trimestres d'exclusivité, puis licence).[/color]" % [" et ".join(rivaux), D.EXCLU_Q])
 			details.append("[color=#6b5d4f]La technologie est acquise dès l'acceptation (et le brevet, si personne ne l'a déposé) ; le prix est payé avec les frais du trimestre.[/color]")
+		"salon":
+			parole = "« Le Salon de l'automobile ouvre en octobre. Avec un grand stand (%s), tout le pays verrait nos voitures%s. »" % [
+					Fmt.money(o["cout"]), (", et la %s y ferait ses débuts" % o["nouveaute"]) if String(o.get("nouveaute", "")) != "" else ""]
+			details.append("Notoriété : [b]+%d points[/b] dès ce trimestre (de %d %% à %d %%). Puis l'effet s'estompe : elle revient vers son niveau habituel, d'un quart de l'écart chaque trimestre." % [
+					int(round(100.0 * ch.get("bonus", 0.0))), int(round(100.0 * ch.get("notoriete", 0.0))), int(round(100.0 * ch.get("apres", 0.0)))])
+			if ch.get("gain", 0.0) >= float(o["cout"]):
+				details.append("Tant que l'effet dure, environ [b]%s[/b] de marge en plus, pour %s de stand." % [Fmt.money(round(ch["gain"] / 1000.0) * 1000.0), Fmt.money(o["cout"])])
+			else:
+				details.append("[color=#a33a2a]Tant que l'effet dure, environ %s de marge en plus, pour %s de stand : il ne se paierait pas (marque déjà connue, marges faibles ou usine pleine).[/color]" % [
+						Fmt.money(round(ch.get("gain", 0.0) / 1000.0) * 1000.0), Fmt.money(o["cout"])])
+			details.append("[color=#6b5d4f]Le stand est payé avec les frais du trimestre.[/color]")
+		"rallye":
+			parole = "« Le %s se court cet hiver. J'aimerais y engager la %s, notre voiture la plus vive. Engagement, préparation, assistance : %s. »" % [o["epreuve"], o["modele"], Fmt.money(o["cout"])]
+			var pr_r: Dictionary = D.OFFRES["rallye"]
+			details.append("Victoire de classe : [b]%d %%[/b] — notoriété +%d points, réputation +%d. À l'arrivée sans victoire : %d %% — notoriété +%s point. Abandon sur panne : [b]%d %%[/b] — réputation −%d." % [
+					int(round(100.0 * ch.get("p_victoire", 0.0))), int(round(100.0 * float(pr_r["victoire_notoriete"]))), int(pr_r["victoire_reputation"]),
+					int(round(100.0 * ch.get("p_arrivee", 0.0))), Fmt.fr(100.0 * float(pr_r["arrivee_notoriete"]), 1),
+					int(round(100.0 * ch.get("p_abandon", 0.0))), int(pr_r["abandon"])])
+			details.append("Une victoire vaudrait environ [b]%s[/b] de marge, tant que la notoriété reste au-dessus de son niveau habituel." % Fmt.money(round(ch.get("gain_victoire", 0.0) / 1000.0) * 1000.0))
+			details.append("[color=#6b5d4f]Les chances de victoire tiennent aux performances de la voiture face à la plus performante %s ; le risque d'abandon, à sa fiabilité. L'engagement est payé avec les frais du trimestre.[/color]" % Fmt.de(String(o.get("rival", "des concurrents"))))
 		"essai":
 			var pr: String = ch.get("pronostic", "serré")
 			parole = "« %s prépare un match : votre %s (%s) contre %s (%s). Nous avons essayé les deux le trimestre dernier. %s Vous nous confiez une voiture pour les photos ? »" % [

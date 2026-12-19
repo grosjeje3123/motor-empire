@@ -18,7 +18,7 @@ const U = preload("res://jeu/ui.gd")
 
 const FICHIER := "user://motor_empire_sauvegarde.json"
 const FIN := 1960
-const REGLES := "0.9c"            # règles des parties neuves et reprises : offres, coups bas, concessions une par une
+const REGLES := "0.9d"            # règles des parties neuves et reprises : offres, coups bas, concessions une par une
 const CARTE := "res://ville/cartes/officielle.json"   # ville gelée (docs/CARTE_OFFICIELLE.md)
 
 signal change                     # l'état a changé : les écrans se redessinent
@@ -64,6 +64,8 @@ func nouvelle_partie(nom: String, graine: int = -1) -> void:
 	dernier_rapport = {}
 	parc = {}
 	guide_etape = -1
+	lecons = false
+	lecons_vues = {}
 	bilans = {}
 	voix = {}
 	lignes = {}
@@ -150,6 +152,8 @@ const LIGNES := [["a", "Ligne ronde", "Pavillon haut, dos rond : la silhouette d
 		["b", "Ligne basse", "Pavillon plus bas, arrière fuyant : une allure plus tendue."]]
 ## Première année guidée (jeu/principal.gd) : -1 si le didacticiel est arrêté ou terminé, sinon l'étape en cours.
 var guide_etape := -1
+var lecons := false               # après la première année : une explication quand la partie y arrive (0.9a4)
+var lecons_vues := {}             # leçons déjà données
 var teinte := "vert"
 var embleme := "chouette"
 var lignes := {}                  # nom de base du modèle -> "a" ou "b"
@@ -436,7 +440,8 @@ func _rapport(date: String, nouvelles: Array, en_vente: Array) -> Dictionary:
 func sauver() -> bool:
 	var err := SV.save(world, FICHIER, {"joueur": world.companies.find(joueur), "historique": historique,
 			"etude": etude, "etude_date": etude_date, "parc": parc, "rapports_importants": rapports_importants, "difficulte": difficulte, "voix": voix,
-			"teinte": teinte, "embleme": embleme, "lignes": lignes, "bilans": bilans, "guide_etape": guide_etape})
+			"teinte": teinte, "embleme": embleme, "lignes": lignes, "bilans": bilans, "guide_etape": guide_etape,
+			"lecons": lecons, "lecons_vues": lecons_vues})
 	if err != "":
 		message.emit(err, false)
 		return false
@@ -474,6 +479,8 @@ func charger() -> bool:
 	lignes = extra.get("lignes", {}) if extra.get("lignes", {}) is Dictionary else {}
 	_materiaux = {}
 	guide_etape = int(extra.get("guide_etape", -1))
+	lecons = bool(extra.get("lecons", false))
+	lecons_vues = extra.get("lecons_vues", {}) if extra.get("lecons_vues", {}) is Dictionary else {}
 	bilans = extra.get("bilans", {}) if extra.get("bilans", {}) is Dictionary else {}
 	_migrer_lots(extra.get("lots", {}))
 	for n in E.repair_lots(world):

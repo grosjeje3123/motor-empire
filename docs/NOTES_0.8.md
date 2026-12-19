@@ -1,6 +1,6 @@
 # Motor Empire 0.8 et 0.9 — notes pour la relecture et la session de test
 
-État au 19 décembre 2026, version 0.9-alpha3. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 24.
+État au 19 décembre 2026, version 0.9-alpha4. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 25.
 
 ## Ce que la 0.8 ajoute
 
@@ -18,6 +18,46 @@ partie de onze ans.
 | Transfert de technologie | ingénieur en chef | à partir de 1952, recherche en cours sans brevet | 150 % de ce qui reste à financer ; acquis tout de suite |
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
+
+## Ce que la 0.9a4 ajoute : offres variées, concurrents à égalité, guide prolongé
+
+**Nouvelles règles « 0.9d »** : parties neuves et reprises. Les dix-neuf scénarios de référence antérieurs sont
+identiques ; deux scénarios 0.9d s'y ajoutent (`trio_variete_1950_1960`, `ia_trio_variete_1950_1975`), soit vingt et un.
+
+- **Deux familles d'offres nouvelles.** Au printemps ou à l'été, la directrice commerciale propose un **grand stand au
+  Salon de l'automobile** (60 000 F en 1950) : notoriété +4 points tout de suite (+6 avec un modèle de moins d'un an),
+  qui revient ensuite vers son niveau habituel ; la carte chiffre la marge gagnée tant que l'effet dure. En fin
+  d'année, l'ingénieur en chef propose un **rallye** (45 000 F) pour la voiture la plus performante : victoire de
+  classe (notoriété +5, réputation +4), arrivée sans victoire (notoriété +1,5) ou abandon sur panne (réputation −3),
+  avec les chances sur la carte — performances contre le plateau, fiabilité contre la panne.
+- **Les offres tournent** : une famille déjà proposée attend deux puis trois fois plus longtemps, et celles qu'on a le
+  moins vues passent d'abord.
+- **Concurrents à égalité** : ils modernisent leur outillage au plein tarif quand il se rembourse, demandent un essai
+  de presse quand ils sont favoris, répondent au Salon et au rallye ; le mieux valorisé engage un service de sécurité.
+- **Le guide revient après la première année**, une fois pour chaque nouveauté et seulement quand la partie y arrive :
+  les coups bas (1952), un hall trop petit pour la gamme, un atelier qui se paierait, le service de sécurité quand on
+  prend la tête. Chaque leçon a son bouton qui ouvre la bonne fenêtre ; « Ne plus rien m'expliquer » les arrête.
+- Compte de résultat : ligne « Salon et compétition ».
+
+### Mesure (parties automatiques, `tests/diag_variete.gd`)
+
+Dix-huit parties jusqu'en 1960 ; le joueur automatique répond aux offres et prend les mêmes décisions qu'un concurrent.
+
+| | Règles 0.9c | Règles 0.9d |
+|---|---|---|
+| Offres faites au joueur par partie | 10,1 | 10,0 |
+| Familles différentes vues dans une partie | 5,2 | 7,1 |
+| La famille la plus fréquente revient | 3,3 fois | 2,2 fois |
+| Valeur du joueur automatique | 5,29 M€ | 5,04 M€ |
+| Valeur des deux concurrents ensemble | 13,91 M€ | 14,74 M€ |
+
+- **Les concurrents gagnent environ 6 %** avec l'outillage et les essais de presse ; la partie est un peu plus dure.
+- **Salon, rallye, rotation et sécurité sont neutres pour l'équilibre** : sans les décisions permanentes, 5,30 et
+  13,91 M€, comme en 0.9c. Les concurrents prennent le stand 48 fois sur 51, le rallye une fois sur deux.
+- **Le savoir-faire au double tarif est écarté pour les concurrents** : avec lui, ils tombaient à 12,1 M€ à deux.
+  Pour le joueur, la décision existe toujours, et la mesure dit qu'elle se paie cher.
+- Limites : le Salon et le rallye n'ont pas été mesurés du côté du joueur (accepter ou non) ; aucune partie jouée à
+  la main.
 
 ## Ce que la 0.9a3 ajoute : ateliers et après-vente
 
@@ -455,7 +495,8 @@ modéré, ce qui convient à une revendication qu'on peut raisonnablement refuse
 au moteur Python, trois 0.7 inchangés, trois 0.8 régénérés), les offres (`test_offres.gd`), les corrections de la
 0.8a8 à 0.8a10 (`test_corrections_08a8.gd`), l'interface des offres clic par clic (`test_offres_ui.gd`) et une partie
 entière jouée par l'interface avec des réponses au hasard (`test_partie_ui.gd`).
-La 0.9a3 ajoute `test_apres_vente.gd` (parc, atelier, comptes, tarifs, fermeture, sauvegarde, concurrents) et
+La 0.9a4 ajoute `test_variete.gd` (Salon, rallye, rotation, concurrents) et `test_interface_094.gd` (leçons du guide,
+cartes du Salon et du rallye). La 0.9a3 ajoute `test_apres_vente.gd` (parc, atelier, comptes, tarifs, fermeture, sauvegarde, concurrents) et
 `test_interface_093.gd` (section atelier, fenêtre Concessions, carte, compte de résultat). La 0.9a2 ajoute `test_reseau.gd` (moteur : halls, catalogue, remise, agrandissement, bilan, sauvegarde, concurrents) et
 `test_interface_092.gd` (fenêtre Concessions, « Gérer la concession », fiche dans la ville). La 0.9a1 ajoute `test_coups.gd` (moteur : issues, coûts, délais, sécurité, concurrents) et `test_interface_09.gd`
 (dossier, coups, sécurité). La 0.8a15 ajoute `test_decisions.gd` (moteur : tarifs, effets, délais, refus) et `test_interface_15.gd` (bandeau du guide

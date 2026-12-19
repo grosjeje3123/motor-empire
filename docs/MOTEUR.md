@@ -476,3 +476,27 @@ dans `reseau.gd`.
   `tariff`). Champs sauvegardés : `parc`, clés d'atelier des halls.
 - Scénarios : en 0.9c seulement, chaque entrée de `reseau` porte en plus [atelier, tarif], et `apres_vente` donne le
   parc total, la recette et les coûts des ateliers du trimestre.
+
+## 25. Règles 0.9d : offres variées, concurrents à égalité (0.9a4, 19 décembre 2026)
+
+`world.regles == "0.9d"` (`World.variete_active()`) ; tout ce qui vaut en 0.9c vaut en 0.9d. Paramètres
+`donnees.json`, « offres » : « variete », « salon », « rallye ».
+
+- **Rotation** (`O._proposer`) : `offres_mem["n_<type>"]` compte les offres de chaque famille faites à l'entreprise.
+  Pause d'une famille : `pause_type` × min(`pause_max`, 1 + n). Tirage parmi les offres possibles : poids 1 / (1 + n)².
+- **Salon** (`O._salon`, la directrice) : trimestres `trimestres` de l'année, notoriété ≤ `plafond`. Acceptée : dépense
+  `stand` indexée (`spend["promotion"]`), notoriété + `notoriete` (+ `nouveaute` si un modèle a moins d'un an). La
+  notoriété revient ensuite vers sa cible comme d'habitude (un quart de l'écart par trimestre). `O.gain_notoriete` :
+  4 × l'écart de marge prévu du trimestre avec le surcroît de notoriété, plafonné par l'usine.
+- **Rallye** (`O._rallye`, l'ingénieur) : le modèle le plus performant, face à la meilleure performance des concurrents.
+  p(abandon) = clamp(`abandon_base` + (`abandon_fiab` − fiabilité) / 100, 5 %, 50 %) ; p(victoire) = (1 − p(abandon)) ×
+  1 / (1 + exp(−(perf − perf adverse) / `ecart`)). Tirage `hash([graine, id, entreprise, "rallye"])`, issue dans
+  `o["issue"]`. Victoire : notoriété et réputation ; arrivée : un peu de notoriété ; abandon : réputation en baisse.
+- Comptes : `last["promotion"]`, avec les autres dépenses exceptionnelles.
+- **Concurrents** : `IA.answer_offers` (Salon si gain ≥ 1,2 × le stand ; rallye si victoire ≥ 35 % et abandon ≤ 25 %) ;
+  `IA._decisions_permanentes`, à partir de 1952, une par trimestre au plus, pour les familles de `variete.ia` :
+  outillage au plein tarif s'il se rembourse en douze trimestres au plus et dans la première moitié du temps restant,
+  essai de presse à 65 % de chances ou plus. Le savoir-faire au double tarif, essayé, leur coûtait 1,8 M€ de valeur
+  à deux en dix ans : écarté. `K.debut_de_trimestre` : une fois par an, l'IA la mieux valorisée engage le service de
+  sécurité, les autres le congédient.
+- Scénarios : rien de plus dans la photographie (les effets passent par les comptes, la notoriété et la réputation).

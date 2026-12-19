@@ -217,7 +217,9 @@ class World:
 	## "0.8" : en plus, offres ponctuelles apportées par les personnages (moteur/offres.gd).
 	## "0.9" : en plus, coups bas entre constructeurs (moteur/coups.gd) ;
 	## "0.9b" : en plus, concessions gérées une par une — hall limité, remise locale (moteur/reseau.gd) ;
-	## "0.9c" : en plus, ateliers et après-vente — parc de voitures en circulation, entretien, tarif d'atelier.
+	## "0.9c" : en plus, ateliers et après-vente — parc de voitures en circulation, entretien, tarif d'atelier ;
+	## "0.9d" : en plus, offres plus variées (Salon, rallye, rotation des familles) et concurrents à égalité
+	##          (décisions permanentes, service de sécurité).
 	var regles: String = "0.8"
 	var offres: Array = []           # règles 0.8 : offres en attente de réponse (voir moteur/offres.gd)
 	var offre_seq: int = 0
@@ -265,3 +267,7 @@ class World:
 	## Règles 0.9c ou plus récentes : ateliers et après-vente.
 	func apres_vente_actif() -> bool:
 		return reseau_actif() and regles != "0.9b"
+
+	## Règles 0.9d ou plus récentes : offres variées, concurrents à égalité.
+	func variete_active() -> bool:
+		return apres_vente_actif() and regles != "0.9c"

@@ -174,6 +174,9 @@ static func answer_offers(world: T.World, c: T.Company) -> void:
 				# terrain : ses critères habituels d'ouverture (rentabilité, rythme, trésorerie), au prix demandé
 				"terrain": oui = _terrain_rentable(world, c, o)
 				"essai": oui = ch["proba"] >= 0.6          # le même pronostic que le joueur
+				# règles 0.9d : le stand doit rapporter nettement plus qu'il ne coûte ; le rallye, avoir ses chances
+				"salon": oui = ch["gain"] >= 1.2 * o["cout"] and c.cash >= o["cout"] + 300000
+				"rallye": oui = ch["p_victoire"] >= 0.35 and ch["p_abandon"] <= 0.25 and c.cash >= o["cout"] + 300000
 				# course au brevet perdue d'avance sans cela, et de quoi payer largement
 				"transfert": oui = not (o["rivaux"] as Array).is_empty() and c.cash >= o["prix"] + 600000
 		var cle: String = "offres_" + o["type"] + ("_oui" if oui else "_non")
@@ -204,6 +207,8 @@ static func ai_decide(world: T.World, c: T.Company) -> void:
 	var mem := c.ai_mem
 	if world.offres_actives():
 		answer_offers(world, c)
+	if world.variete_active() and world.t >= 8 and not c.ai_mem.get("sans_permanentes", false):
+		_decisions_permanentes(world, c)
 	var annual := D.psum_last(c.revenue_hist, 4)
 	var room := c.credit_line() - c.debt
 
@@ -368,6 +373,54 @@ static func ai_decide(world: T.World, c: T.Company) -> void:
 ## une usine qui tourne à moins de 70 %.
 ## En difficulté : pertes cumulées sur les trois derniers trimestres et dette au-delà de 70 % de la ligne
 ## de crédit (ou déjà au-delà de la ligne).
+## Règles 0.9d : comme le joueur, un concurrent prend lui-même, au plein tarif, les décisions que les personnages ne
+## proposent que parfois — une par trimestre au plus, avec les critères de ses réponses aux offres. Outillage : s'il
+## se rembourse dans la première moitié du temps qui reste (trois ans au plus). Savoir-faire : quand un autre
+## constructeur cherche la même technologie. Essai de presse : quand le pronostic lui donne 65 % ou plus.
+static func _decisions_permanentes(world: T.World, c: T.Company) -> void:
+	if _en_difficulte(c) or c.capacity <= 0 or c.active_models().is_empty() or world.t + 4 >= world.end_t:
+		return
+	var prises: Array = D.OFFRES["variete"].get("ia", [])
+	var o := O.permanente(world, c, "outillage") if prises.has("outillage") else {}
+	if not o.is_empty() and c.cash >= float(o["cout"]) + 300000.0:
+		var ch := O.chiffres(world, c, o)
+		if ch.get("possible", false) and float(ch.get("retour", INF)) <= minf(12.0, 0.5 * (world.end_t - world.t)):
+			if _decider(world, c, o):
+				return
+	if c.research != null and prises.has("transfert"):
+		var course := false
+		for r in world.active():
+			if r != c and r.research == c.research:
+				course = true
+		var ot := O.permanente(world, c, "transfert", c.research)
+		if course and not ot.is_empty() and c.cash >= float(ot["prix"]) + 600000.0:
+			if _decider(world, c, ot):
+				return
+	for m in (c.active_models() if prises.has("essai") else []):
+		var oe := O.permanente(world, c, "essai", m.name)
+		if not oe.is_empty() and float(oe.get("proba", 0.0)) >= 0.65 and c.cash >= float(oe.get("cout", 0.0)) + 300000.0:
+			if _decider(world, c, oe):
+				return
+
+
+## Pose une décision permanente et l'accepte sur-le-champ (comme la commande « decide » du joueur).
+static func _decider(world: T.World, c: T.Company, o: Dictionary) -> bool:
+	if O.impossible(world, c, o) != "":
+		return false
+	world.offre_seq += 1
+	o["id"] = world.offre_seq
+	o["company"] = c.name
+	o["t"] = world.t
+	o["expire"] = world.t
+	world.offres.append(o)
+	if O.accepter(world, c, o["id"]) != "":
+		world.offres.erase(o)
+		return false
+	var cle: String = "decide_" + String(o["type"])
+	c.ai_mem[cle] = int(c.ai_mem.get(cle, 0)) + 1
+	return true
+
+
 static func _en_difficulte(c: T.Company) -> bool:
 	var losing: bool = c.profit_hist.size() >= 3 and D.psum_last(c.profit_hist, 3) < 0
 	var stressed: bool = c.debt > 0.7 * c.credit_line() or c.over_limit > 0

@@ -1,6 +1,6 @@
 {
   "_lisezmoi": "Toutes les données d'équilibrage de Motor Empire. Ce fichier est la source unique : le moteur Python le lit, le portage Godot doit lire le même. Montants en euros constants, masses en kg, puissances en kW, temps en trimestres.",
-  "version_donnees": "0.9a3",
+  "version_donnees": "0.9a4",
   "parametres": {
     "START_YEAR": {
       "valeur": 1950,
@@ -1202,6 +1202,13 @@
       "doc": "transfert de technologie (l'ingénieur en chef) : un constructeur étranger cède son savoir-faire sur la technologie en cours de recherche, à partir de 1952, si aucun brevet n'existe et qu'il reste au moins 30 % de son coût à financer ; prix : 150 % de ce qui reste, arrondi à 5 000 € ; payé avec les frais du trimestre, la technologie est acquise au calcul du trimestre (et le brevet, si l'entreprise est la première)"
     },
     "permanent": {"outillage": 1.25, "outillage_09": 1.5, "transfert": 2.0, "essai": 20000, "essai_delai": 4, "doc": "décisions permanentes (0.8a15) : ce que les personnages proposent parfois se décide aussi à tout moment, au plein tarif — moderniser l'outillage à 125 % du prix du directeur d'usine (soit 1 500 € par place), sans condition d'utilisation ; acheter le savoir-faire d'une technologie accessible et sans brevet à 200 % de ce qui reste à financer (150 % quand l'ingénieur le propose) ; faire essayer un modèle par la presse pour 20 000 € (gratuit quand la journaliste le propose), une fois par an au plus ; les concurrents n'en usent pas ; règles 0.9 : outillage à 150 % (« outillage_09 »), l'avantage mesuré à 125 % étant trop net"},
+    "variete": {"doc": "règles 0.9d : des offres plus variées. Chaque type déjà proposé à l'entreprise attend plus longtemps avant de revenir (« pause_type » × le nombre de fois où il a déjà été proposé, plus un, plafonné à « pause_max » fois) et, quand plusieurs offres sont possibles, celles qu'on a le moins vues ont plus de chances (poids 1 / (1 + nombre de fois)²). Deux familles nouvelles : « salon » et « rallye ». Les concurrents prennent aussi des décisions permanentes (outillage, essai de presse ; pas le savoir-faire au double tarif, qui leur coûtait plus qu'il ne rapportait) avec les critères de leurs réponses aux offres, et celui qui est le mieux valorisé engage un service de sécurité. « ia » : les décisions permanentes que prennent les concurrents.", "pause_max": 3, "ia": ["outillage", "essai"]},
+    "salon": {"doc": "Salon de l'automobile (la directrice commerciale), proposé au printemps ou à l'été (trimestres de l'année dans « trimestres », comptés de 0) : un grand stand pour « stand » (indexé sur les salaires). La notoriété monte de « notoriete » tout de suite, de « nouveaute » de plus si un modèle a été lancé depuis moins d'un an ; elle revient ensuite vers son niveau habituel (un quart de l'écart par trimestre). La carte chiffre le gain attendu : marge gagnée tant que l'effet dure, plafonnée par l'usine.",
+      "stand": 60000, "notoriete": 0.04, "nouveaute": 0.02, "trimestres": [1, 2], "plafond": 0.92},
+    "rallye": {"doc": "Rallye (l'ingénieur en chef), proposé en fin d'année : engager le modèle le plus performant de la gamme pour « engagement » (indexé). Abandon : chance = « abandon_base » + (« abandon_fiab » − fiabilité) / 100, bornée à 5–50 % ; la réputation baisse de « abandon » points. À l'arrivée, victoire de classe avec la chance 1 / (1 + exp(−(performances − meilleures performances d'un concurrent) / « ecart »)) : notoriété + « victoire_notoriete », réputation + « victoire_reputation ». À l'arrivée sans victoire : notoriété + « arrivee_notoriete ».",
+      "engagement": 45000, "trimestres": [3], "ecart": 12.0, "abandon_base": 0.12, "abandon_fiab": 70.0, "abandon": 3,
+      "victoire_notoriete": 0.05, "victoire_reputation": 4, "arrivee_notoriete": 0.015,
+      "epreuves": ["Rallye des Cols", "Critérium du Littoral", "Coupe des Routes du Nord"]},
     "essai": {
       "points": 5,
       "ecart": 1.0,

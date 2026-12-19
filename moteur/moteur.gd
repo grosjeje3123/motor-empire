@@ -1027,6 +1027,8 @@ static func run_quarter(world: T.World) -> void:
 			c.last["essai"] = c.spend["essai"]
 		if c.spend.has("coups"):             # règles 0.9 : coups bas, amendes, service de sécurité
 			c.last["coups"] = c.spend["coups"]
+		if c.spend.has("promotion"):         # règles 0.9d : stand au Salon, engagement en rallye
+			c.last["promotion"] = c.spend["promotion"]
 		if c.spend.has("pret"):              # règles 0.8 : capital d'un prêt encaissé à l'acceptation
 			c.last["loan_in"] = c.spend["pret"]
 		c.spend = {}
@@ -1215,7 +1217,7 @@ static func run_quarter(world: T.World) -> void:
 		cogs += c.last.get("fleet_cogs", 0.0)
 		warranty += c.last.get("fleet_warranty", 0.0)
 		var penalty: float = c.last.get("penalty", 0.0)
-		var prime: float = c.last.get("prime", 0.0) + c.last.get("transfert", 0.0) + c.last.get("outillage", 0.0) + c.last.get("essai", 0.0) + c.last.get("coups", 0.0)   # 0.8 : prime, savoir-faire, outillage, essai de presse ; 0.9 : coups bas
+		var prime: float = c.last.get("prime", 0.0) + c.last.get("transfert", 0.0) + c.last.get("outillage", 0.0) + c.last.get("essai", 0.0) + c.last.get("coups", 0.0) + c.last.get("promotion", 0.0)   # 0.8 : prime, savoir-faire, outillage, essai de presse ; 0.9 : coups bas
 		var loan := loan_payments(world, c)
 		var rd: float = c.last["rd"]
 		var ads: float = c.ad_budget

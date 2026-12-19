@@ -1,0 +1,171 @@
+# 0.9a4 dans l'interface, avec affichage (sous xvfb-run sans écran) : leçons du guide après la première année (coups
+# bas, hall trop petit, atelier, service de sécurité), cartes du Salon de l'automobile et du rallye, compte de résultat.
+# Code de sortie : nombre d'échecs.
+extends SceneTree
+
+const D = preload("res://moteur/D.gd")
+const E = preload("res://moteur/moteur.gd")
+const R = preload("res://moteur/reseau.gd")
+const O = preload("res://moteur/offres.gd")
+
+var echecs := 0
+var p
+var jeu
+
+
+func _initialize() -> void:
+	_essai.call_deferred()
+
+
+func _verifier(cond: bool, quoi: String) -> void:
+	print(("  ok      " if cond else "  ÉCHEC   ") + quoi)
+	if not cond:
+		echecs += 1
+
+
+func _attendre(n: int = 3) -> void:
+	for i in n:
+		await process_frame
+
+
+func _textes(racine: Node) -> String:
+	var out := ""
+	for e in racine.get_children():
+		if e is CanvasItem and not e.is_visible_in_tree():
+			continue
+		if e is RichTextLabel:
+			out += e.get_parsed_text() + "\n"
+		elif e is Label:
+			out += e.text + "\n"
+		elif e is Button:
+			out += e.text + "\n"
+		out += _textes(e)
+	return out
+
+
+func _boutons(racine: Node, debut: String) -> Array:
+	return racine.find_children("*", "Button", true, false).filter(func(b): return b.text.begins_with(debut) and b.is_visible_in_tree())
+
+
+func _poser(o: Dictionary) -> Dictionary:
+	var w = jeu.world
+	w.offres = w.offres.filter(func(x): return x["company"] != jeu.joueur.name)
+	w.offre_seq += 1
+	o["id"] = w.offre_seq
+	o["company"] = jeu.joueur.name
+	o["t"] = w.t
+	o["expire"] = w.t + 1
+	w.offres.append(o)
+	return o
+
+
+func _essai() -> void:
+	p = load("res://jeu/principal.tscn").instantiate()
+	root.add_child(p)
+	jeu = root.get_node("Jeu")
+	root.get_node("Sons").guide = true
+	await _attendre(30)
+	p.fermer_fenetres()
+	p._fondation_usine()
+	jeu.nouvelle_partie("Minerva", 7)
+	p._fondation_quartiers()
+	var ville = p.ecrans["ville"]
+	ville.choisir_terrain(E.free_lots(jeu.world, "residentiel")[0])
+	ville.choisir_terrain(E.free_lots(jeu.world, "bourgeois")[0])
+	jeu.commande({"cmd": "found", "capacity": 200, "dealers": ville.choisis.duplicate(), "lots": ville.lots_choisis.duplicate()})
+	ville.mode_fondation = false
+	ville.carte.surlignes = []
+	jeu.commande({"cmd": "design_model", "name": "Familiale", "body": "break", "engine": "4s", "finish": "eco", "price": 6040, "immediate": true})
+	p.debut_partie()
+	p.fermer_fenetres()
+	var c = jeu.joueur
+	_verifier(jeu.world.regles == "0.9d" and jeu.world.variete_active() and jeu.lecons and jeu.guide_etape == 0, "nouvelle partie en règles 0.9d, guide et leçons actifs")
+	c.cash += 4000000.0
+	jeu.commande({"cmd": "design_model", "name": "Puce", "body": "citadine", "engine": "bi", "finish": "eco", "price": 3900})
+	for i in 6:
+		jeu.trimestre_suivant()
+		await _attendre()
+		p.fermer_fenetres()
+		jeu.world.offres = jeu.world.offres.filter(func(x): return x["company"] != c.name)
+	p._guide_maj()
+	await _attendre()
+	_verifier(jeu.guide_etape == -1 and jeu.lecons, "la première année passée, le guide pas à pas se retire ; les leçons restent")
+
+	print("Leçons")
+	jeu.commande({"cmd": "design_model", "name": "Grand Large", "body": "berline", "engine": "4m", "finish": "luxe", "price": 11500})
+	for i in 2:
+		jeu.trimestre_suivant()
+		await _attendre()
+		p.fermer_fenetres()
+		jeu.world.offres = jeu.world.offres.filter(func(x): return x["company"] != c.name)
+	p._guide_maj()
+	await _attendre()
+	var txt := _textes(p.bandeau_guide)
+	_verifier(jeu.world.t == 8 and p.bandeau_guide.visible and "À SAVOIR" in txt and "dossier" in txt.to_lower() and _boutons(p.bandeau_guide, "Ouvrir le dossier").size() == 1,
+			"1952 : le guide revient pour les coups bas")
+	_boutons(p.bandeau_guide, "Ouvrir le dossier")[0].pressed.emit()
+	await _attendre()
+	_verifier("Dossier " in _textes(p.calque_fenetres) and jeu.lecons_vues.has("dossier"), "le bouton ouvre le dossier du premier concurrent ; la leçon est donnée")
+	p.fermer_fenetres()
+	for i in 3:
+		jeu.trimestre_suivant()
+		await _attendre()
+		p.fermer_fenetres()
+		jeu.world.offres = jeu.world.offres.filter(func(x): return x["company"] != c.name)
+	p._guide_maj()
+	await _attendre()
+	txt = _textes(p.bandeau_guide)
+	_verifier(c.active_models().size() == 3 and p.bandeau_guide.visible and "Un hall trop petit pour la gamme" in txt and "catalogue" in txt, "trois modèles pour deux places : la leçon du hall")
+	_boutons(p.bandeau_guide, "Gérer la concession")[0].pressed.emit()
+	await _attendre()
+	_verifier("Concession — " in _textes(p.calque_fenetres) and jeu.lecons_vues.has("hall"), "le bouton ouvre la concession concernée")
+	p.fermer_fenetres()
+	p._lecon_cle = ""
+	p._guide_maj()
+	await _attendre()
+	txt = _textes(p.bandeau_guide)
+	var atelier: bool = "s'entretiennent ailleurs" in txt
+	if atelier:
+		_boutons(p.bandeau_guide, "J'ai compris")[0].pressed.emit()
+		await _attendre()
+	_verifier(atelier == jeu.lecons_vues.has("atelier"), "la leçon de l'atelier vient quand un atelier se paierait (%s ici) ; « J'ai compris » la referme" % ("donnée" if atelier else "pas encore"))
+	jeu.lecons_vues["atelier"] = true
+	c.cash += 30000000.0
+	p._lecon_cle = ""
+	p._guide_maj()
+	await _attendre()
+	txt = _textes(p.bandeau_guide)
+	_verifier("En tête, donc visé" in txt and "service de sécurité" in txt, "en tête des valeurs : la leçon du service de sécurité")
+	_boutons(p.bandeau_guide, "Ne plus rien m'expliquer")[0].pressed.emit()
+	await _attendre()
+	_verifier(not jeu.lecons and not p.bandeau_guide.visible, "« Ne plus rien m'expliquer » arrête les leçons")
+	_verifier(jeu.sauver() and jeu.charger() and not jeu.lecons and jeu.lecons_vues.has("dossier"), "la sauvegarde garde les leçons données")
+
+	print("Salon et rallye")
+	c = jeu.joueur                # la reprise a recréé l'entreprise
+	var o := _poser(O._salon(jeu.world, c) if not O._salon(jeu.world, c).is_empty() else {"type": "salon", "qui": "directrice", "cout": 64000.0, "notoriete": 0.04, "nouveaute": ""})
+	p._fenetre_offre(o)
+	await _attendre()
+	txt = _textes(p.calque_fenetres)
+	_verifier("Salon de l'automobile" in txt and "Notoriété" in txt and "de marge en plus" in txt, "carte du Salon : notoriété avant et après, gain attendu")
+	p.fermer_fenetres()
+	o = _poser({"type": "rallye", "qui": "ingenieur", "modele": "Familiale", "body": "break", "rival": "Adler", "epreuve": "Rallye des Cols", "cout": 48000.0, "p_abandon": 0.2, "p_victoire": 0.4})
+	p._fenetre_offre(o)
+	await _attendre()
+	txt = _textes(p.calque_fenetres)
+	_verifier("Rallye des Cols" in txt and "Victoire de classe : 40 %" in txt and "Abandon sur panne : 20 %" in txt and "d'Adler" in txt, "carte du rallye : les trois issues et leurs chances")
+	var rep: float = c.reputation
+	var aw: float = c.awareness
+	var r: Dictionary = jeu.commande({"cmd": "offer_accept", "offer": o["id"]})
+	_verifier(r["ok"] and (c.reputation != rep or c.awareness != aw) and "Rallye des Cols" in r["message"], "accepté : %s" % r["message"])
+	p.fermer_fenetres()
+	jeu.trimestre_suivant()
+	await _attendre()
+	p.fermer_fenetres()
+	p.aller("finances")
+	await _attendre()
+	_verifier("Salon et compétition" in _textes(p.ecrans["finances"]), "compte de résultat : la ligne « Salon et compétition »")
+	_verifier("Salon et rallye" in JSON.stringify(p.GUIDE), "le guide du joueur explique le Salon et le rallye")
+
+	print("TOUT BON" if echecs == 0 else "%d ÉCHEC(S)" % echecs)
+	quit(echecs)

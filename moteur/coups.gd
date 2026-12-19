@@ -168,6 +168,16 @@ static func cout_securite(world: T.World) -> float:
 static func debut_de_trimestre(world: T.World) -> void:
 	if not world.coups_actifs():
 		return
+	if world.variete_active() and world.t >= 8 and world.t % 4 == 0:
+		# règles 0.9d : une fois par an, le concurrent le mieux valorisé engage un service de sécurité (c'est lui que
+		# visent les coups) ; celui qui ne l'est plus le congédie
+		var premier: T.Company = null
+		for c in world.active():
+			if premier == null or c.value() > premier.value():
+				premier = c
+		for c in world.active():
+			if c.is_ai and not c.ai_mem.get("sans_securite", false):
+				c.securite = c == premier and c.cash > 400000.0
 	for c in world.active():
 		if c.securite:
 			E.book(c, "coups", cout_securite(world))

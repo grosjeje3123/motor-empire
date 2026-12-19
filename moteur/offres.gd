@@ -76,6 +76,8 @@ static func fin_de_trimestre(world: T.World) -> void:
 		world.offres.append(o)
 		c.offres_mem["_"] = world.t
 		c.offres_mem[o["type"]] = world.t
+		if world.variete_active():           # règles 0.9d : ce qu'on a déjà vu revient moins vite et moins souvent
+			c.offres_mem["n_" + o["type"]] = int(c.offres_mem.get("n_" + o["type"], 0)) + 1
 		if not c.is_ai:
 			world.news.append("Offre à étudier : %s" % resume(o))
 
@@ -148,11 +150,20 @@ static func _proposer(world: T.World, c: T.Company) -> Dictionary:
 	if r.randf() >= float(D.OFFRES["chance"]):
 		return {}          # tiré d'abord : les types possibles (dont la prévision des terrains) ne sont évalués qu'ensuite
 	var possibles := []
-	for type in ["flotte", "pret", "outillage", "revendication", "terrain", "essai", "transfert"]:
-		if world.t - int(c.offres_mem.get(type, -99)) < int(D.OFFRES["pause_type"]):
+	var variete := world.variete_active()
+	var types := ["flotte", "pret", "outillage", "revendication", "terrain", "essai", "transfert"]
+	if variete:
+		types += ["salon", "rallye"]
+	for type in types:
+		var pause := int(D.OFFRES["pause_type"])
+		if variete:
+			pause *= mini(int(D.OFFRES["variete"]["pause_max"]), 1 + int(c.offres_mem.get("n_" + type, 0)))
+		if world.t - int(c.offres_mem.get(type, -99)) < pause:
 			continue
 		var o: Dictionary = {}
 		match type:
+			"salon": o = _salon(world, c)
+			"rallye": o = _rallye(world, c)
 			"flotte": o = _flotte(world, c)
 			"pret": o = _pret(world, c)
 			"outillage": o = _outillage(world, c)
@@ -169,7 +180,88 @@ static func _proposer(world: T.World, c: T.Company) -> Dictionary:
 		possibles.append(o)
 	if possibles.is_empty():
 		return {}
+	if variete:
+		# les familles qu'on a le moins vues d'abord : poids 1 / (1 + fois déjà proposée)²
+		var poids := []
+		var total := 0.0
+		for o in possibles:
+			var n := float(c.offres_mem.get("n_" + String(o["type"]), 0))
+			poids.append(1.0 / ((1.0 + n) * (1.0 + n)))
+			total += poids[-1]
+		var x := r.randf() * total
+		for i in possibles.size():
+			x -= poids[i]
+			if x <= 0.0:
+				return possibles[i]
+		return possibles[-1]
 	return possibles[r.randi() % possibles.size()]
+
+
+## Gain de marge qu'apporte un surcroît de notoriété `bonus` tant qu'il dure : l'écart revient vers le niveau habituel
+## d'un quart par trimestre, soit quatre trimestres pleins en tout ; plafonné par ce que l'usine peut produire.
+static func gain_notoriete(world: T.World, c: T.Company, bonus: float) -> float:
+	var base: Array = E.forecast(world, c)
+	var garde := c.awareness
+	c.awareness = minf(1.0, garde + bonus)
+	var avec: Array = E.forecast(world, c)
+	c.awareness = garde
+	var avant := D.psum(base[0].values())
+	var gain_u := D.psum(avec[0].values()) - avant
+	var marge: float = avec[1] - base[1]
+	var possible := clampf(float(c.capacity + c.pending_capacity) - avant, 0.0, gain_u)
+	if gain_u > 0 and possible < gain_u:
+		marge *= possible / gain_u
+	return 4.0 * marge
+
+
+## Salon de l'automobile (la directrice commerciale) : un grand stand, pour faire connaître la marque. Au printemps
+## ou à l'été seulement, et tant que la marque n'est pas déjà connue de presque tous.
+static func _salon(world: T.World, c: T.Company) -> Dictionary:
+	var p: Dictionary = D.OFFRES["salon"]
+	if not (p["trimestres"] as Array).has(float(world.t % 4)) and not (p["trimestres"] as Array).has(world.t % 4):
+		return {}
+	if c.awareness > float(p["plafond"]):
+		return {}
+	var bonus := float(p["notoriete"])
+	var nouveaute := ""
+	for m in c.active_models():
+		if m.q_on_sale <= 4 and m.generation == 1:
+			nouveaute = m.name
+	if nouveaute != "":
+		bonus += float(p["nouveaute"])
+	return {"type": "salon", "qui": "directrice", "cout": round(float(p["stand"]) * E.wage(world.t) / 1000.0) * 1000.0,
+			"notoriete": bonus, "nouveaute": nouveaute}
+
+
+## Rallye (l'ingénieur en chef) : le modèle le plus performant de la gamme, face au plateau (la voiture la plus
+## performante des concurrents). En fin d'année seulement.
+static func _rallye(world: T.World, c: T.Company) -> Dictionary:
+	var p: Dictionary = D.OFFRES["rallye"]
+	if not (p["trimestres"] as Array).has(float(world.t % 4)) and not (p["trimestres"] as Array).has(world.t % 4):
+		return {}
+	var choix = null
+	for m in c.active_models():
+		if m.q_on_sale >= 1 and (choix == null or m.spec.perf > choix.spec.perf):
+			choix = m
+	var plateau := -1.0
+	var rival := ""
+	for r in world.active():
+		if r == c:
+			continue
+		for rm in r.active_models():
+			if rm.spec.perf > plateau:
+				plateau = rm.spec.perf
+				rival = r.name
+	if choix == null or plateau < 0:
+		return {}
+	var fiab: float = E.effective_fiab(choix.spec, c, choix.q_mature)
+	var abandon := clampf(float(p["abandon_base"]) + (float(p["abandon_fiab"]) - fiab) / 100.0, 0.05, 0.5)
+	var classe: float = 1.0 / (1.0 + exp(-(choix.spec.perf - plateau) / float(p["ecart"])))
+	var epreuves: Array = p["epreuves"]
+	return {"type": "rallye", "qui": "ingenieur", "modele": choix.name, "body": choix.spec.body, "rival": rival,
+			"epreuve": String(epreuves[(world.t / 4) % epreuves.size()]),
+			"cout": round(float(p["engagement"]) * E.wage(world.t) / 1000.0) * 1000.0,
+			"p_abandon": abandon, "p_victoire": (1.0 - abandon) * classe}
 
 
 ## Commande de flotte : la commune pour un utilitaire, une entreprise pour une berline ou un break ; le modèle
@@ -468,6 +560,10 @@ static func resume(o: Dictionary) -> String:
 			return "le personnel demande une prime exceptionnelle de %s." % Fmt.money(o["prime"])
 		"essai":
 			return "%s propose un match entre votre %s et %s." % [D.OFFRES["essai"]["journal"], o["modele"], voiture(o["rival_modele"], o["rival"])]
+		"salon":
+			return "un grand stand au Salon de l'automobile, pour %s." % Fmt.money(o["cout"])
+		"rallye":
+			return "engager la %s au %s, pour %s." % [o["modele"], o["epreuve"], Fmt.money(o["cout"])]
 		"transfert":
 			return "un constructeur étranger vous cède son savoir-faire (%s) pour %s." % [D.TECH[o["tech"]].name.to_lower(), Fmt.money(o["prix"])]
 		"terrain":
@@ -575,6 +671,19 @@ static func tours_restants(world: T.World, o: Dictionary) -> int:
 ## Ce qu'on dit au joueur une fois sa réponse donnée (o tel qu'il était avant la réponse).
 static func confirmation(world: T.World, o: Dictionary, oui: bool, avant: Dictionary = {}) -> String:
 	match o["type"]:
+		"salon":
+			if not oui:
+				return "Pas de grand stand cette année."
+			return "Stand retenu : la notoriété de la marque monte de %d points dès ce trimestre, puis revient peu à peu vers son niveau habituel." % int(round(100.0 * float(o["notoriete"])))
+		"rallye":
+			if not oui:
+				return "La %s restera au garage." % o["modele"]
+			match String(o.get("issue", "")):
+				"victoire": return "%s : la %s remporte sa classe ! Notoriété +%d points, réputation +%d." % [o["epreuve"], o["modele"],
+						int(round(100.0 * float(D.OFFRES["rallye"]["victoire_notoriete"]))), int(D.OFFRES["rallye"]["victoire_reputation"])]
+				"arrivee": return "%s : la %s termine, sans gagner sa classe. Notoriété +%s point." % [o["epreuve"], o["modele"],
+						Fmt.fr(100.0 * float(D.OFFRES["rallye"]["arrivee_notoriete"]), 1)]
+			return "%s : la %s abandonne sur panne. Réputation −%d points." % [o["epreuve"], o["modele"], int(D.OFFRES["rallye"]["abandon"])]
 		"flotte":
 			if not oui:
 				return ("Commande déclinée : %s se tourne vers %s." % [o["client"], o["transmise_a"]]) if o.has("transmise_a") else "Commande déclinée."
@@ -627,6 +736,18 @@ static func _maj(t: String) -> String:
 ## flotte : marge par voiture livrée et totale ; pret : intérêts totaux ; outillage : économie par trimestre.
 static func chiffres(world: T.World, c: T.Company, o: Dictionary) -> Dictionary:
 	match o["type"]:
+		"salon":
+			var payable: bool = c.cash + maxf(0.0, c.credit_line() - c.debt) >= float(o["cout"])
+			var bonus: float = minf(float(o["notoriete"]), 1.0 - c.awareness)
+			return {"possible": payable and not c.active_models().is_empty(), "gain": gain_notoriete(world, c, bonus), "bonus": bonus,
+					"notoriete": c.awareness, "apres": c.awareness + bonus}
+		"rallye":
+			var m = _modele(c, o["modele"])
+			var payable: bool = c.cash + maxf(0.0, c.credit_line() - c.debt) >= float(o["cout"])
+			var pa := float(o["p_abandon"])
+			var pv := float(o["p_victoire"])
+			return {"possible": m != null and payable, "p_abandon": pa, "p_victoire": pv, "p_arrivee": maxf(0.0, 1.0 - pa - pv),
+					"gain_victoire": gain_notoriete(world, c, minf(float(D.OFFRES["rallye"]["victoire_notoriete"]), 1.0 - c.awareness)) if m != null else 0.0}
 		"flotte":
 			var m = E.fleet_model(c, o["body"])
 			if m == null:
@@ -748,6 +869,10 @@ static func impossible(world: T.World, c: T.Company, o: Dictionary) -> String:
 	if chiffres(world, c, o).get("possible", false):
 		return ""
 	match o["type"]:
+		"salon":
+			return "Vous n'avez aucune voiture à exposer." if c.active_models().is_empty() else "Trésorerie et crédit insuffisants pour le stand."
+		"rallye":
+			return "Ce modèle n'est plus en vente." if _modele(c, o["modele"]) == null else "Trésorerie et crédit insuffisants pour l'engagement."
 		"flotte":
 			var nom: String = D.BODIES[o["body"]].name.to_lower()
 			return "Vous n'avez plus %s en vente." % (("d'" if "aeiouyéèêh".contains(nom.left(1)) else "de ") + nom)
@@ -789,6 +914,31 @@ static func accepter(world: T.World, c: T.Company, id) -> String:
 	if refus != "":
 		return refus
 	match o["type"]:
+		"salon":
+			E.book(c, "promotion", o["cout"])
+			c.awareness = minf(1.0, c.awareness + float(o["notoriete"]))
+			if c.is_ai and _joueur(world) != null:
+				world.news.append("%s tient un grand stand au Salon de l'automobile." % c.name)
+		"rallye":
+			var pr: Dictionary = D.OFFRES["rallye"]
+			E.book(c, "promotion", o["cout"])
+			var sort := RandomNumberGenerator.new()            # tirage fixé par l'offre : rejouer ne change pas l'issue
+			sort.seed = hash([world.seed, int(o["id"]), c.name, "rallye"])
+			var x := sort.randf()
+			var nous := voiture(o["modele"], c.name)
+			if x < float(o["p_abandon"]):
+				o["issue"] = "abandon"
+				c.reputation = D.clampx(c.reputation - float(pr["abandon"]))
+				world.news.append("%s : %s abandonne sur panne." % [o["epreuve"], nous])
+			elif x < float(o["p_abandon"]) + float(o["p_victoire"]):
+				o["issue"] = "victoire"
+				c.awareness = minf(1.0, c.awareness + float(pr["victoire_notoriete"]))
+				c.reputation = D.clampx(c.reputation + float(pr["victoire_reputation"]))
+				world.news.append("%s : %s remporte sa classe." % [o["epreuve"], nous])
+			else:
+				o["issue"] = "arrivee"
+				c.awareness = minf(1.0, c.awareness + float(pr["arrivee_notoriete"]))
+				world.news.append("%s : %s termine l'épreuve." % [o["epreuve"], nous])
 		"flotte":
 			var mf = E.fleet_model(c, o["body"])
 			c.contrats.append({"id": o["id"], "qui": o["qui"], "client": o["client"], "body": o["body"], "qte": o["qte"],

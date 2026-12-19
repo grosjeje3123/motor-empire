@@ -66,7 +66,7 @@ func _essai() -> void:
 	p.debut_partie()
 	p.fermer_fenetres()
 	var c = jeu.joueur
-	_verifier(jeu.world.regles == "0.9c" and jeu.world.apres_vente_actif(), "une nouvelle partie se joue en règles 0.9c")
+	_verifier(jeu.world.regles == jeu.REGLES and jeu.world.apres_vente_actif(), "une nouvelle partie se joue en règles 0.9c")
 	c.cash += 3000000.0
 	for i in 8:
 		jeu.trimestre_suivant()
@@ -136,7 +136,7 @@ func _essai() -> void:
 	jeu.commande({"cmd": "open_garage", "district": k, "tariff": "eleve"})
 	var photo := JSON.stringify(c.halls)
 	var parc: float = D.psum(c.parc.values())
-	_verifier(jeu.sauver() and jeu.charger() and JSON.stringify(jeu.joueur.halls) == photo and absf(D.psum(jeu.joueur.parc.values()) - parc) < 1e-6 and jeu.world.regles == "0.9c",
+	_verifier(jeu.sauver() and jeu.charger() and JSON.stringify(jeu.joueur.halls) == photo and absf(D.psum(jeu.joueur.parc.values()) - parc) < 1e-6 and jeu.world.regles == jeu.REGLES,
 			"la sauvegarde garde ateliers, tarifs, parc et règles")
 	_verifier("Ateliers et après-vente" in JSON.stringify(p.GUIDE), "le guide explique les ateliers")
 

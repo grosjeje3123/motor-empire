@@ -175,6 +175,8 @@ const CHAMPS_OFFRE := {
 	"transfert": ["tech", "prix", "rivaux"],
 	"essai": ["qui", "modele", "body", "rival", "rival_modele", "rival_prix"],
 	"revendication": ["prime"],
+	"salon": ["cout", "notoriete"],
+	"rallye": ["modele", "cout", "epreuve", "p_abandon", "p_victoire"],
 }
 
 
