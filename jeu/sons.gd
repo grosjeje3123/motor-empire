@@ -28,6 +28,8 @@ var _horloge := 0.0
 
 ## Réglage gardé avec ceux du son : la première année d'une nouvelle partie est-elle guidée ?
 var guide := true
+## Saisons sur la ville : lumière, pluie, neige, réverbères allumés (0.9a5). À couper si la tablette peine.
+var saisons := true
 
 
 func _ready() -> void:
@@ -37,6 +39,7 @@ func _ready() -> void:
 		volume = float(cf.get_value("son", "volume", 0.7))
 		coupe = bool(cf.get_value("son", "coupe", false))
 		guide = bool(cf.get_value("jeu", "guide", true))
+		saisons = bool(cf.get_value("jeu", "saisons", true))
 	for nom in AMBIANCES:
 		var p := AudioStreamPlayer.new()
 		var s = _charger("ambiance_" + nom)
@@ -80,6 +83,7 @@ func enregistrer() -> void:
 	cf.set_value("son", "volume", volume)
 	cf.set_value("son", "coupe", coupe)
 	cf.set_value("jeu", "guide", guide)
+	cf.set_value("jeu", "saisons", saisons)
 	cf.save(REGLAGES)
 
 

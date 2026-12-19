@@ -49,6 +49,15 @@ var _garees: Array = []             # voitures garées sur les parkings de la vi
 var _circulation                    # jeu/circulation.gd : trajets, virages, priorités
 var _pietons                        # jeu/pietons.gd : promeneurs sur les trottoirs
 var _mobilier                       # jeu/mobilier.gd : réverbères, bancs, boîtes aux lettres…
+var meteo                           # jeu/meteo.gd : pluie et neige, par-dessus la ville
+var saison := ""                    # saison montrée : "", "hiver", "printemps", "ete", "automne"
+var _fondu_saison: Tween
+## Un trimestre, une saison : lumière de la ville, météo, réverbères. T1 hiver, T2 printemps, T3 été, T4 automne.
+const SAISONS := ["hiver", "printemps", "ete", "automne"]
+const NOMS_SAISONS := {"hiver": "Hiver", "printemps": "Printemps", "ete": "Été", "automne": "Automne"}
+const LUMIERES := {"": Color(1, 1, 1), "printemps": Color(1, 1, 1), "ete": Color(1.08, 1.05, 0.97),
+		"automne": Color(0.83, 0.84, 0.88), "hiver": Color(0.84, 0.88, 0.98)}
+const METEOS := {"automne": "pluie", "hiver": "neige"}
 var _essai_3d := OS.get_cmdline_user_args().has("--berlines")
 var fondation := false             # fondation : tous les terrains libres sont montrés
 var lots_fondation: Array = []     # terrains choisis à la fondation
@@ -86,6 +95,9 @@ func _ready() -> void:
 	_pietons = preload("res://jeu/pietons.gd").new(_rues, ville.objets, lieux)
 	_mobilier = preload("res://jeu/mobilier.gd").new(ville)
 	_mobilier.regler(zoom)
+	meteo = preload("res://jeu/meteo.gd").new()
+	meteo.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(meteo)
 	calque.carte = self
 	calque.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	calque.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -537,8 +549,29 @@ func cliquer(p: Vector2) -> void:
 
 
 # ----------------------------------------------------------------------------- circulation
+## La saison du trimestre en cours, ou "" (pas de partie fondée, réglage coupé).
+static func saison_de(w) -> String:
+	if w == null or not Sons.saisons or not Jeu.fondee():
+		return ""
+	return SAISONS[w.t % 4]
+
+
+func _regler_saison() -> void:
+	var s := saison_de(Jeu.world)
+	if s == saison:
+		return
+	saison = s
+	meteo.regler(METEOS.get(s, ""))
+	_mobilier.allumer(s == "automne" or s == "hiver")
+	if _fondu_saison != null and _fondu_saison.is_valid():
+		_fondu_saison.kill()
+	_fondu_saison = create_tween()
+	_fondu_saison.tween_property(monde, "modulate", LUMIERES[s], 1.5)
+
+
 func _process(delta: float) -> void:
 	ville.regler_detail(zoom)
+	_regler_saison()
 	if not Jeu.en_cours() or not montrer_circulation or not is_visible_in_tree():
 		return
 	_circulation.avancer(delta)

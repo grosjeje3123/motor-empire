@@ -167,6 +167,27 @@ func _essai() -> void:
 	_verifier("Salon et compétition" in _textes(p.ecrans["finances"]), "compte de résultat : la ligne « Salon et compétition »")
 	_verifier("Salon et rallye" in JSON.stringify(p.GUIDE), "le guide du joueur explique le Salon et le rallye")
 
+	print("Saisons")
+	p.aller("ville")
+	await _attendre()
+	var carte = p.ecrans["ville"].carte
+	var vues := {}
+	for i in 4:
+		jeu.trimestre_suivant()
+		await _attendre()
+		p.fermer_fenetres()
+		await _attendre(3)
+		vues[jeu.world.t % 4] = [carte.saison, carte.meteo.genre, carte._mobilier.allumes, p.stats["reste"].text]
+	_verifier(vues[0][0] == "hiver" and vues[1][0] == "printemps" and vues[2][0] == "ete" and vues[3][0] == "automne", "un trimestre, une saison : hiver, printemps, été, automne")
+	_verifier(vues[0][1] == "neige" and vues[3][1] == "pluie" and vues[1][1] == "" and vues[2][1] == "", "neige en hiver, pluie en automne, rien au printemps ni en été")
+	_verifier(vues[0][2] and vues[3][2] and not vues[1][2] and not vues[2][2] and carte._mobilier.reverberes.size() > 300, "les réverbères s'allument en automne et en hiver (%d réverbères)" % carte._mobilier.reverberes.size())
+	_verifier(String(vues[2][3]).begins_with("Été · trimestre") and String(vues[0][3]).begins_with("Hiver · "), "la saison est écrite sous la date (« %s »)" % vues[2][3])
+	root.get_node("Sons").saisons = false
+	await _attendre(3)
+	_verifier(carte.saison == "" and carte.meteo.genre == "" and not carte._mobilier.allumes, "réglage décoché : ni météo ni réverbères allumés")
+	root.get_node("Sons").saisons = true
+	await _attendre(3)
+
 	print("Sauvegarde automatique")
 	_verifier(FileAccess.file_exists(jeu.FICHIER_AUTO), "chaque trimestre joué est sauvegardé automatiquement")
 	var t_auto: int = jeu.world.t

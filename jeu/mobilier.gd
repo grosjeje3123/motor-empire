@@ -19,6 +19,9 @@ const PIEDS := {
 }
 
 var sprites: Array = []
+var reverberes: Array = []           # les seuls réverbères, pour les allumer à la mauvaise saison
+var halos: Array = []                # lueur de la lanterne et flaque de lumière au sol, créées au premier allumage
+var allumes := false
 var compte := {}                     # type -> nombre posé (pour les contrôles)
 var visibles := true
 var _ville: Ville
@@ -40,6 +43,43 @@ func regler(zoom: float) -> void:
 	visibles = voir
 	for sp in sprites:
 		sp.visible = voir
+	for h in halos:
+		h.visible = voir and allumes
+
+
+## Allume ou éteint les réverbères (automne et hiver). Les lueurs sont des dessins ajoutés à la lumière de la scène,
+## rangés en profondeur avec leur réverbère : un immeuble placé devant les cache.
+func allumer(oui: bool) -> void:
+	if oui == allumes:
+		return
+	allumes = oui
+	if oui and halos.is_empty():
+		var g := Gradient.new()
+		g.set_color(0, Color(1.0, 0.86, 0.55, 0.85))
+		g.set_color(1, Color(1.0, 0.78, 0.42, 0.0))
+		var tex := GradientTexture2D.new()
+		tex.gradient = g
+		tex.fill = GradientTexture2D.FILL_RADIAL
+		tex.fill_from = Vector2(0.5, 0.5)
+		tex.fill_to = Vector2(1.0, 0.5)
+		tex.width = 96
+		tex.height = 96
+		var mat := CanvasItemMaterial.new()
+		mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		for sp in reverberes:
+			# la lanterne est à 113 unités au-dessus du pied ; la flaque de lumière, au pied, aplatie par la perspective
+			for forme in [[Vector2(0.5, -113.5), Vector2(0.95, 0.95), 1.0], [Vector2(0.0, -4.0), Vector2(2.6, 1.3), 0.32]]:
+				var h := Sprite2D.new()
+				h.texture = tex
+				h.material = mat
+				h.scale = forme[1]
+				h.position = sp.position + Vector2(0, 0.1)
+				h.offset = (forme[0] - Vector2(0, 0.1)) / forme[1]
+				h.modulate = Color(1, 1, 1, forme[2])
+				sp.get_parent().add_child(h)
+				halos.append(h)
+	for h in halos:
+		h.visible = visibles and allumes
 
 
 ## Pose un objet, le pied au point p du plan. miroir : le dessin retourné (un banc le long de v au lieu de u).
@@ -50,6 +90,8 @@ func _poser(nom: String, p: Vector2, miroir := false) -> void:
 	var sp: Sprite2D = _ville._image("res://assets/mobilier/%s.png" % nom, pied, pied, PIEDS[nom], ECHELLE, miroir)
 	_ville._courante = garde
 	sprites.append(sp)
+	if nom == "reverbere":
+		reverberes.append(sp)
 	compte[nom] = compte.get(nom, 0) + 1
 
 

@@ -12,6 +12,7 @@ const P = preload("res://jeu/personnages.gd")
 const O = preload("res://moteur/offres.gd")
 const K = preload("res://moteur/coups.gd")
 const R = preload("res://moteur/reseau.gd")
+const Carte = preload("res://jeu/carte.gd")
 
 const ECRANS := [
 	["ville", "Ville", "res://jeu/ecrans/ville.gd"],
@@ -185,7 +186,8 @@ func _maj() -> void:
 	var c := Jeu.joueur
 	stats["nom"].text = c.name if etape != "titre" else "Motor Empire"
 	stats["date"].text = "Faillite" if Jeu.en_faillite() else (w.date() if not Jeu.finie() else "Fin 1960")
-	stats["reste"].text = "trimestre %d sur %d" % [mini(w.t + 1, w.end_t), w.end_t]
+	var sais: String = Carte.saison_de(w)
+	stats["reste"].text = ("%s · " % Carte.NOMS_SAISONS[sais] if sais != "" else "") + "trimestre %d sur %d" % [mini(w.t + 1, w.end_t), w.end_t]
 	stats["pastille"].lettre = Jeu.initiale(c)
 	stats["pastille"].couleur = Jeu.couleur(c) if etape != "titre" else S.COULEUR_JOUEUR
 	stats["pastille"].embleme = Jeu.texture_embleme() if etape != "titre" else null
@@ -915,6 +917,14 @@ func _ecran_titre() -> void:
 	hs.add_child(plus)
 	hs.add_child(U.bouton("Couper / remettre", func(): Sons.coupe = not Sons.coupe; Sons.enregistrer(); dire.call()))
 	v.add_child(hs)
+	var cs := CheckBox.new()
+	cs.text = "Saisons sur la ville : lumière, pluie, neige, réverbères"
+	cs.tooltip_text = "À décocher si la tablette peine à afficher la ville."
+	cs.focus_mode = Control.FOCUS_NONE
+	cs.button_pressed = Sons.saisons
+	cs.add_theme_font_size_override("font_size", 17)
+	cs.toggled.connect(func(on): Sons.saisons = on; Sons.enregistrer(); _maj())
+	v.add_child(cs)
 	v.add_child(U.bouton("Quitter", func(): get_tree().quit(), "", 19))
 	fenetre(v, 620, false, Vector2(0.5, 0.42))
 

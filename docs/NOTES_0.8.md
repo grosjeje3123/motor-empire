@@ -1,6 +1,6 @@
 # Motor Empire 0.8 et 0.9 — notes pour la relecture et la session de test
 
-État au 19 décembre 2026, version 0.9-alpha4b. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 25.
+État au 19 décembre 2026, version 0.9-alpha5. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 25.
 
 ## Ce que la 0.8 ajoute
 
@@ -18,6 +18,25 @@ partie de onze ans.
 | Transfert de technologie | ingénieur en chef | à partir de 1952, recherche en cours sans brevet | 150 % de ce qui reste à financer ; acquis tout de suite |
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
+
+## Ce que la 0.9a5 ajoute : les saisons
+
+Un trimestre, une saison ; rien ne change dans les règles ni dans les comptes.
+
+| Trimestre | Saison | Lumière | Météo | Réverbères |
+|---|---|---|---|---|
+| T1 (janvier–mars) | Hiver | froide, un peu sombre | neige | allumés |
+| T2 (avril–juin) | Printemps | normale | — | éteints |
+| T3 (juillet–septembre) | Été | plus vive, plus chaude | — | éteints |
+| T4 (octobre–décembre) | Automne | grise | pluie | allumés |
+
+- La saison est écrite sous la date (« Été · trimestre 3 sur 44 »). Le passage d'une saison à l'autre se fait en fondu.
+- Les réverbères allumés ont une lueur à la lanterne et une flaque de lumière au pied ; un immeuble placé devant les
+  cache. Comme le reste du mobilier, ils ne se voient qu'assez près.
+- **Réglage** : case « Saisons sur la ville » à l'écran titre (Menu), à décocher si la tablette peine.
+- Limites : pas de neige posée sur les toits ni sur les pelouses, pas d'arbres roux ou nus (il faudrait d'autres
+  dessins) ; la météo est la même à chaque automne et à chaque hiver. Rien n'a été vu sur tablette : les lueurs
+  (800 dessins ajoutés à la lumière) sont le point à surveiller pour la fluidité.
 
 ## Ce que la 0.9a4b ajoute : pour le test sur tablette
 
