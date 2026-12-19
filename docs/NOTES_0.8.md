@@ -1,6 +1,6 @@
 # Motor Empire 0.8 et 0.9 — notes pour la relecture et la session de test
 
-État au 19 décembre 2026, version 0.9-alpha4. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 25.
+État au 19 décembre 2026, version 0.9-alpha4b. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 25.
 
 ## Ce que la 0.8 ajoute
 
@@ -18,6 +18,17 @@ partie de onze ans.
 | Transfert de technologie | ingénieur en chef | à partir de 1952, recherche en cours sans brevet | 150 % de ce qui reste à financer ; acquis tout de suite |
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
+
+## Ce que la 0.9a4b ajoute : pour le test sur tablette
+
+- **Sauvegarde automatique** à chaque trimestre joué, et quand l'appli passe en arrière-plan ou que la tablette
+  demande « retour » (fichier à part : « Sauver » et « Charger » gardent la sauvegarde du joueur). À l'écran titre,
+  « Reprendre la partie sauvegardée » reprend la plus récente des deux. Avant, quitter l'appli sans avoir touché
+  « Sauver » perdait la partie.
+- **Le bouton « retour » d'Android ne quitte plus le jeu** : il ferme la fenêtre ouverte, puis revient à la ville.
+- Rien d'autre ne change : mêmes règles 0.9d, mêmes vingt et un scénarios.
+- **À savoir** : chaque APK construit par GitHub est signé avec une clé de test neuve. Android refuse donc de
+  l'installer par-dessus une version précédente : il faut désinstaller l'ancienne d'abord (ce qui efface sa sauvegarde).
 
 ## Ce que la 0.9a4 ajoute : offres variées, concurrents à égalité, guide prolongé
 

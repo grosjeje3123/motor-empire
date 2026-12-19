@@ -17,6 +17,7 @@ const S = preload("res://jeu/style.gd")
 const U = preload("res://jeu/ui.gd")
 
 const FICHIER := "user://motor_empire_sauvegarde.json"
+const FICHIER_AUTO := "user://motor_empire_auto.json"   # sauvegarde automatique : chaque trimestre, et quand l'appli passe en arrière-plan
 const FIN := 1960
 const REGLES := "0.9d"            # règles des parties neuves et reprises : offres, coups bas, concessions une par une
 const CARTE := "res://ville/cartes/officielle.json"   # ville gelée (docs/CARTE_OFFICIELLE.md)
@@ -330,6 +331,7 @@ func trimestre_suivant() -> void:
 	dernier_rapport = _rapport(date, nouvelles, en_vente[world.companies.find(joueur)])
 	change.emit()
 	trimestre_joue.emit(dernier_rapport)
+	sauver_auto()
 	if finie():
 		partie_finie.emit()
 
@@ -437,11 +439,15 @@ func _rapport(date: String, nouvelles: Array, en_vente: Array) -> Dictionary:
 
 
 # ----------------------------------------------------------------------------- sauvegarde
-func sauver() -> bool:
-	var err := SV.save(world, FICHIER, {"joueur": world.companies.find(joueur), "historique": historique,
+func _sauver_dans(chemin: String) -> String:
+	return SV.save(world, chemin, {"joueur": world.companies.find(joueur), "historique": historique,
 			"etude": etude, "etude_date": etude_date, "parc": parc, "rapports_importants": rapports_importants, "difficulte": difficulte, "voix": voix,
 			"teinte": teinte, "embleme": embleme, "lignes": lignes, "bilans": bilans, "guide_etape": guide_etape,
 			"lecons": lecons, "lecons_vues": lecons_vues})
+
+
+func sauver() -> bool:
+	var err := _sauver_dans(FICHIER)
 	if err != "":
 		message.emit(err, false)
 		return false
@@ -449,13 +455,36 @@ func sauver() -> bool:
 	return true
 
 
+## Sauvegarde automatique, sans rien dire : à chaque trimestre joué, et quand l'appli passe en arrière-plan ou que la
+## tablette demande « retour ». Dans un fichier à part : « Sauver » et « Charger » gardent la sauvegarde du joueur.
+func sauver_auto() -> bool:
+	if world == null or joueur == null or not fondee():
+		return false
+	return _sauver_dans(FICHIER_AUTO) == ""
+
+
+## La sauvegarde la plus récente, celle du joueur ou l'automatique (à égalité, celle du joueur).
+func fichier_recent() -> String:
+	var manuel := FileAccess.file_exists(FICHIER) or FileAccess.file_exists(FICHIER + ".bak")
+	if not FileAccess.file_exists(FICHIER_AUTO):
+		return FICHIER
+	if not manuel:
+		return FICHIER_AUTO
+	var tm := FileAccess.get_modified_time(FICHIER) if FileAccess.file_exists(FICHIER) else 0
+	return FICHIER_AUTO if FileAccess.get_modified_time(FICHIER_AUTO) > tm else FICHIER
+
+
 ## Vrai aussi quand seule la copie de secours reste : charger() sait la reprendre (0.8a13).
 func sauvegarde_existe() -> bool:
+	return FileAccess.file_exists(FICHIER) or FileAccess.file_exists(FICHIER + ".bak") or FileAccess.file_exists(FICHIER_AUTO)
+
+
+func sauvegarde_manuelle_existe() -> bool:
 	return FileAccess.file_exists(FICHIER) or FileAccess.file_exists(FICHIER + ".bak")
 
 
-func charger() -> bool:
-	var r := SV.load(FICHIER)
+func charger(chemin: String = FICHIER) -> bool:
+	var r := SV.load(chemin)
 	if r[0] == null:
 		message.emit(r[1], false)
 		return false

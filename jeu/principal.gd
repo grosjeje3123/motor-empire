@@ -796,9 +796,26 @@ func _message(t: String, ok: bool) -> void:
 	tw.tween_callback(func(): toast.visible = false)
 
 
-func _charger() -> void:
+## Sur tablette : la partie est sauvegardée quand l'appli passe en arrière-plan (Android peut la fermer sans prévenir) ;
+## « retour » ferme la fenêtre ouverte au lieu de quitter le jeu.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST:
+		if etape == "jeu":
+			Jeu.sauver_auto()
+	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		if etape != "jeu":
+			return
+		Jeu.sauver_auto()
+		if calque_fenetres.get_child_count() > 0:
+			fermer_fenetres()
+		elif fenetre_ouverte != "":
+			aller("ville")
+
+
+## `recent` : la sauvegarde la plus récente, automatique comprise (écran titre) ; sinon celle du joueur (« Charger »).
+func _charger(recent: bool = false) -> void:
 	fermer_fenetres()
-	if Jeu.charger():
+	if Jeu.charger(Jeu.fichier_recent() if recent else Jeu.FICHIER):
 		etape = "jeu"
 		_reconstruire_ecrans()
 		aller("ville")
@@ -877,7 +894,7 @@ func _ecran_titre() -> void:
 	v.add_child(b1)
 	if etape_avant == "jeu":
 		v.add_child(U.bouton("Revenir à la partie en cours", func(): etape = "jeu"; fermer_fenetres(); _maj(), "", 19))
-	var b2 := U.bouton("Reprendre la partie sauvegardée", _charger, "", 19)
+	var b2 := U.bouton("Reprendre la partie sauvegardée", _charger.bind(true), "La plus récente : votre sauvegarde, ou la sauvegarde automatique faite à chaque trimestre.", 19)
 	b2.disabled = not Jeu.sauvegarde_existe()
 	v.add_child(b2)
 	v.add_child(U.bouton("Guide du joueur : ce qu'on peut faire, et ce que la démonstration ne fait pas", _guide, "", 18))

@@ -167,5 +167,29 @@ func _essai() -> void:
 	_verifier("Salon et compétition" in _textes(p.ecrans["finances"]), "compte de résultat : la ligne « Salon et compétition »")
 	_verifier("Salon et rallye" in JSON.stringify(p.GUIDE), "le guide du joueur explique le Salon et le rallye")
 
+	print("Sauvegarde automatique")
+	_verifier(FileAccess.file_exists(jeu.FICHIER_AUTO), "chaque trimestre joué est sauvegardé automatiquement")
+	var t_auto: int = jeu.world.t
+	jeu.charger()
+	var t_manuel: int = jeu.world.t
+	_verifier(t_manuel < t_auto, "« Charger » reprend la sauvegarde du joueur (%s), pas l'automatique" % jeu.world.date())
+	OS.delay_msec(1100)
+	jeu.charger(jeu.FICHIER_AUTO)
+	jeu.sauver_auto()
+	_verifier(jeu.fichier_recent() == jeu.FICHIER_AUTO and jeu.world.t == t_auto, "l'écran titre reprend la plus récente des deux : ici l'automatique")
+	p._charger(true)
+	await _attendre()
+	_verifier(jeu.world.t == t_auto and p.etape == "jeu", "« Reprendre » repart du dernier trimestre joué")
+	p.aller("usine")
+	await _attendre()
+	p._concession(E.dealer_keys(jeu.joueur)[0])
+	await _attendre()
+	p.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	await _attendre()
+	var une: bool = p.calque_fenetres.get_child_count() == 0 and p.fenetre_ouverte == "usine"
+	p.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	await _attendre()
+	_verifier(une and p.fenetre_ouverte == "", "« retour » de la tablette : ferme la fenêtre, puis revient à la ville, sans quitter")
+
 	print("TOUT BON" if echecs == 0 else "%d ÉCHEC(S)" % echecs)
 	quit(echecs)
