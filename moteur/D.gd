@@ -99,6 +99,8 @@ static var DIFFICULTES: Dictionary = {}  # clé -> {"nom", "cout_joueur", "desc"
 static var OFFRES: Dictionary = {}       # paramètres des offres ponctuelles (règles 0.8)
 static var COUPS: Dictionary = {}        # paramètres des coups bas (règles 0.9)
 static var RESEAU: Dictionary = {}       # concessions gérées une par une (règles 0.9b)
+static var APRES_VENTE: Dictionary = {}  # ateliers et après-vente (règles 0.9c)
+const TARIFS_ATELIER := ["modere", "normal", "eleve"]
 static var LOTS: Dictionary = {}       # id -> Lot (terrains de concession de la carte officielle)
 static var LOTS_IN: Dictionary = {}    # quartier -> [id], meilleure valeur d'abord
 static var ARCHETYPES: Dictionary = {}
@@ -310,6 +312,7 @@ static func charger() -> void:
 	OFFRES = RAW.get("offres", {}).duplicate(true)
 	COUPS = RAW.get("coups", {}).duplicate(true)
 	RESEAU = RAW.get("reseau", {}).duplicate(true)
+	APRES_VENTE = RAW.get("apres_vente", {}).duplicate(true)
 	DIFFICULTES = {}
 	for k in RAW.get("difficultes", {}):
 		if not k.begins_with("_"):

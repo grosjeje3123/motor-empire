@@ -112,6 +112,8 @@ class Company:
 	var espions: Dictionary = {}     # nom du concurrent -> dernier trimestre où l'on voit ses modèles à l'étude
 	# règles 0.9b : concessions gérées une par une
 	var halls: Dictionary = {}       # quartier -> {places, auto, vitrine: [noms d'origine des modèles exposés], remise}
+	#                                  règles 0.9c, en plus : atelier, tarif, atelier_t, atelier_prix
+	var parc: Dictionary = {}        # règles 0.9c : quartier -> voitures de la marque en circulation
 	var models: Array = []
 	var techs: Array = []            # ensemble de technologies
 	var research = null              # clé ou null
@@ -214,7 +216,8 @@ class World:
 	## "0.7" : chaque concession occupe un terrain de la carte, qui fixe sa portée et son prix ;
 	## "0.8" : en plus, offres ponctuelles apportées par les personnages (moteur/offres.gd).
 	## "0.9" : en plus, coups bas entre constructeurs (moteur/coups.gd) ;
-	## "0.9b" : en plus, concessions gérées une par une — hall limité, remise locale (moteur/reseau.gd).
+	## "0.9b" : en plus, concessions gérées une par une — hall limité, remise locale (moteur/reseau.gd) ;
+	## "0.9c" : en plus, ateliers et après-vente — parc de voitures en circulation, entretien, tarif d'atelier.
 	var regles: String = "0.8"
 	var offres: Array = []           # règles 0.8 : offres en attente de réponse (voir moteur/offres.gd)
 	var offre_seq: int = 0
@@ -258,3 +261,7 @@ class World:
 	## Règles 0.9b ou plus récentes : concessions gérées une par une.
 	func reseau_actif() -> bool:
 		return coups_actifs() and regles != "0.9"
+
+	## Règles 0.9c ou plus récentes : ateliers et après-vente.
+	func apres_vente_actif() -> bool:
+		return reseau_actif() and regles != "0.9b"

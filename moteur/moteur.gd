@@ -282,6 +282,43 @@ static func expose(comp: T.Company, k: String, nom: String) -> bool:
 	return h == null or h["vitrine"].has(nom)
 
 
+## Après-vente de la concession k sur un trimestre (règles 0.9c) : voitures de la marque en circulation dans les
+## quartiers qu'elle sert, entretiens, recette, coûts, frais fixes et résultat de l'atelier. `tarif` et `ouvert`
+## permettent de chiffrer un autre réglage que celui du hall ; `parc` remplace le parc d'aujourd'hui (projection).
+static func atelier(world: T.World, comp: T.Company, k: String, tarif = null, ouvert = null, parc = null) -> Dictionary:
+	var P: Dictionary = D.APRES_VENTE
+	var h: Dictionary = comp.halls.get(k, {})
+	var ouv: bool = bool(h.get("atelier", false)) if ouvert == null else bool(ouvert)
+	var tf: String = String(h.get("tarif", "normal")) if tarif == null else String(tarif)
+	var n_parc := 0.0
+	if parc != null:
+		n_parc = float(parc)
+	else:
+		for d in D.DISTRICTS:
+			if comp.parc.has(d.key) and desservant(comp, d) == k:
+				n_parc += float(comp.parc[d.key])
+	var out := {"parc": n_parc, "ouvert": ouv, "tarif": tf, "entretiens": 0.0, "recette": 0.0, "couts": 0.0, "frais": 0.0, "resultat": 0.0}
+	if not ouv or P.is_empty():
+		return out
+	var tp: Dictionary = P["tarifs"][tf]
+	var base: float = float(P["entretien"]) * wage(world.t)
+	var n: float = n_parc * float(tp["fidelite"])
+	out["entretiens"] = n
+	out["recette"] = n * base * float(tp["prix"])
+	out["couts"] = n * base * float(P["cout"])
+	out["frais"] = float(P["frais"]) * wage(world.t)
+	out["resultat"] = out["recette"] - out["couts"] - out["frais"]
+	return out
+
+
+## Attrait d'un atelier pour les acheteurs des quartiers que sert la concession k (0 sans atelier).
+static func attrait_atelier(comp: T.Company, k: String) -> float:
+	var h = comp.halls.get(k)
+	if h == null or not h.get("atelier", false):
+		return 0.0
+	return float(D.APRES_VENTE["attrait"]) * float(D.APRES_VENTE["tarifs"][h["tarif"]]["attrait"])
+
+
 ## Remise locale accordée aux acheteurs du quartier d (celle de la concession qui le sert).
 static func remise_de(comp: T.Company, d: D.District, dealers = null) -> float:
 	if comp.halls.is_empty():
@@ -417,6 +454,7 @@ static func district_shares(world: T.World, d: D.District, focus = null, prices 
 	var reseau := world.reseau_actif()
 	var catalogue: float = float(D.RESEAU.get("catalogue", 1.0)) if reseau else 1.0
 	var visible: float = float(D.RESEAU.get("visible", 1.0)) if reseau else 1.0
+	var apres := world.apres_vente_actif()
 	for c in world.active():
 		var mine: bool = c == focus
 		var cov := coverage(c, d, dealers if mine else null)
@@ -429,6 +467,7 @@ static func district_shares(world: T.World, d: D.District, focus = null, prices 
 		var rem := 0.0
 		if hall and c.halls.has(k):
 			rem = float(c.halls[k]["remise"])
+		var bonus: float = attrait_atelier(c, k) if apres and hall and k != "" else 0.0    # règles 0.9c
 		for m in c.active_models():
 			if mine and exclude.has(m):
 				continue
@@ -438,6 +477,8 @@ static func district_shares(world: T.World, d: D.District, focus = null, prices 
 			var w := exp(utility_base(m.spec, c, d, world, m.q_mature, m.q_style) - d.beta * p / budget)
 			if hall and not expose(c, k, m.base_name):
 				w *= catalogue
+			if bonus > 0:
+				w *= exp(bonus)
 			items.append([[c, m], m.spec.body, w])
 		if mine:
 			for i in extra.size():
@@ -448,6 +489,8 @@ static func district_shares(world: T.World, d: D.District, focus = null, prices 
 					p *= 1.0 - rem * visible
 				var w := exp(utility_base(spec, c, d, world, extra_q, e[3] if e.size() > 3 else -1)
 						- d.beta * p / budget)
+				if bonus > 0:
+					w *= exp(bonus)
 				items.append([[c, "x%d" % i], spec.body, w])
 		if not items.is_empty():
 			comps.append([cov, items])
@@ -1148,6 +1191,26 @@ static func run_quarter(world: T.World) -> void:
 		var sales: float = D.SALES_RATE * revenue
 		# règles 0.8 : ventes aux flottes (sans commission de concession), pénalités, prêts
 		var retail: float = revenue
+		# règles 0.9c : ateliers, sur le parc du début du trimestre ; puis le parc vieillit et reçoit les ventes du trimestre
+		var av_rec := 0.0
+		var av_cout := 0.0
+		if world.apres_vente_actif():
+			var ats := {}
+			for k in dealer_keys(c):
+				var a := atelier(world, c, k)
+				if a["ouvert"]:
+					ats[k] = a
+					av_rec += a["recette"]
+					av_cout += a["couts"] + a["frais"]
+			c.last["ateliers"] = ats
+			c.last["av_recette"] = av_rec
+			c.last["av_couts"] = av_cout
+			var usure: float = float(D.APRES_VENTE["usure"])
+			for d in D.DISTRICTS:
+				var neuf: float = float(world.market[d.key].get(c.name, 0.0))
+				var vieux: float = float(c.parc.get(d.key, 0.0)) * (1.0 - usure)
+				if neuf + vieux > 0.0:
+					c.parc[d.key] = vieux + neuf
 		revenue += c.last.get("fleet_rev", 0.0)
 		cogs += c.last.get("fleet_cogs", 0.0)
 		warranty += c.last.get("fleet_warranty", 0.0)
@@ -1162,6 +1225,8 @@ static func run_quarter(world: T.World) -> void:
 		var interest: float = c.debt * D.INTEREST + maxf(0.0, c.debt - c.credit_line()) * D.INTEREST_PENALTY + loan[0]
 		var operating: float = (revenue - cogs - sales - warranty - factory - dealers - overhead - rd - ads - holding
 				- deprec - amort + c.last["disposal"] - c.last["study"] + c.last["licence"]) - penalty - prime
+		if av_rec != 0.0 or av_cout != 0.0:
+			operating += av_rec - av_cout
 		var pretax: float = operating - interest
 		var tax: float = 0.0
 		if world.t % 4 == 0 and world.t > 0:
@@ -1179,6 +1244,9 @@ static func run_quarter(world: T.World) -> void:
 		c.cash += revenue - cash_out - loan[1]
 		var flow: float = (revenue - cash_out - c.last["dev"] - c.last["capex"] + c.last["proceeds"] - c.last["study"]
 				+ c.last["licence"]) + c.last.get("loan_in", 0.0) - loan[1]
+		if av_rec != 0.0 or av_cout != 0.0:
+			c.cash += av_rec - av_cout
+			flow += av_rec - av_cout
 		var upd := {"revenue": revenue, "units": units, "cogs": cogs, "sales": sales, "warranty": warranty,
 				"factory": factory, "dealers": dealers, "overhead": overhead, "rd": rd, "ads": ads, "holding": holding,
 				"deprec": deprec + amort, "operating": operating, "interest": interest, "pretax": pretax, "tax": tax,

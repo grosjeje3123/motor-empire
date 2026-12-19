@@ -860,6 +860,18 @@ class _Calque:
 			var lfs := int(rr * (1.15 if lettre.length() < 2 else 0.9))
 			var lw := f.get_string_size(lettre, HORIZONTAL_ALIGNMENT_LEFT, -1, lfs).x
 			draw_string(f, p + Vector2(-lw / 2, lfs * 0.36), lettre, HORIZONTAL_ALIGNMENT_LEFT, -1, lfs, S.PAPIER_CLAIR)
+			# règles 0.9c : une clé plate à côté de la pastille quand la concession a son atelier
+			if D.LOTS.has(id) and c.halls.get(D.LOTS[id].district, {}).get("atelier", false):
+				_cle(p + Vector2(rr * 1.45, rr * 0.55), rr * 0.72)
+
+	## Pastille « atelier » : une clé plate sur un rond sombre.
+	func _cle(p: Vector2, r: float) -> void:
+		draw_circle(p, r + 1.2, S.PAPIER_CLAIR)
+		draw_circle(p, r, Color("3b342c"))
+		var a := p + Vector2(-0.5, 0.5) * r
+		var b := p + Vector2(0.22, -0.22) * r
+		draw_line(a, b, S.PAPIER_CLAIR, maxf(1.5, r * 0.26), true)
+		draw_arc(b + Vector2(0.14, -0.14) * r, r * 0.3, deg_to_rad(80), deg_to_rad(370), 14, S.PAPIER_CLAIR, maxf(1.2, r * 0.2), true)
 
 	func _cadre_terrain(a: Dictionary, col: Color, epais: float) -> void:
 		if a.is_empty():

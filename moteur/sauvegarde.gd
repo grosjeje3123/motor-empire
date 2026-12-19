@@ -64,6 +64,7 @@ static func world_to_dict(world: T.World, extra: Dictionary = {}) -> Dictionary:
 		d["sabotage_part"] = c.sabotage_part
 		d["espions"] = c.espions.duplicate(true)
 		d["halls"] = c.halls.duplicate(true)
+		d["parc"] = c.parc.duplicate()
 		var techs := []
 		for t in D.TECHS:
 			if c.techs.has(t.key):
@@ -231,6 +232,17 @@ static func world_from_dict(doc) -> Array:
 						noms.append(String(nom))
 					c.halls[hk] = {"places": clampi(int(h.get("places", 2)), 1, 9), "auto": bool(h.get("auto", true)), "vitrine": noms,
 							"remise": clampf(float(h.get("remise", 0.0)), 0.0, 0.5)}
+					if h.has("atelier"):            # règles 0.9c
+						var tf := String(h.get("tarif", "normal"))
+						c.halls[hk]["atelier"] = bool(h["atelier"])
+						c.halls[hk]["tarif"] = tf if D.TARIFS_ATELIER.has(tf) else "normal"
+						c.halls[hk]["atelier_t"] = int(h.get("atelier_t", -1))
+						c.halls[hk]["atelier_prix"] = maxf(0.0, float(h.get("atelier_prix", 0.0)))
+		c.parc = {}
+		if cd.get("parc", {}) is Dictionary:
+			for pk in cd["parc"]:
+				if D.DISTRICT.has(pk):
+					c.parc[pk] = maxf(0.0, float(cd["parc"][pk]))
 		c.techs = cd["techs"].duplicate()
 		for md in cd["models"]:
 			var m := T.Model.new(md["name"], E.spec_from(md["spec"]), md["price"], int(md["launch_t"]))

@@ -38,6 +38,9 @@ const SIGNATURES := {
 	"set_showroom": [["district"], ["models"]],      # sans « models » : hall tenu automatiquement
 	"set_discount": [["district", "rate"], []],
 	"enlarge_hall": [["district"], []],
+	"open_garage": [["district"], ["tariff"]],
+	"close_garage": [["district"], []],
+	"set_garage_tariff": [["district", "tariff"], []],
 }
 
 
@@ -91,6 +94,9 @@ static func _execute(world: T.World, comp: T.Company, order: Dictionary) -> Dict
 		"set_showroom": return set_showroom(world, comp, a["district"], a.get("models"))
 		"set_discount": return set_discount(world, comp, a["district"], a["rate"])
 		"enlarge_hall": return enlarge_hall(world, comp, a["district"])
+		"open_garage": return open_garage(world, comp, a["district"], a.get("tariff", "normal"))
+		"close_garage": return close_garage(world, comp, a["district"])
+		"set_garage_tariff": return set_garage_tariff(world, comp, a["district"], a["tariff"])
 		"dealer_close": return dealer_close(world, comp, a["district"])
 		"change_capacity": return change_capacity(world, comp, a["delta"])
 		"set_research": return set_research(world, comp, a["tech"])
@@ -502,6 +508,50 @@ static func enlarge_hall(world: T.World, comp: T.Company, district) -> Dictionar
 		return no("Trésorerie insuffisante : l'agrandissement coûte %s." % Fmt.money(cout))
 	R.agrandir(world, comp, district)
 	return ok("%s : le hall passe à %d places, pour %s." % [D.DISTRICT[district].name, int(h["places"]), Fmt.money(cout)], {"cost": cout})
+
+
+# ----------------------------------------------------------------------------- ateliers (règles 0.9c)
+static func _atelier(world: T.World, comp: T.Company, district):
+	if not world.apres_vente_actif():
+		return "Les concessions n'ont pas d'atelier dans cette partie."
+	return _hall(world, comp, district)
+
+
+static func open_garage(world: T.World, comp: T.Company, district, tariff) -> Dictionary:
+	var h = _atelier(world, comp, district)
+	if h is String:
+		return no(h)
+	if h["atelier"]:
+		return no("Cette concession a déjà son atelier.")
+	if typeof(tariff) != TYPE_STRING or not D.TARIFS_ATELIER.has(tariff):
+		return no("Tarif inconnu : modere, normal ou eleve.")
+	var prix := R.cout_atelier(world)
+	if comp.cash < prix:
+		return no("Trésorerie insuffisante : l'atelier coûte %s." % Fmt.money(prix))
+	R.ouvrir_atelier(world, comp, district, tariff)
+	return ok("%s : atelier ouvert pour %s, tarif %s." % [D.DISTRICT[district].name, Fmt.money(prix), String(D.APRES_VENTE["tarifs"][tariff]["nom"]).to_lower()], {"cost": prix})
+
+
+static func close_garage(world: T.World, comp: T.Company, district) -> Dictionary:
+	var h = _atelier(world, comp, district)
+	if h is String:
+		return no(h)
+	if not h["atelier"]:
+		return no("Cette concession n'a pas d'atelier.")
+	var perte := R.fermer_atelier(world, comp, district)
+	return ok("%s : atelier fermé ; %s de valeur comptable perdus." % [D.DISTRICT[district].name, Fmt.money(perte)])
+
+
+static func set_garage_tariff(world: T.World, comp: T.Company, district, tariff) -> Dictionary:
+	var h = _atelier(world, comp, district)
+	if h is String:
+		return no(h)
+	if not h["atelier"]:
+		return no("Cette concession n'a pas d'atelier.")
+	if typeof(tariff) != TYPE_STRING or not D.TARIFS_ATELIER.has(tariff):
+		return no("Tarif inconnu : modere, normal ou eleve.")
+	h["tarif"] = tariff
+	return ok("%s : tarif d'atelier %s." % [D.DISTRICT[district].name, String(D.APRES_VENTE["tarifs"][tariff]["nom"]).to_lower()])
 
 
 # ----------------------------------------------------------------------------- décisions permanentes (règles 0.8a15)

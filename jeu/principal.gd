@@ -842,6 +842,7 @@ const GUIDE := [
 	["Les interventions", "De temps en temps, un personnage vient vous proposer quelque chose : commande de flotte, prêt, modernisation de l'outillage, terrain cédé par la ville, transfert de technologie, match de presse, revendication du personnel. Chaque carte donne ses chiffres et son revers ; vous avez [b]deux trimestres[/b] pour répondre, et ne rien répondre vaut refus. Montclair et Adler reçoivent les mêmes offres."],
 	["Les décisions permanentes", "Trois de ces interventions se décident aussi [b]à tout moment[/b], sans attendre qu'on vous les propose, mais plus cher :\n· [b]Moderniser l'outillage[/b] (fenêtre de l'usine) : coût de revient −4 % sur les places du moment, trois fois au plus ; 25 % de plus que le devis du directeur d'usine.\n· [b]Acheter un savoir-faire[/b] (bureau d'études, Recherche) : une technologie accessible et sans brevet, acquise sur-le-champ pour deux fois ce qui reste à financer (une fois et demie quand l'ingénieur le propose).\n· [b]Faire essayer une voiture par la presse[/b] (Catalogue) : le même match que celui de la journaliste, mais vous payez la réception, et une fois par an au plus.\nQuand une occasion est en attente, la fenêtre la rappelle : c'est la même décision, moins chère."],
 	["Les concessions une par une", "Chaque quartier achète à votre concession [b]la plus proche[/b]. Dans la fenêtre [b]Concessions[/b] (ou sur la concession, dans la ville), « Gérer la concession » ouvre son bilan : ventes par modèle, marge, loyer, résultat.\n· [b]Le hall[/b] n'expose que deux modèles (trois sur un terrain en vue). Les autres s'y vendent sur catalogue, à peu près deux fois moins. Le concessionnaire expose de lui-même ce que ses acheteurs demandent le plus ; vous pouvez choisir à sa place — une berline chère dans le quartier bourgeois rapporte parfois plus que la voiture la plus demandée.\n· [b]Agrandir le hall[/b] : une place de plus, jusqu'à cinq. La fenêtre dit en combien de trimestres elle se paie.\n· [b]Remise locale[/b] : 3, 5, 8 ou 10 % sur tous les modèles, pour les acheteurs de cette concession seulement. Une remise attire moins qu'une baisse de prix affichée du même montant : elle sert à ajuster un quartier, pas à remplacer le bon prix. La fenêtre chiffre les ventes gagnées et la marge, avant de décider.\nSans rien régler, le réseau tourne : les halls sont tenus automatiquement, sans remise. Vos concurrents agrandissent leurs halls et règlent leurs remises une fois par an."],
+	["Ateliers et après-vente", "Chaque voiture que vous vendez reste des années dans les rues. Une concession peut ouvrir un [b]atelier[/b] (fenêtre « Gérer la concession ») : les voitures de votre marque qui roulent dans ses quartiers y viennent à l'entretien, chaque trimestre.\n· Il coûte son prix d'ouverture et un loyer de mécaniciens : tant que peu de vos voitures roulent dans ces quartiers, il perd de l'argent. La fenêtre chiffre son résultat aujourd'hui et dans deux ans, au rythme de vos ventes.\n· Une marque qu'on peut faire réparer près de chez soi se vend mieux : l'atelier attire aussi des acheteurs.\n· [b]Tarif[/b] : modéré (plus de clients reviennent, plus d'acheteurs attirés), normal, ou élevé (chaque entretien rapporte plus, mais moins de clients reviennent).\nMontclair et Adler ouvrent leurs ateliers quand ils se paient, et règlent leur tarif chaque année."],
 	["Les coups bas", "Depuis la fenêtre [b]Concessions[/b] (ou l'usine d'un concurrent sur la carte), « Ouvrir son dossier » : ce qu'on sait de lui, et trois coups, un seul par trimestre.\n· [b]Espionnage[/b] : ses projets de modèles connus pendant un an, et une part de recherche copiée. Découvert : amende et réputation ternie.\n· [b]Débauchage[/b] : son programme de recherche recule, le vôtre avance. Rien d'illégal ; refusé, il reste les frais.\n· [b]Sabotage[/b] : son usine perd la moitié de sa capacité un trimestre et il paie la remise en état. Fait le plus mal à une usine qui tourne à plein : le dossier le dit. Le plus risqué : découvert, grosse amende et réputation en baisse.\nUn coup ne rapporte que bien visé : le dossier chiffre ce qu'il y a à gagner avant de payer.\nMontclair et Adler en usent aussi, surtout contre le constructeur le mieux valorisé. Un [b]service de sécurité[/b] (fenêtre Concessions) réduit leurs chances de plus de moitié."],
 	["La première année guidée", "À la fondation, une case à cocher : pendant 1950, un bandeau sous la barre du haut vous dit quoi regarder, étape par étape (la ville, vos concessions, l'usine, la recherche, la publicité, le bilan, la banque, les terrains, une deuxième voiture, les occasions). Chaque étape se valide quand c'est fait ; on peut en passer une ou arrêter le guide."],
 	["Ce que la démonstration ne fait pas encore", "· Une seule ville et onze années (1950–1960) ; deux concurrents.\n· L'[b]emplacement de l'usine[/b] est imposé ; seules les concessions se placent.\n· Pas d'atelier de réparation ni de service après-vente à gérer : la fiabilité joue sur la réputation et les frais de garantie, sans bâtiment.\n· Les prix sont les mêmes dans toutes vos concessions ; pas de remises ni de promotions.\n· Pas de gestion du personnel au-delà des revendications ; pas d'exportation, de compétition ni de bourse.\n· Deux [b]lignes[/b] de carrosserie par type, proches l'une de l'autre et sans effet sur les ventes ; une seule couleur par marque.\n· Les montants sont en [b]francs[/b], à l'échelle du nouveau franc de 1960 pendant toute la partie : avant 1960, on comptait en anciens francs, cent fois plus (une petite voiture valait alors plus de 400 000 F).\n· Une seule sauvegarde (plus sa copie de secours).\n· Les sons sont synthétisés ; pas encore de musique.\n· Montclair et Adler ne prennent pas de décisions permanentes : ils n'ont que les occasions de leurs personnages. Ils n'engagent pas non plus de service de sécurité."],
@@ -1545,6 +1546,9 @@ func _concession(k: String) -> void:
 		g.add_child(U.ligne("Recette", Fmt.money(bl["recette"])))
 		g.add_child(U.ligne("Marge de ses ventes", Fmt.money(bl["marge"])))
 		g.add_child(U.ligne("Loyer et personnel", "− " + Fmt.money(bl["frais"])))
+		if bl.has("atelier"):
+			var ra: float = bl["atelier"]["resultat"]
+			g.add_child(U.ligne("Atelier", ("+" if ra >= 0 else "− ") + Fmt.money(absf(ra))))
 		g.add_child(U.ligne("Résultat de la concession", ("+" if bl["resultat"] >= 0 else "") + Fmt.money(bl["resultat"]), S.POSITIF if bl["resultat"] >= 0 else S.NEGATIF))
 		infos.add_child(g)
 		var dr := U.vbox(2)
@@ -1626,8 +1630,10 @@ func _concession(k: String) -> void:
 		var ta := ""
 		if modeles.size() <= places:
 			ta = "[color=#6b5d4f]Toute votre gamme y est déjà exposée : une place de plus ne servirait qu'à un prochain modèle.[/color]"
-		elif eg["marge"] > 1.0:
+		elif eg["marge"] > 1.0 and cout / eg["marge"] <= 24.0:
 			ta = "Une place de plus : %s voitures et %s de marge par trimestre, soit le prix rentré en [b]%d trimestres[/b] environ." % [_ecart_n(eg["ventes"]), _ecart(eg["marge"]), int(ceil(cout / eg["marge"]))]
+		elif eg["marge"] > 1.0:
+			ta = "[color=#a33a2a]Une place de plus : %s voitures et %s de marge par trimestre. Il faudrait plus de six ans pour rentrer dans son prix.[/color]" % [_ecart_n(eg["ventes"]), _ecart(eg["marge"])]
 		else:
 			ta = "[color=#a33a2a]Une place de plus : %s voitures et %s de marge par trimestre. Elle ne se paierait pas.[/color]" % [_ecart_n(eg["ventes"]), _ecart(eg["marge"])]
 		var la := U.texte(ta, 15)
@@ -1635,6 +1641,11 @@ func _concession(k: String) -> void:
 		pa.add_child(la)
 	corps.add_child(pa)
 	corps.add_child(U.separateur())
+
+	# --- l'atelier (règles 0.9c)
+	if w.apres_vente_actif():
+		_section_atelier(corps, k)
+		corps.add_child(U.separateur())
 
 	# --- la remise locale
 	corps.add_child(U.titre("Remise locale", 21, S.BORDEAUX))
@@ -1664,6 +1675,80 @@ func _concession(k: String) -> void:
 	pied.add_child(U.bouton("Fermer", fermer_fenetres, "", 16))
 	v.add_child(pied)
 	fenetre(v, 980)
+
+
+## Section « Atelier et après-vente » de la fenêtre d'une concession : sans atelier, ce qu'il rapporterait (aujourd'hui,
+## à terme, et par les acheteurs qu'il attire) ; avec, son dernier trimestre, son tarif chiffré, sa fermeture.
+func _section_atelier(corps: VBoxContainer, k: String) -> void:
+	var w := Jeu.world
+	var c := Jeu.joueur
+	var h: Dictionary = c.halls[k]
+	var P: Dictionary = D.APRES_VENTE
+	corps.add_child(U.titre("Atelier et après-vente", 21, S.BORDEAUX))
+	var parc: float = E.atelier(w, c, k)["parc"]
+	if not h.get("atelier", false):
+		var ch := R.chiffres_atelier(w, c, k)
+		corps.add_child(U.texte("[b]%s voitures %s[/b] roulent dans les quartiers de cette concession. Sans atelier, leurs propriétaires les font entretenir chez des garagistes indépendants." % [Fmt.entier(int(round(parc))), c.name], 15))
+		var g := U.vbox(2)
+		g.add_child(U.ligne("Atelier aujourd'hui (tarif normal)", "%d entretiens, %s par trimestre" % [int(round(ch["maintenant"]["entretiens"])), _ecart(ch["maintenant"]["resultat"])],
+				S.POSITIF if ch["maintenant"]["resultat"] >= 0 else S.NEGATIF))
+		g.add_child(U.ligne("Dans %d trimestres, au rythme des ventes" % int(ch["terme_q"]), "%s voitures, %s par trimestre" % [Fmt.entier(int(round(ch["parc_terme"]))), _ecart(ch["terme"]["resultat"])],
+				S.POSITIF if ch["terme"]["resultat"] >= 0 else S.NEGATIF))
+		g.add_child(U.ligne("Acheteurs attirés par l'atelier", "%s voitures, %s de marge par trimestre" % [_ecart_n(ch["ventes"]), _ecart(ch["ventes_marge"])]))
+		corps.add_child(g)
+		var pa := U.hbox(10)
+		var bo := U.bouton_fort("Ouvrir un atelier — %s" % Fmt.money(ch["prix"]), func(): Jeu.commande({"cmd": "open_garage", "district": k}); _concession(k), S.BARRE, 16)
+		bo.disabled = c.cash < ch["prix"]
+		pa.add_child(bo)
+		var gt: float = ch["gain_terme"]
+		var ta := ""
+		if gt > 1.0:
+			ta = "À terme, l'atelier rapporterait %s par trimestre, ventes comprises : son prix rentré en [b]%d trimestres[/b] environ." % [_ecart(gt), int(ceil(ch["prix"] / gt))]
+		else:
+			ta = "[color=#a33a2a]À terme, %s par trimestre, ventes comprises : pas encore assez de voitures %s dans ces quartiers pour le faire vivre.[/color]" % [_ecart(gt), c.name]
+		var la := U.texte(ta, 15)
+		la.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pa.add_child(la)
+		corps.add_child(pa)
+		return
+	var a: Dictionary = c.last.get("ateliers", {}).get(k, {})
+	if a.is_empty():
+		corps.add_child(U.texte("[i]Atelier ouvert : premier bilan au prochain trimestre. %s voitures %s roulent dans ses quartiers.[/i]" % [Fmt.entier(int(round(parc))), c.name], 15))
+	else:
+		var g := U.vbox(2)
+		g.custom_minimum_size.x = 520
+		g.add_child(U.label("Le dernier trimestre", 15, S.ENCRE_DOUCE))
+		g.add_child(U.ligne("Voitures %s dans ses quartiers" % c.name, Fmt.entier(int(round(a["parc"])))))
+		g.add_child(U.ligne("Entretiens", Fmt.entier(int(round(a["entretiens"])))))
+		g.add_child(U.ligne("Recette", Fmt.money(a["recette"])))
+		g.add_child(U.ligne("Pièces et main-d'œuvre", "− " + Fmt.money(a["couts"])))
+		g.add_child(U.ligne("Loyer de l'atelier et mécaniciens", "− " + Fmt.money(a["frais"])))
+		g.add_child(U.ligne("Résultat de l'atelier", _ecart(a["resultat"]), S.POSITIF if a["resultat"] >= 0 else S.NEGATIF))
+		corps.add_child(g)
+	corps.add_child(U.texte("[color=#6b5d4f]Le tarif décide qui revient et ce que rapporte chaque visite. [b]Modéré[/b] : plus de propriétaires reviennent, et un atelier bon marché attire les acheteurs. [b]Élevé[/b] : chaque entretien rapporte plus, mais moins de clients reviennent et l'atelier n'attire presque plus personne.[/color]", 14))
+	var hr := U.hbox(8)
+	for tf in D.TARIFS_ATELIER:
+		var choisi: bool = h["tarif"] == tf
+		var cr := U.vbox(2)
+		cr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var nom_tf: String = P["tarifs"][tf]["nom"]
+		var br := U.bouton_fort(nom_tf, func(): Jeu.commande({"cmd": "set_garage_tariff", "district": k, "tariff": tf}); _concession(k), S.VERT if choisi else S.BARRE, 17)
+		br.disabled = choisi
+		cr.add_child(br)
+		if choisi:
+			cr.add_child(U.label("en vigueur", 13, S.ENCRE_DOUCE))
+		else:
+			var e := R.effet(w, c, k, {"tarif": tf})
+			cr.add_child(U.label("%s voitures vendues" % _ecart_n(e["ventes"]), 13, S.ENCRE_DOUCE))
+			cr.add_child(U.label("%s au trimestre" % _ecart(e["marge"]), 13, S.POSITIF if e["marge"] > 0 else S.NEGATIF))
+		hr.add_child(cr)
+	corps.add_child(hr)
+	corps.add_child(U.texte("[color=#6b5d4f]Écarts prévus sur un trimestre, ventes et atelier ensemble, par rapport au tarif en vigueur.[/color]", 13))
+	var perte: float = minf(c.dealer_book, float(h.get("atelier_prix", 0.0)) * pow(1.0 - D.DEPREC_RATE, maxi(0, w.t - int(h.get("atelier_t", w.t)))))
+	var bf := U.bouton("Fermer l'atelier", func(): Jeu.commande({"cmd": "close_garage", "district": k}); _concession(k),
+			"Sa valeur comptable restante (%s) serait perdue ; les acheteurs attirés aussi." % Fmt.money(perte), 15)
+	bf.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	corps.add_child(bf)
 
 
 ## Tient le hall à la main avec ces modèles (noms d'origine).

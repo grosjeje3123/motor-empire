@@ -1,6 +1,6 @@
 # Motor Empire 0.8 et 0.9 — notes pour la relecture et la session de test
 
-État au 19 décembre 2026, version 0.9-alpha2. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 23.
+État au 19 décembre 2026, version 0.9-alpha3. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 24.
 
 ## Ce que la 0.8 ajoute
 
@@ -18,6 +18,49 @@ partie de onze ans.
 | Transfert de technologie | ingénieur en chef | à partir de 1952, recherche en cours sans brevet | 150 % de ce qui reste à financer ; acquis tout de suite |
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
+
+## Ce que la 0.9a3 ajoute : ateliers et après-vente
+
+Troisième volet de la 0.9. **Nouvelles règles « 0.9c »** : parties neuves et reprises. Les dix-sept scénarios de
+référence (règles 0.6 à 0.9b) sont identiques ; deux scénarios 0.9c s'y ajoutent (`trio_atelier_1950_1960`,
+`ia_trio_atelier_1950_1975`), soit dix-neuf.
+
+- **Le parc** : chaque marque tient le compte de ses voitures en circulation, quartier par quartier. Chaque trimestre,
+  3 % quittent la route, les ventes du trimestre s'ajoutent.
+- **L'atelier** d'une concession (fenêtre « Gérer la concession ») : 50 000 F à l'ouverture (1950), 5 000 F par
+  trimestre de loyer et de mécaniciens. Les voitures de la marque qui roulent dans les quartiers que sert la concession
+  y viennent à l'entretien : 14 F de recette par visite à tarif normal (1950, indexé), dont 60 % de pièces et de
+  main-d'œuvre.
+- **Il attire aussi des acheteurs** : une marque qu'on peut faire réparer près de chez soi se vend un peu mieux dans
+  ces quartiers.
+- **Trois tarifs** : modéré (80 % du parc revient, visite à 85 %, attrait × 1,5), normal (65 %), élevé (40 %, visite à
+  130 %, attrait × 0,5).
+- **Tout est chiffré** avant d'ouvrir : résultat de l'atelier aujourd'hui, dans deux ans au rythme des ventes, et les
+  acheteurs attirés ; puis bilan de chaque trimestre et chaque tarif chiffré. Fermer un atelier fait perdre sa valeur
+  comptable restante.
+- **Les concurrents** ouvrent au plus un atelier par an, quand il se rembourse en deux ans à terme, et règlent leur
+  tarif chaque année. Sur la carte, une **clé** à côté de la pastille d'une concession signale son atelier.
+- Compte de résultat : une ligne « Ateliers ». Le concessionnaire signale un parc important sans atelier.
+
+### Mesure (parties automatiques, `tests/diag_atelier.gd`)
+
+Dix-huit parties jusqu'en 1960 (neuf jusqu'en 1970), joueur automatique du banc, qui n'ouvre aucun atelier de
+lui-même ; par-dessus, la politique étudiée. Valeur d'entreprise en fin de partie.
+
+| Comparaison | Jusqu'en 1960 | Jusqu'en 1970 |
+|---|---|---|
+| Règles 0.9b → 0.9c, joueur sans atelier | joueur 5,20 → 5,13 M€ ; concurrents 13,68 → 14,07 M€ | joueur 20,70 → 20,16 M€ ; concurrents 19,33 → 21,82 M€ |
+| Ateliers comme les concurrents (quand ils se paient) | +165 k€ ; 14 parties meilleures, 3 moins bonnes, 1 égale ; 1,6 atelier | +3,1 M€ ; 9 meilleures sur 9 ; 5 ateliers |
+| Un atelier partout dès 1952 | −70 k€ ; 10 meilleures, 8 moins bonnes ; 5,1 ateliers, −246 k€ de résultat d'atelier cumulé | non mesuré |
+
+- **Sur la démo (1950–1960), l'atelier est un placement de moyen terme** : ouvert là où le parc le fait vivre, il
+  rapporte un peu ; ouvert partout trop tôt, il perd de l'argent. La décision est d'abord une question de moment.
+- **Sur vingt ans, c'est une rente** : jusqu'en 1970, les ateliers rapportent 15 % de valeur en plus, et la marque
+  qui n'en ouvre pas perd du terrain face aux concurrents qui en ont. À revoir quand la partie complète dépassera 1960.
+- Premier réglage (attrait 0,08, entretien 20 F) : +674 k€ et 18 parties gagnées sur 18 dès 1960, +5,5 M€ jusqu'en
+  1970 et +6 M€ pour les concurrents : beaucoup trop fort, d'où les valeurs actuelles.
+- Limites : écarts bruités, aucune partie jouée à la main ; la politique « fiche » (suivre la fiche de la fenêtre) n'a
+  été mesurée qu'avec le premier réglage.
 
 ## Ce que la 0.9a2 ajoute : les concessions une par une
 
@@ -412,7 +455,8 @@ modéré, ce qui convient à une revendication qu'on peut raisonnablement refuse
 au moteur Python, trois 0.7 inchangés, trois 0.8 régénérés), les offres (`test_offres.gd`), les corrections de la
 0.8a8 à 0.8a10 (`test_corrections_08a8.gd`), l'interface des offres clic par clic (`test_offres_ui.gd`) et une partie
 entière jouée par l'interface avec des réponses au hasard (`test_partie_ui.gd`).
-La 0.9a2 ajoute `test_reseau.gd` (moteur : halls, catalogue, remise, agrandissement, bilan, sauvegarde, concurrents) et
+La 0.9a3 ajoute `test_apres_vente.gd` (parc, atelier, comptes, tarifs, fermeture, sauvegarde, concurrents) et
+`test_interface_093.gd` (section atelier, fenêtre Concessions, carte, compte de résultat). La 0.9a2 ajoute `test_reseau.gd` (moteur : halls, catalogue, remise, agrandissement, bilan, sauvegarde, concurrents) et
 `test_interface_092.gd` (fenêtre Concessions, « Gérer la concession », fiche dans la ville). La 0.9a1 ajoute `test_coups.gd` (moteur : issues, coûts, délais, sécurité, concurrents) et `test_interface_09.gd`
 (dossier, coups, sécurité). La 0.8a15 ajoute `test_decisions.gd` (moteur : tarifs, effets, délais, refus) et `test_interface_15.gd` (bandeau du guide
 étape par étape, décisions depuis les fenêtres). La 0.8a13 ajoute `test_interface_13.gd` : ville en plein écran, barre et fenêtres des bâtiments, chaîne, sous-catégories,

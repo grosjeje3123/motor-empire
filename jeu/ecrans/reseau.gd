@@ -120,6 +120,15 @@ func _reseau() -> void:
 			if n_modeles > hl["vitrine"].size():
 				v.add_child(U.texte("[color=#a33a2a]%d modèle%s sur catalogue seulement.[/color]" % [n_modeles - hl["vitrine"].size(), "s" if n_modeles - hl["vitrine"].size() > 1 else ""], 14))
 			v.add_child(U.ligne("Remise locale", ("%d %%" % int(round(100 * float(hl["remise"])))) if float(hl["remise"]) > 0 else "aucune"))
+			if w.apres_vente_actif():
+				var at: Dictionary = c.last.get("ateliers", {}).get(k, {})
+				if hl.get("atelier", false):
+					var txt_at := "ouvert, tarif %s" % String(D.APRES_VENTE["tarifs"][hl["tarif"]]["nom"]).to_lower()
+					if not at.is_empty():
+						txt_at += " ; %s au dernier trimestre" % (("+" if at["resultat"] >= 0 else "− ") + Fmt.money(absf(at["resultat"])))
+					v.add_child(U.ligne("Atelier", txt_at))
+				else:
+					v.add_child(U.ligne("Atelier", "aucun ; %s voitures %s dans ses quartiers" % [Fmt.entier(int(round(E.atelier(w, c, k)["parc"]))), c.name], S.ENCRE_DOUCE))
 			var hg := U.hbox(10)
 			hg.add_child(U.label("Loyer et personnel : %s par trimestre" % Fmt.money(frais), 15, S.ENCRE_DOUCE))
 			hg.add_child(U.etire())

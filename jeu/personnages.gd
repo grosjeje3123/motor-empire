@@ -267,7 +267,19 @@ static func etat(id: String, jeu) -> String:
 					if c.halls.has(k) and n > c.halls[k]["vitrine"].size():
 						hall = " Le hall de %s n'expose que %d de nos %d modèles : les autres s'y vendent sur catalogue, deux fois moins bien." % [D.DISTRICT[k].name, c.halls[k]["vitrine"].size(), n]
 						break
-			return "Au dernier trimestre — " + " ; ".join(lignes) + "." + hall
+			var atelier := ""
+			if w.apres_vente_actif() and hall == "":
+				var sans := 0.0
+				var ou := ""
+				for k in E.dealer_keys(c):
+					if c.halls.has(k) and not c.halls[k].get("atelier", false):
+						var n_parc: float = E.atelier(w, c, k)["parc"]
+						if n_parc > sans:
+							sans = n_parc
+							ou = D.DISTRICT[k].name
+				if sans >= 400:
+					atelier = " Près de %s voitures de notre marque roulent autour de la concession de %s, et elles vont se faire entretenir ailleurs : un atelier les ferait revenir chez nous." % [Fmt.entier(int(round(sans / 100.0) * 100)), ou]
+			return "Au dernier trimestre — " + " ; ".join(lignes) + "." + hall + atelier
 		"journaliste":
 			var noms := []
 			for m in c.models:

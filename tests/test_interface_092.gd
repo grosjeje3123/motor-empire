@@ -66,7 +66,7 @@ func _essai() -> void:
 	p.debut_partie()
 	p.fermer_fenetres()
 	var c = jeu.joueur
-	_verifier(jeu.world.regles == "0.9b" and jeu.world.reseau_actif() and c.halls.size() == 2, "une nouvelle partie se joue en règles 0.9b : un hall par concession")
+	_verifier(jeu.world.regles == jeu.REGLES and jeu.world.reseau_actif() and c.halls.size() == 2, "une nouvelle partie a ses halls : un par concession")
 	c.cash += 4000000.0
 	for etude in [{"cmd": "design_model", "name": "Puce", "body": "citadine", "engine": "bi", "finish": "eco", "price": 3900},
 			{"cmd": "design_model", "name": "Grand Large", "body": "berline", "engine": "4m", "finish": "luxe", "price": 11500}]:
@@ -164,7 +164,7 @@ func _essai() -> void:
 
 	print("Reprise")
 	var photo := JSON.stringify(c.halls)
-	_verifier(jeu.sauver() and jeu.charger() and JSON.stringify(jeu.joueur.halls) == photo and jeu.world.regles == "0.9b", "la sauvegarde garde halls, remise et règles")
+	_verifier(jeu.sauver() and jeu.charger() and JSON.stringify(jeu.joueur.halls) == photo and jeu.world.regles == jeu.REGLES, "la sauvegarde garde halls, remise et règles")
 	_verifier("Les concessions une par une" in JSON.stringify(p.GUIDE), "le guide explique les concessions une par une")
 
 	print("TOUT BON" if echecs == 0 else "%d ÉCHEC(S)" % echecs)

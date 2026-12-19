@@ -18,7 +18,7 @@ const U = preload("res://jeu/ui.gd")
 
 const FICHIER := "user://motor_empire_sauvegarde.json"
 const FIN := 1960
-const REGLES := "0.9b"            # règles des parties neuves et reprises : offres, coups bas, concessions une par une
+const REGLES := "0.9c"            # règles des parties neuves et reprises : offres, coups bas, concessions une par une
 const CARTE := "res://ville/cartes/officielle.json"   # ville gelée (docs/CARTE_OFFICIELLE.md)
 
 signal change                     # l'état a changé : les écrans se redessinent

@@ -68,6 +68,11 @@ static func regler(world: T.World, comp: T.Company) -> void:
 		if not comp.halls.has(k):
 			comp.halls[k] = {"places": places_base(comp, k), "auto": true, "vitrine": [], "remise": 0.0}
 		var h: Dictionary = comp.halls[k]
+		if world.apres_vente_actif() and not h.has("atelier"):     # règles 0.9c (et parties reprises)
+			h["atelier"] = false
+			h["tarif"] = "normal"
+			h["atelier_t"] = -1
+			h["atelier_prix"] = 0.0
 		if h["auto"]:
 			var noms := []
 			for m in classement(world, comp, k):
@@ -145,7 +150,88 @@ static func effet(world: T.World, comp: T.Company, k: String, changement: Dictio
 		hq.merge(garde[q])
 	var avant := D.psum(base[0].values())
 	var apres := D.psum(avec[0].values())
-	return {"ventes": apres - avant, "marge": avec[1] - base[1], "avant": avant, "apres": apres}
+	var out := {"ventes": apres - avant, "marge": avec[1] - base[1], "avant": avant, "apres": apres}
+	if world.apres_vente_actif() and (changement.has("atelier") or changement.has("tarif")):
+		# règles 0.9c : le résultat de l'atelier change aussi (sur le parc d'aujourd'hui)
+		var ch_ouv = changement.get("atelier")
+		var ch_tf = changement.get("tarif")
+		var a0: Dictionary = E.atelier(world, comp, k)
+		var a1: Dictionary = E.atelier(world, comp, k, ch_tf, ch_ouv)
+		out["atelier"] = a1["resultat"] - a0["resultat"]
+		out["marge"] = out["marge"] + out["atelier"]
+	return out
+
+
+# ----------------------------------------------------------------------------- ateliers (règles 0.9c)
+## Prix d'ouverture d'un atelier (indexé sur les salaires).
+static func cout_atelier(world: T.World) -> float:
+	return round(float(D.APRES_VENTE["ouverture"]) * E.wage(world.t) / 1000.0) * 1000.0
+
+
+## Voitures de la marque vendues au dernier trimestre dans les quartiers que sert la concession k.
+static func ventes_servies(world: T.World, comp: T.Company, k: String) -> float:
+	var n := 0.0
+	for d in quartiers(comp, k):
+		n += float(world.market.get(d.key, {}).get(comp.name, 0.0))
+	return n
+
+
+## Parc des quartiers servis par k dans `q` trimestres, si les ventes y restent celles du dernier trimestre.
+static func parc_projete(world: T.World, comp: T.Company, k: String, q: int) -> float:
+	var u: float = float(D.APRES_VENTE["usure"])
+	var reste: float = pow(1.0 - u, q)
+	return E.atelier(world, comp, k)["parc"] * reste + ventes_servies(world, comp, k) * (1.0 - reste) / u
+
+
+## Tout ce qu'il faut pour décider d'ouvrir un atelier dans la concession k : prix, résultat de l'atelier aujourd'hui
+## et à terme (parc projeté), gain de ventes du trimestre (acheteurs attirés), gain total à terme par trimestre.
+static func chiffres_atelier(world: T.World, comp: T.Company, k: String, tarif: String = "normal") -> Dictionary:
+	var q := int(D.APRES_VENTE["terme"])
+	var parc_terme := parc_projete(world, comp, k, q)
+	var maintenant: Dictionary = E.atelier(world, comp, k, tarif, true)
+	var terme: Dictionary = E.atelier(world, comp, k, tarif, true, parc_terme)
+	var e := effet(world, comp, k, {"atelier": true, "tarif": tarif})
+	var ventes_marge: float = e["marge"] - e.get("atelier", 0.0)
+	return {"prix": cout_atelier(world), "parc": maintenant["parc"], "parc_terme": parc_terme, "terme_q": q,
+			"maintenant": maintenant, "terme": terme, "ventes": e["ventes"], "ventes_marge": ventes_marge,
+			"gain_terme": terme["resultat"] + ventes_marge, "gain_maintenant": maintenant["resultat"] + ventes_marge}
+
+
+static func ouvrir_atelier(world: T.World, comp: T.Company, k: String, tarif: String = "normal") -> float:
+	var prix := cout_atelier(world)
+	var h: Dictionary = comp.halls[k]
+	h["atelier"] = true
+	h["tarif"] = tarif
+	h["atelier_t"] = world.t
+	h["atelier_prix"] = prix
+	comp.cash -= prix
+	comp.dealer_book += prix
+	E.book(comp, "capex", prix)
+	return prix
+
+
+## Ferme l'atelier : sa valeur comptable restante (prix amorti depuis l'ouverture) est perdue.
+static func fermer_atelier(world: T.World, comp: T.Company, k: String) -> float:
+	var h: Dictionary = comp.halls[k]
+	var nbv: float = minf(comp.dealer_book, float(h.get("atelier_prix", 0.0)) * pow(1.0 - D.DEPREC_RATE, maxi(0, world.t - int(h.get("atelier_t", world.t)))))
+	h["atelier"] = false
+	h["atelier_t"] = -1
+	h["atelier_prix"] = 0.0
+	comp.dealer_book -= nbv
+	E.book(comp, "disposal", -nbv)
+	return nbv
+
+
+## Tarif d'atelier que la prévision du trimestre (ventes et atelier) annonce le plus rentable pour la concession k.
+static func meilleur_tarif(world: T.World, comp: T.Company, k: String, seuil: float = 1000.0) -> String:
+	var mieux: String = String(comp.halls[k]["tarif"])
+	var gain := 0.0
+	for tf in D.TARIFS_ATELIER:
+		var e := effet(world, comp, k, {"tarif": tf})
+		if float(e["marge"]) > gain + seuil:
+			gain = float(e["marge"])
+			mieux = tf
+	return mieux
 
 
 ## Bilan du dernier trimestre pour la concession k : quartiers servis, ventes par modèle, recette, marge brute
@@ -171,8 +257,15 @@ static func bilan(world: T.World, comp: T.Company, k: String) -> Dictionary:
 	var noms := []
 	for d in servis:
 		noms.append(d.name)
-	return {"quartiers": noms, "ventes": ventes, "total": total, "recette": recette, "marge": marge, "frais": frais,
+	var out := {"quartiers": noms, "ventes": ventes, "total": total, "recette": recette, "marge": marge, "frais": frais,
 			"resultat": marge - frais}
+	if world.apres_vente_actif():
+		# règles 0.9c : l'atelier du trimestre, s'il était ouvert ; le résultat de la concession l'inclut
+		var a: Dictionary = comp.last.get("ateliers", {}).get(k, {})
+		if not a.is_empty():
+			out["atelier"] = a
+			out["resultat"] = out["resultat"] + float(a["resultat"])
+	return out
 
 
 ## Taux de remise que la prévision annonce le plus rentable pour le hall k (marge du trimestre), et son gain sur le
@@ -204,6 +297,8 @@ static func debut_de_trimestre(world: T.World) -> void:
 				var taux: float = meilleure_remise(world, c, k)[0]
 				c.halls[k]["remise"] = taux
 			regler(world, c)
+		if world.apres_vente_actif() and world.t % 4 == 0 and world.t >= 8 and not c.ai_mem.get("sans_atelier", false) and not c.active_models().is_empty():
+			_ateliers_ia(world, c)
 		var n: int = c.active_models().size()
 		for k in E.dealer_keys(c):
 			var h: Dictionary = c.halls[k]
@@ -216,3 +311,25 @@ static func debut_de_trimestre(world: T.World) -> void:
 			if float(e["marge"]) * float(D.RESEAU["retour"]) > cout:
 				agrandir(world, c, k)
 				break
+
+
+## Une fois par an : chaque atelier prend le tarif le plus rentable ; puis au plus un atelier ouvert, là où le gain
+## à terme (atelier sur le parc projeté, plus les acheteurs attirés) rembourse le prix en « retour » trimestres.
+static func _ateliers_ia(world: T.World, c: T.Company) -> void:
+	for k in E.dealer_keys(c):
+		if c.halls[k].get("atelier", false):
+			c.halls[k]["tarif"] = meilleur_tarif(world, c, k)
+	var prix := cout_atelier(world)
+	if c.cash < prix + 400000.0:
+		return
+	var mieux := ""
+	var gain := 0.0
+	for k in E.dealer_keys(c):
+		if c.halls[k].get("atelier", false):
+			continue
+		var ch := chiffres_atelier(world, c, k)
+		if float(ch["gain_terme"]) * float(D.APRES_VENTE["retour"]) > prix and float(ch["gain_terme"]) > gain:
+			gain = float(ch["gain_terme"])
+			mieux = k
+	if mieux != "":
+		ouvrir_atelier(world, c, mieux)

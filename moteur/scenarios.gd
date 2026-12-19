@@ -49,7 +49,11 @@ static func snapshot(world: T.World) -> Dictionary:
 			for k in E.dealer_keys(c):
 				var h: Dictionary = c.halls.get(k, {})
 				halls.append([k, int(h.get("places", 0)), bool(h.get("auto", true)), h.get("vitrine", []).duplicate(), float(h.get("remise", 0.0))])
+				if world.apres_vente_actif():
+					halls[-1].append_array([bool(h.get("atelier", false)), String(h.get("tarif", "normal"))])
 			companies[-1]["reseau"] = halls
+			if world.apres_vente_actif():
+				companies[-1]["apres_vente"] = {"parc": D.psum(c.parc.values()), "recette": c.last.get("av_recette", 0.0), "couts": c.last.get("av_couts", 0.0)}
 		if world.regles != "0.6":
 			var lots := []
 			for k in E.dealer_keys(c):

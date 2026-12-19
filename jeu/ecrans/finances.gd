@@ -78,6 +78,8 @@ func _gauche() -> void:
 			lignes.append(["Affaires réservées (sécurité, coups bas, amendes)", -l["coups"]])
 		if l.get("essai", 0.0) > 0.5:
 			lignes.append(["Essai de presse (réception de la rédaction)", -l["essai"]])
+		if l.get("av_recette", 0.0) > 0.5 or l.get("av_couts", 0.0) > 0.5:
+			lignes.append(["Ateliers : entretiens (%s), moins pièces, main-d'œuvre et frais" % Fmt.money(l["av_recette"]), l["av_recette"] - l["av_couts"]])
 		lignes.append(["Intérêts", -l["interest"]])
 		if l["tax"] > 0:
 			lignes.append(["Impôt sur l'exercice précédent", -l["tax"]])

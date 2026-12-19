@@ -189,6 +189,56 @@
    "nom": "ia_trio_reseau_1950_1975",
    "strategie": null,
    "regles": "0.9b"
+  },
+  {
+   "nom": "trio_atelier_1950_1960",
+   "fin": 1960,
+   "joueur": "Minerva",
+   "concurrent": true,
+   "regles": "0.9c",
+   "offres": "accepter",
+   "ordres": "@ordres_minerva",
+   "ordres_plus": [
+    {
+     "t": 12,
+     "cmd": "open_garage",
+     "district": "residentiel",
+     "tariff": "modere"
+    },
+    {
+     "t": 20,
+     "cmd": "open_garage",
+     "district": "bourgeois"
+    },
+    {
+     "t": 28,
+     "cmd": "set_garage_tariff",
+     "district": "residentiel",
+     "tariff": "normal"
+    },
+    {
+     "t": 30,
+     "cmd": "open_garage",
+     "district": "ouvrier",
+     "tariff": "eleve"
+    },
+    {
+     "t": 36,
+     "cmd": "close_garage",
+     "district": "ouvrier"
+    },
+    {
+     "t": 38,
+     "cmd": "set_discount",
+     "district": "centre",
+     "rate": 0.05
+    }
+   ]
+  },
+  {
+   "nom": "ia_trio_atelier_1950_1975",
+   "strategie": null,
+   "regles": "0.9c"
   }
  ],
  "ordres_minerva": [

@@ -448,3 +448,31 @@ paramètres `donnees.json`, « reseau ». Les accès rapides (lus par le marché
   `rate` au barème `remises`), `enlarge_hall` (`district`). Champ sauvegardé : `halls`.
 - Scénarios : la photographie d'un trimestre ajoute, en 0.9b seulement, `reseau` : [quartier, places, auto, vitrine,
   remise] par concession.
+
+## 24. Règles 0.9c : ateliers et après-vente (0.9a3, 19 décembre 2026)
+
+`world.regles == "0.9c"` (`World.apres_vente_actif()`) ; tout ce qui vaut en 0.9b vaut en 0.9c. Paramètres
+`donnees.json`, « apres_vente » ; calcul de l'atelier dans `moteur.gd` (`E.atelier`, `E.attrait_atelier`), décisions
+dans `reseau.gd`.
+
+- **Parc** : `comp.parc[quartier]`, voitures de la marque en circulation. À chaque trimestre, après les ventes :
+  parc × (1 − `usure`) + ventes au détail du trimestre dans le quartier (`world.market`). Les flottes n'y entrent pas.
+- **Atelier** : clés du hall `atelier`, `tarif` (`modere`, `normal`, `eleve`), `atelier_t`, `atelier_prix`. Ouverture
+  `R.ouvrir_atelier` (prix `ouverture` indexé, immobilisé dans `dealer_book`) ; fermeture `R.fermer_atelier` (valeur
+  comptable restante, amortie au taux des concessions, passée en perte).
+- **Trimestre** (`E.atelier`, sur le parc du début du trimestre) : parc des quartiers que sert la concession
+  (`E.desservant`) ; entretiens = parc × `fidelite` du tarif ; recette = entretiens × `entretien` × salaires × `prix`
+  du tarif ; coûts = entretiens × `entretien` × salaires × `cout` ; frais = `frais` × salaires. Dans les comptes :
+  `last["ateliers"]`, `last["av_recette"]`, `last["av_couts"]`, ajoutés au résultat d'exploitation et à la trésorerie
+  (pas au chiffre d'affaires des voitures).
+- **Marché** : pour les quartiers que sert une concession avec atelier, le poids de chaque modèle de la marque est
+  multiplié par exp(`attrait` × `attrait` du tarif).
+- **Avant de décider** : `R.chiffres_atelier` (résultat aujourd'hui, parc projeté à `terme` trimestres au rythme des
+  ventes du dernier trimestre et résultat à terme, gain de ventes) ; `R.effet` ajoute l'écart de résultat de l'atelier
+  pour un changement d'ouverture ou de tarif ; `R.meilleur_tarif`.
+- **Concurrents** (`R._ateliers_ia`, une fois par an à partir de 1952) : chaque atelier prend le tarif le plus rentable ;
+  puis au plus un atelier ouvert, là où le gain à terme × `retour` couvre le prix (trésorerie : prix + 400 000).
+- Commandes : `open_garage` (`district`, `tariff`), `close_garage` (`district`), `set_garage_tariff` (`district`,
+  `tariff`). Champs sauvegardés : `parc`, clés d'atelier des halls.
+- Scénarios : en 0.9c seulement, chaque entrée de `reseau` porte en plus [atelier, tarif], et `apres_vente` donne le
+  parc total, la recette et les coûts des ateliers du trimestre.

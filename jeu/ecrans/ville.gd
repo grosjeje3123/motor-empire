@@ -475,6 +475,11 @@ func _concession(id: String, k: String, occ: T.Company) -> void:
 		panneau.add_child(h)
 	if not catalogue.is_empty():
 		panneau.add_child(U.texte("[color=#6b5d4f]Sur catalogue seulement (le hall n'a que %d places) : %s.[/color]" % [int(hall["places"]), ", ".join(catalogue)], 14))
+	if hall != null and w.apres_vente_actif():
+		if hall.get("atelier", false):
+			panneau.add_child(U.texte("[b]Atelier[/b] : entretien des voitures %s, tarif %s." % [occ.name, String(D.APRES_VENTE["tarifs"][hall["tarif"]]["nom"]).to_lower()], 15))
+		else:
+			panneau.add_child(U.texte("[color=#6b5d4f]Pas d'atelier : les voitures %s s'entretiennent chez des garagistes indépendants.[/color]" % occ.name, 14))
 	if a_moi and hall != null and not mode_fondation and Jeu.fondee():
 		panneau.add_child(U.bouton_fort("Gérer la concession…", func(): get_tree().call_group("principal", "_concession", k), S.BARRE, 16))
 	panneau.add_child(U.separateur())
