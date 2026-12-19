@@ -63,6 +63,7 @@ static func world_to_dict(world: T.World, extra: Dictionary = {}) -> Dictionary:
 		d["sabotage_t"] = c.sabotage_t
 		d["sabotage_part"] = c.sabotage_part
 		d["espions"] = c.espions.duplicate(true)
+		d["halls"] = c.halls.duplicate(true)
 		var techs := []
 		for t in D.TECHS:
 			if c.techs.has(t.key):
@@ -220,6 +221,16 @@ static func world_from_dict(doc) -> Array:
 		c.sabotage_t = int(cd.get("sabotage_t", -1))
 		c.sabotage_part = float(cd.get("sabotage_part", 0.0))
 		c.espions = cd.get("espions", {}).duplicate(true) if cd.get("espions", {}) is Dictionary else {}
+		c.halls = {}
+		if cd.get("halls", {}) is Dictionary:
+			for hk in cd["halls"]:
+				var h = cd["halls"][hk]
+				if h is Dictionary and D.DISTRICT.has(hk) and h.get("vitrine", []) is Array:
+					var noms := []
+					for nom in h["vitrine"]:
+						noms.append(String(nom))
+					c.halls[hk] = {"places": clampi(int(h.get("places", 2)), 1, 9), "auto": bool(h.get("auto", true)), "vitrine": noms,
+							"remise": clampf(float(h.get("remise", 0.0)), 0.0, 0.5)}
 		c.techs = cd["techs"].duplicate()
 		for md in cd["models"]:
 			var m := T.Model.new(md["name"], E.spec_from(md["spec"]), md["price"], int(md["launch_t"]))

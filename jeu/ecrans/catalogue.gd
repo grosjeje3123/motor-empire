@@ -127,6 +127,17 @@ func _carte_modele(i: int, m: T.Model) -> Control:
 		ventes.add_child(U.ligne("Vendues au dernier trimestre", str(m.last.get("sold", 0))))
 		ventes.add_child(U.ligne("Clients repartis sans voiture", str(m.last.get("missed", 0)), S.NEGATIF if m.last.get("missed", 0) > 0 else S.ENCRE))
 		ventes.add_child(U.ligne("En stock", str(m.stock)))
+		if Jeu.world.reseau_actif() and m.active() and not c.halls.is_empty():
+			# règles 0.9b : dans quels halls la voiture est exposée (ailleurs, elle se vend sur catalogue)
+			var halls := []
+			for k in E.dealer_keys(c):
+				if c.halls.has(k) and c.halls[k]["vitrine"].has(m.base_name):
+					halls.append(D.DISTRICT[k].name)
+			var partout: bool = halls.size() == c.dealers.size()
+			ventes.add_child(U.ligne("Exposée", "dans tous vos halls" if partout else (", ".join(halls) if not halls.is_empty() else "nulle part : sur catalogue"),
+					S.ENCRE if partout else S.NEGATIF))
+			if m.last.get("remise", 0.0) > 0.0:
+				ventes.add_child(U.ligne("Remise moyenne accordée", "%.1f %%" % (100.0 * float(m.last["remise"]))))
 		ventes.add_child(U.ligne("Vendues depuis le lancement", Fmt.entier(m.sold_total)))
 		ventes.custom_minimum_size.x = 360
 		stats.add_child(ventes)

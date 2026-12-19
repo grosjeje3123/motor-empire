@@ -44,6 +44,12 @@ static func snapshot(world: T.World) -> Dictionary:
 		if world.coups_actifs():
 			companies[-1]["coups"] = {"frais": c.last.get("coups", 0.0), "securite": c.securite, "sabotage_t": c.sabotage_t,
 					"espions": c.espions.keys(), "avancement": c.rd_progress.duplicate()}
+		if world.reseau_actif():
+			var halls := []
+			for k in E.dealer_keys(c):
+				var h: Dictionary = c.halls.get(k, {})
+				halls.append([k, int(h.get("places", 0)), bool(h.get("auto", true)), h.get("vitrine", []).duplicate(), float(h.get("remise", 0.0))])
+			companies[-1]["reseau"] = halls
 		if world.regles != "0.6":
 			var lots := []
 			for k in E.dealer_keys(c):

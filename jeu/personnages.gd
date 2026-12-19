@@ -260,7 +260,14 @@ static func etat(id: String, jeu) -> String:
 				lignes.append("%s : %d voitures (%d %%)" % [D.DISTRICT[k].name, int(round(w.market.get(k, {}).get(c.name, 0.0))), int(round(_part(w, c.name, k)))])
 			if lignes.is_empty():
 				return "Nous n'avons aucune concession."
-			return "Au dernier trimestre — " + " ; ".join(lignes) + "."
+			var hall := ""
+			if w.reseau_actif():
+				var n: int = c.active_models().size()
+				for k in E.dealer_keys(c):
+					if c.halls.has(k) and n > c.halls[k]["vitrine"].size():
+						hall = " Le hall de %s n'expose que %d de nos %d modèles : les autres s'y vendent sur catalogue, deux fois moins bien." % [D.DISTRICT[k].name, c.halls[k]["vitrine"].size(), n]
+						break
+			return "Au dernier trimestre — " + " ; ".join(lignes) + "." + hall
 		"journaliste":
 			var noms := []
 			for m in c.models:

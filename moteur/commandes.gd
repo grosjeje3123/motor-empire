@@ -11,6 +11,7 @@ const E = preload("res://moteur/moteur.gd")
 const IA = preload("res://moteur/ia.gd")
 const O = preload("res://moteur/offres.gd")
 const K = preload("res://moteur/coups.gd")
+const R = preload("res://moteur/reseau.gd")
 const Fmt = preload("res://moteur/fmt.gd")
 
 # arguments obligatoires et facultatifs de chaque commande (pour refuser une commande mal formée)
@@ -34,6 +35,9 @@ const SIGNATURES := {
 	"decide": [["kind"], ["arg"]],
 	"coup": [["kind", "target"], []],
 	"set_security": [["on"], []],
+	"set_showroom": [["district"], ["models"]],      # sans « models » : hall tenu automatiquement
+	"set_discount": [["district", "rate"], []],
+	"enlarge_hall": [["district"], []],
 }
 
 
@@ -49,6 +53,13 @@ static func no(message: String) -> Dictionary:
 
 ## Valide et applique une commande.
 static func execute(world: T.World, comp: T.Company, order: Dictionary) -> Dictionary:
+	var r := _execute(world, comp, order)
+	if r["ok"] and world.reseau_actif() and not comp.bankrupt:
+		R.regler(world, comp)                # règles 0.9b : les halls suivent la gamme et le réseau
+	return r
+
+
+static func _execute(world: T.World, comp: T.Company, order: Dictionary) -> Dictionary:
 	var name = order.get("cmd")
 	if not SIGNATURES.has(name):
 		return no("Commande inconnue : %s." % str(name))
@@ -77,6 +88,9 @@ static func execute(world: T.World, comp: T.Company, order: Dictionary) -> Dicti
 		"decide": return decide(world, comp, a["kind"], a.get("arg"))
 		"coup": return coup(world, comp, a["kind"], a["target"])
 		"set_security": return set_security(world, comp, a["on"])
+		"set_showroom": return set_showroom(world, comp, a["district"], a.get("models"))
+		"set_discount": return set_discount(world, comp, a["district"], a["rate"])
+		"enlarge_hall": return enlarge_hall(world, comp, a["district"])
 		"dealer_close": return dealer_close(world, comp, a["district"])
 		"change_capacity": return change_capacity(world, comp, a["delta"])
 		"set_research": return set_research(world, comp, a["tech"])
@@ -94,6 +108,7 @@ static func advance(world: T.World) -> void:
 		if c.is_ai:
 			IA.ai_decide(world, c)
 	K.debut_de_trimestre(world)          # règles 0.9 : service de sécurité, coups bas des concurrents
+	R.debut_de_trimestre(world)          # règles 0.9b : halls remis en ordre, agrandissements des concurrents
 	E.run_quarter(world)
 	E.update_events(world)
 	O.fin_de_trimestre(world)
@@ -423,6 +438,70 @@ static func set_security(world: T.World, comp: T.Company, on) -> Dictionary:
 		return no("Ce service n'existe pas dans cette partie.")
 	comp.securite = truthy(on)
 	return ok(("Service de sécurité engagé : %s par trimestre." % Fmt.money(K.cout_securite(world))) if comp.securite else "Service de sécurité congédié.")
+
+
+# ----------------------------------------------------------------------------- concessions une par une (règles 0.9b)
+static func _hall(world: T.World, comp: T.Company, district):
+	if not world.reseau_actif():
+		return "Les concessions ne se règlent pas une par une dans cette partie."
+	if typeof(district) != TYPE_STRING or not comp.dealers.has(district):
+		return "Vous n'avez pas de concession dans ce quartier."
+	R.regler(world, comp)
+	return comp.halls[district]
+
+
+## Choisit les modèles exposés dans le hall (rangs dans la liste des modèles) ; sans liste, le hall redevient
+## automatique : les modèles les plus demandés par les acheteurs que sert la concession.
+static func set_showroom(world: T.World, comp: T.Company, district, models) -> Dictionary:
+	var h = _hall(world, comp, district)
+	if h is String:
+		return no(h)
+	if models == null or (models is String and models == "auto"):
+		h["auto"] = true
+		return ok("%s : le hall est tenu automatiquement." % D.DISTRICT[district].name)
+	if typeof(models) != TYPE_ARRAY:
+		return no("Liste de modèles invalide.")
+	if models.size() > int(h["places"]):
+		return no("Ce hall n'a que %d places." % int(h["places"]))
+	var bases := []
+	var noms := []
+	for mid in models:
+		var m = get_model(comp, mid)
+		if m == null or bases.has(m.base_name):
+			return no("Modèle inconnu, retiré ou cité deux fois.")
+		bases.append(m.base_name)
+		noms.append(m.name)
+	h["auto"] = false
+	h["vitrine"] = bases
+	return ok("%s expose : %s." % [D.DISTRICT[district].name, ", ".join(noms) if not noms.is_empty() else "rien"])
+
+
+static func set_discount(world: T.World, comp: T.Company, district, rate) -> Dictionary:
+	var h = _hall(world, comp, district)
+	if h is String:
+		return no(h)
+	if typeof(rate) != TYPE_INT and typeof(rate) != TYPE_FLOAT:
+		return no("Taux invalide.")
+	for x in D.RESEAU["remises"]:
+		if absf(float(x) - float(rate)) < 1e-6:
+			h["remise"] = float(x)
+			if float(x) <= 0:
+				return ok("%s : plus de remise." % D.DISTRICT[district].name)
+			return ok("%s : remise de %d %% sur tous les modèles." % [D.DISTRICT[district].name, int(round(100.0 * float(x)))])
+	return no("Remise possible : 0, 3, 5, 8 ou 10 %.")
+
+
+static func enlarge_hall(world: T.World, comp: T.Company, district) -> Dictionary:
+	var h = _hall(world, comp, district)
+	if h is String:
+		return no(h)
+	var cout := R.cout_agrandir(world, comp, district)
+	if cout < 0:
+		return no("Ce hall ne peut plus s'agrandir : %d places." % int(h["places"]))
+	if comp.cash < cout:
+		return no("Trésorerie insuffisante : l'agrandissement coûte %s." % Fmt.money(cout))
+	R.agrandir(world, comp, district)
+	return ok("%s : le hall passe à %d places, pour %s." % [D.DISTRICT[district].name, int(h["places"]), Fmt.money(cout)], {"cost": cout})
 
 
 # ----------------------------------------------------------------------------- décisions permanentes (règles 0.8a15)

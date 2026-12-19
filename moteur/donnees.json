@@ -1,6 +1,6 @@
 {
   "_lisezmoi": "Toutes les données d'équilibrage de Motor Empire. Ce fichier est la source unique : le moteur Python le lit, le portage Godot doit lire le même. Montants en euros constants, masses en kg, puissances en kW, temps en trimestres.",
-  "version_donnees": "0.9a1",
+  "version_donnees": "0.9a2",
   "parametres": {
     "START_YEAR": {
       "valeur": 1950,
@@ -1150,6 +1150,9 @@
       "desc": "Mêmes coûts que les concurrents : ni avantage ni handicap."
     }
   },
+  "reseau": {"doc": "règles 0.9b : concessions gérées une par une. Chaque quartier est servi par la concession qui y porte le mieux. Le hall d'une concession expose « places » modèles (« places_vitrine » sur un terrain en vue : face à la mairie ou à la mer), jusqu'à « places_max » après agrandissements (« agrandir » : prix de la 3e, 4e, 5e place, indexé sur les salaires, immobilisé avec la concession). Un modèle non exposé se vend sur catalogue : son attrait est multiplié par « catalogue ». Par défaut le hall est tenu automatiquement (les modèles les plus demandés dans les quartiers servis). Remise locale : l'un des taux de « remises », sur tous les modèles vendus par la concession ; la recette baisse d'autant, mais une remise se sait moins qu'un prix affiché : pour l'acheteur elle ne pèse que « visible » fois une baisse de prix équivalente. Les concurrents tiennent leurs halls en automatique, agrandissent quand le gain prévu sur « retour » trimestres couvre le prix, et règlent une fois par an la remise de chaque concession au taux que la prévision annonce le plus rentable.",
+    "places": 2, "places_vitrine": 3, "places_max": 5, "agrandir": [60000, 110000, 180000], "catalogue": 0.45,
+    "remises": [0.0, 0.03, 0.05, 0.08, 0.1], "visible": 0.6, "retour": 8},
   "coups": {"doc": "règles 0.9 : coups bas entre constructeurs. Un coup par entreprise et par trimestre ; le même coup contre la même cible : pas avant « pause » trimestres. Coûts indexés sur les salaires. Tirage propre au coup (graine, trimestre, auteur, cible) : recharger ne change pas l'issue. Espionnage : réussi, on voit les modèles à l'étude de la cible pendant un an et l'on copie « part » du coût d'une technologie qu'elle maîtrise ou cherche ; découvert, amende de « amende » fois le coût et réputation en baisse. Débauchage : réussi, le programme de recherche de la cible recule de « recul » de son coût et le nôtre avance de « elan » ; raté, on perd « frais_echec » de la prime. Sabotage : réussi, l'usine de la cible perd « part » de sa capacité ce trimestre et la remise en état lui coûte « reparation » par place arrêtée (indexé sur les salaires) ; découvert, amende fixe et réputation en forte baisse. Service de sécurité : coût par trimestre ; les coups contre l'entreprise réussissent « reussite » fois moins et sont découverts « decouvert » fois plus. Les IA : à partir de « des_t », « chance » par trimestre de tenter un coup, « premier » fois sur dix contre le constructeur le mieux valorisé, sinon contre un autre au hasard ; jamais un coup qui ne rapporterait rien (rien à copier, usine qui a de la marge).",
   	"pause": 4,
   	"espionnage": {"cout": 50000, "reussite": 0.7, "decouvert": 0.2, "part": 0.35, "amende": 2.0, "reputation": 3},

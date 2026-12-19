@@ -86,7 +86,7 @@ func _essai() -> void:
 	jeu.commande({"cmd": "set_rd_budget", "amount": 80000}, false)
 	jeu.commande({"cmd": "set_ad_budget", "amount": 15000}, false)
 	jeu.rapports_importants = false
-	_verifier(p.etape == "jeu" and jeu.world.regles == "0.9", "partie fondée")
+	_verifier(p.etape == "jeu" and jeu.world.regles == jeu.REGLES, "partie fondée")
 
 	var trimestres := 0
 	var repris := 0

@@ -122,6 +122,73 @@
    "nom": "ia_trio_coups_1950_1975",
    "strategie": null,
    "regles": "0.9"
+  },
+  {
+   "nom": "trio_reseau_1950_1960",
+   "fin": 1960,
+   "joueur": "Minerva",
+   "concurrent": true,
+   "regles": "0.9b",
+   "offres": "accepter",
+   "ordres": "@ordres_minerva",
+   "ordres_plus": [
+    {
+     "t": 8,
+     "cmd": "set_discount",
+     "district": "residentiel",
+     "rate": 0.05
+    },
+    {
+     "t": 10,
+     "cmd": "set_showroom",
+     "district": "bourgeois",
+     "models": [
+      1,
+      0
+     ]
+    },
+    {
+     "t": 24,
+     "cmd": "enlarge_hall",
+     "district": "residentiel"
+    },
+    {
+     "t": 26,
+     "cmd": "set_showroom",
+     "district": "ouvrier",
+     "models": [
+      2,
+      0
+     ]
+    },
+    {
+     "t": 30,
+     "cmd": "set_discount",
+     "district": "ouvrier",
+     "rate": 0.08
+    },
+    {
+     "t": 32,
+     "cmd": "set_showroom",
+     "district": "bourgeois"
+    },
+    {
+     "t": 34,
+     "cmd": "enlarge_hall",
+     "district": "bourgeois"
+    },
+    {
+     "t": 40,
+     "cmd": "set_discount",
+     "district": "residentiel",
+     "rate": 0
+    }
+   ]
+  },
+  {
+   "nom": "ia_trio_reseau_1950_1975",
+   "strategie": null,
+   "regles": "0.9b"
   }
  ],
  "ordres_minerva": [

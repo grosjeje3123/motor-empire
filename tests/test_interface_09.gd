@@ -73,7 +73,7 @@ func _essai() -> void:
 	conc._lancer()
 	await _attendre()
 	p.fermer_fenetres()
-	_verifier(jeu.world.regles == "0.9" and jeu.world.coups_actifs(), "une nouvelle partie se joue en règles 0.9")
+	_verifier(jeu.world.regles == jeu.REGLES and jeu.world.coups_actifs(), "une nouvelle partie se joue en règles 0.9")
 	jeu.joueur.cash += 2000000.0
 	for i in 2:
 		jeu.trimestre_suivant()
@@ -133,7 +133,7 @@ func _essai() -> void:
 	p.aller("finances")
 	await _attendre()
 	_verifier("Affaires réservées" in _textes(p.ecrans["finances"]) and jeu.joueur.last.get("coups", 0.0) >= ch["cout"] * 0.3, "le compte de résultat montre les affaires réservées (%.0f)" % jeu.joueur.last.get("coups", 0.0))
-	_verifier(jeu.sauver() and jeu.charger() and jeu.joueur.securite and jeu.joueur.coups_mem.has("espionnage|" + rival.name) and jeu.world.regles == "0.9",
+	_verifier(jeu.sauver() and jeu.charger() and jeu.joueur.securite and jeu.joueur.coups_mem.has("espionnage|" + rival.name) and jeu.world.regles == jeu.REGLES,
 			"la sauvegarde garde le service, les coups tentés et les règles")
 	p._guide()
 	await _attendre()

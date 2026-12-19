@@ -454,17 +454,29 @@ func _concession(id: String, k: String, occ: T.Company) -> void:
 	var modeles: Array = occ.active_models()
 	if modeles.is_empty():
 		panneau.add_child(U.texte("[i]Aucune voiture en vente pour l'instant.[/i]", 15))
+	# règles 0.9b : le hall n'expose qu'une partie de la gamme, à son prix
+	var hall = occ.halls.get(k) if w.reseau_actif() else null
+	var catalogue := []
 	for m in modeles:
+		if hall != null and not hall["vitrine"].has(m.base_name):
+			catalogue.append(m.name)
+			continue
 		var h := U.hbox(10)
 		h.add_child(Jeu.image_voiture(occ, m.spec.body, Vector2(150, 104), m))
 		var v := U.vbox(0)
 		v.add_child(U.label(m.name, 17, S.ENCRE, 600))
-		var detail := "%s · %s" % [D.BODIES[m.spec.body].name, Fmt.money(m.price)]
+		var detail := "%s · %s" % [D.BODIES[m.spec.body].name, Fmt.money(m.price * (1.0 - (float(hall["remise"]) if hall != null else 0.0)))]
+		if hall != null and float(hall["remise"]) > 0:
+			detail += " (remise de %d %%)" % int(round(100 * float(hall["remise"])))
 		v.add_child(U.label(detail, 15, S.ENCRE_DOUCE))
 		if m.last.has("sold"):
 			v.add_child(U.label("%d vendues au dernier trimestre%s" % [int(m.last.get("sold", 0)), " (toutes concessions)" if occ.dealers.size() > 1 else ""], 14, S.ENCRE_DOUCE))
 		h.add_child(v)
 		panneau.add_child(h)
+	if not catalogue.is_empty():
+		panneau.add_child(U.texte("[color=#6b5d4f]Sur catalogue seulement (le hall n'a que %d places) : %s.[/color]" % [int(hall["places"]), ", ".join(catalogue)], 14))
+	if a_moi and hall != null and not mode_fondation and Jeu.fondee():
+		panneau.add_child(U.bouton_fort("Gérer la concession…", func(): get_tree().call_group("principal", "_concession", k), S.BARRE, 16))
 	panneau.add_child(U.separateur())
 	var vc: Dictionary = Jeu.ventes_concession(occ, k)
 	if vc.get("nouvelle", false):
@@ -485,7 +497,10 @@ func _concession(id: String, k: String, occ: T.Company) -> void:
 	var frais := E.dealer_fixed(d, w.t)
 	panneau.add_child(U.ligne("Loyer et personnel", "%s par trimestre" % Fmt.money(frais)))
 	if a_moi:
-		if vc["marque"] > 0.5 and occ.last.get("units", 0) > 0 and not vc.get("nouvelle", false):
+		if vc.has("bilan") and not vc.get("nouvelle", false):
+			var res: float = vc["bilan"]["resultat"]
+			panneau.add_child(U.ligne("Résultat de la concession", ("+" if res >= 0 else "") + Fmt.money(res), S.POSITIF if res >= 0 else S.NEGATIF))
+		elif vc["marque"] > 0.5 and occ.last.get("units", 0) > 0 and not vc.get("nouvelle", false):
 			var net: float = vc["ventes"] * Jeu.marge_detail(occ) - frais
 			panneau.add_child(U.ligne("Marge estimée de ses ventes, frais déduits", ("+" if net >= 0 else "") + Fmt.money(net), S.POSITIF if net >= 0 else S.NEGATIF))
 			panneau.add_child(U.texte("[color=#6b5d4f]Estimation : ses ventes à la marge moyenne d'une voiture vendue en concession (les flottes ne comptent pas).[/color]", 13))

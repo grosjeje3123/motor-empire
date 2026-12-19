@@ -9,6 +9,7 @@ const U = preload("res://jeu/ui.gd")
 const Fmt = preload("res://moteur/fmt.gd")
 const V = preload("res://jeu/ecrans/ville.gd")
 const K = preload("res://moteur/coups.gd")
+const R = preload("res://moteur/reseau.gd")
 
 var gauche: VBoxContainer
 var centre: VBoxContainer
@@ -72,7 +73,7 @@ func _marque() -> void:
 		cs.toggled.connect(func(on): Jeu.commande({"cmd": "set_security", "on": on}))
 		gauche.add_child(cs)
 	gauche.add_child(U.separateur())
-	gauche.add_child(U.texte("[color=#6b5d4f]Les prix se règlent dans le [b]Catalogue[/b] : un prix vaut pour toutes vos concessions.[/color]", 15))
+	gauche.add_child(U.texte("[color=#6b5d4f]Les prix se règlent dans le [b]Catalogue[/b] : un prix vaut pour toutes vos concessions" + (", chacune pouvant accorder sa remise.[/color]" if Jeu.world.reseau_actif() else ".[/color]"), 15))
 	gauche.add_child(U.bouton("Ouvrir le catalogue", func(): get_tree().call_group("principal", "aller", "catalogue"), "", 16))
 
 
@@ -85,7 +86,7 @@ func _reseau() -> void:
 	var c := Jeu.joueur
 	var w := Jeu.world
 	centre.add_child(U.titre("Vos concessions", 26))
-	centre.add_child(U.texte("Une concession par quartier. Chacune vend aussi aux quartiers voisins que son emplacement lui amène.", 15))
+	centre.add_child(U.texte("Une concession par quartier. Chacune vend aussi aux quartiers voisins que son emplacement lui amène" + (", n'expose que ce que son hall peut contenir et peut accorder sa remise." if w.reseau_actif() else "."), 15))
 	var total := 0.0
 	for k in c.dealers:
 		var d: D.District = D.DISTRICT[k]
@@ -102,6 +103,30 @@ func _reseau() -> void:
 		var vc: Dictionary = Jeu.ventes_concession(c, k)
 		var frais := E.dealer_fixed(d, w.t)
 		total += frais
+		var bl: Dictionary = vc.get("bilan", {})
+		if w.reseau_actif() and c.halls.has(k):
+			# règles 0.9b : bilan exact de la concession, son hall, sa remise
+			var hl: Dictionary = c.halls[k]
+			if vc.get("nouvelle", false) or bl.is_empty():
+				v.add_child(U.ligne("Ventes", "premier bilan au prochain trimestre"))
+			else:
+				v.add_child(U.ligne("Ventes du dernier trimestre", "%d voitures sur %d" % [int(round(bl["total"])), int(round(vc["marque"]))]))
+				v.add_child(U.ligne("Résultat, loyer et personnel déduits", ("+" if bl["resultat"] >= 0 else "") + Fmt.money(bl["resultat"]), S.POSITIF if bl["resultat"] >= 0 else S.NEGATIF))
+			var n_modeles: int = c.active_models().size()
+			var exposes: Array = R.exposes(c, k).map(func(m): return m.name)
+			var hall: String = ", ".join(exposes) if not exposes.is_empty() else "vide"
+			v.add_child(U.ligne("Hall de %d places%s" % [int(hl["places"]), "" if hl["auto"] else " (tenu à la main)"], hall,
+					S.NEGATIF if n_modeles > hl["vitrine"].size() else S.ENCRE))
+			if n_modeles > hl["vitrine"].size():
+				v.add_child(U.texte("[color=#a33a2a]%d modèle%s sur catalogue seulement.[/color]" % [n_modeles - hl["vitrine"].size(), "s" if n_modeles - hl["vitrine"].size() > 1 else ""], 14))
+			v.add_child(U.ligne("Remise locale", ("%d %%" % int(round(100 * float(hl["remise"])))) if float(hl["remise"]) > 0 else "aucune"))
+			var hg := U.hbox(10)
+			hg.add_child(U.label("Loyer et personnel : %s par trimestre" % Fmt.money(frais), 15, S.ENCRE_DOUCE))
+			hg.add_child(U.etire())
+			hg.add_child(U.bouton_fort("Gérer la concession…", func(): get_tree().call_group("principal", "_concession", k), S.BARRE, 15))
+			v.add_child(hg)
+			centre.add_child(p)
+			continue
 		if vc.get("nouvelle", false):
 			v.add_child(U.ligne("Ventes", "premier bilan au prochain trimestre"))
 		elif vc["marque"] > 0.5:

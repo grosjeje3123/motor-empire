@@ -417,3 +417,34 @@ paramètres `donnees.json`, « coups ».
 - Espionnage : la technologie copiée est d'abord notre programme en cours si la cible le maîtrise ou le cherche.
 - Outillage permanent : coefficient `offres.permanent.outillage_09` (1,5) en règles 0.9, `outillage` (1,25) avant.
 - Sabotage réussi : la victime paie la remise en état, `reparation` × part × capacité, indexée (`spend["coups"]`).
+
+## 23. Règles 0.9b : concessions gérées une par une (0.9a2, 19 décembre 2026)
+
+`world.regles == "0.9b"` (`World.reseau_actif()`) ; tout ce qui vaut en 0.9 vaut en 0.9b. Module `moteur/reseau.gd`,
+paramètres `donnees.json`, « reseau ». Les accès rapides (lus par le marché) sont dans `moteur.gd`.
+
+- **Qui sert qui** : `E.desservant(comp, d)` : la concession dont le terrain porte le mieux dans le quartier d ; "" si
+  aucune n'y porte mieux que `COV_NO_DEALER`. La couverture (`E.coverage`) ne change pas.
+- **Halls** : `comp.halls[quartier] = {places, auto, vitrine, remise}`. `vitrine` retient le **nom d'origine**
+  (`base_name`) des modèles exposés : un restylage garde sa place. Places : `places` (2), `places_vitrine` (3) sur un
+  terrain en vue, jusqu'à `places_max` (5) ; `R.cout_agrandir`, `R.agrandir` (immobilisé dans `dealer_book`).
+- **Marché** (`E.district_shares`) : pour chaque entreprise et chaque quartier, le hall de la concession qui le sert.
+  Modèle non exposé : poids × `catalogue` (0,45). Remise r : prix perçu × (1 − r × `visible`) — une remise se sait
+  moins qu'un prix affiché. Quartier que personne ne sert : exposé s'il l'est quelque part, pas de remise. Sans hall
+  (entreprise qui n'a pas encore tourné, concession à l'étude dans une prévision) : tout est exposé.
+- **Recette** (`E.run_quarter`) : prix encaissé = prix × (1 − remise moyenne sur les quartiers où la voiture se vend) ;
+  `m.last["remise"]`, `m.last["par_quartier"]`. `E.forecast` retranche la recette abandonnée.
+- **Mise en ordre** : `R.regler(world, comp)` après chaque commande acceptée et au début de chaque trimestre
+  (`R.debut_de_trimestre`, appelé par `C.advance`) : un hall par concession, hall automatique regarni par
+  `R.classement` (demande des quartiers servis), hall tenu à la main débarrassé des modèles retirés (le successeur
+  prend la place).
+- **Avant de décider** : `R.effet(world, comp, k, changement)` : écart de ventes et de marge du trimestre, tout le
+  réseau, avec et sans le réglage ; ne modifie rien. `R.meilleure_remise`. `R.bilan` : ventes par modèle, recette,
+  marge, frais fixes et résultat d'une concession au dernier trimestre.
+- **Concurrents** : halls automatiques ; un agrandissement au plus par trimestre si le gain prévu sur `retour`
+  trimestres couvre le prix et que la trésorerie dépasse le prix de 400 000 ; remises réglées une fois par an au taux
+  que la prévision annonce le plus rentable.
+- Commandes : `set_showroom` (`district`, `models` : rangs ; sans liste, automatique), `set_discount` (`district`,
+  `rate` au barème `remises`), `enlarge_hall` (`district`). Champ sauvegardé : `halls`.
+- Scénarios : la photographie d'un trimestre ajoute, en 0.9b seulement, `reseau` : [quartier, places, auto, vitrine,
+  remise] par concession.

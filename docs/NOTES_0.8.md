@@ -1,6 +1,6 @@
 # Motor Empire 0.8 et 0.9 — notes pour la relecture et la session de test
 
-État au 18 décembre 2026, version 0.9-alpha1. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 22.
+État au 19 décembre 2026, version 0.9-alpha2. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 23.
 
 ## Ce que la 0.8 ajoute
 
@@ -18,6 +18,48 @@ partie de onze ans.
 | Transfert de technologie | ingénieur en chef | à partir de 1952, recherche en cours sans brevet | 150 % de ce qui reste à financer ; acquis tout de suite |
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
+
+## Ce que la 0.9a2 ajoute : les concessions une par une
+
+Deuxième volet de la 0.9 (reste l'après-vente). **Nouvelles règles « 0.9b »** : les parties neuves s'y jouent, les
+sauvegardes antérieures y passent à la reprise. Les quinze scénarios de référence (règles 0.6 à 0.9) sont
+identiques ; deux scénarios 0.9b s'y ajoutent (`trio_reseau_1950_1960`, `ia_trio_reseau_1950_1975`), soit dix-sept.
+
+- **Chaque quartier achète à la concession la plus proche** (celle dont le terrain y porte le mieux). Le bilan d'une
+  concession devient exact : ventes par modèle, recette, marge, loyer et personnel, résultat.
+- **Le hall** n'expose que deux modèles, trois sur un terrain en vue. Les autres s'y vendent **sur catalogue** : leur
+  attrait est multiplié par 0,45 auprès des acheteurs de cette concession. Par défaut le hall est tenu
+  automatiquement (ce que ses acheteurs demandent le plus) ; on peut choisir à la main.
+- **Agrandir le hall** : une place de plus pour 60 000, 110 000 puis 180 000 F (1950), jusqu'à cinq places.
+- **Remise locale** : 3, 5, 8 ou 10 % sur tous les modèles, pour les acheteurs de la concession. La recette baisse
+  d'autant ; pour l'acheteur, elle ne pèse que 60 % d'une baisse de prix affichée équivalente.
+- **Tout est chiffré avant d'être décidé** : la fenêtre « Gérer la concession » (depuis la fenêtre Concessions ou la
+  fiche de la concession dans la ville) donne, pour chaque taux de remise et pour la place de plus, les ventes et la
+  marge prévues du trimestre, et compare un hall tenu à la main au hall automatique.
+- **Les concurrents** tiennent leurs halls en automatique, agrandissent quand le gain prévu sur huit trimestres couvre
+  le prix, et règlent une fois par an la remise de chaque concession au taux que la prévision dit le plus rentable.
+- Le catalogue dit où chaque voiture est exposée ; le concessionnaire signale un hall trop petit pour la gamme.
+
+### Mesure (parties automatiques, `tests/diag_reseau.gd`)
+
+Dix-huit parties (trois stratégies, six graines), joueur automatique du banc, 1950–1960, valeur d'entreprise fin 1960.
+
+| Comparaison | Résultat |
+|---|---|
+| Règles 0.9 → 0.9b, joueur sans remise | joueur 5,00 → 5,10 M€ ; les deux concurrents ensemble 13,90 → 13,65 M€ |
+| Places ajoutées par le joueur automatique (même règle que les concurrents) | 1,9 par partie |
+| Remise réglée chaque année au taux de la fiche | +375 k€ en moyenne ; 10 parties meilleures, 7 moins bonnes, 1 égale ; aucune remise dans 91 % des cas |
+| Hall choisi chaque année d'après la prévision, au lieu du hall automatique | +17 k€ ; 6 meilleures, 5 moins bonnes, 7 égales |
+
+- **La remise est un réglage d'appoint.** La fiche la déconseille neuf fois sur dix ; là où elle la conseille, le gain
+  moyen est positif mais le bilan des parties est partagé. Avant réglage (remise aussi visible qu'un prix affiché, et
+  les concurrents n'en usant pas), suivre la fiche rapportait +1,39 M€ et gagnait 17 parties sur 18 : c'était une
+  manœuvre obligée, d'où le coefficient 0,6 et les remises des concurrents.
+- **Choisir soi-même les modèles exposés ne rapporte presque rien de plus que le hall automatique.** Le hall compte
+  par sa taille (agrandir ou non, la fenêtre dit le délai de retour), très peu par ce qu'on y met.
+- **L'équilibre général ne bouge pas** : l'écart entre 0.9 et 0.9b est dans le bruit du banc.
+- Limites : le joueur automatique agrandit ses halls comme un concurrent ; l'effet d'un joueur qui n'agrandirait jamais
+  n'est pas mesuré. Les écarts de valeur sont bruités (voir la mesure des coups bas). Rien n'a été joué à la main.
 
 ## Ce que la 0.9a1 ajoute : les coups bas
 
@@ -370,7 +412,8 @@ modéré, ce qui convient à une revendication qu'on peut raisonnablement refuse
 au moteur Python, trois 0.7 inchangés, trois 0.8 régénérés), les offres (`test_offres.gd`), les corrections de la
 0.8a8 à 0.8a10 (`test_corrections_08a8.gd`), l'interface des offres clic par clic (`test_offres_ui.gd`) et une partie
 entière jouée par l'interface avec des réponses au hasard (`test_partie_ui.gd`).
-La 0.9a1 ajoute `test_coups.gd` (moteur : issues, coûts, délais, sécurité, concurrents) et `test_interface_09.gd`
+La 0.9a2 ajoute `test_reseau.gd` (moteur : halls, catalogue, remise, agrandissement, bilan, sauvegarde, concurrents) et
+`test_interface_092.gd` (fenêtre Concessions, « Gérer la concession », fiche dans la ville). La 0.9a1 ajoute `test_coups.gd` (moteur : issues, coûts, délais, sécurité, concurrents) et `test_interface_09.gd`
 (dossier, coups, sécurité). La 0.8a15 ajoute `test_decisions.gd` (moteur : tarifs, effets, délais, refus) et `test_interface_15.gd` (bandeau du guide
 étape par étape, décisions depuis les fenêtres). La 0.8a13 ajoute `test_interface_13.gd` : ville en plein écran, barre et fenêtres des bâtiments, chaîne, sous-catégories,
 couleur, emblème, ligne de carrosserie, bilan des concessions arrêté à la clôture, copie de secours au menu.

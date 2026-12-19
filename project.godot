@@ -3,7 +3,7 @@ config_version=5
 
 [application]
 config/name="Motor Empire"
-config/version="0.9-alpha1"
+config/version="0.9-alpha2"
 run/main_scene="res://jeu/principal.tscn"
 config/features=PackedStringArray("4.4", "GL Compatibility")
 

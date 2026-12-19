@@ -9,6 +9,7 @@ const E = preload("res://moteur/moteur.gd")
 const IA = preload("res://moteur/ia.gd")
 const O = preload("res://moteur/offres.gd")
 const K = preload("res://moteur/coups.gd")
+const R = preload("res://moteur/reseau.gd")
 const C = preload("res://moteur/commandes.gd")
 const SV = preload("res://moteur/sauvegarde.gd")
 const Fmt = preload("res://moteur/fmt.gd")
@@ -17,6 +18,7 @@ const U = preload("res://jeu/ui.gd")
 
 const FICHIER := "user://motor_empire_sauvegarde.json"
 const FIN := 1960
+const REGLES := "0.9b"            # règles des parties neuves et reprises : offres, coups bas, concessions une par une
 const CARTE := "res://ville/cartes/officielle.json"   # ville gelée (docs/CARTE_OFFICIELLE.md)
 
 signal change                     # l'état a changé : les écrans se redessinent
@@ -50,7 +52,7 @@ var voix := {}                    # ce que les personnages ont déjà dit (voir 
 func nouvelle_partie(nom: String, graine: int = -1) -> void:
 	if graine < 0:
 		graine = randi() % 1000000
-	world = IA.new_world(graine, false, null, false, FIN, true, "0.9")       # 0.9 : offres, décisions permanentes, coups bas
+	world = IA.new_world(graine, false, null, false, FIN, true, REGLES)
 	joueur = T.Company.new(nom, false)
 	regler_difficulte(difficulte)
 	world.companies.insert(0, joueur)
@@ -477,8 +479,10 @@ func charger() -> bool:
 	for n in E.repair_lots(world):
 		world.journal.append([world.date(), n])
 		message.emit(n, false)
-	if world.regles == "0.7" or world.regles == "0.8":
-		world.regles = "0.9"      # les parties reprises reçoivent les offres (0.8) et les coups bas (0.9)
+	if world.regles != "0.6" and world.regles != REGLES:
+		world.regles = REGLES     # les parties reprises reçoivent les offres (0.8), les coups bas (0.9), les halls (0.9b)
+	for c in world.active():
+		R.regler(world, c)
 	difficulte = extra.get("difficulte", "difficile" if is_equal_approx(joueur.cost_mult, 1.0) else "normal")
 	dernier_rapport = {}
 	message.emit("Partie reprise : %s." % world.date(), true)
@@ -701,6 +705,8 @@ func _clore_concessions() -> void:
 			b[q] = _attribution(c, q)
 			b["marque"] = b[q]["marque"]
 			attribue += b[q]["ventes"]
+			if world.reseau_actif() and c == joueur and not c.bankrupt:
+				b[q]["bilan"] = R.bilan(world, c, q)     # règles 0.9b : ventes par modèle, marge et résultat de la concession
 		b["hors"] = maxf(0.0, float(b["marque"]) - attribue)     # acheteurs venus sans concession de proximité
 		bilans[c.name] = b
 

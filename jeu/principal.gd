@@ -11,6 +11,7 @@ const Fmt = preload("res://moteur/fmt.gd")
 const P = preload("res://jeu/personnages.gd")
 const O = preload("res://moteur/offres.gd")
 const K = preload("res://moteur/coups.gd")
+const R = preload("res://moteur/reseau.gd")
 
 const ECRANS := [
 	["ville", "Ville", "res://jeu/ecrans/ville.gd"],
@@ -840,6 +841,7 @@ const GUIDE := [
 	["La banque", "Le compte de résultat, la trésorerie, la valeur de l'entreprise et son historique. Vous pouvez [b]emprunter[/b] (dans la limite de votre crédit) et commander une [b]étude de marché[/b] qui chiffre ce que chaque quartier pense de chaque voiture."],
 	["Les interventions", "De temps en temps, un personnage vient vous proposer quelque chose : commande de flotte, prêt, modernisation de l'outillage, terrain cédé par la ville, transfert de technologie, match de presse, revendication du personnel. Chaque carte donne ses chiffres et son revers ; vous avez [b]deux trimestres[/b] pour répondre, et ne rien répondre vaut refus. Montclair et Adler reçoivent les mêmes offres."],
 	["Les décisions permanentes", "Trois de ces interventions se décident aussi [b]à tout moment[/b], sans attendre qu'on vous les propose, mais plus cher :\n· [b]Moderniser l'outillage[/b] (fenêtre de l'usine) : coût de revient −4 % sur les places du moment, trois fois au plus ; 25 % de plus que le devis du directeur d'usine.\n· [b]Acheter un savoir-faire[/b] (bureau d'études, Recherche) : une technologie accessible et sans brevet, acquise sur-le-champ pour deux fois ce qui reste à financer (une fois et demie quand l'ingénieur le propose).\n· [b]Faire essayer une voiture par la presse[/b] (Catalogue) : le même match que celui de la journaliste, mais vous payez la réception, et une fois par an au plus.\nQuand une occasion est en attente, la fenêtre la rappelle : c'est la même décision, moins chère."],
+	["Les concessions une par une", "Chaque quartier achète à votre concession [b]la plus proche[/b]. Dans la fenêtre [b]Concessions[/b] (ou sur la concession, dans la ville), « Gérer la concession » ouvre son bilan : ventes par modèle, marge, loyer, résultat.\n· [b]Le hall[/b] n'expose que deux modèles (trois sur un terrain en vue). Les autres s'y vendent sur catalogue, à peu près deux fois moins. Le concessionnaire expose de lui-même ce que ses acheteurs demandent le plus ; vous pouvez choisir à sa place — une berline chère dans le quartier bourgeois rapporte parfois plus que la voiture la plus demandée.\n· [b]Agrandir le hall[/b] : une place de plus, jusqu'à cinq. La fenêtre dit en combien de trimestres elle se paie.\n· [b]Remise locale[/b] : 3, 5, 8 ou 10 % sur tous les modèles, pour les acheteurs de cette concession seulement. Une remise attire moins qu'une baisse de prix affichée du même montant : elle sert à ajuster un quartier, pas à remplacer le bon prix. La fenêtre chiffre les ventes gagnées et la marge, avant de décider.\nSans rien régler, le réseau tourne : les halls sont tenus automatiquement, sans remise. Vos concurrents agrandissent leurs halls et règlent leurs remises une fois par an."],
 	["Les coups bas", "Depuis la fenêtre [b]Concessions[/b] (ou l'usine d'un concurrent sur la carte), « Ouvrir son dossier » : ce qu'on sait de lui, et trois coups, un seul par trimestre.\n· [b]Espionnage[/b] : ses projets de modèles connus pendant un an, et une part de recherche copiée. Découvert : amende et réputation ternie.\n· [b]Débauchage[/b] : son programme de recherche recule, le vôtre avance. Rien d'illégal ; refusé, il reste les frais.\n· [b]Sabotage[/b] : son usine perd la moitié de sa capacité un trimestre et il paie la remise en état. Fait le plus mal à une usine qui tourne à plein : le dossier le dit. Le plus risqué : découvert, grosse amende et réputation en baisse.\nUn coup ne rapporte que bien visé : le dossier chiffre ce qu'il y a à gagner avant de payer.\nMontclair et Adler en usent aussi, surtout contre le constructeur le mieux valorisé. Un [b]service de sécurité[/b] (fenêtre Concessions) réduit leurs chances de plus de moitié."],
 	["La première année guidée", "À la fondation, une case à cocher : pendant 1950, un bandeau sous la barre du haut vous dit quoi regarder, étape par étape (la ville, vos concessions, l'usine, la recherche, la publicité, le bilan, la banque, les terrains, une deuxième voiture, les occasions). Chaque étape se valide quand c'est fait ; on peut en passer une ou arrêter le guide."],
 	["Ce que la démonstration ne fait pas encore", "· Une seule ville et onze années (1950–1960) ; deux concurrents.\n· L'[b]emplacement de l'usine[/b] est imposé ; seules les concessions se placent.\n· Pas d'atelier de réparation ni de service après-vente à gérer : la fiabilité joue sur la réputation et les frais de garantie, sans bâtiment.\n· Les prix sont les mêmes dans toutes vos concessions ; pas de remises ni de promotions.\n· Pas de gestion du personnel au-delà des revendications ; pas d'exportation, de compétition ni de bourse.\n· Deux [b]lignes[/b] de carrosserie par type, proches l'une de l'autre et sans effet sur les ventes ; une seule couleur par marque.\n· Les montants sont en [b]francs[/b], à l'échelle du nouveau franc de 1960 pendant toute la partie : avant 1960, on comptait en anciens francs, cent fois plus (une petite voiture valait alors plus de 400 000 F).\n· Une seule sauvegarde (plus sa copie de secours).\n· Les sons sont synthétisés ; pas encore de musique.\n· Montclair et Adler ne prennent pas de décisions permanentes : ils n'ont que les occasions de leurs personnages. Ils n'engagent pas non plus de service de sécurité."],
@@ -1504,6 +1506,184 @@ func _tenter(type: String, r: T.Company) -> void:
 	h.add_child(U.bouton_fort("Fermer", fermer_fenetres, S.VERT, 17))
 	v.add_child(h)
 	fenetre(v, 640)
+
+
+## Une concession du joueur (règles 0.9b) : son bilan, son hall, sa remise. Chaque réglage est chiffré avant d'être
+## décidé : prévision du trimestre avec et sans, sur tout le réseau.
+func _concession(k: String) -> void:
+	var w := Jeu.world
+	var c := Jeu.joueur
+	if etape != "jeu" or w == null or not w.reseau_actif() or not c.dealers.has(k):
+		return
+	R.regler(w, c)
+	var h: Dictionary = c.halls[k]
+	var d: D.District = D.DISTRICT[k]
+	var v := U.vbox(10)
+	var tete := U.hbox(10)
+	tete.add_child(Jeu.pastille(c, 40))
+	tete.add_child(U.titre("Concession — %s" % d.name, 28, Jeu.encre(c)))
+	v.add_child(tete)
+	var corps := U.vbox(10)
+	v.add_child(_defilant(corps, size.y - 300))
+	var servis := []
+	for q in R.quartiers(c, k):
+		servis.append(q.name)
+	corps.add_child(U.texte("[color=#6b5d4f]Ses acheteurs : %s. Elle est pour eux votre concession la plus proche.[/color]" % (", ".join(servis) if not servis.is_empty() else "personne pour l'instant, une autre de vos concessions porte mieux partout"), 15))
+
+	# --- le dernier trimestre
+	var vc: Dictionary = Jeu.ventes_concession(c, k)
+	var bl: Dictionary = vc.get("bilan", {})
+	var ici := {}
+	if vc.get("nouvelle", false) or bl.is_empty():
+		corps.add_child(U.texte("[i]Premier bilan au prochain trimestre.[/i]", 15))
+	else:
+		ici = bl.get("ventes", {})
+		var infos := U.hbox(30)
+		var g := U.vbox(2)
+		g.custom_minimum_size.x = 400
+		g.add_child(U.ligne("Ventes du dernier trimestre", "%d voitures" % int(round(bl["total"]))))
+		g.add_child(U.ligne("Recette", Fmt.money(bl["recette"])))
+		g.add_child(U.ligne("Marge de ses ventes", Fmt.money(bl["marge"])))
+		g.add_child(U.ligne("Loyer et personnel", "− " + Fmt.money(bl["frais"])))
+		g.add_child(U.ligne("Résultat de la concession", ("+" if bl["resultat"] >= 0 else "") + Fmt.money(bl["resultat"]), S.POSITIF if bl["resultat"] >= 0 else S.NEGATIF))
+		infos.add_child(g)
+		var dr := U.vbox(2)
+		dr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		dr.add_child(U.label("Par modèle", 15, S.ENCRE_DOUCE))
+		for nom in ici:
+			dr.add_child(U.ligne(nom, "%d" % int(round(ici[nom]))))
+		if ici.is_empty():
+			dr.add_child(U.texte("[i]Aucune vente.[/i]", 15))
+		infos.add_child(dr)
+		corps.add_child(infos)
+	corps.add_child(U.separateur())
+
+	# --- le hall
+	var modeles: Array = c.active_models()
+	var places := int(h["places"])
+	var ht := U.hbox(10)
+	var tt := U.titre("Le hall — %d place%s" % [places, "s" if places > 1 else ""], 21, S.BORDEAUX)
+	tt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ht.add_child(tt)
+	var ca := CheckBox.new()
+	ca.text = "Tenu automatiquement"
+	ca.tooltip_text = "Le concessionnaire expose ce que ses acheteurs demandent le plus. Décochez pour choisir vous-même."
+	ca.focus_mode = Control.FOCUS_NONE
+	ca.button_pressed = h["auto"]
+	ca.add_theme_font_size_override("font_size", 16)
+	ca.toggled.connect(func(on):
+		if on:
+			Jeu.commande({"cmd": "set_showroom", "district": k})
+		else:
+			_exposer(k, h["vitrine"].duplicate())
+		_concession(k))
+	ht.add_child(ca)
+	corps.add_child(ht)
+	corps.add_child(U.texte("[color=#6b5d4f]Un modèle exposé se vend à plein. Les autres se commandent [b]sur catalogue[/b] : auprès des acheteurs de cette concession, ils se vendent à peu près deux fois moins.[/color]", 14))
+	var plein: bool = h["vitrine"].size() >= places
+	for m in modeles:
+		var au_hall: bool = h["vitrine"].has(m.base_name)
+		var lm := U.hbox(12)
+		lm.add_child(Jeu.image_voiture(c, m.spec.body, Vector2(96, 66), m))
+		var nm := U.vbox(0)
+		nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		nm.add_child(U.label(m.name, 17, S.ENCRE, 600))
+		var prix := Fmt.money(m.price * (1.0 - float(h["remise"])))
+		nm.add_child(U.label("%s · %s ici%s" % [D.BODIES[m.spec.body].name, prix, (" · %d vendues" % int(round(ici[m.name]))) if ici.has(m.name) else ""], 14, S.ENCRE_DOUCE))
+		lm.add_child(nm)
+		lm.add_child(U.label("Au hall" if au_hall else "Sur catalogue", 16, S.POSITIF if au_hall else S.ENCRE_DOUCE, 600))
+		var noms: Array = h["vitrine"].duplicate()
+		if au_hall:
+			noms.erase(m.base_name)
+			lm.add_child(U.bouton("Retirer", func(): _exposer(k, noms); _concession(k), "Le modèle ne se vendra plus ici que sur catalogue.", 15))
+		else:
+			noms.append(m.base_name)
+			var be := U.bouton("Exposer", func(): _exposer(k, noms); _concession(k), "", 15)
+			be.disabled = plein
+			be.tooltip_text = "Le hall est plein : retirez un modèle ou agrandissez." if plein else "Le modèle prend une place du hall."
+			lm.add_child(be)
+		corps.add_child(lm)
+	if modeles.is_empty():
+		corps.add_child(U.texte("[i]Aucune voiture en vente pour l'instant.[/i]", 15))
+	var prev: Array = E.forecast(w, c)
+	var txt_prev := "Prévision du trimestre, tout le réseau : [b]%d voitures[/b], marge de [b]%s[/b]." % [int(round(D.psum(prev[0].values()))), Fmt.money(prev[1])]
+	if not h["auto"]:
+		var ea := R.effet(w, c, k, {"auto": true})
+		if absf(ea["marge"]) >= 1.0:
+			txt_prev += " Tenu automatiquement, ce hall donnerait %s de marge." % _ecart(ea["marge"])
+		else:
+			txt_prev += " Le hall automatique ne ferait pas mieux."
+	corps.add_child(U.texte(txt_prev, 15))
+	var cout := R.cout_agrandir(w, c, k)
+	var pa := U.hbox(10)
+	if cout < 0:
+		pa.add_child(U.texte("[color=#6b5d4f]Ce hall est au plus grand : %d places.[/color]" % places, 15))
+	else:
+		var eg := R.effet(w, c, k, {"places": places + 1})
+		var ba := U.bouton_fort("Agrandir le hall — %s" % Fmt.money(cout), func(): Jeu.commande({"cmd": "enlarge_hall", "district": k}); _concession(k), S.BARRE, 16)
+		ba.disabled = c.cash < cout
+		pa.add_child(ba)
+		var ta := ""
+		if modeles.size() <= places:
+			ta = "[color=#6b5d4f]Toute votre gamme y est déjà exposée : une place de plus ne servirait qu'à un prochain modèle.[/color]"
+		elif eg["marge"] > 1.0:
+			ta = "Une place de plus : %s voitures et %s de marge par trimestre, soit le prix rentré en [b]%d trimestres[/b] environ." % [_ecart_n(eg["ventes"]), _ecart(eg["marge"]), int(ceil(cout / eg["marge"]))]
+		else:
+			ta = "[color=#a33a2a]Une place de plus : %s voitures et %s de marge par trimestre. Elle ne se paierait pas.[/color]" % [_ecart_n(eg["ventes"]), _ecart(eg["marge"])]
+		var la := U.texte(ta, 15)
+		la.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pa.add_child(la)
+	corps.add_child(pa)
+	corps.add_child(U.separateur())
+
+	# --- la remise locale
+	corps.add_child(U.titre("Remise locale", 21, S.BORDEAUX))
+	corps.add_child(U.texte("[color=#6b5d4f]Sur tous les modèles, pour les acheteurs de cette concession seulement. Votre recette par voiture baisse d'autant ; mais une remise se sait moins qu'un prix affiché, elle attire moins qu'une baisse de prix égale. Elle ne paie que là où l'on regarde de près au prix.[/color]", 14))
+	var hr := U.hbox(8)
+	var actuel: float = float(h["remise"])
+	for x in D.RESEAU["remises"]:
+		var taux := float(x)
+		var er := R.effet(w, c, k, {"remise": taux})
+		var cr := U.vbox(2)
+		cr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var choisi := absf(taux - actuel) < 1e-6
+		var br := U.bouton_fort("%d %%" % int(round(100 * taux)) if taux > 0 else "Aucune", func(): Jeu.commande({"cmd": "set_discount", "district": k, "rate": taux}); _concession(k), S.VERT if choisi else S.BARRE, 17)
+		br.disabled = choisi
+		cr.add_child(br)
+		if choisi:
+			cr.add_child(U.label("en vigueur", 13, S.ENCRE_DOUCE))
+		else:
+			cr.add_child(U.label("%s voitures" % _ecart_n(er["ventes"]), 13, S.ENCRE_DOUCE))
+			cr.add_child(U.label("%s de marge" % _ecart(er["marge"]), 13, S.POSITIF if er["marge"] > 0 else S.NEGATIF))
+		hr.add_child(cr)
+	corps.add_child(hr)
+	corps.add_child(U.texte("[color=#6b5d4f]Écarts prévus sur un trimestre, par rapport au réglage en vigueur, usine et stocks supposés suivre.[/color]", 13))
+	var pied := U.hbox(10)
+	pied.add_child(U.bouton("Voir dans la ville", func(): fermer_fenetres(); montrer_en_ville("lot:" + Jeu.lot_de(c, k)), "", 16))
+	pied.add_child(U.etire())
+	pied.add_child(U.bouton("Fermer", fermer_fenetres, "", 16))
+	v.add_child(pied)
+	fenetre(v, 980)
+
+
+## Tient le hall à la main avec ces modèles (noms d'origine).
+func _exposer(k: String, noms: Array) -> void:
+	var c := Jeu.joueur
+	var rangs := []
+	for nom in noms:
+		for i in c.models.size():
+			if c.models[i].base_name == nom and c.models[i].active():
+				rangs.append(i)
+	Jeu.commande({"cmd": "set_showroom", "district": k, "models": rangs})
+
+
+func _ecart(x: float) -> String:
+	return ("+" if x >= 0 else "− ") + Fmt.money(absf(x))
+
+
+func _ecart_n(x: float) -> String:
+	var n := int(round(x))
+	return ("+%d" % n) if n >= 0 else ("−%d" % -n)
 
 
 ## Toute l'équipe : ce que chacun dirait si on venait le voir maintenant.

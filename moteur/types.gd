@@ -110,6 +110,8 @@ class Company:
 	var sabotage_t: int = -1         # trimestre où l'usine est sabotée (-1 : jamais)
 	var sabotage_part: float = 0.0   # part de la capacité perdue ce trimestre-là
 	var espions: Dictionary = {}     # nom du concurrent -> dernier trimestre où l'on voit ses modèles à l'étude
+	# règles 0.9b : concessions gérées une par une
+	var halls: Dictionary = {}       # quartier -> {places, auto, vitrine: [noms d'origine des modèles exposés], remise}
 	var models: Array = []
 	var techs: Array = []            # ensemble de technologies
 	var research = null              # clé ou null
@@ -211,6 +213,8 @@ class World:
 	## "0.6" : concession = quartier, deux constructeurs (scénarios historiques) ;
 	## "0.7" : chaque concession occupe un terrain de la carte, qui fixe sa portée et son prix ;
 	## "0.8" : en plus, offres ponctuelles apportées par les personnages (moteur/offres.gd).
+	## "0.9" : en plus, coups bas entre constructeurs (moteur/coups.gd) ;
+	## "0.9b" : en plus, concessions gérées une par une — hall limité, remise locale (moteur/reseau.gd).
 	var regles: String = "0.8"
 	var offres: Array = []           # règles 0.8 : offres en attente de réponse (voir moteur/offres.gd)
 	var offre_seq: int = 0
@@ -250,3 +254,7 @@ class World:
 	## Règles 0.9 ou plus récentes : coups bas entre constructeurs.
 	func coups_actifs() -> bool:
 		return regles != "0.6" and regles != "0.7" and regles != "0.8"
+
+	## Règles 0.9b ou plus récentes : concessions gérées une par une.
+	func reseau_actif() -> bool:
+		return coups_actifs() and regles != "0.9"

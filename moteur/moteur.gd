@@ -245,6 +245,51 @@ static func coverage(comp: T.Company, d: D.District, dealers = null) -> float:
 	return comp.awareness * best
 
 
+# ----------------------------------------------------------------------------- concessions une par une (règles 0.9b)
+## Concession qui sert le quartier d : celle qui y porte le mieux. "" si aucune n'y porte mieux que le bouche-à-oreille
+## (les acheteurs viennent alors d'eux-mêmes, où ils veulent).
+static func desservant(comp: T.Company, d: D.District, dealers = null) -> String:
+	var dl: Array = comp.dealers if dealers == null else dealers
+	var best := D.COV_NO_DEALER
+	var qui := ""
+	for q in D.DISTRICTS:
+		if not dl.has(q.key):
+			continue
+		var id = comp.lots.get(q.key)
+		var r := 0.0
+		if id == null or not D.LOTS.has(id):
+			r = 1.0 if q.key == d.key else 0.0
+		else:
+			r = float(D.LOTS[id].reach.get(d.key, 0.0))
+		if r > best:
+			best = r
+			qui = q.key
+	return qui
+
+
+## Le modèle (désigné par son nom d'origine, que les restylages ne changent pas) est-il exposé dans le hall de la
+## concession k ? Sans hall connu (concession à l'étude, partie qui n'a
+## pas encore tourné), tout est exposé ; pour un quartier que personne ne sert, il suffit d'un hall quelque part.
+static func expose(comp: T.Company, k: String, nom: String) -> bool:
+	if comp.halls.is_empty():
+		return true
+	if k == "":
+		for h in comp.halls.values():
+			if h["vitrine"].has(nom):
+				return true
+		return false
+	var h = comp.halls.get(k)
+	return h == null or h["vitrine"].has(nom)
+
+
+## Remise locale accordée aux acheteurs du quartier d (celle de la concession qui le sert).
+static func remise_de(comp: T.Company, d: D.District, dealers = null) -> float:
+	if comp.halls.is_empty():
+		return 0.0
+	var h = comp.halls.get(desservant(comp, d, dealers))
+	return float(h["remise"]) if h != null else 0.0
+
+
 # ----------------------------------------------------------------------------- terrains (règles 0.7)
 ## Entreprise qui occupe un terrain, ou null.
 static func lot_owner(world: T.World, id: String):
@@ -369,23 +414,38 @@ static func district_shares(world: T.World, d: D.District, focus = null, prices 
 		extra: Array = [], exclude: Array = [], extra_q: int = 8) -> Array:
 	var budget := d.budget(world.t)
 	var comps := []
+	var reseau := world.reseau_actif()
+	var catalogue: float = float(D.RESEAU.get("catalogue", 1.0)) if reseau else 1.0
+	var visible: float = float(D.RESEAU.get("visible", 1.0)) if reseau else 1.0
 	for c in world.active():
 		var mine: bool = c == focus
 		var cov := coverage(c, d, dealers if mine else null)
 		if cov <= 0:
 			continue
 		var items := []
+		# règles 0.9b : la concession qui sert le quartier ne met en avant que son hall, à son prix
+		var hall: bool = reseau and not c.halls.is_empty()
+		var k: String = desservant(c, d, dealers if mine else null) if hall else ""
+		var rem := 0.0
+		if hall and c.halls.has(k):
+			rem = float(c.halls[k]["remise"])
 		for m in c.active_models():
 			if mine and exclude.has(m):
 				continue
 			var p: float = prices.get(m, m.price) if (mine and prices) else m.price
+			if rem > 0:
+				p *= 1.0 - rem * visible          # une remise se sait moins qu'un prix affiché
 			var w := exp(utility_base(m.spec, c, d, world, m.q_mature, m.q_style) - d.beta * p / budget)
+			if hall and not expose(c, k, m.base_name):
+				w *= catalogue
 			items.append([[c, m], m.spec.body, w])
 		if mine:
 			for i in extra.size():
 				var e: Array = extra[i]
 				var spec: T.Spec = e[0]
 				var p: float = e[1]
+				if rem > 0:
+					p *= 1.0 - rem * visible
 				var w := exp(utility_base(spec, c, d, world, extra_q, e[3] if e.size() > 3 else -1)
 						- d.beta * p / budget)
 				items.append([[c, "x%d" % i], spec.body, w])
@@ -423,12 +483,17 @@ static func forecast(world: T.World, focus: T.Company, prices = null, dealers = 
 		exclude: Array = [], extra_q: int = 8) -> Array:
 	var units := {}
 	var by_d := {}
+	var remises := {}      # règles 0.9b : clé -> voitures × remise locale (pour retrancher la recette abandonnée)
+	var reseau: bool = world.reseau_actif() and not focus.halls.is_empty()
 	for d in D.DISTRICTS:
 		var n: float = d.buyers(world.t) * world.demand
+		var rem: float = remise_de(focus, d, dealers) if reseau else 0.0
 		for r in district_shares(world, d, focus, prices, dealers, extra, exclude, extra_q):
 			if r[0] == focus:
 				var key = r[1]
 				units[key] = units.get(key, 0.0) + n * r[2]
+				if rem > 0:
+					remises[key] = remises.get(key, 0.0) + n * r[2] * rem
 				if not by_d.has(key):
 					by_d[key] = {}
 				by_d[key][d.key] = r[2]
@@ -438,9 +503,13 @@ static func forecast(world: T.World, focus: T.Company, prices = null, dealers = 
 		if key is String:
 			var e: Array = extra[int(key.substr(1))]
 			gross += u * unit_margin(e[1], e[0], focus, world, e[2] if e.size() > 2 else 0, extra_q)
+			if remises.has(key):
+				gross -= remises[key] * e[1] * (1 - D.SALES_RATE)
 		else:
 			var p: float = prices.get(key, key.price) if prices else key.price
 			gross += u * unit_margin(p, key.spec, focus, world, key.cum_prod, key.q_mature)
+			if remises.has(key):
+				gross -= remises[key] * p * (1 - D.SALES_RATE)
 	return [units, gross, by_d]
 
 
@@ -571,6 +640,7 @@ static func close_dealer(comp: T.Company, key: String) -> void:
 	var nbv: float = comp.dealer_book / comp.dealers.size()
 	comp.dealers.erase(key)
 	comp.lots.erase(key)
+	comp.halls.erase(key)
 	comp.dealer_book -= nbv
 	book(comp, "disposal", -nbv)
 
@@ -973,6 +1043,7 @@ static func run_quarter(world: T.World) -> void:
 	var buyers: float = D.psum(bl)
 	var refp: float = ref_price(world)
 	var player = world.player()
+	var reseau := world.reseau_actif()
 
 	# --- Recherche : progression par technologie, brevet au premier arrivé, licence pour les suivants
 	var done := {}
@@ -1021,15 +1092,26 @@ static func run_quarter(world: T.World) -> void:
 			var fiab: float = effective_fiab(m.spec, c, m.q_mature)
 			var m_cogs: float = sold * unit_value
 			var m_warranty: float = sold * (100 - fiab) * D.WARRANTY
+			# règles 0.9b : prix encaissé, remises locales déduites (moyenne sur les quartiers où la voiture se vend)
+			var pv: float = m.price
+			if reseau and not c.halls.is_empty() and final.has(m):
+				var tot := 0.0
+				var rb := 0.0
+				for dk in final[m]:
+					tot += final[m][dk]
+					rb += final[m][dk] * remise_de(c, D.DISTRICT[dk])
+				if rb > 0 and tot > 0:
+					pv = m.price * (1.0 - rb / tot)
+					m.last["remise"] = rb / tot
 			m.stock -= sold
 			m.stock_value -= m_cogs
 			m.sold_total += sold
-			m.revenue_total += sold * m.price
-			m.cost_total += m_cogs + m_warranty + D.SALES_RATE * sold * m.price
+			m.revenue_total += sold * pv
+			m.cost_total += m_cogs + m_warranty + D.SALES_RATE * sold * pv
 			m.last["sold"] = sold
 			m.last["missed"] = maxi(0, D.rnd(demand.get(m, 0.0)) - sold)
 			m.last["demand"] = want
-			revenue += sold * m.price
+			revenue += sold * pv
 			units += sold
 			cogs += m_cogs
 			warranty += m_warranty
@@ -1040,10 +1122,15 @@ static func run_quarter(world: T.World) -> void:
 				m.last["bloque"] = int(m.last["bloque"][0])
 			holding += m.stock_value * D.HOLDING_RATE
 			var ratio: float = sold / want if want > 0 else 0.0
+			var ici := {}
 			for d in D.DISTRICTS:
 				var mk: Dictionary = world.market[d.key]
 				var fv: float = final[m].get(d.key, 0.0) if final.has(m) else 0.0
 				mk[c.name] = mk.get(c.name, 0.0) + fv * ratio
+				if reseau and fv > 0:
+					ici[d.key] = fv * ratio
+			if reseau:
+				m.last["par_quartier"] = ici       # ventes du trimestre par quartier (bilan des concessions)
 			var m_amort: float = minf(m.book, m.dev_cost / D.DEV_AMORT_Q)
 			m.book -= m_amort
 			amort += m_amort
