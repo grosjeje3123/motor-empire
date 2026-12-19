@@ -7,6 +7,7 @@ const PLUIE := 330
 const NEIGE := 460
 
 var genre := ""                  # "", "pluie" ou "neige"
+var dense := false               # 0.9a6 : neige du grand froid
 var _p: Array = []               # [position, vitesse, taille, phase]
 var _t := 0.0
 var _force := 0.0                # 0 à 1 : la météo arrive et s'en va en fondu
@@ -21,16 +22,17 @@ func _taille() -> Vector2:
 	return size if size.x >= 1.0 and size.y >= 1.0 else get_parent_area_size()
 
 
-func regler(g: String) -> void:
-	if g == genre:
+func regler(g: String, forte := false) -> void:
+	if g == genre and forte == dense:
 		return
 	genre = g
+	dense = forte
 	if g == "":
 		return
 	_p.clear()
 	var r := RandomNumberGenerator.new()
 	r.seed = 1950
-	var n := PLUIE if g == "pluie" else NEIGE
+	var n := PLUIE if g == "pluie" else (NEIGE * 2 if forte else NEIGE)        # hiver 1954 : il neige deux fois plus dru
 	for i in n:
 		var pos := Vector2(r.randf(), r.randf())
 		if g == "pluie":

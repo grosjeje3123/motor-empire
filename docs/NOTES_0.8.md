@@ -1,6 +1,6 @@
 # Motor Empire 0.8 et 0.9 — notes pour la relecture et la session de test
 
-État au 19 décembre 2026, version 0.9-alpha5c. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 25.
+État au 19 décembre 2026, version 0.9-alpha6. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 26.
 
 ## Ce que la 0.8 ajoute
 
@@ -18,6 +18,35 @@ partie de onze ans.
 | Transfert de technologie | ingénieur en chef | à partir de 1952, recherche en cours sans brevet | 150 % de ce qui reste à financer ; acquis tout de suite |
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
+
+## Ce que la 0.9a6 ajoute : la chronique, un événement par année
+
+Règles 0.9e. Chaque année de 1950 à 1960 a son événement : il se voit en ville, ou il pèse sur les comptes, ou les
+deux. Il est annoncé dans les nouvelles du trimestre où il commence. Les effets valent pour les trois constructeurs.
+
+| Année | Événement | En ville | Dans les comptes |
+|---|---|---|---|
+| 1950, été | Fête de la Reconstruction (inventée) | guirlandes tricolores en travers des rues du centre et de la promenade | — |
+| 1951, hiver et printemps | Guerre de Corée | — | matières premières +3 % pendant deux trimestres |
+| 1952, été | Meeting aérien (inventé) | des patrouilles de trois avions passent au-dessus du centre | — |
+| 1953, été | Grèves d'août | un piquet et ses banderoles devant chaque usine en service | usines aux trois quarts ce trimestre |
+| 1954, hiver | Hiver terrible | neige deux fois plus drue, couche épaisse sur les toits, mer prise au bord | 7 % d'acheteurs en moins ce trimestre |
+| 1955, été → 1956, printemps | Drame en course | — | pas de rallye proposé ; la fiabilité pèse 25 % de plus chez l'acheteur |
+| 1956, été | Troisième semaine de congés payés | plage bondée, cet été-là et tous les suivants | 4 % d'acheteurs en plus ce trimestre |
+| 1957, hiver et printemps | Essence rationnée (Suez, déjà dans le moteur) | six voitures sur dix quittent les rues | (essence +25 %, comme avant) |
+| 1958 | Ralentissement (déjà dans le moteur) | — | 10 % d'acheteurs en moins toute l'année |
+| 1959 | Marché commun | — | 3 % d'acheteurs en moins toute l'année (premières importées) |
+| 1960, été | Grande course cycliste (inventée) | fanions, spectateurs le long de la promenade, le peloton qui passe | — |
+
+- Trois événements sont inventés pour la ville (1950, 1952, 1960) ; les autres viennent de l'histoire de ces années.
+- **Mesure** (36 parties automatiques 1950–1960, mêmes graines) : valeur du joueur 5,00 M en règles 0.9d, 4,84 M
+  en 0.9e ; concurrents 14,76 M puis 14,95 M à deux. Le joueur automatique y perd 3 %, les
+  concurrents y gagnent 1 %. Avec l'acier à +5 % sur trois trimestres, essayé d'abord, il perdait 8 % (4,60 M) et les
+  concurrents gagnaient 4 % (15,30 M) : un surcoût en 1951, quand l'entreprise est encore fragile, se paie dix ans.
+  D'où le réglage retenu ; sans aucun effet sur l'acier, la mesure donne 4,88 M et 14,95 M.
+- Les décors ne se voient que d'assez près, comme les passants. Rien n'a été vu sur tablette.
+- Une partie commencée avant la 0.9a6 passe aux règles 0.9e à la reprise : les événements des années à venir s'y
+  produiront, rien n'est refait pour les années déjà jouées.
 
 ## Ce que la 0.9a5 ajoute : les saisons
 

@@ -276,6 +276,43 @@
    "nom": "ia_trio_variete_1950_1975",
    "strategie": null,
    "regles": "0.9d"
+  },
+  {
+   "nom": "trio_chronique_1950_1960",
+   "fin": 1960,
+   "joueur": "Minerva",
+   "concurrent": true,
+   "regles": "0.9e",
+   "offres": "accepter",
+   "ordres": "@ordres_minerva",
+   "ordres_plus": [
+    {
+     "t": 12,
+     "cmd": "open_garage",
+     "district": "residentiel"
+    },
+    {
+     "t": 16,
+     "cmd": "set_security",
+     "on": true
+    },
+    {
+     "t": 22,
+     "cmd": "decide",
+     "kind": "outillage"
+    },
+    {
+     "t": 30,
+     "cmd": "set_discount",
+     "district": "ouvrier",
+     "rate": 0.05
+    }
+   ]
+  },
+  {
+   "nom": "ia_trio_chronique_1950_1975",
+   "strategie": null,
+   "regles": "0.9e"
   }
  ],
  "ordres_minerva": [

@@ -9,10 +9,11 @@ const Ville = preload("res://ville/ville.gd")
 const SHADER_SOL := """
 shader_type canvas_item;
 uniform float neige = 0.0;
+uniform float froid = 0.0;
 void fragment() {
 	vec4 c = COLOR;
 	float lum = dot(c.rgb, vec3(0.3, 0.59, 0.11));
-	float k = neige * (0.42 + 0.5 * smoothstep(0.3, 0.6, lum));
+	float k = min(0.94, neige * (0.42 + 0.5 * smoothstep(0.3, 0.6, lum)) + froid * 0.17);
 	k *= 1.0 - smoothstep(0.03, 0.12, c.b - max(c.r, c.g));      // pas sur l'eau : la mer ne gèle pas
 	COLOR.rgb = mix(c.rgb, vec3(0.93, 0.95, 0.99), k);
 }
@@ -22,12 +23,13 @@ const SHADER_DECOR := """
 shader_type canvas_item;
 uniform float neige = 0.0;
 uniform float epaisseur = 42.0;
+uniform float froid = 0.0;
 void fragment() {
 	vec4 c = COLOR;
 	if (c.a > 0.05 && neige > 0.0) {
 		float d = 1.0;
 		for (int i = 1; i <= 5; i++) {
-			float y = UV.y - epaisseur * float(i) / 5.0 * TEXTURE_PIXEL_SIZE.y;
+			float y = UV.y - epaisseur * (1.0 + 0.9 * froid) * float(i) / 5.0 * TEXTURE_PIXEL_SIZE.y;
 			float a = y < 0.0 ? 0.0 : texture(TEXTURE, vec2(UV.x, y)).a;
 			if (a < 0.5) {
 				d = float(i - 1) / 5.0;
@@ -111,6 +113,9 @@ var _flaques: Node2D
 var _fondu: Tween
 var neige := 0.0                     # 0 : rien ; 1 : la neige tient
 var enneige := false
+var froid := 0.0                     # 0.9a6 : 0, ou 1 pendant le grand froid de l'hiver 1954
+var gele := false
+var _fondu_froid: Tween
 var mouille := false
 
 
@@ -147,8 +152,15 @@ func _init(ville: Ville) -> void:
 
 
 ## Met la ville à la saison : "hiver" pose la neige, "automne" les flaques, le reste les retire. En fondu.
-func regler(saison: String, hote: Node) -> void:
+func regler(saison: String, hote: Node, grand_froid := false) -> void:
 	_feuillages(saison, hote)
+	var veut_froid := grand_froid and saison == "hiver"
+	if veut_froid != gele:               # hiver 1954 : la couche s'épaissit sur les toits, les rues disparaissent
+		gele = veut_froid
+		if _fondu_froid != null and _fondu_froid.is_valid():
+			_fondu_froid.kill()
+		_fondu_froid = hote.create_tween()
+		_fondu_froid.tween_method(_poser_froid, froid, 1.0 if veut_froid else 0.0, 7.0)
 	var veut_neige := saison == "hiver"
 	var veut_flaques := saison == "automne"
 	if veut_neige == enneige and veut_flaques == mouille:
@@ -188,6 +200,12 @@ func _feuillages(saison: String, hote: Node) -> void:
 	_mat_arbre.set_shader_parameter("avance", 0.0)
 	_fondu_arbres = hote.create_tween()
 	_fondu_arbres.tween_method(func(x): _mat_arbre.set_shader_parameter("avance", x), 0.0, 1.0, 16.0)
+
+
+func _poser_froid(x: float) -> void:
+	froid = x
+	_mat_sol.set_shader_parameter("froid", x)
+	_mat_decor.set_shader_parameter("froid", x)
 
 
 func _poser_neige(x: float) -> void:

@@ -207,6 +207,8 @@ class World:
 	var eco_mult: float = 1.0
 	var steel: float = 1.0
 	var strike: float = 1.0
+	var chron_t: int = -99               # règles 0.9e : trimestre pour lequel `chron` est à jour (jamais sauvé : recalculé)
+	var chron: Dictionary = {}           # effets de la chronique qui n'ont pas d'indice à eux : steel, fiab, rallye
 	var steel_until: int = -1
 	var market: Dictionary = {}
 	var patents: Dictionary = {}     # technologie -> {"holder": Company, "t": trimestre}
@@ -219,7 +221,8 @@ class World:
 	## "0.9b" : en plus, concessions gérées une par une — hall limité, remise locale (moteur/reseau.gd) ;
 	## "0.9c" : en plus, ateliers et après-vente — parc de voitures en circulation, entretien, tarif d'atelier ;
 	## "0.9d" : en plus, offres plus variées (Salon, rallye, rotation des familles) et concurrents à égalité
-	##          (décisions permanentes, service de sécurité).
+	##          (décisions permanentes, service de sécurité) ;
+	## "0.9e" : en plus, la chronique — un événement par année de 1950 à 1960.
 	var regles: String = "0.8"
 	var offres: Array = []           # règles 0.8 : offres en attente de réponse (voir moteur/offres.gd)
 	var offre_seq: int = 0
@@ -271,3 +274,7 @@ class World:
 	## Règles 0.9d ou plus récentes : offres variées, concurrents à égalité.
 	func variete_active() -> bool:
 		return apres_vente_actif() and regles != "0.9c"
+
+	## Règles 0.9e ou plus récentes : la chronique, un événement par année de 1950 à 1960.
+	func chronique_active() -> bool:
+		return variete_active() and regles != "0.9d"

@@ -19,7 +19,7 @@ const U = preload("res://jeu/ui.gd")
 const FICHIER := "user://motor_empire_sauvegarde.json"
 const FICHIER_AUTO := "user://motor_empire_auto.json"   # sauvegarde automatique : chaque trimestre, et quand l'appli passe en arrière-plan
 const FIN := 1960
-const REGLES := "0.9d"            # règles des parties neuves et reprises : offres, coups bas, concessions une par une
+const REGLES := "0.9e"            # règles des parties neuves et reprises : offres, coups bas, concessions une par une
 const CARTE := "res://ville/cartes/officielle.json"   # ville gelée (docs/CARTE_OFFICIELLE.md)
 
 signal change                     # l'état a changé : les écrans se redessinent
@@ -516,6 +516,7 @@ func charger(chemin: String = FICHIER) -> bool:
 		world.journal.append([world.date(), n])
 		message.emit(n, false)
 	if world.regles != "0.6" and world.regles != REGLES:
+		world.chron_t = -99       # la chronique (0.9e) se relit avec les nouvelles règles
 		world.regles = REGLES     # les parties reprises reçoivent les offres (0.8), les coups bas (0.9), les halls (0.9b)
 	for c in world.active():
 		R.regler(world, c)

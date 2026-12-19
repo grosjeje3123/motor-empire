@@ -12,6 +12,8 @@ var serviettes := 0
 var parasols := 0
 var nageurs := 0
 var ouverte := false
+var foule := false                   # 0.9a6 : depuis la troisième semaine de congés payés (été 1956), deux fois plus de monde
+var en_plus := 0                     # serviettes de la foule
 var _fondu: Tween
 
 
@@ -42,6 +44,24 @@ func _init(ville: Ville) -> void:
 						"peau": Color(0.86, 0.66, 0.5).lerp(Color(0.7, 0.48, 0.34), r.randf()), "bonnet": couleurs[r.randi_range(0, 5)] if r.randf() < 0.4 else Color(0, 0, 0, 0)})
 				nageurs += 1
 			v += r.randf_range(0.07, 0.16)
+	# la foule de 1956 : une seconde volée de serviettes, de parasols et de nageurs, tirée à part (la plage
+	# d'avant garde exactement son dessin)
+	var r2 := RandomNumberGenerator.new()
+	r2.seed = 1956
+	for d in ville.digues:
+		var v: float = d.position.y + 0.08
+		while v < d.end.y - 0.05:
+			var p := Vector2(digue + r2.randf_range(0.06, 0.38), v)
+			var c: Color = couleurs[r2.randi_range(0, couleurs.size() - 1)]
+			sable.objets.append({"p": p, "long": r2.randf() < 0.5, "c": c, "raye": r2.randf() < 0.5, "corps": r2.randf() < 0.75, "foule": true,
+					"peau": Color(0.86, 0.66, 0.5).lerp(Color(0.7, 0.48, 0.34), r2.randf())})
+			en_plus += 1
+			if r2.randf() < 0.3:
+				debout.parasols.append({"p": p + Vector2(r2.randf_range(-0.03, 0.03), 0.05), "c": couleurs[r2.randi_range(0, 4)], "foule": true})
+			if r2.randf() < 0.6:
+				debout.nageurs.append({"p": Vector2(digue + 0.5 + r2.randf_range(0.04, 0.5), v + r2.randf_range(-0.05, 0.05)), "phase": r2.randf() * TAU, "foule": true,
+						"peau": Color(0.86, 0.66, 0.5).lerp(Color(0.7, 0.48, 0.34), r2.randf()), "bonnet": couleurs[r2.randi_range(0, 5)] if r2.randf() < 0.4 else Color(0, 0, 0, 0)})
+			v += r2.randf_range(0.07, 0.15)
 	for n in [sable, debout]:
 		n.visible = false
 		n.modulate = Color(1, 1, 1, 0)
@@ -50,7 +70,13 @@ func _init(ville: Ville) -> void:
 	sable.transform = ville.sol.transform
 
 
-func regler(saison: String, hote: Node) -> void:
+func regler(saison: String, hote: Node, bondee := false) -> void:
+	if bondee != foule:
+		foule = bondee
+		sable.foule = bondee
+		debout.foule = bondee
+		sable.queue_redraw()
+		debout.queue_redraw()
 	var oui := saison == "ete"
 	if oui == ouverte or serviettes == 0:
 		return
@@ -81,9 +107,12 @@ func avancer(delta: float, zoom: float) -> void:
 
 class _Sable extends Node2D:
 	var objets: Array = []
+	var foule := false
 
 	func _draw() -> void:
 		for o in objets:
+			if o.has("foule") and not foule:
+				continue
 			var p: Vector2 = o["p"]
 			var demi := Vector2(0.046, 0.024) if o["long"] else Vector2(0.024, 0.046)       # 1,8 m × 0,9 m, grossi comme les passants
 			var axe := Vector2(0, 1) if o["long"] else Vector2(1, 0)
@@ -109,6 +138,7 @@ class _Debout extends Node2D:
 	var parasols: Array = []
 	var nageurs: Array = []
 	var t := 0.0
+	var foule := false
 
 	static func _e(u: float, v: float) -> Vector2:
 		return Vector2((u - v) * 685.0 / 2.0, (u + v) * 685.0 * 0.63 / 2.0)
@@ -117,6 +147,8 @@ class _Debout extends Node2D:
 		if not get_meta("voir", true):
 			return
 		for n in nageurs:
+			if n.has("foule") and not foule:
+				continue
 			var c: Vector2 = _e(n["p"].x, n["p"].y) + Vector2(0, sin(t * 1.6 + n["phase"]) * 1.6)
 			draw_arc(c + Vector2(0, 3), 9.0, 0.2, PI - 0.2, 10, Color(1, 1, 1, 0.45), 1.5, true)     # le remous
 			draw_circle(c + Vector2(0, 2.5), 5.2, n["peau"].darkened(0.12))                       # les épaules
@@ -124,6 +156,8 @@ class _Debout extends Node2D:
 			if n["bonnet"].a > 0.0:
 				draw_arc(c + Vector2(0, -3.6), 3.4, PI, TAU, 8, n["bonnet"], 2.6, true)
 		for pa in parasols:
+			if pa.has("foule") and not foule:
+				continue
 			var pied: Vector2 = _e(pa["p"].x, pa["p"].y)
 			var haut := pied + Vector2(0, -0.1 * HAUT)
 			var rayon := 0.062

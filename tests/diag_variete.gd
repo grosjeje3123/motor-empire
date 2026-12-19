@@ -22,6 +22,12 @@ func _initialize() -> void:
 			"regles": regles = Array(kv[1].split(","))
 			"ia": D.OFFRES["variete"]["ia"] = Array(kv[1].split(",")) if kv[1] != "" else []
 			"salon": D.OFFRES["salon"]["stand"] = float(kv[1])
+			"acier":                                             # chronique (0.9e) : acier=1.03,2 → +3 % pendant deux trimestres
+				for h in D.CHRONIQUE:
+					if h[4] == "acier":
+						h[2]["steel"] = float(kv[1].split(",")[0])
+						h[1] = h[0] + int(kv[1].split(",")[1]) - 1
+			"sans": D.CHRONIQUE = D.CHRONIQUE.filter(func(h): return not Array(kv[1].split(",")).has(h[4]))     # chronique (0.9e) sans ces événements
 	for rg in regles:
 		var par_type := {}
 		var familles := 0.0

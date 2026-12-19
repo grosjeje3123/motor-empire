@@ -79,7 +79,7 @@ func _essai() -> void:
 	p.debut_partie()
 	p.fermer_fenetres()
 	var c = jeu.joueur
-	_verifier(jeu.world.regles == "0.9d" and jeu.world.variete_active() and jeu.lecons and jeu.guide_etape == 0, "nouvelle partie en règles 0.9d, guide et leçons actifs")
+	_verifier(jeu.world.regles == jeu.REGLES and jeu.world.variete_active() and jeu.lecons and jeu.guide_etape == 0, "nouvelle partie en règles 0.9d, guide et leçons actifs")
 	c.cash += 4000000.0
 	jeu.commande({"cmd": "design_model", "name": "Puce", "body": "citadine", "engine": "bi", "finish": "eco", "price": 3900})
 	for i in 6:
@@ -210,6 +210,56 @@ func _essai() -> void:
 	_verifier(carte.saison == "" and carte.meteo.genre == "" and not carte._mobilier.allumes, "réglage décoché : ni météo ni réverbères allumés")
 	_verifier(not carte._sol_saison.enneige and not carte._sol_saison.mouille and carte._sol_saison.feuillage == "" and not carte._plage.ouverte, "ni neige ni flaques, arbres d'origine, plage vide")
 	root.get_node("Sons").saisons = true
+	await _attendre(3)
+
+	print("Chronique : ce que l'événement de l'année montre en ville")
+	var t_avant: int = jeu.world.t
+	var ch = carte._chronique
+	jeu.world.t = D.qidx(1950, 3)
+	await _attendre(3)
+	_verifier(carte.decors == ["pavoise"] and ch.actifs["pavoise"] and ch.guirlandes > 40 and ch.groupes["pavoise"][0].visible, "été 1950 : la ville pavoise (%d guirlandes)" % ch.guirlandes)
+	jeu.world.t = D.qidx(1952, 3)
+	await _attendre(3)
+	lg._vol = {}
+	lg._attente = 0.0
+	lg.avancer(0.1)
+	lg.avancer(0.1)
+	_verifier(not ch.actifs["pavoise"] and lg.meeting and lg.avion.visible and lg.ailiers[0].visible and lg.ailiers[1].visible, "été 1952 : les fanions sont rangés, une patrouille de trois avions passe")
+	lg._vol["fin"] = 0.01
+	lg.avancer(0.1)
+	_verifier(not lg.ailiers[0].visible and lg._attente <= 9.0, "pendant le meeting, les passages se suivent de près")
+	jeu.world.t = D.qidx(1953, 3)
+	await _attendre(3)
+	_verifier(ch.actifs["greve"] and ch.piquets >= 22 and ch._usines["usine_joueur"].visible, "été 1953 : un piquet de grève devant l'usine (%d grévistes en ville)" % ch.piquets)
+	jeu.world.t = D.qidx(1954, 1)
+	await _attendre(3)
+	_verifier(carte._sol_saison.gele and carte.meteo.dense and lg.gel and not ch.actifs["greve"], "hiver 1954 : neige épaisse, il neige dru, la mer prend au bord")
+	jeu.world.t = D.qidx(1955, 1)
+	await _attendre(3)
+	_verifier(not carte._sol_saison.gele and not carte.meteo.dense and not lg.gel and carte._sol_saison.enneige, "hiver 1955 : un hiver ordinaire")
+	jeu.world.t = D.qidx(1956, 3)
+	await _attendre(3)
+	_verifier(carte._plage.foule and carte._plage.ouverte and carte._plage.en_plus > 40, "été 1956 : la plage est bondée (%d serviettes de plus)" % carte._plage.en_plus)
+	jeu.world.t = D.qidx(1957, 1)
+	await _attendre(3)
+	_verifier(carte._trafic < 1.0, "début 1957 : essence rationnée, la circulation est réduite")
+	jeu.world.t = D.qidx(1957, 3)
+	await _attendre(3)
+	_verifier(carte._trafic == 1.0 and carte._plage.foule, "été 1957 : les voitures reviennent, la plage reste courue")
+	jeu.world.t = D.qidx(1960, 3)
+	await _attendre(3)
+	var pl = ch.peloton
+	_verifier(ch.actifs["course"] and pl != null and pl.visible and ch.spectateurs > 100 and pl.coureurs.size() == 41, "été 1960 : la course cycliste, %d spectateurs sur la promenade" % ch.spectateurs)
+	pl.attente = 0.05
+	pl.avancer(0.1, true)
+	pl.avancer(1.0, true)
+	_verifier(pl.attente <= 0.0 and pl.tete > pl.v0, "le peloton roule sur le front de mer")
+	jeu.world.regles = "0.9d"
+	await _attendre(3)
+	_verifier(carte.decors.is_empty() and not ch.actifs["course"], "partie en règles 0.9d : aucun décor de chronique")
+	jeu.world.regles = jeu.REGLES
+	jeu.world.chron_t = -99
+	jeu.world.t = t_avant
 	await _attendre(3)
 
 	print("Sauvegarde automatique")

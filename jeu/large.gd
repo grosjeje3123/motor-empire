@@ -20,6 +20,10 @@ var _vol := {}                       # {p, d, fin} : position, direction et dist
 var beau := true
 var _t := 0.0
 var vagues: Node2D                   # les vagues qui viennent mourir sur la plage, et le clapot au large
+var meeting := false                 # 0.9a6 : meeting aérien (été 1952), les avions passent à trois et bien plus souvent
+var ailiers: Array = []              # les deux équipiers de la patrouille
+var passages := 0                    # vols terminés, pour les contrôles
+var gel := false                     # 0.9a6 : grand froid (hiver 1954), la mer prend au bord
 
 
 func _init(ville: Ville) -> void:
@@ -28,6 +32,11 @@ func _init(ville: Ville) -> void:
 	avion = _Avion.new()
 	avion.visible = false
 	ville.add_child(avion)                                    # après les objets : au-dessus de tout
+	for k in 2:
+		var eq := _Avion.new()
+		eq.visible = false
+		ville.add_child(eq)
+		ailiers.append(eq)
 	if ville.ligne_cote < 0:
 		return
 	var vo := Ville.voie(false, ville.ligne_cote)
@@ -56,8 +65,13 @@ func _init(ville: Ville) -> void:
 
 
 ## Beau temps (printemps, été, ou saisons coupées) : voiliers et avion de sortie.
-func regler(saison: String) -> void:
+func regler(saison: String, decors: Array = []) -> void:
 	beau = saison in ["", "printemps", "ete"]
+	var veut_meeting: bool = decors.has("meeting")
+	if veut_meeting and not meeting:
+		_attente = minf(_attente, 3.0)                            # la première patrouille arrive tout de suite
+	meeting = veut_meeting
+	gel = decors.has("grand_froid") and saison == "hiver"
 	if vagues != null:
 		vagues.houle = 1.0 if beau else 1.7                       # la mer est plus forte à la mauvaise saison
 	for b in bateaux:
@@ -71,6 +85,7 @@ func avancer(delta: float, zoom: float = 1.0) -> void:
 	_t += delta
 	if vagues != null:
 		vagues.visible = zoom >= 0.1
+		vagues.glace = move_toward(vagues.glace, 1.0 if gel else 0.0, delta / 7.0)
 		if vagues.visible:
 			vagues.t += delta
 			vagues.queue_redraw()
@@ -96,10 +111,14 @@ func avancer(delta: float, zoom: float = 1.0) -> void:
 	_vol["p"] += _vol["d"] * pas
 	_vol["fin"] -= pas
 	avion.position = Ville.ecran(_vol["p"].x, _vol["p"].y)
+	_placer_ailiers()
 	if _vol["fin"] <= 0.0:
 		_vol = {}
 		avion.visible = false
-		_attente = _rng.randf_range(40.0, 85.0)
+		for eq in ailiers:
+			eq.visible = false
+		passages += 1
+		_attente = _rng.randf_range(4.0, 9.0) if meeting else _rng.randf_range(40.0, 85.0)
 
 
 ## Un vol : d'un bord de la carte à l'autre, en ligne droite, selon l'un des quatre caps « en diagonale à l'écran ».
@@ -109,12 +128,31 @@ func _decoller() -> void:
 	var caps := [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1), Vector2(1, 1).normalized(), Vector2(-1, -1).normalized()]
 	var d: Vector2 = caps[_rng.randi_range(0, caps.size() - 1)]
 	var centre := Vector2(w * _rng.randf_range(0.25, 0.75), h * _rng.randf_range(0.25, 0.75))
+	if meeting:                                               # la patrouille passe au-dessus de la ville, pas au large
+		centre = Ville.plan(_ville.centre_quartier("centre")) + Vector2(_rng.randf_range(-2.0, 2.0), _rng.randf_range(-2.0, 2.0))
 	var demi := 0.75 * (w + h) / 2.0 + 3.0
 	_vol = {"p": centre - d * demi, "d": d, "fin": 2.0 * demi}
 	avion.cap = d
 	avion.queue_redraw()
 	avion.position = Ville.ecran(_vol["p"].x, _vol["p"].y)
 	avion.visible = true
+	_vol["patrouille"] = meeting
+	for eq in ailiers:
+		eq.cap = d
+		eq.queue_redraw()
+		eq.visible = meeting
+	_placer_ailiers()
+
+
+## Les deux équipiers volent en flèche derrière le premier avion.
+func _placer_ailiers() -> void:
+	if _vol.is_empty() or not _vol.get("patrouille", false):
+		return
+	var d: Vector2 = _vol["d"]
+	var travers := Vector2(-d.y, d.x)
+	for k in 2:
+		var p: Vector2 = _vol["p"] - d * 0.62 + travers * (0.6 if k == 0 else -0.6)
+		ailiers[k].position = Ville.ecran(p.x, p.y)
 
 
 ## Point du volume (le long de la route, en travers, en hauteur) → écran, autour de l'origine du nœud.
@@ -206,6 +244,7 @@ class _Vagues extends Node2D:
 	var v1 := 0.0
 	var t := 0.0
 	var houle := 1.0
+	var glace := 0.0                 # 0 à 1 : la banquise du bord (grand froid)
 	var _cretes: Array = []          # [u, v, longueur, phase]
 
 	func _ready() -> void:
@@ -225,14 +264,28 @@ class _Vagues extends Node2D:
 			while v <= v1:
 				pts.append(Vector2(rive + du + 0.035 * houle * sin(v * 2.3 + k * 1.7 + t * 0.4), v))
 				v += 0.25
-			draw_polyline(pts, Color(1, 1, 1, minf(0.75, force * (0.7 + 0.3 * houle))), 0.012 + 0.014 * a, true)
+			draw_polyline(pts, Color(1, 1, 1, minf(0.75, force * (0.7 + 0.3 * houle)) * (1.0 - glace)), 0.012 + 0.014 * a, true)
+		if glace > 0.0:                  # la mer prise au bord : une banquise au contour déchiqueté, des glaçons devant
+			var banc := PackedVector2Array()
+			var w := v0
+			while w <= v1:
+				banc.append(Vector2(rive + 0.2 + 0.05 * sin(w * 3.1) + 0.03 * sin(w * 7.7 + 1.0), w))
+				w += 0.12
+			banc.append(Vector2(rive - 0.06, v1))
+			banc.append(Vector2(rive - 0.06, v0))
+			draw_colored_polygon(banc, Color(0.9, 0.94, 0.98, 0.88 * glace))
+			for c in _cretes:
+				if c[0] < rive + 0.75:
+					var g := Vector2(rive + 0.26 + (c[0] - rive - 0.55) * 1.2, c[1])
+					var cote: float = 0.03 + c[2] * 0.2
+					draw_colored_polygon(PackedVector2Array([g, g + Vector2(cote, cote * 0.3), g + Vector2(cote * 0.8, cote * 1.3), g + Vector2(-cote * 0.2, cote)]), Color(0.92, 0.95, 0.99, 0.8 * glace))
 		# l'écume qui va et vient sur le sable mouillé
 		var bord := PackedVector2Array()
 		var v := v0
 		while v <= v1:
 			bord.append(Vector2(rive - 0.03 + 0.03 * sin(t * 0.7 + v * 1.1) + 0.012 * sin(v * 5.0 + t * 1.3), v))
 			v += 0.2
-		draw_polyline(bord, Color(1, 1, 1, 0.55), 0.016, true)
+		draw_polyline(bord, Color(1, 1, 1, 0.55 * (1.0 - glace)), 0.016, true)
 		# le clapot au large
 		for c in _cretes:
 			var f: float = maxf(0.0, sin(t * 0.8 * houle + c[3]))

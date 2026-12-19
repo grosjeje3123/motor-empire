@@ -88,6 +88,7 @@ static var DISTRICT: Dictionary = {}
 static var EXPECT_1975: Dictionary = {}
 static var SEGMENT_EXPECT: Dictionary = {}   # carrosserie -> {attribut: [début, fin]}
 static var HISTORY: Array = []         # [début, fin, effets, message]
+static var CHRONIQUE: Array = []       # règles 0.9e : [début, fin, effets, message, clé, décor, fin du décor, titre]
 static var PRAISE: Dictionary = {}
 static var BLAME: Dictionary = {}
 static var PRICE_GRID: Array = []
@@ -302,6 +303,14 @@ static func charger() -> void:
 	for h in RAW["histoire"]:
 		HISTORY.append([qidx(int(h["debut"][0]), int(h["debut"][1])), qidx(int(h["fin"][0]), int(h["fin"][1])),
 				h["effets"].duplicate(), h["message"]])
+	CHRONIQUE = []
+	for h in RAW.get("chronique", []):
+		var fin := qidx(int(h["fin"][0]), int(h["fin"][1]))
+		var fin_decor := fin
+		if h.has("decor_fin"):
+			fin_decor = qidx(int(h["decor_fin"][0]), int(h["decor_fin"][1]))
+		CHRONIQUE.append([qidx(int(h["debut"][0]), int(h["debut"][1])), fin, h["effets"].duplicate(), h["message"],
+				h["cle"], h.get("decor", ""), fin_decor, h.get("titre", "")])
 	PRAISE = RAW["presse"]["eloges"].duplicate()
 	BLAME = RAW["presse"]["reproches"].duplicate()
 	PRICE_GRID = RAW["ia"]["grille_prix"].duplicate()

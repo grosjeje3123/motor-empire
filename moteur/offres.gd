@@ -237,6 +237,8 @@ static func _salon(world: T.World, c: T.Company) -> Dictionary:
 ## performante des concurrents). En fin d'année seulement.
 static func _rallye(world: T.World, c: T.Company) -> Dictionary:
 	var p: Dictionary = D.OFFRES["rallye"]
+	if E.chronique(world, "rallye") == 0.0:          # règles 0.9e : épreuves suspendues après le drame de 1955
+		return {}
 	if not (p["trimestres"] as Array).has(float(world.t % 4)) and not (p["trimestres"] as Array).has(world.t % 4):
 		return {}
 	var choix = null

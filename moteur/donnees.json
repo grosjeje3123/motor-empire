@@ -1,6 +1,6 @@
 {
   "_lisezmoi": "Toutes les données d'équilibrage de Motor Empire. Ce fichier est la source unique : le moteur Python le lit, le portage Godot doit lire le même. Montants en euros constants, masses en kg, puissances en kW, temps en trimestres.",
-  "version_donnees": "0.9a4",
+  "version_donnees": "0.9a6",
   "parametres": {
     "START_YEAR": {
       "valeur": 1950,
@@ -830,6 +830,172 @@
         "eco": 1.4
       },
       "message": "L'essence reste chère : les acheteurs scrutent la consommation."
+    }
+  ],
+  "chronique": [
+    {
+      "cle": "fete",
+      "debut": [
+        1950,
+        3
+      ],
+      "fin": [
+        1950,
+        3
+      ],
+      "effets": {},
+      "decor": "pavoise",
+      "titre": "La ville en fête",
+      "message": "Fête de la Reconstruction : la ville pavoise tout l'été."
+    },
+    {
+      "cle": "acier",
+      "debut": [
+        1951,
+        1
+      ],
+      "fin": [
+        1951,
+        2
+      ],
+      "effets": {
+        "steel": 1.03
+      },
+      "titre": "L'acier manque",
+      "message": "Guerre de Corée : l'acier manque, les matières premières coûtent 3 % de plus jusqu'à l'été."
+    },
+    {
+      "cle": "meeting",
+      "debut": [
+        1952,
+        3
+      ],
+      "fin": [
+        1952,
+        3
+      ],
+      "effets": {},
+      "decor": "meeting",
+      "titre": "Meeting aérien",
+      "message": "Meeting aérien : des patrouilles survolent la ville tout l'été."
+    },
+    {
+      "cle": "greves",
+      "debut": [
+        1953,
+        3
+      ],
+      "fin": [
+        1953,
+        3
+      ],
+      "effets": {
+        "strike": 0.75
+      },
+      "decor": "greve",
+      "titre": "Grèves d'août",
+      "message": "Grèves d'août : les usines tournent aux trois quarts ce trimestre."
+    },
+    {
+      "cle": "froid",
+      "debut": [
+        1954,
+        1
+      ],
+      "fin": [
+        1954,
+        1
+      ],
+      "effets": {
+        "demand": 0.93
+      },
+      "decor": "grand_froid",
+      "titre": "Hiver terrible",
+      "message": "Hiver terrible : la ville disparaît sous la neige, les acheteurs restent chez eux ce trimestre."
+    },
+    {
+      "cle": "drame",
+      "debut": [
+        1955,
+        3
+      ],
+      "fin": [
+        1956,
+        2
+      ],
+      "effets": {
+        "fiab": 1.25,
+        "rallye": 0
+      },
+      "titre": "Drame en course",
+      "message": "Drame en course : les épreuves sont suspendues un an, et les acheteurs regardent la fiabilité de plus près."
+    },
+    {
+      "cle": "conges",
+      "debut": [
+        1956,
+        3
+      ],
+      "fin": [
+        1956,
+        3
+      ],
+      "effets": {
+        "demand": 1.04
+      },
+      "decor": "foule_plage",
+      "decor_fin": [
+        1960,
+        4
+      ],
+      "titre": "Congés payés",
+      "message": "Troisième semaine de congés payés : la plage est noire de monde, et l'on achète pour partir."
+    },
+    {
+      "cle": "rationnement",
+      "debut": [
+        1957,
+        1
+      ],
+      "fin": [
+        1957,
+        2
+      ],
+      "effets": {},
+      "decor": "rationnement",
+      "titre": "Essence rationnée",
+      "message": "Essence rationnée : les rues se vident jusqu'à l'été."
+    },
+    {
+      "cle": "marche_commun",
+      "debut": [
+        1959,
+        1
+      ],
+      "fin": [
+        1959,
+        4
+      ],
+      "effets": {
+        "demand": 0.97
+      },
+      "titre": "Marché commun",
+      "message": "Marché commun : les droits de douane baissent, les premières voitures étrangères prennent quelques clients cette année."
+    },
+    {
+      "cle": "course",
+      "debut": [
+        1960,
+        3
+      ],
+      "fin": [
+        1960,
+        3
+      ],
+      "effets": {},
+      "decor": "course",
+      "titre": "La grande course cycliste",
+      "message": "La grande course cycliste traverse la ville : tout le monde est sur le front de mer."
     }
   ],
   "presse": {

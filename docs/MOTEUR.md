@@ -500,3 +500,21 @@ dans `reseau.gd`.
   à deux en dix ans : écarté. `K.debut_de_trimestre` : une fois par an, l'IA la mieux valorisée engage le service de
   sécurité, les autres le congédient.
 - Scénarios : rien de plus dans la photographie (les effets passent par les comptes, la notoriété et la réputation).
+
+## 26. Règles 0.9e : la chronique (0.9a6, 19 décembre 2026)
+
+`world.regles == "0.9e"` (`World.chronique_active()`) ; tout ce qui vaut en 0.9d vaut en 0.9e. Données :
+`donnees.json`, « chronique » — une liste comme « histoire », avec en plus `cle`, `titre`, `decor` (ce que la ville
+montre) et `decor_fin` (si le décor dure plus longtemps que l'effet). `D.CHRONIQUE` : [début, fin, effets, message,
+clé, décor, fin du décor, titre].
+
+- `E.update_events` : en 0.9e, les effets « fuel », « demand », « eco » et « strike » de la chronique se multiplient
+  à ceux de l'histoire, et le message part dans les nouvelles au premier trimestre de l'événement.
+- `E.chronique(world, cle)` : les effets qui n'ont pas d'indice à eux — « steel » (multiplie le prix des matières
+  dans `unit_cost`), « fiab » (multiplie le poids de la fiabilité dans `utility_base`), « rallye » (0 : `O._rallye`
+  ne propose rien). Recalculés quand `world.t` change (`world.chron_t`, `world.chron`), jamais sauvés.
+- `E.decors(world)` : décors en cours, pour la carte (`Carte.decors_de`, `jeu/chronique.gd`). `E.evenement_de_l_annee`.
+- Hors 0.9e : `chronique()` rend 1, `decors()` rien ; les scénarios antérieurs sont inchangés à l'octet.
+- Scénarios de référence : `trio_chronique_1950_1960` et `ia_trio_chronique_1950_1975`. Test : `tests/test_chronique.gd`.
+- Les concurrents ne prévoient pas les événements : ils les subissent comme le joueur, et refont leurs prix comme
+  d'habitude.

@@ -7,6 +7,7 @@ const D = preload("res://moteur/D.gd")
 const T = preload("res://moteur/types.gd")
 const S = preload("res://jeu/style.gd")
 const Ville = preload("res://ville/ville.gd")
+const Moteur = preload("res://moteur/moteur.gd")
 
 signal quartier_choisi(key: String)
 signal usine_choisie(usage: String)
@@ -54,6 +55,9 @@ var _sol_saison                     # jeu/saisons.gd : neige qui tient, flaques
 var _large                          # jeu/large.gd : bateaux au large, avion de tourisme
 var _plage                          # jeu/plage.gd : serviettes, parasols et baigneurs, l'été
 var saison := ""                    # saison montrée : "", "hiver", "printemps", "ete", "automne"
+var decors: Array = []              # décors de la chronique montrés (règles 0.9e)
+var _chronique                      # jeu/chronique.gd : guirlandes, piquets de grève, course cycliste
+var _trafic := 1.0                  # part de la circulation qui roule (essence rationnée : 0,4)
 var _fondu_saison: Tween
 ## Un trimestre, une saison : lumière de la ville, météo, réverbères. T1 hiver, T2 printemps, T3 été, T4 automne.
 const SAISONS := ["hiver", "printemps", "ete", "automne"]
@@ -101,6 +105,7 @@ func _ready() -> void:
 	_sol_saison = preload("res://jeu/saisons.gd").new(ville)
 	_large = preload("res://jeu/large.gd").new(ville)
 	_plage = preload("res://jeu/plage.gd").new(ville)
+	_chronique = preload("res://jeu/chronique.gd").new(ville, _rues, _pietons.textures)
 	meteo = preload("res://jeu/meteo.gd").new()
 	meteo.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(meteo)
@@ -562,17 +567,34 @@ static func saison_de(w) -> String:
 	return SAISONS[w.t % 4]
 
 
+## Ce que la chronique (règles 0.9e) montre en ville ce trimestre : « pavoise », « meeting », « greve »…
+static func decors_de(w) -> Array:
+	if w == null or not Jeu.fondee():
+		return []
+	return Moteur.decors(w)
+
+
 func _regler_saison() -> void:
 	var s := saison_de(Jeu.world)
-	if s == saison:
+	var dec := decors_de(Jeu.world)
+	if s == saison and dec == decors:
 		return
 	saison = s
-	meteo.regler(METEOS.get(s, ""))
+	decors = dec
+	var grand_froid: bool = dec.has("grand_froid")
+	meteo.regler(METEOS.get(s, ""), grand_froid and s == "hiver")
 	_mobilier.allumer(s == "automne" or s == "hiver")
-	_sol_saison.regler(s, self)
+	_sol_saison.regler(s, self, grand_froid)
 	_pietons.abriter(s == "automne")
-	_large.regler(s)
-	_plage.regler(s, self)
+	_large.regler(s, dec)
+	_plage.regler(s, self, dec.has("foule_plage"))
+	_trafic = 0.4 if dec.has("rationnement") else 1.0           # essence rationnée : les voitures en trop quittent la ville
+	_chronique.usines_en_greve = []
+	for usage in Ville.USAGES_USINE:
+		var c: T.Company = Jeu.entreprise_usine(usage)
+		if c and not c.bankrupt and c.capacity > 0:
+			_chronique.usines_en_greve.append(usage)
+	_chronique.regler(dec, self)
 	if _fondu_saison != null and _fondu_saison.is_valid():
 		_fondu_saison.kill()
 	_fondu_saison = create_tween()
@@ -590,6 +612,7 @@ func _process(delta: float) -> void:
 	_pietons.avancer(delta, zoom)
 	_large.avancer(delta, zoom)
 	_plage.avancer(delta, zoom)
+	_chronique.avancer(delta, zoom)
 	_mobilier.regler(zoom)
 	_mobilier.avancer(delta)
 	for q in _autos:
@@ -654,6 +677,8 @@ func _circuler(q: String, delta: float) -> void:
 	# 0.8a14 : des rues plus pleines (la circulation ne compare plus chaque voiture qu'à ses voisines)
 	var plafond: int = mini(densite["centre"] if q == "centre" else densite["quartier"], int(_rues[q].size() * densite["par_rue"]))
 	var maxi := clampi(int(densite["base"]) + int(sqrt(poids) * densite["racine"]), mini(int(densite["base"]), plafond), plafond) if not Jeu.parc.get(q, {}).is_empty() else 8
+	if _trafic < 1.0:
+		maxi = clampi(int(maxi * _trafic), 3, maxi)
 	_attente[q] = _rng.randf_range(0.4, 1.2) * 4.0 / maxi
 	_circulation.reduire(q, maxi)
 	var n: int = _circulation.nombre(q)

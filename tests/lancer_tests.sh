@@ -43,6 +43,7 @@ lancer test_coups          300 "$GODOT" --headless --path . --script res://tests
 lancer test_reseau         300 "$GODOT" --headless --path . --script res://tests/test_reseau.gd
 lancer test_apres_vente    300 "$GODOT" --headless --path . --script res://tests/test_apres_vente.gd
 lancer test_variete        300 "$GODOT" --headless --path . --script res://tests/test_variete.gd
+lancer test_chronique      300 "$GODOT" --headless --path . --script res://tests/test_chronique.gd
 # tests avec interface : sous xvfb s'il n'y a pas d'écran, sur l'écran s'il y en a un, sinon sans affichage
 if command -v xvfb-run > /dev/null 2>&1 && [ -z "$DISPLAY" ] && [ -z "$WAYLAND_DISPLAY" ]; then
 	AVANT='xvfb-run -a -s "-screen 0 1920x1080x24"'
