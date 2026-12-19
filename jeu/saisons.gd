@@ -161,17 +161,17 @@ func regler(saison: String, hote: Node) -> void:
 		enneige = veut_neige
 		if veut_neige:
 			_materiaux(true)
-		_fondu.tween_method(_poser_neige, neige, 1.0 if veut_neige else 0.0, 2.5)
+		_fondu.tween_method(_poser_neige, neige, 1.0 if veut_neige else 0.0, 7.0)
 		if not veut_neige:
 			_fondu.chain().tween_callback(_materiaux.bind(false))
 	if veut_flaques != mouille:
 		mouille = veut_flaques
 		if veut_flaques:
 			_flaques.visible = true
-		_fondu.tween_property(_flaques, "modulate:a", 1.0 if veut_flaques else 0.0, 2.5)
+		_fondu.tween_property(_flaques, "modulate:a", 1.0 if veut_flaques else 0.0, 7.0)
 
 
-## Passe les feuillages à la palette de la saison, arbre après arbre, en huit secondes.
+## Passe les feuillages à la palette de la saison, arbre après arbre, en seize secondes.
 func _feuillages(saison: String, hote: Node) -> void:
 	if saison == feuillage:
 		return
@@ -187,7 +187,7 @@ func _feuillages(saison: String, hote: Node) -> void:
 	_mat_arbre.set_shader_parameter("force_p", _palette[1])
 	_mat_arbre.set_shader_parameter("avance", 0.0)
 	_fondu_arbres = hote.create_tween()
-	_fondu_arbres.tween_method(func(x): _mat_arbre.set_shader_parameter("avance", x), 0.0, 1.0, 8.0)
+	_fondu_arbres.tween_method(func(x): _mat_arbre.set_shader_parameter("avance", x), 0.0, 1.0, 16.0)
 
 
 func _poser_neige(x: float) -> void:

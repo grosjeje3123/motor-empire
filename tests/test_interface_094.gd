@@ -193,6 +193,7 @@ func _essai() -> void:
 	var lg = carte._large
 	var voiliers: Array = lg.bateaux.filter(func(b): return b["genre"] == "voilier")
 	_verifier(lg.bateaux.size() == 3 and voiliers.size() == 2 and not voiliers[0]["noeud"].visible and lg.bateaux[0]["noeud"].visible, "au large : un chalutier toute l'année, deux voiliers à la belle saison (rentrés en automne)")
+	_verifier(lg.vagues != null and lg.vagues.houle > 1.0 and lg.vagues.rive < lg.vagues.large, "la mer a ses vagues, plus fortes à la mauvaise saison")
 	var mer: bool = true
 	for b in lg.bateaux:
 		mer = mer and b["u"] >= lg._u_min and b["u"] <= lg._u_max and b["v"] >= lg._v_min - 0.01 and b["v"] <= lg._v_max + 0.01

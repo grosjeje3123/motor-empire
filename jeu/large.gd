@@ -19,6 +19,7 @@ var _attente := 12.0                 # secondes avant le prochain avion
 var _vol := {}                       # {p, d, fin} : position, direction et distance restante dans le plan
 var beau := true
 var _t := 0.0
+var vagues: Node2D                   # les vagues qui viennent mourir sur la plage, et le clapot au large
 
 
 func _init(ville: Ville) -> void:
@@ -35,6 +36,14 @@ func _init(ville: Ville) -> void:
 	_u_max = maxf(_u_min + 0.2, Ville.axe_u(ville.gw) + 0.6 - 0.45)
 	_v_min = 0.3
 	_v_max = Ville.axe_v(ville.gh) - 0.3
+	vagues = _Vagues.new()
+	vagues.rive = Ville.axe_u(ville.ligne_cote) + vo["ecart"] / 2.0 + 0.5
+	vagues.large = Ville.axe_u(ville.gw) + 0.6
+	vagues.v0 = -0.6
+	vagues.v1 = Ville.axe_v(ville.gh) + 0.6
+	vagues.transform = ville.sol.transform
+	ville.add_child(vagues)
+	ville.move_child(vagues, ville.objets.get_index())
 	for genre in ["chalutier", "voilier", "voilier"]:
 		var b := _Bateau.new()
 		b.genre = genre
@@ -49,6 +58,8 @@ func _init(ville: Ville) -> void:
 ## Beau temps (printemps, été, ou saisons coupées) : voiliers et avion de sortie.
 func regler(saison: String) -> void:
 	beau = saison in ["", "printemps", "ete"]
+	if vagues != null:
+		vagues.houle = 1.0 if beau else 1.7                       # la mer est plus forte à la mauvaise saison
 	for b in bateaux:
 		if b["genre"] == "voilier":
 			b["noeud"].visible = beau
@@ -56,8 +67,13 @@ func regler(saison: String) -> void:
 		avion.visible = false
 
 
-func avancer(delta: float) -> void:
+func avancer(delta: float, zoom: float = 1.0) -> void:
 	_t += delta
+	if vagues != null:
+		vagues.visible = zoom >= 0.1
+		if vagues.visible:
+			vagues.t += delta
+			vagues.queue_redraw()
 	for b in bateaux:
 		var n: Node2D = b["noeud"]
 		if not n.visible:
@@ -179,3 +195,47 @@ class _Avion extends Node2D:
 	func _draw() -> void:
 		_forme(0.0, Color(0, 0, 0, 0.2), Color(0, 0, 0, 0.2), Color(0, 0, 0, 0.2), true)
 		_forme(ALTITUDE, Color("e6e0d2"), Color("d3ccbb"), Color("a33a2a"), false)
+
+
+## La mer bouge : des vagues parallèles à la plage avancent vers le sable, blanchissent et meurent sur la rive ; au
+## large, de petites crêtes paraissent et s'effacent. Dans le plan de la ville (même transformation que le sol).
+class _Vagues extends Node2D:
+	var rive := 0.0                  # où l'eau commence (u)
+	var large := 0.0                 # bord de la mer dessinée (u)
+	var v0 := 0.0
+	var v1 := 0.0
+	var t := 0.0
+	var houle := 1.0
+	var _cretes: Array = []          # [u, v, longueur, phase]
+
+	func _ready() -> void:
+		var r := RandomNumberGenerator.new()
+		r.seed = 1959
+		for k in 130:
+			_cretes.append([r.randf_range(rive + 0.55, large - 0.1), r.randf_range(v0, v1), r.randf_range(0.08, 0.2), r.randf() * TAU])
+
+	func _draw() -> void:
+		# les rouleaux : quatre vagues décalées, chacune part de 0,95 au large et vient mourir sur la rive en neuf secondes
+		for k in 4:
+			var a := fposmod(t / 9.0 * (0.8 + 0.2 * houle) + k / 4.0, 1.0)
+			var du := 0.95 * (1.0 - a) * (1.0 - a) * 0.6 + 0.95 * (1.0 - a) * 0.4      # elle ralentit en arrivant
+			var force := smoothstep(0.0, 0.25, a) * (1.0 - smoothstep(0.9, 1.0, a)) * (0.35 + 0.55 * a)
+			var pts := PackedVector2Array()
+			var v := v0
+			while v <= v1:
+				pts.append(Vector2(rive + du + 0.035 * houle * sin(v * 2.3 + k * 1.7 + t * 0.4), v))
+				v += 0.25
+			draw_polyline(pts, Color(1, 1, 1, minf(0.75, force * (0.7 + 0.3 * houle))), 0.012 + 0.014 * a, true)
+		# l'écume qui va et vient sur le sable mouillé
+		var bord := PackedVector2Array()
+		var v := v0
+		while v <= v1:
+			bord.append(Vector2(rive - 0.03 + 0.03 * sin(t * 0.7 + v * 1.1) + 0.012 * sin(v * 5.0 + t * 1.3), v))
+			v += 0.2
+		draw_polyline(bord, Color(1, 1, 1, 0.55), 0.016, true)
+		# le clapot au large
+		for c in _cretes:
+			var f: float = maxf(0.0, sin(t * 0.8 * houle + c[3]))
+			if f > 0.05:
+				var u: float = c[0] - 0.04 * fposmod(t * 0.1 + c[3], 1.0)
+				draw_line(Vector2(u, c[1]), Vector2(u + 0.01, c[1] + c[2]), Color(1, 1, 1, 0.3 * f * minf(1.3, houle)), 0.009, true)

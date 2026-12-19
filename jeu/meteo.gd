@@ -42,7 +42,7 @@ func regler(g: String) -> void:
 func _process(delta: float) -> void:
 	var cible := 1.0 if genre != "" else 0.0
 	if _force != cible:
-		_force = move_toward(_force, cible, delta / 1.5)
+		_force = move_toward(_force, cible, delta / 5.0)
 	if _force <= 0.0 or not is_visible_in_tree():
 		if _force <= 0.0 and genre == "":
 			_p.clear()

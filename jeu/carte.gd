@@ -576,7 +576,7 @@ func _regler_saison() -> void:
 	if _fondu_saison != null and _fondu_saison.is_valid():
 		_fondu_saison.kill()
 	_fondu_saison = create_tween()
-	_fondu_saison.tween_property(monde, "modulate", LUMIERES[s], 1.5)
+	_fondu_saison.tween_property(monde, "modulate", LUMIERES[s], 5.0)
 
 
 func _process(delta: float) -> void:
@@ -588,9 +588,10 @@ func _process(delta: float) -> void:
 	if zoom < SEUIL_POINTS:
 		calque.queue_redraw()          # vue d'ensemble : les points de couleur suivent les voitures
 	_pietons.avancer(delta, zoom)
-	_large.avancer(delta)
+	_large.avancer(delta, zoom)
 	_plage.avancer(delta, zoom)
 	_mobilier.regler(zoom)
+	_mobilier.avancer(delta)
 	for q in _autos:
 		_circuler(q, delta)
 	_circuler_campagne(delta)

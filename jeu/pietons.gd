@@ -152,6 +152,9 @@ func _suite(g: Dictionary) -> void:
 
 
 func avancer(delta: float, zoom: float) -> void:
+	if not _a_basculer.is_empty():                 # la pluie arrive ou s'en va : les parapluies suivent en cinq secondes
+		for k in mini(maxi(1, int(ceil(parapluies.size() * delta / 5.0))), _a_basculer.size()):
+			_a_basculer.pop_back().visible = abrites
 	var voir := zoom >= ZOOM_MINI
 	if voir != visibles:
 		visibles = voir
@@ -200,6 +203,7 @@ func _poser(g: Dictionary, dir: Vector2) -> void:
 const TEINTES_PARAPLUIE := [Color("23252b"), Color("1f2f4d"), Color("5a1f2b"), Color("21402f"), Color("4a3a28")]
 var parapluies: Array = []           # un dessin par passant abrité, enfant du sien : il le suit tout seul
 var abrites := false
+var _a_basculer: Array = []
 var _tex_parapluies: Array = []
 
 
@@ -225,8 +229,8 @@ func abriter(oui: bool) -> void:
 			pa.position = Vector2(r.randf_range(-2.0, 2.0), -57.0)      # au-dessus de la tête (le pied est l'origine)
 			sp.add_child(pa)
 			parapluies.append(pa)
-	for pa in parapluies:
-		pa.visible = oui
+			pa.visible = false
+	_a_basculer = parapluies.duplicate()           # ils s'ouvrent et se ferment l'un après l'autre (ordre de création : déjà mêlé)
 
 
 ## Un parapluie vu d'en haut et de trois quarts : la toile en dôme, son dessous plus sombre, le manche.

@@ -22,6 +22,8 @@ var sprites: Array = []
 var reverberes: Array = []           # les seuls réverbères, pour les allumer à la mauvaise saison
 var halos: Array = []                # lueur de la lanterne et flaque de lumière au sol, créées au premier allumage
 var allumes := false
+var _etat: Array = []                # réverbère par réverbère : allumé ?
+var _file: Array = []                # réverbères qui restent à basculer
 var compte := {}                     # type -> nombre posé (pour les contrôles)
 var visibles := true
 var _ville: Ville
@@ -43,8 +45,23 @@ func regler(zoom: float) -> void:
 	visibles = voir
 	for sp in sprites:
 		sp.visible = voir
-	for h in halos:
-		h.visible = voir and allumes
+	for i in halos.size():
+		halos[i].visible = voir and _etat[i / 2]
+
+
+## Les réverbères s'allument et s'éteignent l'un après l'autre, en cinq secondes, pas tous ensemble.
+func avancer(delta: float) -> void:
+	if _file.is_empty():
+		return
+	if halos.is_empty():                 # jamais allumés : rien à éteindre
+		_file.clear()
+		return
+	var n := maxi(1, int(ceil(reverberes.size() * delta / 5.0)))
+	for k in mini(n, _file.size()):
+		var i: int = _file.pop_back()
+		_etat[i] = allumes
+		for h in [halos[2 * i], halos[2 * i + 1]]:
+			h.visible = visibles and allumes
 
 
 ## Allume ou éteint les réverbères (automne et hiver). Les lueurs sont des dessins ajoutés à la lumière de la scène,
@@ -76,10 +93,20 @@ func allumer(oui: bool) -> void:
 				h.position = sp.position + Vector2(0, 0.1)
 				h.offset = (forme[0] - Vector2(0, 0.1)) / forme[1]
 				h.modulate = Color(1, 1, 1, forme[2])
+				h.visible = false
 				sp.get_parent().add_child(h)
 				halos.append(h)
-	for h in halos:
-		h.visible = visibles and allumes
+		_etat.resize(reverberes.size())
+		_etat.fill(false)
+	# l'ordre d'allumage : tiré une fois pour toutes (le même à chaque partie)
+	_file = range(reverberes.size())
+	var r := RandomNumberGenerator.new()
+	r.seed = 1951
+	for i in range(_file.size() - 1, 0, -1):
+		var j := r.randi_range(0, i)
+		var t: int = _file[i]
+		_file[i] = _file[j]
+		_file[j] = t
 
 
 ## Pose un objet, le pied au point p du plan. miroir : le dessin retourné (un banc le long de v au lieu de u).

@@ -62,7 +62,7 @@ func regler(saison: String, hote: Node) -> void:
 	for n in [sable, debout]:
 		if oui:
 			n.visible = true
-		_fondu.tween_property(n, "modulate:a", 1.0 if oui else 0.0, 2.5)
+		_fondu.tween_property(n, "modulate:a", 1.0 if oui else 0.0, 7.0)
 	if not oui:
 		_fondu.chain().tween_callback(func(): sable.visible = false; debout.visible = false)
 

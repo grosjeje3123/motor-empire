@@ -1,6 +1,6 @@
 # Motor Empire 0.8 et 0.9 — notes pour la relecture et la session de test
 
-État au 19 décembre 2026, version 0.9-alpha5b. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 25.
+État au 19 décembre 2026, version 0.9-alpha5c. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 25.
 
 ## Ce que la 0.8 ajoute
 
@@ -34,10 +34,13 @@ Un trimestre, une saison ; rien ne change dans les règles ni dans les comptes.
 - Les réverbères allumés ont une lueur à la lanterne et une flaque de lumière au pied ; un immeuble placé devant les
   cache. Comme le reste du mobilier, ils ne se voient qu'assez près.
 - **Réglage** : case « Saisons sur la ville » à l'écran titre (Menu), à décocher si la tablette peine.
-- **Transitions** (0.9a5b) : tout change en fondu au passage du trimestre, mais pas d'un seul bloc. La lumière et la
-  météo en une seconde et demie ; la neige, les flaques et la plage en deux secondes et demie ; les feuillages en
-  huit secondes, **arbre après arbre** (chaque arbre a son rang, et sa teinte dans la palette de la saison). Les
-  réverbères et les parapluies basculent d'un coup. Un trimestre reste une saison entière : pas de mi-saison.
+- **Transitions** (0.9a5c, allongées) : tout change en fondu au passage du trimestre, mais pas d'un seul bloc. La
+  lumière et la météo en cinq secondes ; la neige, les flaques et la plage en sept ; les feuillages en seize,
+  **arbre après arbre** (chaque arbre a son rang, et sa teinte dans la palette de la saison) ; les réverbères
+  s'allument et les parapluies s'ouvrent **l'un après l'autre**, en cinq secondes. Un trimestre reste une saison
+  entière : pas de mi-saison.
+- **La mer bouge** (0.9a5c) : des vagues avancent vers la plage, blanchissent et meurent sur la rive, l'écume va et
+  vient sur le sable mouillé, de petites crêtes paraissent au large. La mer est plus forte en automne et en hiver.
 - **Au large et dans le ciel** : un chalutier longe la côte toute l'année, deux voiliers à la belle saison ; par beau
   temps (printemps, été), un petit avion de tourisme traverse le ciel de temps en temps, son ombre sur la ville.
   Dessinés en vecteurs : plus simples que les dessins de la ville.
