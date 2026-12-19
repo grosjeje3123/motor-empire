@@ -1,6 +1,6 @@
 # Motor Empire 0.8 et 0.9 — notes pour la relecture et la session de test
 
-État au 19 décembre 2026, version 0.9-alpha5. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 25.
+État au 19 décembre 2026, version 0.9-alpha5b. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 25.
 
 ## Ce que la 0.8 ajoute
 
@@ -25,15 +25,19 @@ Un trimestre, une saison ; rien ne change dans les règles ni dans les comptes.
 
 | Trimestre | Saison | Lumière | Météo | Réverbères |
 |---|---|---|---|---|
-| T1 (janvier–mars) | Hiver | froide, un peu sombre | neige, qui tient au sol et sur les toits | allumés |
-| T2 (avril–juin) | Printemps | normale | — | éteints |
-| T3 (juillet–septembre) | Été | plus vive, plus chaude | — | éteints |
-| T4 (octobre–décembre) | Automne | grise | pluie, flaques le long des caniveaux, passants sous leur parapluie | allumés |
+| T1 (janvier–mars) | Hiver | froide, un peu sombre | neige, qui tient au sol et sur les toits ; feuillages ternes | allumés |
+| T2 (avril–juin) | Printemps | normale | feuillages vert tendre, un arbre sur sept en fleurs | éteints |
+| T3 (juillet–septembre) | Été | plus vive, plus chaude | la plage : serviettes, parasols, nageurs | éteints |
+| T4 (octobre–décembre) | Automne | grise | pluie, flaques, parapluies ; feuillages jaunes, orange et rouille | allumés |
 
 - La saison est écrite sous la date (« Été · trimestre 3 sur 44 »). Le passage d'une saison à l'autre se fait en fondu.
 - Les réverbères allumés ont une lueur à la lanterne et une flaque de lumière au pied ; un immeuble placé devant les
   cache. Comme le reste du mobilier, ils ne se voient qu'assez près.
 - **Réglage** : case « Saisons sur la ville » à l'écran titre (Menu), à décocher si la tablette peine.
+- **Transitions** (0.9a5b) : tout change en fondu au passage du trimestre, mais pas d'un seul bloc. La lumière et la
+  météo en une seconde et demie ; la neige, les flaques et la plage en deux secondes et demie ; les feuillages en
+  huit secondes, **arbre après arbre** (chaque arbre a son rang, et sa teinte dans la palette de la saison). Les
+  réverbères et les parapluies basculent d'un coup. Un trimestre reste une saison entière : pas de mi-saison.
 - **Au large et dans le ciel** : un chalutier longe la côte toute l'année, deux voiliers à la belle saison ; par beau
   temps (printemps, été), un petit avion de tourisme traverse le ciel de temps en temps, son ombre sur la ville.
   Dessinés en vecteurs : plus simples que les dessins de la ville.
@@ -41,7 +45,7 @@ Un trimestre, une saison ; rien ne change dans les règles ni dans les comptes.
   de chaque toit, de chaque arbre et du mobilier. Elle arrive et fond en deux secondes et demie au changement de
   trimestre. **Les flaques** d'automne sont posées le long des caniveaux, les mêmes d'une année à l'autre.
 - Limites : la neige des toits suit la silhouette du dessin (une bande en haut), pas la pente réelle du toit ; pas
-  d'arbres roux ou nus (il faudrait d'autres dessins) ; la météo est la même à chaque automne et à chaque hiver.
+  d'arbres nus en hiver (il faudrait d'autres dessins) ; la météo est la même à chaque automne et à chaque hiver.
   Rien n'a été vu sur tablette : les lueurs des réverbères (800 dessins ajoutés à la lumière) et la neige des toits
   (un calcul de plus par dessin, en hiver) sont les deux points à surveiller pour la fluidité.
 

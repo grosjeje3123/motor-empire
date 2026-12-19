@@ -43,7 +43,7 @@ func _essai() -> void:
 		v.selection = ""
 		v.rafraichir()
 		v.carte.viser_quartier(vue[1], vue[2])
-		await create_timer(3.2).timeout          # le fondu de la saison et de la météo prend une seconde et demie
+		await create_timer(9.0).timeout          # le fondu de la saison et de la météo prend une seconde et demie
 		for i in 3:
 			await process_frame
 		root.get_texture().get_image().save_png(dossier + "/" + vue[0] + ".png")

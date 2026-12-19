@@ -52,6 +52,7 @@ var _mobilier                       # jeu/mobilier.gd : réverbères, bancs, bo�
 var meteo                           # jeu/meteo.gd : pluie et neige, par-dessus la ville
 var _sol_saison                     # jeu/saisons.gd : neige qui tient, flaques
 var _large                          # jeu/large.gd : bateaux au large, avion de tourisme
+var _plage                          # jeu/plage.gd : serviettes, parasols et baigneurs, l'été
 var saison := ""                    # saison montrée : "", "hiver", "printemps", "ete", "automne"
 var _fondu_saison: Tween
 ## Un trimestre, une saison : lumière de la ville, météo, réverbères. T1 hiver, T2 printemps, T3 été, T4 automne.
@@ -99,6 +100,7 @@ func _ready() -> void:
 	_mobilier.regler(zoom)
 	_sol_saison = preload("res://jeu/saisons.gd").new(ville)
 	_large = preload("res://jeu/large.gd").new(ville)
+	_plage = preload("res://jeu/plage.gd").new(ville)
 	meteo = preload("res://jeu/meteo.gd").new()
 	meteo.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(meteo)
@@ -570,6 +572,7 @@ func _regler_saison() -> void:
 	_sol_saison.regler(s, self)
 	_pietons.abriter(s == "automne")
 	_large.regler(s)
+	_plage.regler(s, self)
 	if _fondu_saison != null and _fondu_saison.is_valid():
 		_fondu_saison.kill()
 	_fondu_saison = create_tween()
@@ -586,6 +589,7 @@ func _process(delta: float) -> void:
 		calque.queue_redraw()          # vue d'ensemble : les points de couleur suivent les voitures
 	_pietons.avancer(delta, zoom)
 	_large.avancer(delta)
+	_plage.avancer(delta, zoom)
 	_mobilier.regler(zoom)
 	for q in _autos:
 		_circuler(q, delta)

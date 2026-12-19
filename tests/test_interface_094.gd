@@ -178,7 +178,7 @@ func _essai() -> void:
 		p.fermer_fenetres()
 		await _attendre(3)
 		vues[jeu.world.t % 4] = [carte.saison, carte.meteo.genre, carte._mobilier.allumes, p.stats["reste"].text, carte._sol_saison.enneige, carte._sol_saison.mouille,
-				carte.ville.sol.material != null, carte._pietons.abrites]
+				carte.ville.sol.material != null, carte._pietons.abrites, carte._sol_saison.feuillage, carte._plage.ouverte]
 	_verifier(vues[0][0] == "hiver" and vues[1][0] == "printemps" and vues[2][0] == "ete" and vues[3][0] == "automne", "un trimestre, une saison : hiver, printemps, été, automne")
 	_verifier(vues[0][1] == "neige" and vues[3][1] == "pluie" and vues[1][1] == "" and vues[2][1] == "", "neige en hiver, pluie en automne, rien au printemps ni en été")
 	_verifier(vues[0][2] and vues[3][2] and not vues[1][2] and not vues[2][2] and carte._mobilier.reverberes.size() > 300, "les réverbères s'allument en automne et en hiver (%d réverbères)" % carte._mobilier.reverberes.size())
@@ -186,6 +186,10 @@ func _essai() -> void:
 	_verifier(vues[0][4] and vues[0][6] and not vues[1][4] and not vues[2][4] and not vues[3][4], "la neige tient au sol et sur les toits en hiver, et seulement en hiver")
 	_verifier(vues[3][5] and not vues[0][5] and not vues[1][5] and not vues[2][5], "des flaques le long des caniveaux en automne, et seulement en automne")
 	_verifier(vues[3][7] and not vues[0][7] and not vues[2][7] and carte._pietons.parapluies.size() > 300, "sous la pluie, les passants ouvrent leur parapluie (%d parapluies)" % carte._pietons.parapluies.size())
+	_verifier(vues[0][8] == "hiver" and vues[1][8] == "printemps" and vues[2][8] == "ete" and vues[3][8] == "automne" and carte._sol_saison.arbres > 200,
+			"les feuillages suivent la saison (%d arbres et bosquets)" % carte._sol_saison.arbres)
+	_verifier(vues[2][9] and not vues[0][9] and not vues[1][9] and not vues[3][9] and carte._plage.serviettes > 30 and carte._plage.parasols > 5 and carte._plage.nageurs > 10,
+			"la plage en été seulement : %d serviettes, %d parasols, %d nageurs" % [carte._plage.serviettes, carte._plage.parasols, carte._plage.nageurs])
 	var lg = carte._large
 	var voiliers: Array = lg.bateaux.filter(func(b): return b["genre"] == "voilier")
 	_verifier(lg.bateaux.size() == 3 and voiliers.size() == 2 and not voiliers[0]["noeud"].visible and lg.bateaux[0]["noeud"].visible, "au large : un chalutier toute l'année, deux voiliers à la belle saison (rentrés en automne)")
@@ -203,7 +207,7 @@ func _essai() -> void:
 	lg.avancer(0.1)
 	_verifier(not lg.avion.visible and lg._attente >= 40.0, "le vol fini, le prochain attend de quarante secondes à une minute et demie")
 	_verifier(carte.saison == "" and carte.meteo.genre == "" and not carte._mobilier.allumes, "réglage décoché : ni météo ni réverbères allumés")
-	_verifier(not carte._sol_saison.enneige and not carte._sol_saison.mouille, "ni neige ni flaques")
+	_verifier(not carte._sol_saison.enneige and not carte._sol_saison.mouille and carte._sol_saison.feuillage == "" and not carte._plage.ouverte, "ni neige ni flaques, arbres d'origine, plage vide")
 	root.get_node("Sons").saisons = true
 	await _attendre(3)
 
