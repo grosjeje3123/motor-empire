@@ -55,6 +55,9 @@ func _textes(racine: Node) -> String:
 
 func _offre(o: Dictionary) -> Dictionary:
 	var w = jeu.world
+	# une seule offre en attente à la fois : celle que le jeu a pu proposer de lui-même au trimestre précédent (selon la
+	# graine de la partie : un rallye en fin d'année, par exemple) céderait sinon son bouton « Accepter » à l'essai
+	w.offres = w.offres.filter(func(x): return x["company"] != jeu.joueur.name)
 	w.offre_seq += 1
 	o["id"] = w.offre_seq
 	o["company"] = jeu.joueur.name

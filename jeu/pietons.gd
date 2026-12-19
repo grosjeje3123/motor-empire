@@ -194,3 +194,66 @@ func _poser(g: Dictionary, dir: Vector2) -> void:
 		g["d"] = posmod(int(round(atan2(dir.y, dir.x) / (PI / 4.0))), 8)
 	var image := int(g["pas"] / 0.022) % 8
 	sp.frame = int(g.get("d", 0)) * 8 + image
+
+
+# ----------------------------------------------------------------------------- parapluies (0.9a5)
+const TEINTES_PARAPLUIE := [Color("23252b"), Color("1f2f4d"), Color("5a1f2b"), Color("21402f"), Color("4a3a28")]
+var parapluies: Array = []           # un dessin par passant abrité, enfant du sien : il le suit tout seul
+var abrites := false
+var _tex_parapluies: Array = []
+
+
+## Ouvre ou ferme les parapluies (il pleut : l'automne). Sept passants sur dix en ont un ; les enfants marchent sous
+## celui des grands. Les dessins sont faits à la première pluie.
+func abriter(oui: bool) -> void:
+	if oui == abrites:
+		return
+	abrites = oui
+	if oui and parapluies.is_empty():
+		for c in TEINTES_PARAPLUIE:
+			_tex_parapluies.append(_dessin_parapluie(c))
+		var r := RandomNumberGenerator.new()
+		r.seed = 1956
+		for g in gens:
+			var sp: Sprite2D = g["sp"]
+			var enfant: bool = sp.texture == textures["enfant"]
+			if enfant or r.randf() > 0.7:
+				continue
+			var pa := Sprite2D.new()
+			pa.texture = _tex_parapluies[r.randi_range(0, _tex_parapluies.size() - 1)]
+			pa.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+			pa.position = Vector2(r.randf_range(-2.0, 2.0), -57.0)      # au-dessus de la tête (le pied est l'origine)
+			sp.add_child(pa)
+			parapluies.append(pa)
+	for pa in parapluies:
+		pa.visible = oui
+
+
+## Un parapluie vu d'en haut et de trois quarts : la toile en dôme, son dessous plus sombre, le manche.
+static func _dessin_parapluie(teinte: Color) -> ImageTexture:
+	var w := 48
+	var h := 40
+	var img := Image.create(w, h, true, Image.FORMAT_RGBA8)
+	var centre := Vector2(24.0, 16.0)
+	for y in h:
+		for x in w:
+			var somme := Color(0, 0, 0, 0)
+			var poids := 0.0
+			for sy in 3:
+				for sx in 3:
+					var p := Vector2(x + (sx + 0.5) / 3.0, y + (sy + 0.5) / 3.0) - centre
+					var c := Color(0, 0, 0, 0)
+					if absf(p.x) < 0.8 and p.y > 0.0 and p.y < 21.0:
+						c = Color(0.22, 0.16, 0.11, 1.0)                 # le manche
+					if p.y <= 0.0 and (p.x * p.x) / (21.0 * 21.0) + (p.y * p.y) / (13.0 * 13.0) <= 1.0:
+						var jour := clampf(0.92 - 0.25 * (p.x / 21.0) + 0.3 * (-p.y / 13.0), 0.6, 1.25)
+						c = Color(teinte.r * jour, teinte.g * jour, teinte.b * jour, 1.0)     # la toile, plus claire en haut à gauche
+					elif p.y > 0.0 and (p.x * p.x) / (21.0 * 21.0) + (p.y * p.y) / (4.5 * 4.5) <= 1.0:
+						c = Color(teinte.r * 0.5, teinte.g * 0.5, teinte.b * 0.5, 1.0)       # le dessous
+					somme += Color(c.r * c.a, c.g * c.a, c.b * c.a, c.a)
+					poids += 1.0
+			var a := somme.a / poids
+			if a > 0.0:
+				img.set_pixel(x, y, Color(somme.r / poids / a, somme.g / poids / a, somme.b / poids / a, a))
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)

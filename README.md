@@ -48,8 +48,8 @@ Pour publier sur Google Play, la cible Android 16 (API 36) demandera l'export Gr
   couleur (bandeau, enseigne au nom de la marque, drapeau, liseré au sol), chaque usine aussi (liseré, drapeaux,
   étiquette), et chaque voiture vendue roule à la couleur de sa marque, dans les proportions des ventes. En vue
   d'ensemble, un point de couleur double chaque voiture : la rue montre qui gagne le quartier.
-- **Saisons** (0.9a5) : un trimestre, une saison — lumière d'été, pluie d'automne, neige d'hiver, réverbères allumés à la
-  mauvaise saison. Réglage à l'écran titre.
+- **Saisons** (0.9a5) : un trimestre, une saison — lumière d'été, pluie d'automne (flaques, parapluies), neige d'hiver qui tient au sol et sur les toits,
+  réverbères allumés à la mauvaise saison ; bateaux au large, avion de tourisme par beau temps. Réglage à l'écran titre.
 - **Offres variées, concurrents à égalité, guide prolongé** (0.9a4) : Salon de l'automobile et rallye, familles d'offres qui
   tournent ; les concurrents modernisent leur outillage, font essayer leurs voitures et engagent un service de sécurité ;
   après la première année, le guide revient une fois pour chaque nouveauté (coups bas, hall, atelier, sécurité).

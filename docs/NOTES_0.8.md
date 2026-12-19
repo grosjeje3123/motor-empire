@@ -25,18 +25,25 @@ Un trimestre, une saison ; rien ne change dans les règles ni dans les comptes.
 
 | Trimestre | Saison | Lumière | Météo | Réverbères |
 |---|---|---|---|---|
-| T1 (janvier–mars) | Hiver | froide, un peu sombre | neige | allumés |
+| T1 (janvier–mars) | Hiver | froide, un peu sombre | neige, qui tient au sol et sur les toits | allumés |
 | T2 (avril–juin) | Printemps | normale | — | éteints |
 | T3 (juillet–septembre) | Été | plus vive, plus chaude | — | éteints |
-| T4 (octobre–décembre) | Automne | grise | pluie | allumés |
+| T4 (octobre–décembre) | Automne | grise | pluie, flaques le long des caniveaux, passants sous leur parapluie | allumés |
 
 - La saison est écrite sous la date (« Été · trimestre 3 sur 44 »). Le passage d'une saison à l'autre se fait en fondu.
 - Les réverbères allumés ont une lueur à la lanterne et une flaque de lumière au pied ; un immeuble placé devant les
   cache. Comme le reste du mobilier, ils ne se voient qu'assez près.
 - **Réglage** : case « Saisons sur la ville » à l'écran titre (Menu), à décocher si la tablette peine.
-- Limites : pas de neige posée sur les toits ni sur les pelouses, pas d'arbres roux ou nus (il faudrait d'autres
-  dessins) ; la météo est la même à chaque automne et à chaque hiver. Rien n'a été vu sur tablette : les lueurs
-  (800 dessins ajoutés à la lumière) sont le point à surveiller pour la fluidité.
+- **Au large et dans le ciel** : un chalutier longe la côte toute l'année, deux voiliers à la belle saison ; par beau
+  temps (printemps, été), un petit avion de tourisme traverse le ciel de temps en temps, son ombre sur la ville.
+  Dessinés en vecteurs : plus simples que les dessins de la ville.
+- **La neige tient** : le sol blanchit (moins sur la chaussée, pas sur la mer), et une couche blanche suit le haut
+  de chaque toit, de chaque arbre et du mobilier. Elle arrive et fond en deux secondes et demie au changement de
+  trimestre. **Les flaques** d'automne sont posées le long des caniveaux, les mêmes d'une année à l'autre.
+- Limites : la neige des toits suit la silhouette du dessin (une bande en haut), pas la pente réelle du toit ; pas
+  d'arbres roux ou nus (il faudrait d'autres dessins) ; la météo est la même à chaque automne et à chaque hiver.
+  Rien n'a été vu sur tablette : les lueurs des réverbères (800 dessins ajoutés à la lumière) et la neige des toits
+  (un calcul de plus par dessin, en hiver) sont les deux points à surveiller pour la fluidité.
 
 ## Ce que la 0.9a4b ajoute : pour le test sur tablette
 

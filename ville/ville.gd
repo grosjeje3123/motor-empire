@@ -554,6 +554,7 @@ func _image(chemin: String, pos_profondeur: Vector2, pos_dessin: Vector2, ancre:
 	sp.offset = (pos_dessin - pos_profondeur) / echelle - a
 	if _courante != "":
 		sp.set_meta("parcelle", _courante)
+	sp.set_meta("decor", true)          # dessin fixe : la neige d'hiver s'y pose (jeu/saisons.gd)
 	objets.add_child(sp)
 	return sp
 
