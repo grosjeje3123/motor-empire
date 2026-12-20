@@ -212,14 +212,14 @@ func _essai() -> void:
 	var miennes := 0
 	var repeintes := 0
 	for a in carte._circulation.autos:
-		if a["sp"].has_meta("marque") and a["sp"].get_meta("marque") == jeu.couleur(jeu.joueur):
+		if a["sp"].has_meta("marque") and a["sp"].get_meta("marque") == jeu.couleur(jeu.joueur) and not a["sp"].texture.resource_path.ends_with("porte_voitures.png"):
 			miennes += 1
 			if (a["sp"].material != null or jeu.teinte == "vert") and a["sp"].texture.resource_path.get_file().begins_with("elegance_"):
 				repeintes += 1
 	_verifier(miennes > 0 and repeintes == miennes, "%d voitures de la marque en circulation, toutes en ligne Élégance et à sa couleur (%d)" % [miennes, repeintes])
 	var bleues := 0
 	for a in carte._circulation.autos:
-		if a["sp"].has_meta("marque") and a["sp"].get_meta("marque") != jeu.couleur(jeu.joueur) and a["sp"].material != null:
+		if a["sp"].has_meta("marque") and a["sp"].get_meta("marque") != jeu.couleur(jeu.joueur) and a["sp"].material != null and not a["sp"].has_meta("livree"):
 			bleues += 1
 	_verifier(bleues == 0, "les voitures des concurrents gardent leur peinture")
 

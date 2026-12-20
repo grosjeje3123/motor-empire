@@ -1,6 +1,6 @@
 # Motor Empire 0.8 et 0.9 — notes pour la relecture et la session de test
 
-État au 20 décembre 2026, version 0.10-alpha8. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
+État au 20 décembre 2026, version 0.10-alpha11. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
 
 ## Ce que la 0.8 ajoute
 
@@ -18,6 +18,56 @@ partie de onze ans.
 | Transfert de technologie | ingénieur en chef | à partir de 1952, recherche en cours sans brevet | 150 % de ce qui reste à financer ; acquis tout de suite |
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
+
+## Ce que la 0.10a11 ajoute : équipements de quartier, chantiers de villas, travaux de voirie
+
+Les planches GPT de la ville vivante (prompts du 20 décembre au soir).
+
+- **Équipements de quartier** : cinéma Art déco, kiosque à journaux, caserne de pompiers, école communale avec sa
+  cour, garage indépendant, station-service. Redressés à l'angle de la ville (outils/batiments/equipements/
+  redresser.py ; le kiosque, octogonal, seulement détouré) et posés à des angles d'îlots du centre restés libres,
+  jamais voisins entre eux : cinéma et kiosque près de la mairie, caserne ensuite, école et garage du côté des
+  quartiers d'habitation, station-service au bord du centre. La même carte les met toujours aux mêmes endroits.
+- **Chantiers des villas et du grand hôtel** : les villas bourgeoises et balnéaires qui sortent de terre passent par
+  trois étapes (fondations, murs et échafaudages, charpente), le grand hôtel aussi (béton, ossature, façades) ;
+  chaque étape se cale sur le coin avant et la largeur des façades du dessin fini (ancrages de GPT).
+- **Travaux de voirie** : autour de chaque nouvel îlot en chantier, la rue qu'on trace : rouleau compresseur,
+  barrière, pavés, brasero, cabane de cantonnier ; ils s'en vont quand l'îlot est fini.
+
+Captures : outils/vues_equipements.gd, outils/vues_chantiers_villas.gd.
+
+## Ce que la 0.10a10 ajoute : porte-voitures, piquet de grève, personnalité de la marque
+
+- **Porte-voitures** (modèle 3D de GPT, outils/vehicules3d/modeles/porte_voitures.glb, rendu en 16 directions à
+  41 px/m pour alléger la planche) : les voitures neuves arrivent par camion dans les quartiers où le joueur a une
+  concession, d'autant plus souvent que l'usine tourne ; la cabine est à la couleur de la marque, le chargement garde
+  ses couleurs. On le touche : « Porte-voitures Minerva : des voitures neuves pour ses concessions ».
+- **Piquet de grève** (planche GPT, outils/batiments/greve/decouper.py) : pendant une grève de l'usine du joueur (le
+  trimestre de la grève et le suivant) et pendant les mouvements sociaux de la chronique, des grévistes se tiennent
+  devant l'usine avec pancartes, drapeau, banderole et brasero (jeu/greve.gd).
+- **Personnalité de la marque** (texte de GPT) : sept traits de 0 à 100 lus dans ce que la marque a fait
+  (populaire, prestigieuse, sportive, innovante, robuste, familiale, sociale), et « la marque passe pour … et … »
+  dans la fenêtre Concessions. Un portrait pour l'instant : le moteur n'en tient pas compte.
+
+## Ce que la 0.10a9 ajoute : les flottes se voient en ville
+
+Les contrats de flotte (« contrats institutionnels » de GPT) laissent leurs voitures en ville : chaque voiture livrée
+par le joueur roule, se gare et passe sur les routes de campagne à la livrée de son client, dans ses quartiers, et y
+reste après la fin du contrat. Toucher une de ces voitures dit ce qu'elle est (« Taxi de la ville — Minerva
+Familiale, livrée en 1953 »).
+
+| Client | Livrée | Quartiers |
+|---|---|---|
+| La commune | bleu de service | toute la ville |
+| Les taxis de la ville | noir | centre, front de mer, quartier bourgeois |
+| Une compagnie d'assurances | gris | centre, quartier bourgeois |
+| Une coopérative agricole | vert olive | quartiers industriel et ouvrier |
+| Une entreprise de la région | bordeaux | quartier industriel, centre |
+| Un réseau de représentants de commerce | beige | toute la ville |
+
+Les livraisons sont notées à chaque trimestre et gardées avec la partie ; le moteur n'est pas touché.
+
+Test : tests/test_interface_10a9.gd.
 
 ## Ce que la 0.10a8 ajoute : le musée automobile, commun à toutes les parties
 

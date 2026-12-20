@@ -133,6 +133,16 @@ const LIEUX := {
 	"detective": [Vector2(222.3, 544.2), 220.1, 137.6],
 	"syndicats": [Vector2(346.9, 584.8), 344.3, 129.1],
 }
+## 0.10a11 : équipements de quartier (planche GPT redressée, outils/batiments/equipements/redresser.py), posés comme
+## les bâtiments des interlocuteurs ; le dernier nombre est la taille relative à un café d'angle.
+const EQUIPEMENTS := {
+	"cinema": [Vector2(40.0, 484.2), 38.0, 342.0, 1.1],
+	"kiosque": [Vector2(153.0, 395.0), 153.0, 153.0, 0.38],
+	"caserne": [Vector2(255.0, 460.2), 253.0, 178.0, 1.15],
+	"ecole": [Vector2(227.0, 440.2), 225.0, 249.0, 1.3],
+	"garage": [Vector2(139.0, 381.0), 137.0, 282.0, 1.0],
+	"station_service": [Vector2(96.0, 312.7), 94.0, 315.0, 1.0],
+}
 ## Qui reçoit dans chaque bâtiment (jeu/personnages.gd).
 const PERSO_LIEU := {"avocat": "avocat", "journal": "journaliste", "agence_reclame": "publicitaire", "detective": "detective",
 		"syndicats": "delegue"}
@@ -156,6 +166,7 @@ var campagne: Array = []
 var voies: Array = []             # [{"a": Vector2i, "b": Vector2i, "route": bool}]
 var urbain := {}                  # Vector2i -> parcelle
 var lieux_cases := {}             # 0.10a3 : case -> bâtiment d'interlocuteur (LIEUX) posé à son angle
+var equip_cases := {}             # 0.10a11 : case -> équipement de quartier (EQUIPEMENTS) posé à son angle
 var lieux := {}                   # 0.10a3 : personnage -> son bâtiment (Sprite2D) ; le maire, la mairie ; le banquier, la banque
 var manques := {}                 # relevé des dessins manquants : libellé -> nombre
 var sol: Node2D                  # sol vectoriel, net de près
@@ -736,9 +747,15 @@ func _ilot_ferme(r: RandomNumberGenerator, x: int, y: int) -> void:
 	var angle := _angle(r)
 	var ta := Vector2.ZERO
 	var lieu: String = lieux_cases.get(Vector2i(x, y), "")
+	var equip: String = equip_cases.get(Vector2i(x, y), "")
 	if lieu != "":
 		ta = _lieu_taille(lieu)
 		_poser_lieu(lieu, x, y)
+	elif equip != "":
+		ta = _equip_taille(equip)
+		_noter("équipements de quartier (0.10a11)")
+		var pied := ecran(bloc_u(x) + 1.0, bloc_v(y) + 1.0)
+		_image("res://assets/batiments/equip_%s.png" % equip, pied, pied, EQUIPEMENTS[equip][0], _echelle_equip(equip))
 	elif angle != "":
 		ta = _monument_taille(angle, ECHELLE_CENTRE)
 		var sp := _monument(angle, x, y, Vector2(1, 1), ECHELLE_CENTRE)
@@ -1046,6 +1063,42 @@ func _choisir_lieux() -> void:
 	var par_ouvriers := cand.duplicate()
 	par_ouvriers.sort_custom(func(p, q): return cle.call(p, vers_ouvriers) < cle.call(q, vers_ouvriers))
 	poser.call("syndicats", par_ouvriers)
+	# 0.10a11 : les équipements de quartier, aux angles restés libres, jamais voisins entre eux : le cinéma et le
+	# kiosque près de la mairie, la caserne ensuite, l'école et le garage côté quartiers d'habitation et ouvriers,
+	# la station-service au bord du centre
+	equip_cases.clear()
+	var libres := cand.filter(func(c): return not lieux_cases.has(c))
+	var poses: Array = []
+	var poser_e := func(nom: String, liste: Array) -> void:
+		for c in liste:
+			if lieux_cases.has(c) or equip_cases.has(c):
+				continue
+			var ok := true
+			for p in poses:
+				if maxi(absi(p.x - c.x), absi(p.y - c.y)) < 2:
+					ok = false
+			if ok:
+				equip_cases[c] = nom
+				poses.append(c)
+				return
+	poser_e.call("cinema", libres)
+	poser_e.call("kiosque", libres)
+	poser_e.call("caserne", libres)
+	poser_e.call("ecole", par_ouvriers)
+	poser_e.call("garage", par_ouvriers)
+	var loin := libres.duplicate()
+	loin.reverse()
+	poser_e.call("station_service", loin)
+
+
+func _echelle_equip(nom: String) -> float:
+	var d: Array = EQUIPEMENTS[nom]
+	return ECHELLE_CENTRE * 309.0 * float(d[3]) / (d[1] + d[2])
+
+
+func _equip_taille(nom: String) -> Vector2:
+	var d: Array = EQUIPEMENTS[nom]
+	return Vector2(d[1], d[2]) * _echelle_equip(nom) * 2.0 / L
 
 
 func _echelle_lieu(nom: String) -> float:

@@ -60,6 +60,18 @@ func _marque() -> void:
 	gauche.add_child(V._note("Réputation", c.reputation, "Elle suit la fiabilité des voitures vendues."))
 	var img := "populaire" if c.image < 0.85 else ("haut de gamme" if c.image > 1.25 else "milieu de gamme")
 	gauche.add_child(U.ligne("Image de marque", img))
+	# 0.10a9 : la personnalité de la marque, lue dans ce qu'elle a fait (un portrait, sans effet sur les ventes)
+	var traits: Array = Jeu.personnalite(c)
+	var forts := traits.duplicate()
+	forts.sort_custom(func(a, b): return a[1] > b[1])
+	gauche.add_child(U.texte("La marque passe pour [b]%s[/b] et [b]%s[/b]." % [String(forts[0][0]).to_lower(), String(forts[1][0]).to_lower()], 15))
+	for t in traits:
+		var ht := U.hbox(8)
+		var lt := U.label(t[0], 14, S.ENCRE_DOUCE)
+		lt.custom_minimum_size.x = 110
+		ht.add_child(lt)
+		ht.add_child(U.jauge(float(t[1]), Color("8a6a1f"), -1, 220, 10))
+		gauche.add_child(ht)
 	gauche.add_child(U.separateur())
 	gauche.add_child(U.titre("Publicité", 21))
 	gauche.add_child(U.texte("Budget par trimestre. Il entretient la notoriété : sans publicité, elle retombe peu à peu.", 15))

@@ -1,0 +1,8 @@
+{
+  "unite": "pixels, origine en haut à gauche de chaque cellule, estimations visuelles",
+  "01_equipements.png":{"grille":[3,2],"case":[512,512]},
+  "02_villa.png":{"grille":[3,1],"case":[724,724],"coin_avant":[[391,628],[380,628],[384,628]],"largeur_murs":[513,502,504],"reference_finie":{"coin_avant":[216,459],"largeur_murs":289}},
+  "03_hotel.png":{"grille":[3,1],"case":[724,724],"coin_avant":[[378,687],[372,687],[381,682]],"largeur_murs":[498,478,479],"reference_finie":{"coin_avant":[203,459],"largeur_murs":297}},
+  "04_voirie.png":{"grille":[3,2],"case":[512,512]},
+  "05_greve.png":{"grille":[4,2],"bords_x":[0,444,887,1331,1774],"bords_y":[0,444,887]}
+}

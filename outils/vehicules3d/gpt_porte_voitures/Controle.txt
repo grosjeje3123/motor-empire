@@ -1,0 +1,7 @@
+Porte-voitures 1950 • Blender 4.3.2 • import Godot 4.8 sans affichage
+Dimensions hors tout chargé (longueur × largeur × hauteur) 11,000 × 2,300 × 3,557 m.
+AABB Godot min (-5,500 ; 0 ; -1,150) max (5,500 ; 3,557 ; 1,150).
+Origine au sol, avant −X, haut +Y, essieux Z. 16 412 triangles vérifiés dans le GLB et Godot.
+Pivots Roue_AV_G/D, Roue_AR_G/D et Roue_REM_G/D, rayons 0,470 / 0,350 / 0,345 m.
+Tôle peinte indépendante. Voitures chargées avec quatre couleurs de sommets importées.
+Sans animation ni collision. Vérification hors partie, sans mesure de performances Android.

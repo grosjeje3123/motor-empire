@@ -17,6 +17,19 @@ const DERNIERE := 1985              # le plan va au-delà de la fin : la croissa
 ## Planches de chantier GPT (assets/chantier) : boîte utile de chaque dessin [x min, x max, bas], et celles des
 ## bâtiments finis qu'elles remplacent pendant le chantier (alignés par le bas et le milieu, à la même largeur).
 const BOITES := {
+	# 0.10a11 : villas et grand hôtel en chantier, accessoires de voirie (planches GPT, outils/batiments/chantier/gpt_010)
+	"villa_1": [3, 516, 321],
+	"villa_2": [3, 578, 444],
+	"villa_3": [3, 577, 604],
+	"hotel_1": [3, 502, 418],
+	"hotel_2": [3, 530, 669],
+	"hotel_3": [3, 534, 669],
+	"voirie_rouleau": [3, 399, 453],
+	"voirie_barriere": [3, 355, 317],
+	"voirie_paves": [3, 405, 333],
+	"voirie_cabane": [3, 387, 433],
+	"voirie_betonniere": [3, 340, 371],
+	"voirie_brasero": [3, 192, 333],
 	"acc_1_1": [3, 359, 391],
 	"acc_1_2": [3, 378, 267],
 	"acc_1_3": [3, 349, 287],
@@ -79,6 +92,20 @@ const BOITES := {
 	"immeuble_angle": [2, 290, 668],
 }
 ## Accessoires : [dessin, largeur à l'écran en largeurs d'îlot]. Grue : pied du mât à x = 150 px, 388 px de haut.
+## 0.10a11 : coin avant de la maçonnerie et largeur des murs de chaque étape (Ancrages.json de GPT) : l'étape se cale
+## sur le coin avant et la largeur des façades du dessin fini (ville.gd, MONUMENTS), escaliers et échafaudages à part.
+const ANCRES_ETAPES := {
+	"villa_1": [Vector2(274.0, 321.0), 513.0],
+	"villa_2": [Vector2(310.0, 433.0), 502.0],
+	"villa_3": [Vector2(310.0, 593.0), 504.0],
+	"hotel_1": [Vector2(265.0, 419.0), 498.0],
+	"hotel_2": [Vector2(289.0, 670.0), 478.0],
+	"hotel_3": [Vector2(297.0, 669.0), 479.0],
+}
+const VILLAS := ["villa_maitre", "villa_flamande", "hotel_particulier", "villa_normande", "villa_balneaire", "chalet", "villa_artdeco"]
+## Accessoires de voirie posés le long des bords du nouvel îlot (la rue qu'on trace autour) : [image, largeur, place].
+const VOIRIE := [["voirie_rouleau", 0.15, Vector2(0.95, 0.42)], ["voirie_barriere", 0.09, Vector2(0.52, 0.96)],
+		["voirie_paves", 0.08, Vector2(0.80, 0.95)], ["voirie_brasero", 0.035, Vector2(0.95, 0.78)], ["voirie_cabane", 0.1, Vector2(0.18, 0.93)]]
 const GRUE_PIED := Vector2(150.4, 391.0)
 const ACCESSOIRES := {"baraque": ["acc_3_1", 0.15], "betonniere": ["acc_2_1", 0.075], "briques": ["acc_3_2", 0.11],
 		"brouette": ["acc_1_3", 0.06], "poutrelles": ["acc_2_3", 0.13], "ouvriers": ["acc_3_3", 0.095]}
@@ -274,6 +301,12 @@ func _ouvrir(s: Dictionary) -> void:
 		for k in quoi.size():
 			var acc: Array = ACCESSOIRES[quoi[k]]
 			s["decor"].append(_poser(_texture(acc[0]), Vector2(c.x, c.y) + places[k] + Vector2(r.randf_range(-0.04, 0.04), r.randf_range(-0.04, 0.04)), acc[1], r.randf() < 0.5))
+	# la rue qu'on trace autour : rouleau compresseur, barrière, pavés, brasero, cabane de cantonnier
+	var rv := RandomNumberGenerator.new()
+	rv.seed = hash([c, "voirie"])
+	for v in VOIRIE:
+		if rv.randf() < 0.8:
+			s["decor"].append(_poser(_texture(v[0]), Vector2(c.x, c.y) + v[2] + Vector2(rv.randf_range(-0.03, 0.03), rv.randf_range(-0.02, 0.02)), v[1], rv.randf() < 0.5))
 	if tracteurs != null:
 		tracteurs.exclus[c] = true
 
@@ -318,6 +351,10 @@ static func etapes_de(nom: String) -> Array:
 	if nom.begins_with("centre_") or nom in ["angle_artdeco", "banque", "cafe_angle", "immeuble_angle"]:
 		var col := 2 if nom.right(1) in ["4", "5", "6", "7"] else 1
 		return ["centre_%d_1" % col, "centre_%d_2" % col, "centre_%d_3" % col]
+	if nom in VILLAS:
+		return ["villa_1", "villa_2", "villa_3"]
+	if nom == "grand_hotel":
+		return ["hotel_1", "hotel_2", "hotel_3"]
 	return []
 
 
@@ -375,7 +412,22 @@ func _etape(n: Sprite2D, nom: String, tex0: Texture2D) -> void:
 	n.self_modulate = Color.WHITE
 	if nom.begins_with("pavillons"):
 		return
-	var b0: Array = BOITES[tex0.resource_path.get_file().get_basename()]
+	var nom0 := tex0.resource_path.get_file().get_basename()
+	if ANCRES_ETAPES.has(nom) and Ville.MONUMENTS.has(nom0):
+		# villas et hôtel : coin avant sur coin avant, largeur des murs sur largeur des façades
+		var m0: Array = Ville.MONUMENTS[nom0]
+		var a1: Array = ANCRES_ETAPES[nom]
+		var s1: Vector2 = n.get_meta("scale0")
+		var kk: float = (float(m0[1]) + float(m0[2])) / float(a1[1])
+		var q0: Vector2 = m0[0]
+		var q1: Vector2 = a1[0]
+		if n.flip_h:
+			q0.x = tex0.get_width() - 1.0 - q0.x
+			q1.x = tex.get_width() - 1.0 - q1.x
+		n.scale = s1 * kk
+		n.offset = (n.get_meta("offset0") + q0) / kk - q1
+		return
+	var b0: Array = BOITES[nom0]
 	var b1: Array = BOITES[nom]
 	var s0: Vector2 = n.get_meta("scale0")
 	var k: float = float(b0[1] - b0[0]) / float(b1[1] - b1[0])

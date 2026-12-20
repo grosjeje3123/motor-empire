@@ -75,6 +75,7 @@ func nouvelle_partie(nom: String, graine: int = -1) -> void:
 	croissance_emplois = true
 	journaux = []
 	temps_jeu = 0.0
+	livraisons = {}
 	bilans = {}
 	voix = {}
 	lignes = {}
@@ -172,6 +173,7 @@ var lecons := false               # après la première année : une explication
 var lecons_vues := {}             # leçons déjà données
 ## La ville grandit avec l'emploi (0.9a9, jeu/croissance.gd) : un fond de quelques îlots par an, plus un îlot pour
 ## 80 places d'usine ouvertes (commandées) dans la ville ; une usine qui ferme freine la suite.
+var livraisons := {}                  # 0.10a9 : voitures livrées aux flottes du joueur, qui roulent en ville à la livrée du client
 var temps_jeu := 0.0                  # 0.10a5 : secondes passées dans la partie (fiche de sauvegarde)
 var journaux: Array = []              # L'Écho de l'Automobile (jeu/journal.gd) : un numéro par trimestre, le plus récent à la fin
 var chantiers_debuts: Array = []      # trimestre de début de chaque chantier d'îlot, dans l'ordre du plan
@@ -226,6 +228,99 @@ func pastille(c: T.Company, diametre: float = 24) -> Control:
 	if c == joueur:
 		p.set("embleme", texture_embleme())
 	return p
+
+
+## 0.10a9 : les contrats de flotte se voient en ville (texte de GPT sur l'histoire de la marque) : chaque client a sa
+## livrée et ses quartiers ; ses voitures y roulent tant que la partie dure, après la fin du contrat aussi.
+const LIVREES := {
+	"la commune": ["2c3e5c", ["centre", "ouvrier", "residentiel", "industriel", "bourgeois", "touristique"], "Service de la commune"],
+	"les taxis de la ville": ["1c1a19", ["centre", "touristique", "bourgeois"], "Taxi de la ville"],
+	"une compagnie d'assurances": ["5d6166", ["centre", "bourgeois"], "Voiture d'une compagnie d'assurances"],
+	"une coopérative agricole": ["4a5d2e", ["industriel", "ouvrier"], "Voiture de la coopérative agricole"],
+	"une entreprise de la région": ["6b2a22", ["industriel", "centre"], "Voiture d'une entreprise de la région"],
+	"un réseau de représentants de commerce": ["8a7a5c", ["centre", "ouvrier", "residentiel", "industriel", "bourgeois", "touristique"], "Voiture de représentant de commerce"],
+}
+
+
+func _noter_livraisons() -> void:
+	if joueur == null:
+		return
+	for k in joueur.contrats:
+		var cle := str(k["id"])
+		var e: Dictionary = livraisons.get(cle, {"client": String(k["client"]), "body": String(k["body"]), "modele": String(k.get("modele", "")), "n": 0, "t": world.t})
+		e["n"] = maxi(int(e["n"]), int(k["livre"]))
+		if String(k.get("modele", "")) != "":
+			e["modele"] = String(k["modele"])
+		livraisons[cle] = e
+
+
+## Les flottes du joueur qui roulent dans le quartier q : [modèle, nombre, livrée, fiche].
+func flottes_du_quartier(q: String) -> Array:
+	var out := []
+	for cle in livraisons:
+		var e: Dictionary = livraisons[cle]
+		var l: Array = LIVREES.get(e["client"], ["2c3e5c", ["centre"], "Voiture de flotte"])
+		if int(e["n"]) <= 0 or not q in l[1]:
+			continue
+		var m = null
+		for x in joueur.models:
+			if x.name == e["modele"] or x.base_name == e["modele"]:
+				m = x
+		if m == null:
+			continue
+		out.append([m, float(e["n"]) / l[1].size(), Color(l[0]), "%s — %s %s, livrée en %d" % [l[2], joueur.name, m.name, D.START_YEAR + int(e["t"]) / 4]])
+	return out
+
+
+## Repeint un rendu vert à une couleur donnée (livrée d'un client), comme materiau_peinture le fait pour la marque.
+func materiau_couleur(col: Color) -> Material:
+	var cle := "livree|" + col.to_html(false)
+	if not _materiaux.has(cle):
+		var m := ShaderMaterial.new()
+		m.shader = load("res://jeu/peinture.gdshader")
+		m.set_shader_parameter("teinte_source", 0.4132)
+		m.set_shader_parameter("valeur_source", 0.31)
+		m.set_shader_parameter("cible", Vector3(col.r, col.g, col.b))
+		_materiaux[cle] = m
+	return _materiaux[cle]
+
+
+## 0.10a9 : la personnalité de la marque (texte de GPT), lue dans ce qu'elle a fait : sept traits de 0 à 100. Pour
+## l'instant un portrait ; le moteur n'en tient pas compte.
+func personnalite(c: T.Company) -> Array:
+	var vendues := 0.0
+	var famille := 0.0
+	var perf := 0.0
+	var n := 0
+	for m in c.active_models():
+		var sc := E.scores(m.spec, c, world, m.q_mature)
+		perf += float(sc["perf"])
+		n += 1
+	for m in c.models:
+		vendues += m.sold_total
+		if m.spec.body in ["break", "berline", "utilitaire"]:
+			famille += m.sold_total
+	var victoires := 0
+	for j in world.journal:
+		if "remporte sa classe" in String(j[1]):
+			for m in c.models:
+				if ("la %s " % m.name) in String(j[1]):
+					victoires += 1
+					break
+	var brevets := 0
+	for k in world.patents:
+		if world.patents[k].get("holder") == c:
+			brevets += 1
+	var greves := 0 if c.greve_t < 0 else (2 if world.t - c.greve_t <= 8 else 1)
+	return [
+		["Populaire", clampf((1.25 - c.image) / 0.6 * 100.0, 0.0, 100.0)],
+		["Prestigieuse", clampf((c.image - 0.8) / 0.6 * 100.0, 0.0, 100.0)],
+		["Sportive", clampf((perf / maxi(n, 1)) * 0.8 + victoires * 15.0, 0.0, 100.0)],
+		["Innovante", clampf(brevets * 25.0 + c.techs.size() * 6.0, 0.0, 100.0)],
+		["Robuste", clampf(c.reputation, 0.0, 100.0)],
+		["Familiale", clampf(100.0 * famille / vendues, 0.0, 100.0) if vendues > 0 else 0.0],
+		["Sociale", clampf(80.0 - greves * 35.0, 0.0, 100.0)],
+	]
 
 
 ## 0.10a8 : ce que l'histoire retient d'un modèle (texte de GPT sur les modèles mythiques), tiré des chiffres de la
@@ -399,6 +494,7 @@ func trimestre_suivant() -> void:
 	_maj_parc(en_vente)
 	_clore_concessions()
 	_croissance_trimestre()
+	_noter_livraisons()
 	dernier_rapport = _rapport(date, nouvelles, en_vente[world.companies.find(joueur)])
 	journaux.append(preload("res://jeu/journal.gd").numero(dernier_rapport, self, journaux[-1] if not journaux.is_empty() else {}))
 	if journaux.size() > 120:
@@ -551,7 +647,7 @@ func _sauver_dans(chemin: String) -> String:
 			"teinte": teinte, "embleme": embleme, "lignes": lignes, "bilans": bilans, "guide_etape": guide_etape,
 			"lecons": lecons, "lecons_vues": lecons_vues,
 			"chantiers": {"debuts": chantiers_debuts, "besoin": croissance_besoin, "cap": cap_vue}, "journaux": journaux,
-			"temps_jeu": temps_jeu})
+			"temps_jeu": temps_jeu, "livraisons": livraisons})
 
 
 # ----------------------------------------------------------------------------- gestionnaire de sauvegardes (0.10)
@@ -752,6 +848,7 @@ func charger(chemin: String = FICHIER) -> bool:
 	bilans = extra.get("bilans", {}) if extra.get("bilans", {}) is Dictionary else {}
 	journaux = extra.get("journaux", []) if extra.get("journaux", []) is Array else []
 	temps_jeu = float(extra.get("temps_jeu", 0.0))
+	livraisons = extra.get("livraisons", {}) if extra.get("livraisons", {}) is Dictionary else {}
 	var ch = extra.get("chantiers")
 	croissance_emplois = ch is Dictionary
 	chantiers_debuts = []

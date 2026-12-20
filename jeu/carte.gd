@@ -62,6 +62,7 @@ var decors: Array = []              # décors de la chronique montrés (règles 
 var _chronique                      # jeu/chronique.gd : guirlandes, piquets de grève, course cycliste
 var _publicite                      # jeu/publicite.gd : affiches et portes ouvertes des campagnes du joueur
 var _tracteurs                      # jeu/tracteurs.gd : labours et moissons dans les champs
+var _greve                          # jeu/greve.gd : le piquet de grève devant l'usine du joueur (0.10a10)
 var _fumees                         # jeu/fumees.gd : la fumée des cheminées d'usine, à la mesure de la production (0.10a6)
 var _croissance                     # jeu/croissance.gd : la ville s'étend sur la campagne, un an de chantier par îlot
 var _chantiers                      # jeu/chantiers.gd : concessions qui ouvrent, usines qui s'agrandissent
@@ -127,6 +128,7 @@ func _ready() -> void:
 	_calendrier = preload("res://jeu/calendrier.gd").new(ville, _rues, _pietons.textures)
 	_train = preload("res://jeu/train.gd").new(ville)
 	_fumees = preload("res://jeu/fumees.gd").new(ville)
+	_greve = preload("res://jeu/greve.gd").new(ville)
 	meteo = preload("res://jeu/meteo.gd").new()
 	meteo.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(meteo)
@@ -194,8 +196,8 @@ func _tirer(flotte: Array) -> Array:
 	for f in flotte:
 		r -= f[1]
 		if r <= 0:
-			return [f[0], f[2]]
-	return [flotte[0][0], flotte[0][2]]
+			return [f[0], f[2], f[4] if f.size() > 4 else null]
+	return [flotte[0][0], flotte[0][2], flotte[0][4] if flotte[0].size() > 4 else null]
 
 
 # ----------------------------------------------------------------------------- préparation
@@ -399,14 +401,18 @@ func _garer() -> void:
 		var t := r.randf() * poids
 		var chemin: String = fl[0][0]
 		var marque = fl[0][2]
+		var livree_g = fl[0][4] if fl[0].size() > 4 else null
 		for f in fl:
 			t -= f[1]
 			if t <= 0:
 				chemin = f[0]
 				marque = f[2]
+				livree_g = f[4] if f.size() > 4 else null
 				break
 		var sp := _sprite_vehicule(chemin)
 		_peindre(sp, chemin, marque)
+		if livree_g != null:
+			sp.material = Jeu.materiau_couleur(livree_g)
 		if sp.hframes > 1:
 			# garée en épi, nez vers l'allée : un des deux sens de la rangée, au hasard
 			var d := (0 if s["flip"] else 4) + (8 if r.randf() < 0.5 else 0)
@@ -690,6 +696,7 @@ func _process(delta: float) -> void:
 	_train.avancer(delta, zoom)
 	if is_instance_valid(_fumees):
 		_fumees.avancer(delta, zoom)
+	_greve.avancer(delta)
 	if Sons.economie != _economie:
 		_economie = Sons.economie
 		_pietons.economiser(_economie)
@@ -721,6 +728,7 @@ func _flotte(k: String) -> Array:
 			var c: T.Company = Jeu.world.companies[int(ij[0])]
 			var m: T.Model = c.models[int(ij[1])]
 			out.append([Jeu.sprite_voiture(c, m.spec.body, m), parc[key], Jeu.couleur(c), _fiche_voiture(c, m)])
+		_flottes(k, out)
 		return out
 	var mk: Dictionary = Jeu.world.market.get(k, {})
 	for c in Jeu.world.companies:
@@ -738,6 +746,23 @@ func _flotte(k: String) -> Array:
 			if part * w > 0:
 				out.append([Jeu.sprite_voiture(c, m.spec.body, m), part * w, Jeu.couleur(c), _fiche_voiture(c, m)])
 	return out
+
+
+## 0.10a9 : les voitures livrées aux flottes du joueur, à la livrée de leur client (5e champ : la couleur de la livrée).
+func _flottes(k: String, out: Array) -> void:
+	if not Jeu.fondee():
+		return
+	for f in Jeu.flottes_du_quartier(k):
+		out.append([Jeu.sprite_voiture(Jeu.joueur, f[0].spec.body, f[0]), f[1], f[2], f[3], f[2]])
+
+
+## Un porte-voitures du joueur dans ce quartier ? Seulement là où il a une concession, d'autant plus souvent que
+## l'usine tourne (occupation du dernier trimestre).
+func _porte_voitures(q: String) -> bool:
+	if not Jeu.fondee() or Jeu.finie() or not q in Jeu.joueur.dealers:
+		return false
+	var util := clampf(float(Jeu.joueur.last.get("util", 0.0)) * 1.5, 0.0, 1.0)
+	return _rng.randf() < 0.025 * util
 
 
 ## Ce qu'on lit d'une voiture qu'on touche : « Minerva Familiale, sortie en 1951 (break) ».
@@ -785,12 +810,18 @@ func _circuler(q: String, delta: float) -> void:
 	var chemin := ""
 	var marque = null                  # couleur de la marque, pour les voitures des constructeurs
 	var fiche := ""
+	var livree = null
 	if poids <= 0:
 		if n >= 2:
 			return
 		chemin = _utilitaire(q)
 	elif n >= maxi:
 		return
+	elif _porte_voitures(q):
+		# 0.10a10 : les voitures neuves arrivent aux concessions par camion, à la couleur de la marque
+		chemin = "res://assets/vehicules/porte_voitures.png"
+		marque = Jeu.couleur(Jeu.joueur)
+		fiche = "Porte-voitures %s : des voitures neuves pour ses concessions" % Jeu.joueur.name
 	elif _rng.randf() < 0.15:
 		chemin = _utilitaire(q)
 	else:
@@ -798,12 +829,14 @@ func _circuler(q: String, delta: float) -> void:
 		chemin = flotte[0][0]
 		marque = flotte[0][2]
 		fiche = flotte[0][3]
+		livree = flotte[0][4] if flotte[0].size() > 4 else null
 		for f in flotte:
 			r -= f[1]
 			if r <= 0:
 				chemin = f[0]
 				marque = f[2]
 				fiche = f[3]
+				livree = f[4] if f.size() > 4 else null
 				break
 	# rue de départ tirée au hasard, les routes principales deux fois plus souvent
 	var rues: Array = _rues[q]
@@ -818,6 +851,9 @@ func _circuler(q: String, delta: float) -> void:
 		sp.set_meta("marque", marque)
 		sp.set_meta("fiche", fiche)
 		_peindre(sp, chemin, marque)
+		if livree != null:
+			sp.set_meta("livree", true)
+			sp.material = Jeu.materiau_couleur(livree)
 	ville.objets.add_child(sp)
 	var vu := Rect2()
 	if zoom >= 0.3:
@@ -842,6 +878,8 @@ func _sprite_vehicule(chemin: String) -> Sprite2D:
 		sp.hframes = 4
 		sp.vframes = 4
 		sp.scale *= 2.0                # planches rendues à 82 px/m puis réduites de moitié (assez au zoom maximal)
+		if chemin.get_file() == "porte_voitures.png":
+			sp.scale *= 2.0            # 0.10a10 : rendu à 41 px/m (onze mètres de long : une planche deux fois moins lourde)
 	else:
 		sp.texture = _texture(chemin)
 	sp.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -920,6 +958,8 @@ func _circuler_campagne(delta: float) -> void:
 	if marque != null:
 		sp.set_meta("marque", marque)
 		_peindre(sp, chemin_r, marque)
+		if tire[2] != null and chemin_r == tire[0]:
+			sp.material = Jeu.materiau_couleur(tire[2])
 	ville.objets.add_child(sp)
 	var rural := {"sprite": sp, "trace": trace, "s": 0.0, "longueur": longueur}
 	if vers_ville and sp.hframes > 1:

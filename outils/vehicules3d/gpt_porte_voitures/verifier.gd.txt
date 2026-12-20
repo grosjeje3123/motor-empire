@@ -1,0 +1,25 @@
+extends SceneTree
+func _initialize():
+    call_deferred("_test")
+func _test():
+    var inst=load("res://Porte_voitures.glb").instantiate()
+    root.add_child(inst)
+    var bb=AABB()
+    var colors={}
+    var tris=0
+    var names=[]
+    for o in inst.find_children("Roue_*","Node3D",true,false):
+        if not o is MeshInstance3D: print(o.name," ",o.global_position)
+    for o in inst.find_children("*","MeshInstance3D",true,false):
+        bb=bb.merge(o.global_transform*o.get_aabb())
+        for i in o.mesh.get_surface_count():
+            var a=o.mesh.surface_get_arrays(i)
+            var m=o.mesh.surface_get_material(i)
+            if not names.has(m.resource_name): names.append(m.resource_name)
+            tris+=a[Mesh.ARRAY_INDEX].size()/3
+            if m.resource_name=="Voitures chargées":
+                print("Couleurs de sommets actives ",m.vertex_color_use_as_albedo)
+                for c in a[Mesh.ARRAY_COLOR]:colors[c.to_html()]=true
+    print(bb," ",tris," ",names," ",colors.keys().slice(0,8))
+    inst.free()
+    quit()
