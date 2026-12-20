@@ -1108,6 +1108,8 @@ func _options() -> void:
 			_charger())
 		v.add_child(charge)
 		v.add_child(U.bouton("Toutes les sauvegardes…", _sauvegardes, "Trois emplacements, les derniers trimestres et le début de chaque décennie de chaque partie.", 18))
+		if Jeu.en_cours() and Jeu.fondee():
+			v.add_child(U.bouton("La ville au fil des ans", film_ville, "La ville depuis 1950 en une demi-minute : les îlots sortent de terre dans l'ordre où ils ont été bâtis.", 18))
 		v.add_child(etat)
 	v.add_child(U.titre("Son et affichage", 20))
 	_reglages(v)
@@ -2701,6 +2703,7 @@ func _faillite() -> void:
 		h.add_child(U.bouton("Reprendre en %s" % String(Jeu.fiche_de(decennie).get("date", str(D.START_YEAR))), func(): _charger_fichier(decennie),
 				"Le début de la partie : la première sauvegarde automatique de la décennie.", 17))
 	h.add_child(U.bouton("Voir la ville", fermer_fenetres, "", 17))
+	h.add_child(U.bouton("La ville au fil des ans", film_ville, "Les îlots sortent de terre dans l'ordre où ils ont été bâtis.", 17))
 	h.add_child(U.bouton_fort("Nouvelle partie", _fondation_usine, S.VERT, 17))
 	v.add_child(h)
 	fenetre(v, 980)
@@ -2832,6 +2835,7 @@ func _fin() -> void:
 	v.add_child(U.ligne("Modèles lancés", str(c.models.size())))
 	var h := U.hbox(10)
 	h.add_child(U.bouton("Voir la partie", fermer_fenetres))
+	h.add_child(U.bouton("La ville au fil des ans", film_ville, "Les îlots sortent de terre dans l'ordre où ils ont été bâtis.", 17))
 	h.add_child(U.bouton_fort("Nouvelle partie", _fondation_usine, S.BORDEAUX))
 	v.add_child(h)
 	fenetre(v, 780)
@@ -3024,9 +3028,12 @@ func _modele(c, nom: String):
 # ----------------------------------------------------------------------------- « Contempler » (0.10)
 ## La ville seule : barres, colonne, nouvelles et légende disparaissent ; le temps continue. Un bouton discret,
 ## Échap ou « retour » ramènent l'interface.
-func contempler(oui: bool) -> void:
-	if oui and (etape != "jeu" or calque_fenetres.get_child_count() > 0):
+func contempler(oui: bool, force := false) -> void:
+	if oui and not force and (etape != "jeu" or calque_fenetres.get_child_count() > 0):
 		return
+	if not oui and _film != null and _film.is_valid():
+		_film.kill()
+		_film_fini(false)
 	contemplation = oui
 	barre.visible = not oui
 	barre_bas.visible = not oui
@@ -3050,6 +3057,60 @@ func contempler(oui: bool) -> void:
 		c.add_child(_sortie_contemplation)
 	_sortie_contemplation.visible = oui
 	_maj_cote()
+
+
+# ----------------------------------------------------------------------------- le film de la ville (0.10a6)
+## La ville depuis 1950, en une demi-minute au plus : les îlots sortent de terre dans l'ordre où ils ont été bâtis
+## (jeu/croissance.gd rejoue sa propre histoire), l'année en grand. Interface masquée ; « Revenir » l'arrête.
+var _film: Tween
+var _film_annee: Label
+var _film_vitesse := 0
+
+
+func film_ville() -> void:
+	if not Jeu.en_cours() or not Jeu.fondee() or not ecrans.has("ville"):
+		return
+	var carte = ecrans["ville"].carte
+	var cr = carte._croissance
+	if cr == null:
+		return
+	fermer_fenetres()
+	if fenetre_ouverte != "":
+		aller("ville")
+	_film_vitesse = vitesse
+	vitesse = 0
+	contempler(true, true)
+	var r: Rect2 = carte.ville.emprise_ville().grow(820.0)          # un îlot et un peu plus autour de la ville
+	var z := clampf(minf(carte.size.x / r.size.x, carte.size.y / r.size.y), 0.06, 0.35)
+	carte.viser(r.get_center(), z)
+	if _film_annee == null:
+		_film_annee = U.titre("", 72, S.PAPIER_CLAIR)
+		_film_annee.add_theme_color_override("font_outline_color", Color(0.12, 0.1, 0.08, 0.85))
+		_film_annee.add_theme_constant_override("outline_size", 14)
+		_film_annee.position = Vector2(48, 24)
+		_sortie_contemplation.get_parent().add_child(_film_annee)
+	_film_annee.visible = true
+	var fin_tau: float = float(Jeu.world.t) + float(mois) / 3.0
+	cr.tau_force = 0.0
+	_film_annee.text = str(D.START_YEAR)
+	_film = create_tween()
+	_film.tween_method(func(x: float):
+		cr.tau_force = x
+		_film_annee.text = str(D.START_YEAR + int(x / 4.0)), 0.0, fin_tau, clampf(fin_tau * 0.7, 8.0, 30.0))
+	_film.tween_interval(1.5)
+	_film.tween_callback(_film_fini.bind(true))
+
+
+func _film_fini(rendre := true) -> void:
+	if ecrans.has("ville") and ecrans["ville"].carte._croissance != null:
+		ecrans["ville"].carte._croissance.tau_force = -1.0
+	if _film_annee != null:
+		_film_annee.visible = false
+	vitesse = _film_vitesse
+	if rendre:
+		contempler(false)
+	if etape == "fin":
+		_fin()                         # le bilan de la partie revient
 
 
 # ----------------------------------------------------------------------------- sauvegardes (0.10)

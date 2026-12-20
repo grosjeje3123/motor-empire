@@ -1,6 +1,6 @@
 # Motor Empire 0.8 et 0.9 — notes pour la relecture et la session de test
 
-État au 20 décembre 2026, version 0.10-alpha5. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
+État au 20 décembre 2026, version 0.10-alpha6. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
 
 ## Ce que la 0.8 ajoute
 
@@ -18,6 +18,19 @@ partie de onze ans.
 | Transfert de technologie | ingénieur en chef | à partir de 1952, recherche en cours sans brevet | 150 % de ce qui reste à financer ; acquis tout de suite |
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
+
+## Ce que la 0.10a6 ajoute : le film de la ville
+
+Le timelapse proposé par GPT (récompense de fin de partie) : « La ville au fil des ans » rejoue la croissance de la
+ville depuis 1950, en une demi-minute au plus (0,7 seconde par trimestre, 8 secondes au moins). Les îlots sortent de
+terre dans l'ordre où ils ont été bâtis, l'année s'affiche en grand, l'interface est masquée et le temps arrêté ;
+« Revenir » (ou Échap) l'arrête, et tout revient : la ville d'aujourd'hui, l'interface, la vitesse du temps, et le
+bilan quand la partie est finie. On le lance depuis le bilan de fin, la page de faillite et le menu ☰.
+
+Le film rejoue la croissance (jeu/croissance.gd, date imposée) ; les concessions et l'usine restent dans leur état
+d'aujourd'hui.
+
+Test : tests/test_interface_10a6.gd ; captures : outils/vues_film.gd.
 
 ## Ce que la 0.10a5 ajoute : le registre des établissements, des fiches de sauvegarde plus complètes
 

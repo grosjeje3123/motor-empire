@@ -94,6 +94,7 @@ var _graine := -1
 var _tau := -1.0
 var _debuts_vus: Array = []          # chantiers déjà lancés : une autre sauvegarde qui les contredit fait tout repartir
 var _temps := 0.0
+var tau_force := -1.0                # 0.10a6 : le film de la ville (jeu/principal.gd, film_ville) impose sa date
 
 
 func _init(ville: Ville) -> void:
@@ -196,7 +197,7 @@ func avancer(delta: float, zoom: float) -> void:
 			_graine = -1
 			_remettre()
 		return
-	var tau: float = float(w.t) + float(Jeu.mois) / 3.0
+	var tau: float = tau_force if tau_force >= 0.0 else float(w.t) + float(Jeu.mois) / 3.0
 	var d: Array = Jeu.chantiers_debuts
 	var contredit: bool = d.size() < _debuts_vus.size() or d.slice(0, _debuts_vus.size()) != _debuts_vus
 	_debuts_vus = d.duplicate()
