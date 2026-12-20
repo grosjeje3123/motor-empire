@@ -60,10 +60,22 @@ var toast: Label
 var conseil: VBoxContainer
 var stats := {}
 var bouton_suivant: Button
+var boutons_vitesse: Array = []
+const VITESSES := [["❚❚", "Pause (barre d'espace)"], ["▶", "Temps normal : un mois toutes les 8 secondes"],
+		["▶▶", "Rapide : un mois toutes les 4 secondes"], ["▶▶▶", "Très rapide : un mois toutes les 1,5 seconde"]]
+const SECONDES_MOIS := [0.0, 8.0, 4.0, 1.5]
+const MOIS := ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"]
+var vitesse := 0                 # 0 : pause ; 1 à 3 : le temps avance seul
+var _vitesse_avant := 1          # reprise après la pause de la barre d'espace
+var mois := 0                    # mois écoulés dans le trimestre en cours (0 à 2) ; les comptes tombent au troisième
+var _horloge := 0.0
+var _en_continu := false         # le trimestre a été bouclé par le temps qui passe (pas par « Trimestre suivant »)
 var bouton_annee: Button
 var bouton_decision: Button
 var decider: VBoxContainer          # panneau « À décider »
 var _rafale := 0               # trimestres encore à jouer d'affilée (« Avancer d'un an »)
+var _serie_annee := false      # la série en cours est « Un an » : seules les urgences l'arrêtent
+var _serie: Array = []         # rapports des trimestres joués d'affilée, pour le journal de fin de série
 var etape := "titre"           # titre, fondation_usine, fondation_quartiers, fondation_voiture, jeu
 
 
@@ -125,7 +137,7 @@ func _ready() -> void:
 
 func _unhandled_key_input(ev: InputEvent) -> void:
 	if ev.pressed and not ev.echo and ev.keycode == KEY_SPACE and etape == "jeu" and calque_fenetres.get_child_count() == 0:
-		_suivant()
+		_regler_vitesse(0 if vitesse > 0 else maxi(1, _vitesse_avant))       # pause, ou reprise à la vitesse d'avant
 
 
 # ----------------------------------------------------------------------------- barre du haut
@@ -161,19 +173,24 @@ func _barre() -> PanelContainer:
 		v.custom_minimum_size.x = 128
 		h.add_child(v)
 	h.add_child(U.etire())
-	var menu := U.hbox(6)
-	menu.add_child(U.bouton("Sauver", func(): Jeu.sauver(), "Sauvegarde la partie en cours."))
-	menu.add_child(U.bouton("Charger", _charger, "Reprend la dernière sauvegarde."))
-	menu.add_child(U.bouton("Menu", _ecran_titre))
-	h.add_child(menu)
-	bouton_annee = U.bouton("Un an  ▶▶", _annee, "Joue quatre trimestres d'affilée ; s'arrête dès qu'un trimestre mérite votre attention.", 17)
-	bouton_annee.custom_minimum_size = Vector2(110, 50)
-	h.add_child(bouton_annee)
-	bouton_decision = U.bouton("Décision  ▶|", _jusqua_decision, "Joue les trimestres jusqu'à ce qu'une décision vous attende : offre à étudier, modèle lancé, recherche aboutie, clients perdus, pertes, nouveau modèle concurrent… (trois ans au plus).", 17)
-	bouton_decision.custom_minimum_size = Vector2(120, 50)
-	h.add_child(bouton_decision)
+	var options := U.bouton("☰  Options", _options, "Sauvegarder, charger, son, saisons, guide, menu principal (touche Échap).", 17)
+	options.custom_minimum_size = Vector2(110, 50)
+	h.add_child(options)
+	# le temps : pause et trois vitesses ; il avance mois par mois, les comptes tombent à la fin de chaque trimestre
+	var temps := U.hbox(4)
+	boutons_vitesse = []
+	for k in VITESSES.size():
+		var bv := U.bouton(VITESSES[k][0], _regler_vitesse.bind(k), VITESSES[k][1], 18)
+		bv.toggle_mode = true
+		bv.custom_minimum_size = Vector2(52, 50)
+		temps.add_child(bv)
+		boutons_vitesse.append(bv)
+	h.add_child(temps)
+	# gardés pour les tests et les captures, plus dans la barre
+	bouton_annee = U.bouton("Un an  ▶▶", _annee)
+	bouton_decision = U.bouton("Décision  ▶|", _jusqua_decision)
 	bouton_suivant = U.bouton_fort("Trimestre suivant  ▶", _suivant, S.BORDEAUX, 20)
-	bouton_suivant.tooltip_text = "Raccourci : barre d'espace"
+	bouton_suivant.tooltip_text = "Termine le trimestre tout de suite : les comptes tombent. Barre d'espace : pause ou reprise du temps."
 	bouton_suivant.custom_minimum_size = Vector2(210, 50)
 	h.add_child(bouton_suivant)
 	return p
@@ -185,7 +202,7 @@ func _maj() -> void:
 	var w := Jeu.world
 	var c := Jeu.joueur
 	stats["nom"].text = c.name if etape != "titre" else "Motor Empire"
-	stats["date"].text = "Faillite" if Jeu.en_faillite() else (w.date() if not Jeu.finie() else "Fin 1960")
+	stats["date"].text = "Faillite" if Jeu.en_faillite() else (_date_mois(w) if not Jeu.finie() else "Fin 1960")
 	var sais: String = Carte.saison_de(w)
 	stats["reste"].text = ("%s · " % Carte.NOMS_SAISONS[sais] if sais != "" else "") + "trimestre %d sur %d" % [mini(w.t + 1, w.end_t), w.end_t]
 	stats["pastille"].lettre = Jeu.initiale(c)
@@ -209,6 +226,9 @@ func _maj() -> void:
 	bouton_suivant.disabled = not j or Jeu.finie()
 	bouton_annee.disabled = bouton_suivant.disabled
 	bouton_decision.disabled = bouton_suivant.disabled
+	for k in boutons_vitesse.size():
+		boutons_vitesse[k].disabled = bouton_suivant.disabled
+		boutons_vitesse[k].set_pressed_no_signal(k == vitesse)
 	_entete_cadre()
 	_boutons_bas()
 	_conseil()
@@ -235,23 +255,23 @@ func _etapes_guide() -> Array:
 				["Ouvrir la recherche", "recherche"], c.research != null and c.rd_budget > 0],
 		["directrice", "La publicité et le réseau", "On n'achète pas une marque qu'on ne connaît pas. Dans la fenêtre [b]Concessions[/b] : votre notoriété, le [b]budget de publicité[/b], vos points de vente et ceux de vos concurrents.",
 				["Ouvrir les concessions", "reseau"], _guide_vu.has("reseau")],
-		["maire", "Passer au trimestre suivant", "Tout est réglé pour ce trimestre. Touchez [b]Trimestre suivant[/b], en haut à droite : le moteur calcule les ventes quartier par quartier, face à Montclair et Adler, puis vous donne le bilan.",
+		["maire", "Passer au trimestre suivant", "Tout est réglé. Lancez le temps avec [b]▶[/b], en haut à droite : les mois passent, et à la fin du trimestre le moteur calcule les ventes quartier par quartier, face à Montclair et Adler, puis vous donne le bilan. Pressé ? [b]Trimestre suivant[/b] termine le trimestre tout de suite.",
 				[], w.t >= 1],
 		["directrice", "Lire le bilan : le catalogue", "Premier bilan. Dans le [b]Catalogue[/b] : les ventes de chaque voiture, sa marge, son stock, et son [b]prix[/b], qui vaut pour toutes vos concessions. Trop cher, on n'achète pas ; trop bas, vous ne gagnez rien.",
 				["Ouvrir le catalogue", "catalogue"], _guide_vu.has("catalogue")],
 		["banquier", "Lire le bilan : la banque", "À la [b]Banque[/b] : le compte de résultat, la trésorerie et le [b]point mort[/b], c'est-à-dire le nombre de ventes qui couvre vos charges fixes. Les premières années se jouent souvent à perte : surveillez la trésorerie.",
 				["Ouvrir la banque", "finances"], _guide_vu.has("finances")],
-		["maire", "Deuxième trimestre", "Ajustez ce que vous voulez (prix, publicité, recherche), puis [b]Trimestre suivant[/b].",
+		["maire", "Deuxième trimestre", "Ajustez ce que vous voulez (prix, publicité, recherche) : le temps s'est arrêté pour le bilan, [b]▶[/b] le relance.",
 				[], w.t >= 2],
 		["concessionnaire", "S'étendre : un terrain", "Chaque quartier où vous n'êtes pas est un marché presque perdu. [b]Touchez un terrain « À vendre »[/b] : son prix, les clients à sa portée, la prévision de ventes. Rien ne vous oblige à l'acheter tout de suite.",
 				["Me montrer un terrain", "guide:terrain"], (sel.begins_with("lot:") and Jeu.occupant(sel.substr(4)) == null) or c.dealers.size() >= 3 or _guide_vu.has("terrain")],
 		["ingenieur", "Une deuxième voiture", "Une seule voiture ne plaît pas à tout le monde. Au bureau d'études, onglet [b]Dessiner une voiture[/b] : type, ligne, moteur, finition, prix. La colonne de droite prévoit ventes et marge. Son étude prend trois trimestres et coûte cher : à lancer quand la trésorerie le permet.",
 				["Ouvrir la planche à dessin", "conception"], _guide_vu.has("conception")],
-		["maire", "Troisième trimestre", "[b]Trimestre suivant[/b] quand vous êtes prêt.",
+		["maire", "Troisième trimestre", "[b]▶[/b] quand vous êtes prêt ; [b]▶▶[/b] et [b]▶▶▶[/b] font passer les mois plus vite.",
 				[], w.t >= 3],
 		["journaliste", "Les occasions et les décisions", "De temps en temps, quelqu'un vient avec une [b]occasion[/b] (commande de flotte, terrain, devis d'outillage…) : elle s'affiche à gauche, « À décider », avec ses chiffres et son revers ; deux trimestres pour répondre. Moderniser l'outillage (usine), acheter un savoir-faire (recherche) ou faire essayer une voiture par la presse (catalogue) se décident aussi [b]à tout moment[/b], mais plus cher.",
 				["J'ai compris", "guide:ok"], _guide_vu.has("ok")],
-		["maire", "Aller plus vite", "« [b]Un an[/b] » joue quatre trimestres d'affilée ; « [b]Décision[/b] » avance jusqu'à ce que quelque chose demande votre attention. L'[b]Équipe[/b], en bas, vous dit où regarder ; le guide du joueur est dans le Menu. Bonne route : rendez-vous fin 1960.",
+		["maire", "Aller plus vite", "Le temps s'arrête de lui-même quand quelque chose demande votre attention (une offre, un modèle prêt, des pertes) ; la barre d'espace le met en pause ou le relance. L'[b]Équipe[/b], en bas, vous dit où regarder ; le guide du joueur est dans le Menu. Bonne route : rendez-vous fin 1960.",
 				["Terminer", "guide:fin"], _guide_vu.has("fin") or w.t >= 5],
 	]
 
@@ -435,6 +455,8 @@ func _guide_maj() -> void:
 
 
 func _process(delta: float) -> void:
+	_compteur_fps(delta)
+	_temps(delta)
 	if Jeu.guide_etape < 0 and not Jeu.lecons and not bandeau_guide.visible:
 		return
 	_guide_horloge += delta
@@ -761,12 +783,49 @@ func _parole(id: String, texte: String, taille: int = 16, cote: float = 72, larg
 func _suivant() -> void:
 	if etape != "jeu" or Jeu.finie():
 		return
+	mois = 0
+	_horloge = 0.0
 	Jeu.trimestre_suivant()
+	_maj()
+
+
+## « Mars 1953 » : le mois en cours.
+func _date_mois(w) -> String:
+	return "%s %d" % [MOIS[(w.t % 4) * 3 + mini(mois, 2)], w.year()]
+
+
+func _regler_vitesse(k: int) -> void:
+	if vitesse > 0:
+		_vitesse_avant = vitesse
+	vitesse = k
+	_horloge = 0.0
+	if Sons.has_method("jouer"):
+		Sons.jouer("papier", 0.3)
+	_maj()
+
+
+## Le temps qui passe : arrêté par la pause, une fenêtre ouverte, la fondation ou la fin de partie.
+func _temps(delta: float) -> void:
+	if vitesse <= 0 or etape != "jeu" or Jeu.finie() or calque_fenetres.get_child_count() > 0:
+		return
+	_horloge += delta
+	if _horloge < SECONDES_MOIS[vitesse]:
+		return
+	_horloge = 0.0
+	mois += 1
+	if mois >= 3:
+		mois = 0
+		_en_continu = true
+		Jeu.trimestre_suivant()
+		_en_continu = false
+	_maj()
 
 
 ## Joue jusqu'à quatre trimestres ; un rapport important arrête la série.
 func _annee() -> void:
+	_serie_annee = true
 	_avancer(4)
+	_serie_annee = false
 
 
 ## Jusqu'à la prochaine décision : comme « Un an », mais jusqu'à trois ans ; le rapport d'un trimestre qui
@@ -779,10 +838,45 @@ func _avancer(n: int) -> void:
 	if etape != "jeu" or Jeu.finie():
 		return
 	_rafale = n
+	_serie = []
 	while _rafale > 0 and not Jeu.finie() and calque_fenetres.get_child_count() == 0:
 		_rafale -= 1
 		Jeu.trimestre_suivant()
 	_rafale = 0
+	# « Un an » est allé au bout sans urgence : un seul journal pour l'année, avec toutes ses nouvelles
+	if _serie_annee and _serie.size() > 1 and calque_fenetres.get_child_count() == 0:
+		var garde := false
+		for x in _serie:
+			if Jeu.important(x) or not Jeu.rapports_importants:
+				garde = true
+		if garde:
+			_rapport(_bilan_serie(_serie))
+	_serie = []
+
+
+## Le journal d'une série de trimestres : le tableau du dernier, les comptes et les ventes additionnés, toutes les
+## nouvelles datées.
+func _bilan_serie(serie: Array) -> Dictionary:
+	var r: Dictionary = serie[-1].duplicate(true)
+	r["periode"] = "%s au %s" % [serie[0]["date"], serie[-1]["date"]]
+	for k in ["revenue", "profit", "units", "flottes", "rival_units", "rival_revenue"]:
+		var s := 0.0
+		for x in serie:
+			s += float(x.get(k, 0))
+		r[k] = int(s) if k in ["units", "flottes", "rival_units"] else s
+	var tous := {}
+	for x in serie:
+		for v in x.get("rivaux", []):
+			tous[v["name"]] = int(tous.get(v["name"], 0)) + int(v["units"])
+	for v in r.get("rivaux", []):
+		v["units"] = tous.get(v["name"], v["units"])
+	var nouv := []
+	for x in serie:
+		for n in x["nouvelles"]:
+			nouv.append("%s — %s" % [x["date"], n])
+	r["nouvelles"] = nouv
+	r["serie"] = true
+	return r
 
 
 func _message(t: String, ok: bool) -> void:
@@ -812,11 +906,16 @@ func _notification(what: int) -> void:
 			fermer_fenetres()
 		elif fenetre_ouverte != "":
 			aller("ville")
+		else:
+			_options()
 
 
 ## `recent` : la sauvegarde la plus récente, automatique comprise (écran titre) ; sinon celle du joueur (« Charger »).
 func _charger(recent: bool = false) -> void:
 	fermer_fenetres()
+	vitesse = 0                  # une partie reprise attend qu'on relance le temps
+	mois = 0
+	_horloge = 0.0
 	if Jeu.charger(Jeu.fichier_recent() if recent else Jeu.FICHIER):
 		etape = "jeu"
 		_reconstruire_ecrans()
@@ -899,8 +998,14 @@ func _ecran_titre() -> void:
 	var b2 := U.bouton("Reprendre la partie sauvegardée", _charger.bind(true), "La plus récente : votre sauvegarde, ou la sauvegarde automatique faite à chaque trimestre.", 19)
 	b2.disabled = not Jeu.sauvegarde_existe()
 	v.add_child(b2)
+	v.add_child(U.bouton("Options : son, saisons sur la ville", _options, "", 19))
 	v.add_child(U.bouton("Guide du joueur : ce qu'on peut faire, et ce que la démonstration ne fait pas", _guide, "", 18))
-	# son : volume et coupure, gardés d'une partie à l'autre
+	v.add_child(U.bouton("Quitter", func(): get_tree().quit(), "", 19))
+	fenetre(v, 620, false, Vector2(0.5, 0.42))
+
+
+## Son et saisons, gardés d'une partie à l'autre (fenêtre Options).
+func _reglages(v: VBoxContainer) -> void:
 	var hs := U.hbox(8)
 	hs.add_child(U.label("Son", 18, S.ENCRE_DOUCE))
 	var niveau := U.label("", 18, S.ENCRE, 700)
@@ -925,8 +1030,95 @@ func _ecran_titre() -> void:
 	cs.add_theme_font_size_override("font_size", 17)
 	cs.toggled.connect(func(on): Sons.saisons = on; Sons.enregistrer(); _maj())
 	v.add_child(cs)
-	v.add_child(U.bouton("Quitter", func(): get_tree().quit(), "", 19))
-	fenetre(v, 620, false, Vector2(0.5, 0.42))
+	var cf := CheckBox.new()
+	cf.text = "Afficher les images par seconde"
+	cf.tooltip_text = "Un compteur en haut à droite : au-dessous de 30, la ville peine."
+	cf.focus_mode = Control.FOCUS_NONE
+	cf.button_pressed = Sons.fps
+	cf.add_theme_font_size_override("font_size", 17)
+	cf.toggled.connect(func(on): Sons.fps = on; Sons.enregistrer())
+	v.add_child(cf)
+
+
+## Fenêtre Options : en partie, sauvegarder et charger ; partout, le son, les saisons, le guide ; puis le menu
+## principal. Ouverte par le bouton de la barre, la touche Échap ou le bouton retour de la tablette.
+func _options() -> void:
+	var en_partie := etape == "jeu"
+	var v := U.vbox(12)
+	v.add_child(U.titre("Options", 30, S.BORDEAUX))
+	if en_partie:
+		v.add_child(U.bouton_fort("Reprendre la partie", fermer_fenetres, S.VERT, 19))
+		v.add_child(U.titre("Partie", 20))
+		var etat := U.label("", 15, S.ENCRE_DOUCE, 500)
+		var sauve := U.bouton("Sauvegarder la partie", func():
+			if Jeu.sauver():
+				etat.text = "Partie sauvegardée : %s." % Jeu.world.date(), "Garde la partie dans votre sauvegarde ; une sauvegarde automatique est faite à chaque trimestre.", 18)
+		v.add_child(sauve)
+		var charge := U.bouton("Charger votre sauvegarde", Callable(), "Reprend la partie telle que vous l'avez sauvegardée.", 18)
+		charge.disabled = not Jeu.sauvegarde_manuelle_existe()
+		var confirme := [false]
+		charge.pressed.connect(func():
+			if not confirme[0]:           # en deux temps : la partie en cours serait perdue
+				confirme[0] = true
+				charge.text = "Confirmer : la partie en cours sera remplacée"
+				etat.text = "Ce qui n'est pas sauvegardé sera perdu."
+				return
+			_charger())
+		v.add_child(charge)
+		v.add_child(etat)
+	v.add_child(U.titre("Son et affichage", 20))
+	_reglages(v)
+	v.add_child(U.separateur())
+	var bas := U.hbox(10)
+	if en_partie:
+		bas.add_child(U.bouton("Guide du joueur", _guide, "", 17))
+		bas.add_child(U.bouton("Menu principal", _ecran_titre, "Nouvelle partie, partie sauvegardée, quitter. La partie en cours reste ouverte.", 17))
+		bas.add_child(U.bouton("Quitter le jeu", func(): Jeu.sauver_auto(); get_tree().quit(), "La partie est gardée dans la sauvegarde automatique.", 17))
+	else:
+		bas.add_child(U.bouton_fort("Retour au menu", _ecran_titre, S.VERT, 18))
+	v.add_child(bas)
+	fenetre(v, 620)
+
+
+## Compteur d'images par seconde (Options) : en haut à droite, par-dessus tout, rafraîchi deux fois par seconde.
+var compteur_fps: Label
+var _fps_t := 0.0
+
+
+func _compteur_fps(delta: float) -> void:
+	if compteur_fps == null:
+		var c := CanvasLayer.new()
+		c.layer = 100
+		add_child(c)
+		compteur_fps = Label.new()
+		compteur_fps.add_theme_font_size_override("font_size", 18)
+		compteur_fps.add_theme_color_override("font_color", Color("f3e3a6"))
+		compteur_fps.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+		compteur_fps.add_theme_constant_override("outline_size", 5)
+		compteur_fps.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		compteur_fps.position = Vector2(-150, 70)
+		compteur_fps.size = Vector2(140, 26)
+		compteur_fps.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		compteur_fps.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		c.add_child(compteur_fps)
+	compteur_fps.visible = Sons.fps
+	if not Sons.fps:
+		return
+	_fps_t += delta
+	if _fps_t >= 0.5:
+		_fps_t = 0.0
+		var n := int(Engine.get_frames_per_second())
+		compteur_fps.text = "%d images/s" % n
+		compteur_fps.add_theme_color_override("font_color", Color("f3e3a6") if n >= 30 else Color("ff9a7a"))
+
+
+func _unhandled_input(ev: InputEvent) -> void:
+	if ev.is_action_pressed("ui_cancel") and etape == "jeu":
+		get_viewport().set_input_as_handled()
+		if calque_fenetres.get_child_count() > 0:
+			fermer_fenetres()
+		else:
+			_options()
 
 
 ## Guide du joueur : ce que chaque espace permet, et ce que la démonstration ne fait pas (encore).
@@ -1189,6 +1381,9 @@ func _fondation_voiture() -> void:
 func debut_partie() -> void:
 	etape = "jeu"
 	fermer_fenetres()
+	mois = 0
+	_horloge = 0.0
+	vitesse = 0 if Sons.guide else 1          # avec le guide, le temps attend qu'on le lance
 	aller("ville")
 	ecrans["ville"].selection = ""          # la ville dégagée pour commencer
 	ecrans["ville"].rafraichir()
@@ -1198,7 +1393,7 @@ func debut_partie() -> void:
 	v.add_child(U.titre("Votre marque est née", 28, S.BORDEAUX))
 	v.add_child(_parole("maire", "« Bienvenue en ville, %s ! La commune compte sur vous : des usines qui embauchent et des voitures dans nos rues. Montclair et Adler ont pris de l'avance ; à vous de jouer. »" % Jeu.joueur.name, 17, 84))
 	v.add_child(U.texte(("[b]%s[/b] est en concession. Il vous reste %s.\n\n" +
-			"Chaque trimestre : réglez vos prix, votre production et votre recherche, puis cliquez sur [b]Trimestre suivant[/b]. " +
+			"Le temps passe mois par mois ([b]▶[/b], [b]▶▶[/b], [b]▶▶▶[/b] en haut à droite ; barre d'espace pour la pause). Réglez à tout moment vos prix, votre production et votre recherche ; à la fin de chaque trimestre, le moteur calcule les ventes et le temps s'arrête si une décision vous attend. " +
 			"Le moteur calcule alors les ventes, quartier par quartier, face à Montclair et Adler.\n\n" +
 			"Tout se trouve dans la [b]barre des bâtiments[/b], en bas : l'usine, le bureau d'études (pensez à y lancer un programme de recherche), vos concessions, le catalogue, la banque. Votre équipe vous parle en haut à gauche.")
 			% [Jeu.joueur.active_models()[0].name, Fmt.money(Jeu.joueur.cash)], 18))
@@ -1211,6 +1406,8 @@ func debut_partie() -> void:
 # --- rapport trimestriel
 func _rapport(r: Dictionary) -> void:
 	var important := Jeu.important(r)
+	if r.get("serie", false):
+		important = true             # le journal de fin d'année s'affiche toujours
 	# le trimestre s'entend : la machine à écrire, puis la caisse (ou deux notes graves si l'on perd de l'argent),
 	# et le téléphone quand quelqu'un a une offre à faire
 	if _rafale <= 0 or important:
@@ -1218,7 +1415,13 @@ func _rapport(r: Dictionary) -> void:
 		Sons.jouer_dans("caisse" if r.get("profit", 0.0) >= 0 else "perte", 0.75, 0.8)
 		if not O.pendantes(Jeu.world, Jeu.joueur).filter(func(o): return int(o.get("t", -9)) == Jeu.world.t).is_empty():
 			Sons.jouer_dans("telephone", 1.7, 0.9)
-	if not important and (_rafale > 0 or Jeu.rapports_importants):
+	if _rafale > 0 and not r.get("serie", false):
+		_serie.append(r)
+	if _serie_annee and _rafale > 0 and not Jeu.urgent(r):           # « Un an » : seules les urgences interrompent l'année
+		important = false
+	if _en_continu and not Jeu.a_traiter(r):                         # le temps passe : il ne s'arrête que s'il y a à faire
+		important = false
+	if not important and (_rafale > 0 or _en_continu or Jeu.rapports_importants):
 		_message("%s : %d voitures vendues, résultat %s." % [r["date"], r["units"] + r.get("flottes", 0), Fmt.money(r["profit"])], true)
 		return
 	_rafale = 0
@@ -1226,7 +1429,7 @@ func _rapport(r: Dictionary) -> void:
 	var entete := U.hbox()
 	entete.add_child(U.titre(D.OFFRES["essai"]["journal"], 30, S.BORDEAUX))
 	entete.add_child(U.etire())
-	entete.add_child(U.label("Bilan du %s" % r["date"], 18, S.ENCRE_DOUCE, 600))
+	entete.add_child(U.label(("Bilan du %s" % r["periode"]) if r.has("periode") else ("Bilan du %s" % r["date"]), 18, S.ENCRE_DOUCE, 600))
 	v.add_child(entete)
 	v.add_child(U.separateur())
 	var corps := U.vbox(10)
@@ -1245,6 +1448,8 @@ func _rapport(r: Dictionary) -> void:
 	corps.add_child(U.separateur())
 	var h := U.hbox(30)
 	var col := U.vbox(4)
+	if r.has("periode"):
+		corps.add_child(U.texte("[i]Les ventes du tableau sont celles du dernier trimestre ; les comptes et les ventes ci-dessous couvrent toute la période.[/i]", 14))
 	col.add_child(U.ligne("Chiffre d'affaires", Fmt.money(r["revenue"])))
 	col.add_child(U.ligne("Résultat", Fmt.money(r["profit"]), S.POSITIF if r["profit"] >= 0 else S.NEGATIF))
 	col.add_child(U.ligne("Trésorerie", Fmt.money(r["cash"])))
@@ -1277,7 +1482,7 @@ func _rapport(r: Dictionary) -> void:
 		corps.add_child(U.separateur())
 		corps.add_child(U.titre("Nouvelles", 19))
 		var txt := []
-		for n in nouvelles.slice(0, 8):
+		for n in nouvelles.slice(0, 16 if r.has("periode") else 8):
 			txt.append("• " + n)
 		var nv := U.texte("\n".join(txt), 16)
 		corps.add_child(nv)
@@ -1896,16 +2101,21 @@ func _ecart_n(x: float) -> String:
 ## Toute l'équipe : ce que chacun dirait si on venait le voir maintenant.
 func _annuaire() -> void:
 	var v := U.vbox(12)
-	v.add_child(U.titre("Votre équipe", 28, S.BORDEAUX))
+	v.add_child(U.titre("Votre équipe et la ville", 28, S.BORDEAUX))
 	v.add_child(U.texte("[i]Ce que chacun vous dirait aujourd'hui, d'après la situation de l'entreprise et de la ville.[/i]", 15))
-	var corps := GridContainer.new()
-	corps.columns = 2
-	corps.add_theme_constant_override("h_separation", 26)
-	corps.add_theme_constant_override("v_separation", 16)
-	for id in P.ORDRE:
-		var pv := _parole(id, P.etat(id, Jeu), 15, 72, 390)
-		pv.custom_minimum_size.x = 470
-		corps.add_child(pv)
+	var corps := U.vbox(14)
+	# ceux qui travaillent pour vous, puis ceux de la ville, qui ne sont pas à vos ordres
+	for groupe in [["Votre équipe", P.EQUIPE], ["En ville", P.VILLE]]:
+		corps.add_child(U.titre(groupe[0], 21))
+		var grille := GridContainer.new()
+		grille.columns = 2
+		grille.add_theme_constant_override("h_separation", 26)
+		grille.add_theme_constant_override("v_separation", 16)
+		for id in groupe[1]:
+			var pv := _parole(id, P.etat(id, Jeu), 15, 72, 390)
+			pv.custom_minimum_size.x = 470
+			grille.add_child(pv)
+		corps.add_child(grille)
 	v.add_child(_defilant(corps, size.y - 280))
 	var b := U.bouton_fort("Fermer", fermer_fenetres, S.VERT, 18)
 	b.custom_minimum_size.x = 220

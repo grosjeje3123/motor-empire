@@ -422,7 +422,16 @@ static func dealer_forecast(world: T.World, c: T.Company, q: String, id: String)
 static func dealer_cost(world: T.World, id: String = "") -> float:
 	if world.regles == "0.6" or id == "" or not D.LOTS.has(id):
 		return D.DEALER_OPEN
+	if world.foncier_actif():
+		return D.LOTS[id].cost_foncier
 	return D.LOTS[id].cost
+
+
+## Ce qu'un terrain de départ coûte en plus de la concession ordinaire comprise dans la fondation. En règles 0.9f,
+## un terrain moins cher rend la différence (le supplément est négatif) ; avant, il ne rendait rien.
+static func lot_supplement(world: T.World, id: String) -> float:
+	var d := dealer_cost(world, id) - D.DEALER_OPEN
+	return d if world.foncier_actif() else maxf(0.0, d)
 
 
 ## Logit emboîté par carrosserie, avec l'option « ne pas acheter ».
@@ -690,14 +699,17 @@ static func close_dealer(comp: T.Company, key: String) -> void:
 
 ## Concessions de départ sur des terrains (règles 0.7) : la fondation couvre le prix d'une concession
 ## ordinaire ; un terrain plus cher se paie en supplément.
-static func found_lots(comp: T.Company, lots: Dictionary) -> void:
+static func found_lots(world: T.World, comp: T.Company, lots: Dictionary) -> void:
 	for k in lots:
 		comp.lots[k] = lots[k]
-		var extra: float = maxf(0.0, D.LOTS[lots[k]].cost - D.DEALER_OPEN)
+		var extra: float = lot_supplement(world, lots[k])
 		if extra > 0:
 			comp.cash -= extra
 			comp.dealer_book += extra
 			book(comp, "capex", extra)
+		elif extra < 0:                  # règles 0.9f : terrain moins cher, la différence revient en trésorerie
+			comp.cash -= extra
+			comp.dealer_book += extra
 
 
 static func order_model(world: T.World, comp: T.Company, name: String, spec: T.Spec, price: float,

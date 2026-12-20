@@ -518,3 +518,17 @@ clé, décor, fin du décor, titre].
 - Scénarios de référence : `trio_chronique_1950_1960` et `ia_trio_chronique_1950_1975`. Test : `tests/test_chronique.gd`.
 - Les concurrents ne prévoient pas les événements : ils les subissent comme le joueur, et refont leurs prix comme
   d'habitude.
+
+## 27. Règles 0.9f : le prix des terrains (0.9a7, 20 décembre 2026)
+
+`world.regles == "0.9f"` (`World.foncier_actif()`) ; tout ce qui vaut en 0.9e vaut en 0.9f. Données : `donnees.json`,
+« foncier » (coefficient par quartier, `proche_mairie`, `portee_mairie`). `D.Lot.cost_foncier` est calculé au
+chargement : `DEALER_OPEN × coef[quartier] × √(valeur / LOT_COST_REF) × (1 + proche_mairie × max(0, 1 − distance /
+portee_mairie))`, arrondi au millier ; `D.Lot.distance` vient de `distance_centre` dans la carte.
+
+- `E.dealer_cost(world, id)` rend `cost_foncier` en 0.9f, `cost` avant. Tout prix de terrain passe par lui.
+- `E.lot_supplement(world, id)` : ce qu'un terrain de départ coûte en plus de la concession ordinaire comprise dans la
+  fondation ; négatif en 0.9f pour un terrain moins cher (la différence revient en trésorerie et la valeur comptable
+  des concessions baisse d'autant), jamais négatif avant. `E.found_lots(world, comp, lots)` prend désormais le monde.
+- Portée, vitrine et frais fixes des concessions ne changent pas : seul le prix suit le quartier.
+- Scénarios de référence : `trio_foncier_1950_1960` et `ia_trio_foncier_1950_1975`. Test : `tests/test_foncier.gd`.

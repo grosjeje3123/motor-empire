@@ -487,7 +487,7 @@ static func _starting_lots(world: T.World, c: T.Company, spec: T.Spec, price: fl
 		for id in E.free_lots(world, k):
 			c.lots[k] = id
 			var gross: float = E.forecast(world, c, null, null, [[spec, price]])[1]
-			var score: float = gross - maxf(0.0, D.LOTS[id].cost - D.DEALER_OPEN) / LOT_PAYBACK
+			var score: float = gross - E.lot_supplement(world, id) / LOT_PAYBACK
 			if best == null or score > best[0]:
 				best = [score, id]
 		if best != null:
@@ -498,7 +498,7 @@ static func _starting_lots(world: T.World, c: T.Company, spec: T.Spec, price: fl
 			c.dealers.erase(k)
 	var chosen := c.lots.duplicate()
 	c.lots.clear()
-	E.found_lots(c, chosen)
+	E.found_lots(world, c, chosen)
 
 
 ## Quartiers de départ : en règles 0.7, chaque quartier est évalué avec son meilleur terrain libre.

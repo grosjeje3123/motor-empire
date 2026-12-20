@@ -595,6 +595,19 @@
     "injection": 350,
     "securite": 100
   },
+  "foncier": {
+    "doc": "règles 0.9f : prix d'un terrain = ouverture × coefficient du quartier × racine(valeur / LOT_COST_REF) × (1 + proche_mairie × max(0, 1 − distance / portee_mairie)), arrondi au millier",
+    "quartiers": {
+      "centre": 1.2,
+      "bourgeois": 1.35,
+      "touristique": 1.15,
+      "residentiel": 0.95,
+      "ouvrier": 0.7,
+      "industriel": 0.6
+    },
+    "proche_mairie": 0.25,
+    "portee_mairie": 8.0
+  },
   "quartiers": [
     {
       "key": "ouvrier",

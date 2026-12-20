@@ -222,7 +222,8 @@ class World:
 	## "0.9c" : en plus, ateliers et après-vente — parc de voitures en circulation, entretien, tarif d'atelier ;
 	## "0.9d" : en plus, offres plus variées (Salon, rallye, rotation des familles) et concurrents à égalité
 	##          (décisions permanentes, service de sécurité) ;
-	## "0.9e" : en plus, la chronique — un événement par année de 1950 à 1960.
+	## "0.9e" : en plus, la chronique — un événement par année de 1950 à 1960 ;
+	## "0.9f" : en plus, le prix des terrains suit le quartier et la proximité de la mairie.
 	var regles: String = "0.8"
 	var offres: Array = []           # règles 0.8 : offres en attente de réponse (voir moteur/offres.gd)
 	var offre_seq: int = 0
@@ -278,3 +279,7 @@ class World:
 	## Règles 0.9e ou plus récentes : la chronique, un événement par année de 1950 à 1960.
 	func chronique_active() -> bool:
 		return variete_active() and regles != "0.9d"
+
+	## Règles 0.9f ou plus récentes : le prix d'un terrain suit son quartier et la proximité de la mairie.
+	func foncier_actif() -> bool:
+		return chronique_active() and regles != "0.9e"

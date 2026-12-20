@@ -171,9 +171,12 @@ func _chaine(c: T.Company, w: T.World) -> Control:
 	elif c.greve_t >= 0 and c.greve_t == w.t - 1:
 		ch.arret = "Grève au dernier trimestre"
 		ch.cadence *= 0.5
+		ch.greve = true
 	elif c.chantier_t >= 0 and c.chantier_t == w.t:
 		ch.arret = "Chantier d'outillage : une partie de la chaîne est arrêtée"
 		ch.cadence *= 1.0 - c.chantier_part
+	if total > 0.0:
+		ch.legende = "%d voitures ce trimestre · usine à %d %%" % [int(round(total)), int(round(100.0 * util))]
 	var cadre := PanelContainer.new()
 	cadre.add_theme_stylebox_override("panel", S.boite(Color("4b4640"), Color("2e2b28"), 2, 6, 4))
 	ch.clip_contents = true

@@ -24,6 +24,9 @@ const LISTE := {
 	"delegue": ["Marcel Dewaele", "Délégué du personnel"],
 }
 const ORDRE := ["maire", "banquier", "directrice", "ingenieur", "directeur_usine", "concessionnaire", "journaliste", "delegue"]
+## Fenêtre « Équipe » : ceux qui travaillent pour l'entreprise, puis ceux de la ville (pas à ses ordres).
+const EQUIPE := ["directrice", "ingenieur", "directeur_usine", "concessionnaire", "delegue"]
+const VILLE := ["maire", "banquier", "journaliste"]
 
 ## Qui porte un conseil, selon l'écran vers lequel il renvoie.
 const PAR_ECRAN := {
@@ -216,7 +219,7 @@ static func etat(id: String, jeu) -> String:
 			libres.sort_custom(func(a, b): return D.LOTS[a].valeur > D.LOTS[b].valeur)
 			var l = D.LOTS[libres[0]]
 			return "La ville compte [b]%d terrains[/b] de concession à vendre. Le mieux placé : quartier %s, %s%s." % [libres.size(),
-					D.DISTRICT[l.district].name.to_lower(), Fmt.money(l.cost), " (vitrine)" if l.vitrine else ""]
+					D.DISTRICT[l.district].name.to_lower(), Fmt.money(E.dealer_cost(w, l.id)), " (vitrine)" if l.vitrine else ""]
 		"banquier":
 			var t := "Trésorerie [b]%s[/b], dette %s sur une ligne de crédit de %s. Dernier résultat : %s." % [Fmt.money(c.cash),
 					Fmt.money(c.debt), Fmt.money(c.credit_line()), Fmt.money(c.last.get("profit", 0.0))]

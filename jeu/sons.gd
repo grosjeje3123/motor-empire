@@ -30,6 +30,7 @@ var _horloge := 0.0
 var guide := true
 ## Saisons sur la ville : lumière, pluie, neige, réverbères allumés (0.9a5). À couper si la tablette peine.
 var saisons := true
+var fps := false                 # affiche les images par seconde dans un coin (pour juger la fluidité sur tablette)
 
 
 func _ready() -> void:
@@ -40,6 +41,7 @@ func _ready() -> void:
 		coupe = bool(cf.get_value("son", "coupe", false))
 		guide = bool(cf.get_value("jeu", "guide", true))
 		saisons = bool(cf.get_value("jeu", "saisons", true))
+		fps = bool(cf.get_value("jeu", "fps", false))
 	for nom in AMBIANCES:
 		var p := AudioStreamPlayer.new()
 		var s = _charger("ambiance_" + nom)
@@ -84,6 +86,7 @@ func enregistrer() -> void:
 	cf.set_value("son", "coupe", coupe)
 	cf.set_value("jeu", "guide", guide)
 	cf.set_value("jeu", "saisons", saisons)
+	cf.set_value("jeu", "fps", fps)
 	cf.save(REGLAGES)
 
 

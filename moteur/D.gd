@@ -160,6 +160,8 @@ class Lot:
 	var vitrine: bool       # face à la mairie ou face à la mer
 	var angle: bool
 	var cost: float         # prix d'ouverture
+	var cost_foncier: float # règles 0.9f : prix selon le quartier et la proximité de la mairie
+	var distance: float     # îlots jusqu'à la mairie
 	var reach: Dictionary = {}
 
 
@@ -451,6 +453,11 @@ static func _charger_lots() -> void:
 		lot.vitrine = bool(t.get("face_mairie", false)) or bool(t.get("face_mer", false))
 		lot.angle = bool(t.get("angle", false))
 		lot.cost = roundf(DEALER_OPEN * lot.valeur / LOT_COST_REF / 1000.0) * 1000.0
+		lot.distance = float(t.get("distance_centre", 0.0))
+		var fo: Dictionary = RAW.get("foncier", {})
+		var coef: float = float(fo.get("quartiers", {}).get(lot.district, 1.0))
+		var proche: float = float(fo.get("proche_mairie", 0.0)) * maxf(0.0, 1.0 - lot.distance / float(fo.get("portee_mairie", 8.0)))
+		lot.cost_foncier = roundf(DEALER_OPEN * coef * sqrt(lot.valeur / LOT_COST_REF) * (1.0 + proche) / 1000.0) * 1000.0
 		var c := Vector2(int(t["i"]) + 0.5 * int(t["l"]), int(t["j"]) + 0.5 * int(t["h"]))
 		for d in DISTRICTS:
 			if d.key == lot.district:

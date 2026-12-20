@@ -156,7 +156,7 @@ func supplement_fondation() -> float:
 	var s := 0.0
 	for q in lots_choisis:
 		if D.LOTS.has(lots_choisis[q]):
-			s += maxf(0.0, D.LOTS[lots_choisis[q]].cost - D.DEALER_OPEN)
+			s += E.lot_supplement(Jeu.world, lots_choisis[q])
 	return s
 
 
@@ -336,8 +336,9 @@ func _liste_terrains(k: String) -> void:
 				v.add_child(U.label("Vitrine : fait connaître la marque dans toute la ville", 15, S.VERT, 600))
 		var h := U.hbox(8)
 		if mode_fondation:
-			var extra: float = maxf(0.0, D.LOTS[id].cost - D.DEALER_OPEN) if D.LOTS.has(id) else 0.0
-			var prix := U.label("Compris dans la fondation" if extra < 1.0 else "Supplément : " + Fmt.money(extra), 15, S.ENCRE if extra < 1.0 else S.BORDEAUX, 600)
+			var extra: float = E.lot_supplement(Jeu.world, id) if D.LOTS.has(id) else 0.0
+			var prix := U.label("Supplément : " + Fmt.money(extra) if extra >= 1.0 else ("Moins cher : %s rendus" % Fmt.money(-extra) if extra <= -1.0 else "Compris dans la fondation"),
+					15, S.BORDEAUX if extra >= 1.0 else (S.VERT if extra <= -1.0 else S.ENCRE), 600)
 			prix.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			h.add_child(prix)
 			var choisi: bool = lots_choisis.get(k, "") == id
@@ -538,7 +539,7 @@ func _terrain(id: String) -> void:
 	panneau.add_child(U.texte("[b]Emplacement :[/b]\n· " + "\n· ".join(atouts), 16))
 	if D.LOTS.has(id):
 		var l = D.LOTS[id]
-		panneau.add_child(U.ligne("Prix du terrain et de la concession", Fmt.money(l.cost)))
+		panneau.add_child(U.ligne("Prix du terrain et de la concession", Fmt.money(E.dealer_cost(Jeu.world, id))))
 		panneau.add_child(U.titre("Clients à portée", 18))
 		panneau.add_child(U.texte("[color=#6b5d4f]Part des acheteurs de chaque quartier qui peuvent venir jusqu'à cette concession (s'ils connaissent la marque). Un bon emplacement attire aussi les quartiers voisins ; le centre-ville attire un peu tout le monde.[/color]", 14))
 		panneau.add_child(_portee(id))

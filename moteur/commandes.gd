@@ -200,7 +200,7 @@ static func found(world: T.World, comp: T.Company, capacity, dealers, lots = nul
 			chosen[k] = id
 		var extra := 0.0
 		for k in chosen:
-			extra += maxf(0.0, D.LOTS[chosen[k]].cost - D.DEALER_OPEN)
+			extra += E.lot_supplement(world, chosen[k])
 		var caps_cost := 0.0
 		for tier in D.FACTORY_TIERS:
 			if tier[1] == int(capacity):
@@ -212,7 +212,7 @@ static func found(world: T.World, comp: T.Company, capacity, dealers, lots = nul
 	E.found_company(comp, int(capacity))
 	comp.dealers = [dealers[0], dealers[1]]
 	if not chosen.is_empty():
-		E.found_lots(comp, chosen)
+		E.found_lots(world, comp, chosen)
 	return ok("Usine de %d voitures par trimestre achetée, il reste %s." % [int(capacity), Fmt.money(comp.cash)],
 			{"cash": comp.cash})
 

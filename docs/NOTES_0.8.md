@@ -1,6 +1,6 @@
 # Motor Empire 0.8 et 0.9 — notes pour la relecture et la session de test
 
-État au 19 décembre 2026, version 0.9-alpha6. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 26.
+État au 20 décembre 2026, version 0.9-alpha7. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 27.
 
 ## Ce que la 0.8 ajoute
 
@@ -18,6 +18,54 @@ partie de onze ans.
 | Transfert de technologie | ingénieur en chef | à partir de 1952, recherche en cours sans brevet | 150 % de ce qui reste à financer ; acquis tout de suite |
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
+
+## Ce que la 0.9a7 ajoute : le prix des terrains, les Options, la chaîne de montage
+
+**Le prix des terrains suit le quartier** (règles 0.9f). Avant, il suivait la seule visibilité du terrain, si bien que
+les terrains bourgeois étaient les moins chers de la ville et ceux du quartier industriel parmi les plus chers. Le prix
+d'un terrain (concession comprise) vaut maintenant 180 000 F × le coefficient du quartier × la racine de sa visibilité
+rapportée à 1,6 × un bonus de proximité de la mairie (jusqu'à +25 % à côté, nul à 8 îlots et plus).
+
+| Quartier | Coefficient | Prix moyen avant | Prix moyen maintenant |
+|---|---|---|---|
+| Bourgeois | 1,35 | 146 000 F | 225 500 F |
+| Centre-ville | 1,20 | 214 000 F | 275 000 F (323 000 F face à la mairie) |
+| Touristique | 1,15 | 213 667 F | 224 667 F |
+| Résidentiel | 0,95 | 151 000 F | 168 000 F |
+| Ouvrier | 0,70 | 160 667 F | 122 667 F |
+| Industriel | 0,60 | 192 667 F | 111 333 F |
+
+- À la fondation, l'enveloppe couvre toujours une concession ordinaire (180 000 F) par quartier : un terrain plus
+  cher se paie en supplément, et désormais un terrain moins cher **rend la différence** en trésorerie.
+- Mesure (36 parties automatiques 1950–1960, mêmes graines) : valeur du joueur 4,84 M en règles 0.9e, 4,85 M en
+  0.9f ; concurrents 14,95 M puis 15,07 M. Le changement ne déséquilibre pas la partie.
+
+**Options.** Les boutons Sauver, Charger et Menu de la barre du haut laissent place à un seul bouton « Options »,
+qui ouvre aussi par la touche Échap, ou par le bouton retour de la tablette quand aucune fenêtre n'est ouverte. On y
+trouve : reprendre, sauvegarder (confirmé dans la fenêtre), charger sa sauvegarde (en deux temps, la partie en cours
+serait perdue), le son, les saisons, le compteur d'images par seconde, le guide, le menu principal et quitter
+(après une sauvegarde automatique). L'écran titre renvoie aux mêmes options pour le son et l'affichage.
+
+**Le temps passe mois par mois.** Les boutons « Un an » et « Décision » laissent place à une pause et à trois
+vitesses (un mois toutes les 8 s, 4 s ou 1,5 s) ; la date se lit au mois (« Mars 1953 »). Les comptes tombent à la fin
+de chaque trimestre, comme avant : le moteur et l'équilibre ne changent pas. Le temps s'arrête de lui-même quand une
+fenêtre est ouverte, et le journal du trimestre ne s'ouvre (et n'arrête le temps) que s'il y a quelque chose à faire :
+une offre à étudier, un modèle lancé ou une recherche aboutie, des pertes, des clients perdus, une grève, la trésorerie
+ou la fin de partie. Le reste s'annonce dans une bulle sans arrêter le temps. La barre d'espace met en pause et relance
+à la vitesse d'avant ; « Trimestre suivant » termine le trimestre tout de suite. Avec le guide, le temps attend qu'on
+le lance ; sans le guide, il part dès la fondation. Une partie rechargée repart en pause, au premier mois du trimestre.
+
+**« Votre équipe et la ville ».** La fenêtre Équipe sépare ceux qui travaillent pour vous (directrice commerciale,
+ingénieur, directeur d'usine, concessionnaire, délégué du personnel) de ceux de la ville (maire, banquier, journaliste).
+
+**Compteur d'images par seconde** (Options) : en haut à droite, rafraîchi deux fois par seconde, en rouge sous 30.
+
+**La chaîne de montage** (fenêtre Usine) devient une chaîne à postes : les voitures avancent d'un poste, s'arrêtent,
+et l'on voit chaque opération se faire sur la voiture devant le poste — la presse frappe la tôle, le pavillon descend
+et se soude sous les étincelles, la peinture recouvre la caisse d'arrière en avant, le palan descend le moteur puis les
+roues sont montées, la finition pose vitres et chromes et essaie les phares, puis la voiture sort. Un ouvrier ou deux
+par poste, qui travaillent au rythme de la chaîne ; la cadence suit l'usage de l'usine ; la production du trimestre est
+écrite en haut à droite. En grève, les postes sont vides et les ouvriers attendent au bout de la chaîne, pancarte levée.
 
 ## Ce que la 0.9a6 ajoute : la chronique, un événement par année
 

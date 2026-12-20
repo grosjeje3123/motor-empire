@@ -19,7 +19,7 @@ const U = preload("res://jeu/ui.gd")
 const FICHIER := "user://motor_empire_sauvegarde.json"
 const FICHIER_AUTO := "user://motor_empire_auto.json"   # sauvegarde automatique : chaque trimestre, et quand l'appli passe en arrière-plan
 const FIN := 1960
-const REGLES := "0.9e"            # règles des parties neuves et reprises : offres, coups bas, concessions une par une
+const REGLES := "0.9f"            # règles des parties neuves et reprises : offres, coups bas, concessions une par une
 const CARTE := "res://ville/cartes/officielle.json"   # ville gelée (docs/CARTE_OFFICIELLE.md)
 
 signal change                     # l'état a changé : les écrans se redessinent
@@ -412,6 +412,21 @@ func raison(r: Dictionary) -> String:
 
 func important(r: Dictionary) -> bool:
 	return raison(r) != ""
+
+
+## Ce qui arrête « Un an » : une décision à prendre ou une urgence. Le reste (événement, lancement, recherche,
+## concurrent, clients perdus, pertes) attend le journal de fin d'année.
+const RAISONS_URGENTES := ["fin de partie", "offre", "flotte", "finances"]
+
+
+func urgent(r: Dictionary) -> bool:
+	return raison(r) in RAISONS_URGENTES
+
+
+## Ce qui arrête le temps qui passe (temps continu) : les urgences, et ce qui appelle une action de votre part.
+## Un événement ou un modèle concurrent s'annonce sans arrêter le temps.
+func a_traiter(r: Dictionary) -> bool:
+	return raison(r) in RAISONS_URGENTES + ["votre entreprise", "pertes", "clients perdus", "grève"]
 
 
 func _rapport(date: String, nouvelles: Array, en_vente: Array) -> Dictionary:
