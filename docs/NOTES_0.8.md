@@ -50,7 +50,7 @@ défilé aérien du 14 Juillet, braderie en août, sapin, Père Noël et guirlan
 
 **Le train de la gare.** Un train à vapeur arrive, reste à quai, repart ; un autre entre en gare à son tour.
 
-**Cinq nouveaux personnages** (portraits provisoires en silhouette, en attendant les images GPT) :
+**Cinq nouveaux personnages** (portraits GPT ; celui du préfet est rangé pour le jeu complet) :
 
 - *Victor Lenoir, détective privé* (règles 0.9) : présente les coups bas dans le dossier d'un concurrent, fait le
   point sur la sécurité et les informateurs, commente les coups subis ou découverts, prévient quand on devient la
