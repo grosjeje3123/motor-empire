@@ -3,6 +3,7 @@
 # trimestre_suivant() pour avancer. Les écrans ne font que lire.
 extends Node
 
+const Profil = preload("res://jeu/profil.gd")
 const D = preload("res://moteur/D.gd")
 const T = preload("res://moteur/types.gd")
 const E = preload("res://moteur/moteur.gd")
@@ -225,6 +226,42 @@ func pastille(c: T.Company, diametre: float = 24) -> Control:
 	if c == joueur:
 		p.set("embleme", texture_embleme())
 	return p
+
+
+## 0.10a8 : ce que l'histoire retient d'un modèle (texte de GPT sur les modèles mythiques), tiré des chiffres de la
+## partie : [étiquette, vrai si c'est une gloire, faux si c'est un échec].
+func etiquettes_modele(c: T.Company, m: T.Model) -> Array:
+	var out := []
+	if world == null or m.dev_left > 0:
+		return out
+	var meilleur := true
+	for x in world.companies:
+		if x == null:
+			continue
+		for autre in x.models:
+			if autre != m and autre.sold_total > m.sold_total:
+				meilleur = false
+	if meilleur and m.sold_total >= 1500:
+		out.append(["Le succès de l'époque", true])
+	elif m.sold_total >= 2500:
+		out.append(["Succès populaire", true])
+	var victoires := 0
+	for j in world.journal:
+		var txt := String(j[1])
+		if "remporte sa classe" in txt and ("la %s " % m.name) in txt:
+			victoires += 1
+	if victoires > 0:
+		out.append(["Icône sportive" + (" (%d victoires)" % victoires if victoires > 1 else ""), true])
+	var sc := E.scores(m.spec, c, world, m.q_mature)
+	if float(sc["fiab"]) >= 85.0:
+		out.append(["Référence de fiabilité", true])
+	if m.q_on_sale >= 24:
+		out.append(["Longue carrière", true])
+	if m.spec.body == "coupe" and m.price >= 12000 and m.sold_total < 1500 and m.q_on_sale >= 8:
+		out.append(["Voiture de collection", true])
+	if m.q_on_sale >= 8 and m.revenue_total - m.cost_total < 0:
+		out.append(["Échec commercial", false])
+	return out
 
 
 ## Ligne de carrosserie d'un modèle du joueur (« a » par défaut).
@@ -650,6 +687,7 @@ func sauver() -> bool:
 func sauver_auto() -> bool:
 	if world == null or joueur == null or not fondee():
 		return false
+	Profil.noter(self)   # 0.10a8 : le musée automobile, commun à toutes les parties
 	if finie():          # faillite ou fin de période : jamais par-dessus le dernier état encore jouable
 		return _sauver_fiche(dossier_partie() + "/fin.json") == ""
 	# les quatre derniers trimestres de cette partie, et le début de chaque décennie (gardé pour toujours)

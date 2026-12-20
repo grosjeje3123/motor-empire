@@ -121,6 +121,13 @@ func _carte_modele(i: int, m: T.Model) -> Control:
 			etat += " [color=#b08a3e][b]%s en cours[/b][/color] : nouvelle version dans %d trimestre(s)." % [
 					"Restylage" if m.pending["restyle"] else "Changement de moteur", m.pending["left"]]
 	info.add_child(U.texte(etat, 16))
+	# 0.10a8 : ce que l'histoire retient du modèle
+	var ets: Array = Jeu.etiquettes_modele(c, m)
+	if not ets.is_empty():
+		var noms := []
+		for x in ets:
+			noms.append("[color=%s][b]%s[/b][/color]" % ["#8a6a1f" if x[1] else "#a33a2a", x[0]])
+		info.add_child(U.texte("★ " + " · ".join(noms), 15))
 	if m.dev_left == 0:
 		var stats := U.hbox(26)
 		var ventes := U.vbox(2)

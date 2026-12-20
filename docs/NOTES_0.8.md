@@ -1,6 +1,6 @@
 # Motor Empire 0.8 et 0.9 — notes pour la relecture et la session de test
 
-État au 20 décembre 2026, version 0.10-alpha7. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
+État au 20 décembre 2026, version 0.10-alpha8. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
 
 ## Ce que la 0.8 ajoute
 
@@ -18,6 +18,26 @@ partie de onze ans.
 | Transfert de technologie | ingénieur en chef | à partir de 1952, recherche en cours sans brevet | 150 % de ce qui reste à financer ; acquis tout de suite |
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
+
+## Ce que la 0.10a8 ajoute : le musée automobile, commun à toutes les parties
+
+Première pièce de la « progression du joueur » proposée par GPT : ce qu'on garde d'une partie à l'autre, même après
+une faillite. Chaque partie laisse sa marque au musée (user://profil.json, mis à jour à chaque sauvegarde automatique,
+jamais effacé par une nouvelle partie) : sa couleur, sa période, son état (en cours, finie, faillite), sa valeur la
+plus haute, ses voitures vendues, ses modèles (à sa couleur, du plus vendu au moins vendu) et ses unes mémorables
+(lancements, rallyes, prise de la tête des ventes, brevets…). En tête, les records : la marque la mieux valorisée, le
+plus de voitures vendues, la plus longue histoire, le modèle le plus vendu.
+
+On y entre par l'écran titre, le menu ☰ et la vitrine des trophées du bureau du président (le circuit d'essai du
+pilote s'ouvre depuis le musée). Le moteur n'en sait rien.
+
+**Ce que l'histoire retient d'un modèle** (les « modèles mythiques » de GPT), tiré des chiffres de la partie et
+affiché au catalogue et au musée : le succès de l'époque (la voiture la plus vendue de la ville, 1 500 au moins),
+succès populaire (2 500 au moins), icône sportive (victoires de classe en rallye), référence de fiabilité (85 et
+plus), longue carrière (six ans en vente), voiture de collection (coupé cher vendu à moins de 1 500 en deux ans),
+échec commercial (en perte après deux ans).
+
+Test : tests/test_interface_10a8.gd ; capture : outils/vues_musee.gd.
 
 ## Ce que la 0.10a7 ajoute : la fumée des usines
 

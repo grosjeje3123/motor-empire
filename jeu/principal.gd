@@ -1031,6 +1031,7 @@ func _ecran_titre() -> void:
 	b2.disabled = not Jeu.sauvegarde_existe()
 	v.add_child(b2)
 	v.add_child(U.bouton("Toutes les sauvegardes…", _sauvegardes, "Vos trois emplacements, et pour chaque partie ses derniers trimestres et le début de chaque décennie.", 18))
+	v.add_child(U.bouton("Musée automobile", musee, "Toutes vos marques, partie après partie : leurs voitures, leurs records, leurs unes.", 18))
 	v.add_child(U.bouton("Options : son, saisons sur la ville", _options, "", 19))
 	v.add_child(U.bouton("Guide du joueur : ce qu'on peut faire, et ce que la démonstration ne fait pas", _guide, "", 18))
 	v.add_child(U.bouton("Quitter", func(): get_tree().quit(), "", 19))
@@ -1108,6 +1109,7 @@ func _options() -> void:
 			_charger())
 		v.add_child(charge)
 		v.add_child(U.bouton("Toutes les sauvegardes…", _sauvegardes, "Trois emplacements, les derniers trimestres et le début de chaque décennie de chaque partie.", 18))
+		v.add_child(U.bouton("Musée automobile", musee, "Toutes vos marques, partie après partie : leurs voitures, leurs records, leurs unes.", 18))
 		if Jeu.en_cours() and Jeu.fondee():
 			v.add_child(U.bouton("La ville au fil des ans", film_ville, "La ville depuis 1950 en une demi-minute : les îlots sortent de terre dans l'ordre où ils ont été bâtis.", 18))
 		v.add_child(etat)
@@ -2378,7 +2380,7 @@ func _agenda() -> void:
 ## zones_gpt.json). Chaque objet mène à sa fenêtre ; au survol, il s'éclaire et son nom s'affiche dessous.
 const ZONES_BUREAU := [
 	["fenetre_usine", Rect2(150, 0, 323, 424), "La fenêtre : l'usine"],
-	["trophees", Rect2(548, 35, 221, 423), "La vitrine des trophées : rallyes et essais"],
+	["trophees", Rect2(548, 35, 221, 423), "La vitrine des trophées : le musée de toutes vos marques"],
 	["carte", Rect2(850, 0, 505, 370), "La carte de la ville : le registre de vos établissements"],
 	["dossiers", Rect2(1407, 64, 259, 437), "Les dossiers : projets au bureau d'études"],
 	["telephone", Rect2(345, 468, 204, 121), "Le téléphone : votre équipe"],
@@ -2466,10 +2468,7 @@ func objet_bureau(objet: String) -> void:
 		"fenetre_usine":
 			_vers("usine")
 		"trophees":
-			if P.present("pilote", w):
-				interlocuteur("pilote")
-			else:
-				_vers("catalogue")
+			musee()
 		"carte":
 			registre()
 		"dossiers":
@@ -2783,6 +2782,133 @@ func _voir_usine() -> void:
 			ecrans["ville"].selection = "usine_joueur"
 			ecrans["ville"].rafraichir()
 			return
+
+
+# ----------------------------------------------------------------------------- musée automobile (0.10a8)
+## Toutes les marques du joueur, partie après partie (jeu/profil.gd) : les records, puis chaque marque avec sa couleur,
+## son histoire, ses voitures (à sa couleur) et ses unes mémorables.
+var _mat_musee := {}
+
+
+func musee() -> void:
+	if Jeu.en_cours() and Jeu.fondee():
+		Jeu.Profil.noter(Jeu)                  # la partie en cours, à jour
+	var depuis_titre := etape == "titre"
+	var v := U.vbox(10)
+	var tete := U.hbox(12)
+	var tt := U.titre("Musée automobile", 32, S.BORDEAUX)
+	tt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tete.add_child(tt)
+	tete.add_child(U.label("Toutes vos marques, partie après partie", 16, S.ENCRE_DOUCE))
+	v.add_child(tete)
+	var corps := U.vbox(12)
+	var parties: Array = Jeu.Profil.parties()
+	if parties.is_empty():
+		corps.add_child(U.texte("[i]Le musée attend votre première marque : il se remplit à chaque trimestre joué.[/i]", 17))
+	else:
+		var rec := GridContainer.new()
+		rec.columns = 2
+		rec.add_theme_constant_override("h_separation", 40)
+		for r in Jeu.Profil.records():
+			var val := ""
+			match r[0]:
+				"La marque la mieux valorisée":
+					val = Fmt.money(float(r[1]))
+				"La plus longue histoire":
+					val = "%s ans" % Fmt.fr(int(r[1]) / 4.0, 1)
+				_:
+					val = "%s voitures" % Fmt.entier(int(r[1]))
+			var g := U.vbox(0)
+			g.add_child(U.label(r[0], 14, S.ENCRE_DOUCE))
+			g.add_child(U.label("%s — %s" % [val, r[2]], 18, S.ENCRE, 700))
+			rec.add_child(g)
+		corps.add_child(U.titre("Les records", 21))
+		corps.add_child(rec)
+		corps.add_child(U.separateur())
+	for e in parties:
+		corps.add_child(_vitrine_marque(e))
+	v.add_child(_defilant(corps, size.y - 230))
+	var bas := U.hbox(10)
+	if Jeu.en_cours() and Jeu.fondee() and etape == "jeu" and P.present("pilote", Jeu.world):
+		bas.add_child(U.bouton("Le circuit d'essai", interlocuteur.bind("pilote"), "Pierre Lambert, pilote d'essai : rallyes et mise au point.", 16))
+	bas.add_child(U.etire())
+	var bf := U.bouton_fort("Fermer", _ecran_titre if depuis_titre else fermer_fenetres, S.VERT, 17)
+	bf.custom_minimum_size.x = 200
+	bas.add_child(bf)
+	v.add_child(bas)
+	fenetre(v, 1000)
+
+
+## Une marque au musée : sa pastille, son histoire, ses voitures et ses unes.
+func _vitrine_marque(e: Dictionary) -> Control:
+	var pc := U.panneau(S.PAPIER_CLAIR, 12)
+	var v := U.vbox(8)
+	pc.add_child(v)
+	var h := U.hbox(12)
+	var coul := Color(String(e.get("couleur", "2f5d46")))
+	var nom := String(e.get("nom", "?"))
+	h.add_child(U.pastille(coul, nom.left(1).to_upper(), 40))
+	var t := U.vbox(0)
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	t.add_child(U.titre(nom, 24, coul.darkened(0.2) if coul.get_luminance() > 0.6 else coul))
+	var statut: String = {"faillite": "faillite au %s", "finie": "partie finie au %s", "en cours": "en cours, au %s"}.get(String(e.get("statut", "")), "%s") % String(e.get("date", "?"))
+	t.add_child(U.label("Fondée en %d · %s" % [D.START_YEAR, statut], 15, S.NEGATIF if e.get("statut") == "faillite" else S.ENCRE_DOUCE))
+	h.add_child(t)
+	var chiffres := U.vbox(0)
+	chiffres.add_child(U.label("Valeur la plus haute : %s" % Fmt.money(float(e.get("valeur_max", 0.0))), 15))
+	chiffres.add_child(U.label("%s voitures vendues" % Fmt.entier(int(e.get("vendues", 0))), 15))
+	h.add_child(chiffres)
+	v.add_child(h)
+	var mods: Array = e.get("modeles", [])
+	if not mods.is_empty():
+		var flux := HFlowContainer.new()
+		flux.add_theme_constant_override("h_separation", 12)
+		flux.add_theme_constant_override("v_separation", 8)
+		var tries := mods.duplicate()
+		tries.sort_custom(func(a, b): return int(a.get("vendues", 0)) > int(b.get("vendues", 0)))
+		for m in tries.slice(0, 8):
+			var c := U.vbox(0)
+			var chemin := "res://assets/voitures_marque/%s_%s.png" % [Jeu.serie_ligne(String(m.get("ligne", "a"))), String(m.get("corps", "berline"))]
+			if ResourceLoader.exists(chemin):
+				var img := U.image(chemin, Vector2(130, 92))
+				var at := AtlasTexture.new()
+				at.atlas = img.texture
+				at.region = Rect2(34, 26, 320, 288)
+				img.texture = at
+				img.material = _materiau_musee(String(e.get("peinture", "1f4f36")))
+				c.add_child(img)
+			var l := U.label("%s\n%d · %s ex." % [String(m.get("nom", "")), int(m.get("annee", D.START_YEAR)), Fmt.entier(int(m.get("vendues", 0)))], 13, S.ENCRE)
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			l.custom_minimum_size.x = 130
+			c.add_child(l)
+			for et in m.get("etiquettes", []):
+				var le := U.label(String(et), 12, S.NEGATIF if String(et) == "Échec commercial" else Color("8a6a1f"), 700)
+				le.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				le.custom_minimum_size.x = 130
+				le.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				c.add_child(le)
+			flux.add_child(c)
+		v.add_child(flux)
+	var unes: Array = e.get("unes", [])
+	if not unes.is_empty():
+		var lignes := []
+		for u in unes.slice(maxi(0, unes.size() - 3)):
+			lignes.append("%s — « %s »" % [String(u.get("date", "")), String(u.get("titre", ""))])
+		v.add_child(U.texte("[i]À la une : %s[/i]" % " ; ".join(lignes), 14))
+	return pc
+
+
+## Repeint les rendus verts à la couleur d'une ancienne marque (même réglage que Jeu.materiau_peinture).
+func _materiau_musee(hex: String) -> Material:
+	if not _mat_musee.has(hex):
+		var m := ShaderMaterial.new()
+		m.shader = load("res://jeu/peinture.gdshader")
+		m.set_shader_parameter("teinte_source", 0.4132)
+		m.set_shader_parameter("valeur_source", 0.31)
+		var p := Color(hex)
+		m.set_shader_parameter("cible", Vector3(p.r, p.g, p.b))
+		_mat_musee[hex] = m
+	return _mat_musee[hex]
 
 
 ## Le concurrent le mieux valorisé (hors faillite).

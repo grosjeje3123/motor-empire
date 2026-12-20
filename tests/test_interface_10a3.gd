@@ -199,7 +199,8 @@ func _essai() -> void:
 	p.fermer_fenetres()
 	p.objet_bureau("trophees")
 	await _attendre(3)
-	_verifier(P.LIEUX["pilote"] in _textes(p.calque_fenetres), "la vitrine des trophées mène au circuit d'essai du pilote")
+	_verifier("Musée automobile" in _textes(p.calque_fenetres) and _boutons(p.calque_fenetres, "Le circuit d'essai").size() == 1,
+			"la vitrine des trophées ouvre le musée, qui mène au circuit d'essai du pilote")
 	p.fermer_fenetres()
 	# la marque, en haut à gauche, ouvre le bureau
 	var ev := InputEventMouseButton.new()
