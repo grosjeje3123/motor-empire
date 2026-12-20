@@ -48,6 +48,10 @@ var onglets: HBoxContainer
 var retour_ville: Button
 var barre_bas: PanelContainer
 var cote: VBoxContainer           # à gauche de la ville : « À décider » et l'équipe
+var cote_defile: ScrollContainer
+var cote_replie: Button           # colonne repliée : un bouton qui dit ce qu'elle contient
+var contemplation := false        # « Contempler » : la ville seule, sans interface
+var _sortie_contemplation: Button
 var _onglet_de := {}              # fenêtre -> dernier onglet ouvert
 var bandeau_guide: PanelContainer  # première année guidée : l'étape en cours, sous la barre du haut
 var _guide_vu := {}               # ce que le joueur a déjà fait pendant l'étape en cours (fenêtres ouvertes…)
@@ -173,6 +177,9 @@ func _barre() -> PanelContainer:
 		v.custom_minimum_size.x = 128
 		h.add_child(v)
 	h.add_child(U.etire())
+	h.add_child(U.bouton("Contempler", contempler.bind(true), "Masquer toute l'interface pour regarder la ville vivre (Échap pour revenir).", 17))
+	var lire := U.bouton("Journal", journal, "L'Écho de l'Automobile : la une du trimestre et les anciens numéros.", 17)
+	h.add_child(lire)
 	var options := U.bouton("☰  Options", _options, "Sauvegarder, charger, son, saisons, guide, menu principal (touche Échap).", 17)
 	options.custom_minimum_size = Vector2(110, 50)
 	h.add_child(options)
@@ -198,6 +205,7 @@ func _barre() -> PanelContainer:
 
 func _maj() -> void:
 	Jeu.mois = mois
+	_maj_cote()
 	if not Jeu.en_cours():
 		return
 	var w := Jeu.world
@@ -479,6 +487,7 @@ func _cote() -> void:
 	defile.offset_bottom = -106
 	defile.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	zone.add_child(defile)
+	cote_defile = defile
 	cote = U.vbox(10)
 	cote.custom_minimum_size.x = 322
 	cote.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -494,6 +503,31 @@ func _cote() -> void:
 	conseil = U.vbox(6)
 	cp.add_child(conseil)
 	cote.add_child(cp)
+	var rep := U.bouton("◂  Replier", func(): Sons.cote_ouvert = false; Sons.enregistrer(); _maj_cote(), "Plus de place pour la ville ; les conseils et les offres restent à un clic.", 14)
+	rep.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	cote.add_child(rep)
+	cote_replie = U.bouton("", func(): Sons.cote_ouvert = true; Sons.enregistrer(); _maj_cote(), "Afficher les conseils de l'équipe et les offres à décider.", 15)
+	cote_replie.position = Vector2(12, 12)
+	cote_replie.visible = false
+	zone.add_child(cote_replie)
+
+
+## La colonne de gauche, ouverte ou repliée en un bouton qui compte les offres et les conseils.
+func _maj_cote() -> void:
+	if cote_defile == null:
+		return
+	var en_jeu := etape == "jeu" and not contemplation
+	cote_defile.visible = (Sons.cote_ouvert or etape != "jeu") and not contemplation
+	cote_replie.visible = en_jeu and not Sons.cote_ouvert
+	if not cote_replie.visible:
+		return
+	var offres: int = Jeu.offres().size() if Jeu.en_cours() and Jeu.joueur != null else 0
+	var n_conseils := 0
+	for x in conseil.get_children():
+		if x is RichTextLabel or x is VBoxContainer or x is HBoxContainer:
+			n_conseils += 1
+	cote_replie.text = ("%d offre%s à décider  ·  " % [offres, "s" if offres > 1 else ""] if offres > 0 else "") + "Conseils  ▸"
+	cote_replie.add_theme_color_override("font_color", S.OR if offres > 0 else S.PAPIER_CLAIR)
 
 
 ## La fenêtre d'un bâtiment : un voile sur la ville (le toucher referme), un cadre, un titre, des onglets.
@@ -883,7 +917,9 @@ func _notification(what: int) -> void:
 		if etape != "jeu":
 			return
 		Jeu.sauver_auto()
-		if calque_fenetres.get_child_count() > 0:
+		if contemplation:
+			contempler(false)
+		elif calque_fenetres.get_child_count() > 0:
 			fermer_fenetres()
 		elif fenetre_ouverte != "":
 			aller("ville")
@@ -1140,7 +1176,9 @@ func _compteur_fps(delta: float) -> void:
 func _unhandled_input(ev: InputEvent) -> void:
 	if ev.is_action_pressed("ui_cancel") and etape == "jeu":
 		get_viewport().set_input_as_handled()
-		if calque_fenetres.get_child_count() > 0:
+		if contemplation:
+			contempler(false)
+		elif calque_fenetres.get_child_count() > 0:
 			fermer_fenetres()
 		else:
 			_options()
@@ -1149,7 +1187,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 ## Guide du joueur : ce que chaque espace permet, et ce que la démonstration ne fait pas (encore).
 const GUIDE := [
 	["Le principe", "Vous dirigez un constructeur automobile de 1950 à 1960, dans une ville de six quartiers, face à [b]Montclair[/b] (bleu, populaire) et [b]Adler[/b] (prune, prestige). Le jeu avance [b]trimestre par trimestre[/b] : vous réglez ce que vous voulez, puis « Trimestre suivant ». « Un an » joue quatre trimestres ; « Décision » avance jusqu'à ce que quelque chose demande votre attention. À la fin de 1960, on compare la [b]valeur des entreprises[/b]. Une trésorerie à sec ne suffit pas à vous couler : le découvert devient une dette ; c'est [b]quatre trimestres de suite au-delà de votre ligne de crédit[/b] qui mènent à la faillite."],
-	["La ville et la barre des bâtiments", "La ville reste toujours à l'écran. En bas, la [b]barre des bâtiments[/b] : Usine, Bureau d'études, Concessions, Catalogue, Banque, Équipe. Chaque bâtiment s'ouvre en fenêtre par-dessus la ville ; « Retour à la ville », ou toucher la ville autour de la fenêtre, la referme. À gauche, ce que votre équipe a à vous dire et les offres [b]à décider[/b]."],
+	["La ville et la barre des bâtiments", "La ville reste toujours à l'écran. En bas, la [b]barre des bâtiments[/b] : Usine, Bureau d'études, Concessions, Catalogue, Banque, Équipe. Chaque bâtiment s'ouvre en fenêtre par-dessus la ville ; « Retour à la ville », ou toucher la ville autour de la fenêtre, la referme. À gauche, ce que votre équipe a à vous dire et les offres [b]à décider[/b] ; « Replier » range cette colonne dans un bouton qui compte les offres. En haut, « Journal » ouvre [b]L'Écho de l'Automobile[/b] (une une par trimestre, anciens numéros compris) et « Contempler » masque toute l'interface pour regarder la ville vivre."],
 	["Dans la ville", "· Toucher un [b]quartier[/b] : ses acheteurs, ce qu'ils attendent d'une voiture, qui leur en vend.\n· Toucher un [b]terrain à vendre[/b] : son adresse, sa portée (les quartiers d'où l'on vient jusqu'à lui), son prix, la prévision de ventes ; vous y ouvrez une concession. Une seule concession par quartier et par marque.\n· Toucher une [b]concession[/b] (la vôtre ou celle d'un concurrent) : ce qu'elle expose, ce qu'elle a vendu au dernier trimestre, ce qu'elle coûte ; vous pouvez fermer la vôtre. Une concession qui vient d'ouvrir donne son premier bilan au trimestre suivant.\n· Toucher votre [b]usine[/b] : on y entre, ou on monte au bureau d'études.\n· Les voitures qui roulent sont celles qui ont été vendues, à la couleur de leur marque : la rue montre qui gagne le quartier."],
 	["Votre marque", "À la fondation, vous choisissez un [b]nom[/b], une [b]couleur[/b] parmi huit teintes d'époque et un [b]emblème[/b]. La couleur est celle de vos voitures, de vos concessions et des drapeaux de votre usine ; elle ne change plus en cours de partie."],
 	["L'usine", "En haut, [b]la chaîne[/b] : vos modèles y avancent de poste en poste, au rythme de la production. Par modèle : production [b]automatique[/b] (elle suit les ventes) ou [b]objectif[/b] fixé à la main ; le stock. Pour l'usine : [b]agrandir ou réduire[/b] la capacité (l'agrandissement arrive au trimestre suivant). Une usine pleine laisse partir des clients ; une usine à moitié vide coûte ses frais fixes."],
@@ -1447,7 +1485,10 @@ func _rapport(r: Dictionary) -> void:
 	if _en_continu and not Jeu.a_traiter(r):                         # le temps passe : il ne s'arrête que s'il y a à faire
 		important = false
 	if not important and (_rafale > 0 or _en_continu or Jeu.rapports_importants):
-		_message("%s : %d voitures vendues, résultat %s." % [r["date"], r["units"] + r.get("flottes", 0), Fmt.money(r["profit"])], true)
+		var une := ""
+		if not Jeu.journaux.is_empty() and Jeu.journaux[-1].get("joueur", false):
+			une = " À la une : « %s »" % String(Jeu.journaux[-1].get("titre", "")).capitalize()
+		_message("%s : %d voitures vendues, résultat %s.%s" % [r["date"], r["units"] + r.get("flottes", 0), Fmt.money(r["profit"]), une], true)
 		return
 	_rafale = 0
 	var v := U.vbox(10)
@@ -1520,6 +1561,8 @@ func _rapport(r: Dictionary) -> void:
 	cb.toggled.connect(func(on): Jeu.rapports_importants = on)
 	cb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bas.add_child(cb)
+	if not Jeu.journaux.is_empty():
+		bas.add_child(U.bouton("Lire la une", journal, "« %s »" % String(Jeu.journaux[-1].get("titre", "")), 17))
 	var b := U.bouton_fort("Continuer" if not r["fin"] else "Voir le bilan final", func():
 		fermer_fenetres()
 		if r["fin"]:
@@ -2202,3 +2245,191 @@ func _fin() -> void:
 	h.add_child(U.bouton_fort("Nouvelle partie", _fondation_usine, S.BORDEAUX))
 	v.add_child(h)
 	fenetre(v, 780)
+
+
+# ----------------------------------------------------------------------------- L'Écho de l'Automobile (0.10)
+## Photographie de presse : la voiture en noir et blanc légèrement sépia, un peu de grain.
+const SHADER_PHOTO := """
+shader_type canvas_item;
+void fragment() {
+	vec4 c = texture(TEXTURE, UV);
+	float g = dot(c.rgb, vec3(0.30, 0.59, 0.11));
+	g = mix(0.5, g, 0.92);
+	float grain = fract(sin(dot(UV * 900.0, vec2(12.9898, 78.233))) * 43758.5453) * 0.05 - 0.025;
+	COLOR = vec4(vec3(g + grain) * vec3(1.06, 0.99, 0.86), c.a);
+}
+"""
+var _mat_photo: ShaderMaterial
+
+
+## Ouvre le numéro i des archives (le dernier par défaut).
+func journal(i: int = -1) -> void:
+	var nums: Array = Jeu.journaux
+	if nums.is_empty():
+		_message("Le premier numéro de %s paraîtra à la fin du trimestre." % D.OFFRES["essai"]["journal"], true)
+		return
+	if i < 0 or i >= nums.size():
+		i = nums.size() - 1
+	var j: Dictionary = nums[i]
+	fermer_fenetres()
+	var feuille := PanelContainer.new()
+	feuille.add_theme_stylebox_override("panel", S.boite(Color("f4eddc"), Color("3a332c"), 2, 2, 22))
+	var v := U.vbox(8)
+	feuille.add_child(v)
+	# manchette
+	var tete := U.titre(D.OFFRES["essai"]["journal"].to_upper(), 46, Color("1f1a16"))
+	tete.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(tete)
+	var ligne := U.hbox(10)
+	ligne.add_child(U.label("N° %d" % int(j.get("n", 1)), 15, S.ENCRE_DOUCE, 600))
+	ligne.add_child(U.etire())
+	ligne.add_child(U.label("Le journal des automobilistes du Nord — %s — 20 F" % j.get("date", ""), 15, S.ENCRE_DOUCE, 600))
+	ligne.add_child(U.etire())
+	ligne.add_child(U.label("Trimestriel", 15, S.ENCRE_DOUCE, 600))
+	v.add_child(ligne)
+	v.add_child(_filet(3))
+	# gros titre
+	var gt := U.titre(String(j.get("titre", "")), 40, Color("1f1a16"))
+	gt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	gt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	gt.custom_minimum_size.x = 980
+	v.add_child(gt)
+	var ch := U.texte("[center][i]%s[/i][/center]" % String(j.get("chapeau", "")), 19, 980)
+	v.add_child(ch)
+	v.add_child(_filet(1))
+	# photo et brèves
+	var milieu := U.hbox(22)
+	var colp := U.vbox(4)
+	var ph: Dictionary = j.get("photo", {})
+	var cph = _entreprise(String(ph.get("entreprise", "")))
+	if cph != null:
+		var cadre := PanelContainer.new()
+		cadre.add_theme_stylebox_override("panel", S.boite(Color("e9e1cd"), Color("3a332c"), 1, 0, 6))
+		var img := Jeu.image_voiture(cph, String(ph.get("carrosserie", "berline")), Vector2(500, 270), _modele(cph, String(ph.get("modele", ""))))
+		if _mat_photo == null:
+			var sh := Shader.new()
+			sh.code = SHADER_PHOTO
+			_mat_photo = ShaderMaterial.new()
+			_mat_photo.shader = sh
+		img.material = _mat_photo
+		cadre.add_child(img)
+		colp.add_child(cadre)
+		colp.add_child(U.texte("[i]%s[/i]" % (String(j.get("legende", "")) if String(j.get("legende", "")) != "" else "La %s %s." % [cph.name, String(ph.get("modele", ""))]), 14, 500))
+	milieu.add_child(colp)
+	var colb := U.vbox(10)
+	colb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for b in j.get("breves", []):
+		var bt := U.titre(String(b.get("titre", "")), 19, Color("1f1a16"))
+		bt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		bt.custom_minimum_size.x = 440
+		colb.add_child(bt)
+		colb.add_child(U.texte(String(b.get("texte", "")), 15, 440))
+		colb.add_child(_filet(1))
+	milieu.add_child(colb)
+	v.add_child(milieu)
+	v.add_child(_filet(2))
+	# réclame et classement
+	var bas := U.hbox(22)
+	var rc: Dictionary = j.get("reclame", {})
+	var crc = _entreprise(String(rc.get("entreprise", "")))
+	if crc != null:
+		var pub := PanelContainer.new()
+		pub.add_theme_stylebox_override("panel", S.boite(Color("fbf6ea"), Jeu.couleur(crc), 3, 0, 10))
+		var hp := U.hbox(12)
+		pub.add_child(hp)
+		hp.add_child(Jeu.image_voiture(crc, String(rc.get("carrosserie", "berline")), Vector2(220, 120), _modele(crc, String(rc.get("modele", "")))))
+		var vp := U.vbox(2)
+		var nom_pub := String(rc.get("modele", ""))
+		vp.add_child(U.titre((nom_pub if nom_pub.begins_with(crc.name) else "%s %s" % [crc.name, nom_pub]).to_upper(), 22, Jeu.couleur(crc)))
+		vp.add_child(U.texte("[i]%s[/i]" % String(rc.get("slogan", "")), 16, 260))
+		vp.add_child(U.label("à partir de %s" % Fmt.money(float(rc.get("prix", 0.0))), 18, S.ENCRE, 700))
+		vp.add_child(U.label("Chez votre concessionnaire %s" % crc.name, 13, S.ENCRE_DOUCE, 500))
+		hp.add_child(vp)
+		pub.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bas.add_child(pub)
+	var cl := U.vbox(3)
+	cl.add_child(U.titre("Les ventes du trimestre", 18, Color("1f1a16")))
+	var total: int = maxi(1, int(j.get("total", 0)))
+	var rang := 0
+	for x in j.get("ventes", []):
+		rang += 1
+		var hx := U.hbox(8)
+		hx.add_child(U.label("%d." % rang, 15, S.ENCRE_DOUCE, 600))
+		var nm := U.label(String(x[0]), 16, S.ENCRE, 700 if String(x[0]) == Jeu.joueur.name else 500)
+		nm.custom_minimum_size.x = 120
+		hx.add_child(nm)
+		hx.add_child(U.label("faillite" if x[2] else "%d voitures · %d %%" % [int(x[1]), int(round(100.0 * int(x[1]) / total))], 15))
+		cl.add_child(hx)
+	cl.custom_minimum_size.x = 330
+	bas.add_child(cl)
+	v.add_child(bas)
+	# navigation dans les archives
+	var nav := U.hbox(12)
+	var prec := U.bouton("‹ Numéro précédent", journal.bind(i - 1), "", 16)
+	prec.disabled = i <= 0
+	nav.add_child(prec)
+	var suiv := U.bouton("Numéro suivant ›", journal.bind(i + 1), "", 16)
+	suiv.disabled = i >= nums.size() - 1
+	nav.add_child(suiv)
+	nav.add_child(U.etire())
+	var f := U.bouton_fort("Fermer", fermer_fenetres, S.VERT, 18)
+	f.custom_minimum_size.x = 180
+	nav.add_child(f)
+	var tout := U.vbox(10)
+	tout.add_child(_defilant(feuille, size.y - 200))
+	tout.add_child(nav)
+	fenetre(tout, 1060)
+
+
+func _filet(ep: int) -> Control:
+	var r := ColorRect.new()
+	r.color = Color("3a332c")
+	r.custom_minimum_size = Vector2(0, ep)
+	return r
+
+
+func _entreprise(nom: String):
+	if Jeu.world == null:
+		return null
+	for c in Jeu.world.companies:
+		if c != null and c.name == nom:
+			return c
+	return null
+
+
+func _modele(c, nom: String):
+	for m in c.models:
+		if m.name == nom:
+			return m
+	return null
+
+
+# ----------------------------------------------------------------------------- « Contempler » (0.10)
+## La ville seule : barres, colonne, nouvelles et légende disparaissent ; le temps continue. Un bouton discret,
+## Échap ou « retour » ramènent l'interface.
+func contempler(oui: bool) -> void:
+	if oui and (etape != "jeu" or calque_fenetres.get_child_count() > 0):
+		return
+	contemplation = oui
+	barre.visible = not oui
+	barre_bas.visible = not oui
+	if oui:
+		bandeau_guide.visible = false
+	var v = ecrans.get("ville")
+	if v != null:
+		for n in [v.nouvelles, v.legende]:
+			if n != null:
+				n.visible = not oui
+		if oui and v.fiche != null:
+			v.fiche.visible = false
+	if _sortie_contemplation == null:
+		_sortie_contemplation = U.bouton("✕  Revenir", contempler.bind(false), "Retrouver l'interface (Échap).", 15)
+		_sortie_contemplation.modulate = Color(1, 1, 1, 0.75)
+		_sortie_contemplation.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		_sortie_contemplation.position = Vector2(-150, 14)
+		var c := CanvasLayer.new()
+		c.layer = 90
+		add_child(c)
+		c.add_child(_sortie_contemplation)
+	_sortie_contemplation.visible = oui
+	_maj_cote()

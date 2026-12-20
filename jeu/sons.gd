@@ -32,6 +32,7 @@ var guide := true
 var saisons := true
 var economie := false            # mode économie : moins de passants et de voitures, effets de saison allégés
 var economie_proposee := false    # déjà proposé une fois, sur un appareil qui peinait
+var cote_ouvert := true             # colonne des conseils et des offres, à gauche de la ville (0.10 : repliable)
 var fps := false                 # affiche les images par seconde dans un coin (pour juger la fluidité sur tablette)
 
 
@@ -44,6 +45,7 @@ func _ready() -> void:
 		guide = bool(cf.get_value("jeu", "guide", true))
 		saisons = bool(cf.get_value("jeu", "saisons", true))
 		fps = bool(cf.get_value("jeu", "fps", false))
+		cote_ouvert = bool(cf.get_value("jeu", "cote_ouvert", true))
 		economie = bool(cf.get_value("jeu", "economie", false))
 		economie_proposee = bool(cf.get_value("jeu", "economie_proposee", false))
 	for nom in AMBIANCES:
@@ -91,6 +93,7 @@ func enregistrer() -> void:
 	cf.set_value("jeu", "guide", guide)
 	cf.set_value("jeu", "saisons", saisons)
 	cf.set_value("jeu", "fps", fps)
+	cf.set_value("jeu", "cote_ouvert", cote_ouvert)
 	cf.set_value("jeu", "economie", economie)
 	cf.set_value("jeu", "economie_proposee", economie_proposee)
 	cf.save(REGLAGES)

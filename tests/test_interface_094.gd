@@ -402,6 +402,40 @@ func _essai() -> void:
 		_verifier(Pg.etat(id, jeu) != "" and ResourceLoader.exists(Pg.portrait(id)), "%s : un point de situation et un portrait" % Pg.nom(id))
 	_verifier(Pg.qui_offre({"type": "rallye", "qui": "ingenieur"}, jeu.world) == "pilote" and Pg.qui_offre({"type": "salon", "qui": "directrice"}, jeu.world) == "publicitaire", "le pilote apporte les rallyes, la publicitaire le Salon")
 
+	print("Journal")
+	_verifier(jeu.journaux.size() >= 3 and String(jeu.journaux[-1].get("titre", "")) != "", "L'Écho de l'Automobile : un numéro par trimestre (%d, dernier : « %s »)" % [jeu.journaux.size(), jeu.journaux[-1].get("titre", "") if not jeu.journaux.is_empty() else ""])
+	var titres := {}
+	for x in jeu.journaux:
+		titres[x["titre"]] = true
+	_verifier(titres.size() >= mini(3, jeu.journaux.size()), "les unes changent d'un numéro à l'autre (%d titres différents)" % titres.size())
+	p.journal()
+	await _attendre()
+	var txj := _textes(p.calque_fenetres)
+	_verifier("L'ÉCHO DE L'AUTOMOBILE" in txj and String(jeu.journaux[-1]["titre"]) in txj and "Les ventes du trimestre" in txj, "la une s'ouvre : manchette, gros titre, classement")
+	_boutons(p.calque_fenetres, "‹ Numéro précédent")[0].pressed.emit()
+	await _attendre()
+	txj = _textes(p.calque_fenetres)
+	_verifier(("N° %d" % int(jeu.journaux[-2]["n"])) in txj, "on feuillette les anciens numéros")
+	p.fermer_fenetres()
+
+	print("Ville plein écran")
+	var sons0 = root.get_node("Sons")
+	sons0.cote_ouvert = false
+	p._maj_cote()
+	_verifier(not p.cote_defile.visible and p.cote_replie.visible and "Conseils" in p.cote_replie.text, "la colonne se replie en un bouton (%s)" % p.cote_replie.text)
+	p.cote_replie.pressed.emit()
+	await _attendre()
+	_verifier(p.cote_defile.visible and not p.cote_replie.visible and sons0.cote_ouvert, "et se rouvre d'un clic")
+	p.contempler(true)
+	await _attendre()
+	_verifier(p.contemplation and not p.barre.visible and not p.barre_bas.visible and not p.cote_defile.visible and p._sortie_contemplation.visible, "« Contempler » : la ville seule")
+	var echap := InputEventAction.new()
+	echap.action = "ui_cancel"
+	echap.pressed = true
+	p._unhandled_input(echap)
+	await _attendre()
+	_verifier(not p.contemplation and p.barre.visible and p.barre_bas.visible and p.cote_defile.visible, "Échap ramène l'interface")
+
 	print("Options")
 	_verifier(_boutons(p, "☰  Options").size() == 1 and _boutons(p, "Sauver").is_empty() and _boutons(p, "Charger").is_empty(), "la barre n'a plus qu'un bouton Options (plus de Sauver ni de Charger)")
 	var ev := InputEventAction.new()

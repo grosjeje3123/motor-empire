@@ -72,6 +72,7 @@ func nouvelle_partie(nom: String, graine: int = -1) -> void:
 	croissance_besoin = 0.0
 	cap_vue = -1
 	croissance_emplois = true
+	journaux = []
 	bilans = {}
 	voix = {}
 	lignes = {}
@@ -162,6 +163,7 @@ var lecons := false               # après la première année : une explication
 var lecons_vues := {}             # leçons déjà données
 ## La ville grandit avec l'emploi (0.9a9, jeu/croissance.gd) : un fond de quelques îlots par an, plus un îlot pour
 ## 80 places d'usine ouvertes (commandées) dans la ville ; une usine qui ferme freine la suite.
+var journaux: Array = []              # L'Écho de l'Automobile (jeu/journal.gd) : un numéro par trimestre, le plus récent à la fin
 var chantiers_debuts: Array = []      # trimestre de début de chaque chantier d'îlot, dans l'ordre du plan
 var croissance_besoin := 0.0
 var cap_vue := -1
@@ -352,6 +354,9 @@ func trimestre_suivant() -> void:
 	_clore_concessions()
 	_croissance_trimestre()
 	dernier_rapport = _rapport(date, nouvelles, en_vente[world.companies.find(joueur)])
+	journaux.append(preload("res://jeu/journal.gd").numero(dernier_rapport, self, journaux[-1] if not journaux.is_empty() else {}))
+	if journaux.size() > 120:
+		journaux = journaux.slice(-120)
 	change.emit()
 	trimestre_joue.emit(dernier_rapport)
 	sauver_auto()
@@ -499,7 +504,7 @@ func _sauver_dans(chemin: String) -> String:
 			"etude": etude, "etude_date": etude_date, "parc": parc, "rapports_importants": rapports_importants, "difficulte": difficulte, "voix": voix,
 			"teinte": teinte, "embleme": embleme, "lignes": lignes, "bilans": bilans, "guide_etape": guide_etape,
 			"lecons": lecons, "lecons_vues": lecons_vues,
-			"chantiers": {"debuts": chantiers_debuts, "besoin": croissance_besoin, "cap": cap_vue}})
+			"chantiers": {"debuts": chantiers_debuts, "besoin": croissance_besoin, "cap": cap_vue}, "journaux": journaux})
 
 
 func sauver() -> bool:
@@ -569,6 +574,7 @@ func charger(chemin: String = FICHIER) -> bool:
 	lecons = bool(extra.get("lecons", false))
 	lecons_vues = extra.get("lecons_vues", {}) if extra.get("lecons_vues", {}) is Dictionary else {}
 	bilans = extra.get("bilans", {}) if extra.get("bilans", {}) is Dictionary else {}
+	journaux = extra.get("journaux", []) if extra.get("journaux", []) is Array else []
 	var ch = extra.get("chantiers")
 	croissance_emplois = ch is Dictionary
 	chantiers_debuts = []
