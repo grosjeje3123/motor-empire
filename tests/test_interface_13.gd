@@ -148,10 +148,10 @@ func _essai() -> void:
 	if chaine != null:
 		var k_p: Color = chaine.couleur
 		_verifier(k_p.r > k_p.g * 2.0, "… peints à la couleur de la marque")
-		var avant: float = chaine._avance
+		var avant: float = chaine._cycle
 		for i in 30:
 			chaine._process(0.1)
-		_verifier(chaine._avance > avant, "… et elle avance")
+		_verifier(chaine._cycle > avant, "… et elle avance")
 	_verifier(p.boutons_nav["usine"].button_pressed and not p.boutons_nav["ville"].button_pressed, "le bouton « Usine » de la barre est enfoncé")
 	p.aller("etudes")
 	await _attendre()
