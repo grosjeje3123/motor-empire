@@ -62,6 +62,7 @@ var decors: Array = []              # décors de la chronique montrés (règles 
 var _chronique                      # jeu/chronique.gd : guirlandes, piquets de grève, course cycliste
 var _publicite                      # jeu/publicite.gd : affiches et portes ouvertes des campagnes du joueur
 var _tracteurs                      # jeu/tracteurs.gd : labours et moissons dans les champs
+var _fumees                         # jeu/fumees.gd : la fumée des cheminées d'usine, à la mesure de la production (0.10a6)
 var _croissance                     # jeu/croissance.gd : la ville s'étend sur la campagne, un an de chantier par îlot
 var _chantiers                      # jeu/chantiers.gd : concessions qui ouvrent, usines qui s'agrandissent
 var _calendrier                     # jeu/calendrier.gd : 14 Juillet, Noël, carnaval, braderie, muguet
@@ -125,6 +126,7 @@ func _ready() -> void:
 	_croissance.chantiers = _chantiers
 	_calendrier = preload("res://jeu/calendrier.gd").new(ville, _rues, _pietons.textures)
 	_train = preload("res://jeu/train.gd").new(ville)
+	_fumees = preload("res://jeu/fumees.gd").new(ville)
 	meteo = preload("res://jeu/meteo.gd").new()
 	meteo.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(meteo)
@@ -686,6 +688,8 @@ func _process(delta: float) -> void:
 		_calendrier.regler(-1, self)
 	_calendrier.avancer(delta, zoom)
 	_train.avancer(delta, zoom)
+	if is_instance_valid(_fumees):
+		_fumees.avancer(delta, zoom)
 	if Sons.economie != _economie:
 		_economie = Sons.economie
 		_pietons.economiser(_economie)

@@ -1,6 +1,6 @@
 # Motor Empire 0.8 et 0.9 — notes pour la relecture et la session de test
 
-État au 20 décembre 2026, version 0.10-alpha6. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
+État au 20 décembre 2026, version 0.10-alpha7. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
 
 ## Ce que la 0.8 ajoute
 
@@ -18,6 +18,13 @@ partie de onze ans.
 | Transfert de technologie | ingénieur en chef | à partir de 1952, recherche en cours sans brevet | 150 % de ce qui reste à financer ; acquis tout de suite |
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
+
+## Ce que la 0.10a7 ajoute : la fumée des usines
+
+Les cheminées des usines (stades 2 et 3) fument à la mesure de ce que chaque usine a produit au dernier trimestre :
+une usine pleine fume épais, une usine à moitié vide fume peu, une usine arrêtée ou en faillite ne fume plus, et la
+grève éclaircit la fumée de l'usine du joueur. Suie sombre à la sortie du fût, qui pâlit et s'étale en montant ;
+deux fois moins de bouffées en mode économie ; rien en vue d'ensemble (jeu/fumees.gd, capture outils/vues_fumees.gd).
 
 ## Ce que la 0.10a6 ajoute : le film de la ville
 
