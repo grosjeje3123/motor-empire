@@ -166,6 +166,18 @@ static func paroles(r: Dictionary, jeu) -> Array:
 			cands.append([60, "ingenieur", "%s Si vous me donnez le budget, mon bureau d'études peut s'y mettre dès ce trimestre." % n, "tech:" + n, 0.0, false])
 	if r.get("manque_nouveau", false):
 		cands.append(_diagnostic_manque(c))
+	if c.over_limit > 0 and not c.bankrupt:
+		var exces: float = c.debt - c.credit_line()
+		var reste: int = 4 - c.over_limit
+		var txt: String
+		match c.over_limit:
+			1:
+				txt = "Alerte : votre dette (%s) dépasse votre ligne de crédit de %s. La banque vous suit encore, mais si la dette reste au-dessus de la ligne quatre trimestres de suite, c'est la faillite : il vous en reste %d pour la ramener dessous." % [Fmt.money(c.debt), Fmt.money(exces), reste]
+			2:
+				txt = "Deuxième trimestre au-dessus de votre ligne de crédit (%s de trop). Je dois vous mettre sous surveillance : réduisez les frais, vendez du stock, fermez ce qui perd de l'argent. Encore %d trimestres." % [Fmt.money(exces), reste]
+			_:
+				txt = "[color=#a33a2a]Dernier trimestre avant la faillite.[/color] Il faut faire rentrer %s, ou réduire d'autant la dette, avant la clôture : vendre une concession ou de la capacité, arrêter un projet, baisser la production et les frais. Après, je ne pourrai plus rien pour vous." % Fmt.money(exces)
+		cands.append([98, "banquier", txt, "alerte:%d" % w.t, c.debt, false])
 	var hist: Array = c.profit_hist
 	if hist.size() >= 2 and hist[-1] < 0 and hist[-2] < 0 and not c.bankrupt:
 		var m: Dictionary = memoire.get("banquier", {})
@@ -306,7 +318,8 @@ static func etat(id: String, jeu) -> String:
 			var t := "Trésorerie [b]%s[/b], dette %s sur une ligne de crédit de %s. Dernier résultat : %s." % [Fmt.money(c.cash),
 					Fmt.money(c.debt), Fmt.money(c.credit_line()), Fmt.money(c.last.get("profit", 0.0))]
 			if c.debt > c.credit_line():
-				t += " [color=#a33a2a]La dette dépasse la ligne : quatre trimestres ainsi et c'est la faillite.[/color]"
+				t += " [color=#a33a2a]La dette dépasse la ligne%s : quatre trimestres de suite et c'est la faillite.[/color]" % (
+						" depuis %d trimestre%s" % [c.over_limit, "s" if c.over_limit > 1 else ""] if c.over_limit > 0 else "")
 			return t
 		"directrice":
 			var tot := 0.0

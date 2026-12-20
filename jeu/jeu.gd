@@ -17,6 +17,7 @@ const S = preload("res://jeu/style.gd")
 const U = preload("res://jeu/ui.gd")
 
 const FICHIER := "user://motor_empire_sauvegarde.json"
+const FICHIER_FIN := "user://motor_empire_fin.json"     # état final (faillite, fin de période) : l'automatique garde le dernier état jouable
 const FICHIER_AUTO := "user://motor_empire_auto.json"   # sauvegarde automatique : chaque trimestre, et quand l'appli passe en arrière-plan
 const FIN := 1960
 const REGLES := "0.9g"            # règles des parties neuves et reprises : offres, coups bas, concessions une par une
@@ -515,6 +516,8 @@ func sauver() -> bool:
 func sauver_auto() -> bool:
 	if world == null or joueur == null or not fondee():
 		return false
+	if finie():          # faillite ou fin de période : jamais par-dessus le dernier état encore jouable
+		return _sauver_dans(FICHIER_FIN) == ""
 	return _sauver_dans(FICHIER_AUTO) == ""
 
 

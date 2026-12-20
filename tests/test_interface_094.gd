@@ -373,6 +373,24 @@ func _essai() -> void:
 	_verifier(i_vic > 0 and i_vic < i_ville and ta.find("Détective privé") > 0 and (ta.find("service de sécurité") > 0 or ta.find("sécurité veille") > 0), "le détective est dans l'équipe et fait le point sur la sécurité")
 	p.fermer_fenetres()
 	var Pg = load("res://jeu/personnages.gd")
+	# crise financière : le banquier compte les trimestres au-dessus de la ligne de crédit
+	var j0 = jeu.joueur
+	var dette_av: float = j0.debt
+	j0.debt = j0.credit_line() + 120000.0
+	j0.over_limit = 3
+	var va: Dictionary = jeu.voix.duplicate(true)
+	var dits0: Array = Pg.paroles({"nouvelles": []}, jeu)
+	_verifier(dits0.size() >= 1 and dits0[0][0] == "banquier" and "Dernier trimestre avant la faillite" in dits0[0][1], "3e trimestre au-dessus de la ligne : le banquier annonce le dernier trimestre")
+	jeu.voix = va
+	# l'automatique ne remplace jamais le dernier état jouable par une faillite
+	jeu.sauver_auto()
+	var avant_auto := FileAccess.get_file_as_string(jeu.FICHIER_AUTO)
+	j0.bankrupt = true
+	jeu.sauver_auto()
+	_verifier(FileAccess.get_file_as_string(jeu.FICHIER_AUTO) == avant_auto and FileAccess.file_exists(jeu.FICHIER_FIN), "faillite : la sauvegarde automatique garde le dernier état jouable, la fin va à part")
+	j0.bankrupt = false
+	j0.over_limit = 0
+	j0.debt = dette_av
 	var voix_av: Dictionary = jeu.voix.duplicate(true)
 	var dits: Array = Pg.paroles({"nouvelles": ["Notre usine a été sabotée par des hommes d'Adler : elle tournera au ralenti ce trimestre, et il faut payer la remise en état."]}, jeu)
 	_verifier(dits.size() >= 1 and dits[0][0] == "detective" and "sabot" in dits[0][1], "un sabotage subi : le détective en parle à la fin du trimestre")

@@ -79,3 +79,17 @@ la ville.
 
 Ordre proposé : 0.10 ergonomie et presse illustrée (toutes deux de l'interface, sur des données qui existent) ;
 0.11 contrats institutionnels visibles et modèles mythiques ; ensuite salon et prototypes.
+
+## Sauvegardes, progression, faillite (proposition relayée, 20 décembre)
+
+- Distinguer la sauvegarde d'une partie, la progression du joueur (décennies, cartes, scénarios, médailles,
+  records, musée commun) et la faillite de l'entreprise.
+- Gestionnaire de sauvegardes en fiches (miniature de la ville, date, trésorerie, valeur, classement, temps de
+  jeu) : manuelles libres, automatiques tournantes par entreprise (4 trimestrielles, 3 annuelles), permanentes de
+  début de décennie ou de chapitre, « suspendre et quitter ». Une nouvelle partie n'écrase jamais une campagne.
+- Crise financière en étapes avec les personnages (fait en 0.9a9 : le compte à rebours du banquier) ; plus tard :
+  restrictions bancaires, réunion de crise (banquier, avocat, directeur d'usine) avec ventes d'actifs, prêt de
+  sauvetage, aide publique ; écran de faillite avec une de journal et bilan de carrière.
+- Difficulté : délai avant faillite 8 / 4 / 2 trimestres ; mode « carrière de fer » (une seule sauvegarde, pas de
+  retour) ; en partie libre, continuer après une faillite en reprenant une autre entreprise.
+- Fait en 0.9a9 : l'automatique ne remplace plus le dernier état jouable par l'état final.

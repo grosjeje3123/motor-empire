@@ -88,6 +88,11 @@ ouvriers ; enseigne, drapeau et voiture en vitrine à l'achèvement. Une usine d
 sa grue, ses accessoires et les halles du stade suivant qui montent jusqu'à la livraison. Le moteur compte la
 concession ouverte et la capacité livrée comme avant : c'est l'image qui suit.
 
+**Faillite : le banquier compte les trimestres.** Dès que la dette dépasse la ligne de crédit, Paul Duhamel prévient
+à chaque clôture (alerte, mise sous surveillance, dernier trimestre), avec le montant à faire rentrer et le nombre de
+trimestres restants ; sa fiche dans « Votre équipe » le rappelle. La sauvegarde automatique ne remplace plus jamais
+le dernier état jouable par une faillite ou une fin de partie : l'état final va dans un fichier à part.
+
 **Voitures à l'échelle.** Voitures, camions et autobus sont réduits d'un tiers environ (×0,62) pour aller avec
 la taille des maisons ; la distance de sécurité de la circulation suit (0,30 → 0,21 côté d'îlot).
 
