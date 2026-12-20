@@ -121,7 +121,10 @@ func _essai() -> void:
 	var notes_b = E.scores(conc._spec(), jeu.joueur, jeu.world, 8)
 	conc.ligne = "a"
 	var notes_a = E.scores(conc._spec(), jeu.joueur, jeu.world, 8)
-	_verifier(str(notes_a) == str(notes_b), "la ligne ne change aucune note")
+	if jeu.world.lignes_actives():
+		_verifier(notes_b["prestige"] > notes_a["prestige"] and notes_b["utilite"] < notes_a["utilite"], "la ligne basse gagne du prestige et perd de la place")
+	else:
+		_verifier(str(notes_a) == str(notes_b), "la ligne ne change aucune note")
 	conc.ligne = "b"
 	conc._lancer()
 	await _attendre()
@@ -148,10 +151,10 @@ func _essai() -> void:
 	if chaine != null:
 		var k_p: Color = chaine.couleur
 		_verifier(k_p.r > k_p.g * 2.0, "… peints à la couleur de la marque")
-		var avant: float = chaine._avance
+		var avant: float = chaine._cycle
 		for i in 30:
 			chaine._process(0.1)
-		_verifier(chaine._avance > avant, "… et elle avance")
+		_verifier(chaine._cycle > avant, "… et elle avance")
 	_verifier(p.boutons_nav["usine"].button_pressed and not p.boutons_nav["ville"].button_pressed, "le bouton « Usine » de la barre est enfoncé")
 	p.aller("etudes")
 	await _attendre()

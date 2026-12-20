@@ -132,7 +132,7 @@ static func best_design(world: T.World, comp: T.Company, dealers = null, bodies 
 			if not D.BODIES[b].engines.has(e):
 				continue
 			for f in D.FINISHES:
-				var r: Array = evaluate.call(E.make_spec(b, e, f, [], passive))
+				var r: Array = evaluate.call(E.make_spec(b, e, f, [], passive, E.ligne_par_defaut(world, comp)))
 				first.append(r)
 				gains.append(r[0])
 	first = D.sort_desc_stable(first, gains)
@@ -143,7 +143,7 @@ static func best_design(world: T.World, comp: T.Company, dealers = null, bodies 
 	for j in mini(6, first.size()):
 		var spec: T.Spec = first[j][1]
 		for options in subsets:
-			var cand: Array = evaluate.call(E.make_spec(spec.body, spec.engine, spec.finish, options, passive))
+			var cand: Array = evaluate.call(E.make_spec(spec.body, spec.engine, spec.finish, options, passive, spec.ligne))
 			if cand[0] > best[0]:
 				best = cand
 	return best
@@ -333,7 +333,7 @@ static func ai_decide(world: T.World, c: T.Company) -> void:
 			for o in c.options_available():
 				if not options.has(o):
 					options.append(o)
-		var spec := E.make_spec(m.spec.body, m.spec.engine, m.spec.finish, D.ordered_options(options), m.spec.passive)
+		var spec := E.make_spec(m.spec.body, m.spec.engine, m.spec.finish, D.ordered_options(options), m.spec.passive, m.spec.ligne)
 		var cost: float = E.modernize_cost(world, spec, true, false)
 		var base: float = E.forecast(world, c)[1]
 		var new: float = E.forecast(world, c, null, null, [[spec, m.price, m.cum_prod]], [m])[1]
@@ -355,7 +355,7 @@ static func ai_decide(world: T.World, c: T.Company) -> void:
 			for engine in D.BODIES[m.spec.body].engines:
 				if engine == m.spec.engine or D.ENGINES[engine].year > world.year():
 					continue
-				var spec := E.make_spec(m.spec.body, engine, m.spec.finish, m.spec.options, passive)
+				var spec := E.make_spec(m.spec.body, engine, m.spec.finish, m.spec.options, passive, m.spec.ligne)
 				var cost: float = E.modernize_cost(world, spec, false, true)
 				var new: float = E.forecast(world, c, null, null, [[spec, m.price, m.cum_prod, m.q_style]], [m])[1]
 				if (new - base) * 8 > cost and (best == null or new - base > best[0]):
@@ -562,7 +562,7 @@ static func next_in_pipeline(world: T.World, c: T.Company):
 	for o in c.options_available():
 		if mem.get("options") == "toutes" or o == "securite":
 			options.append(o)
-	var spec := E.make_spec(body, engine, finish, options, c.passive_techs())
+	var spec := E.make_spec(body, engine, finish, options, c.passive_techs(), E.ligne_par_defaut(world, c))
 	var removed = E.replaced_by(c, body)
 	var exclude := [removed] if removed != null else []
 	var cost: float = E.unit_cost(spec, c, world)

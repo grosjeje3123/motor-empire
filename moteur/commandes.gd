@@ -17,7 +17,7 @@ const Fmt = preload("res://moteur/fmt.gd")
 # arguments obligatoires et facultatifs de chaque commande (pour refuser une commande mal formée)
 const SIGNATURES := {
 	"found": [["capacity", "dealers"], ["lots"]],
-	"design_model": [["name", "body", "engine", "finish", "price"], ["options", "immediate"]],
+	"design_model": [["name", "body", "engine", "finish", "price"], ["options", "immediate", "ligne"]],
 	"modernize_model": [["model"], ["restyle", "engine", "finish", "options", "price"]],
 	"retire": [["model"], []],
 	"set_price": [["model", "price"], []],
@@ -25,6 +25,12 @@ const SIGNATURES := {
 	"dealer_open": [["district"], ["lot"]],
 	"dealer_close": [["district"], []],
 	"annex_close": [["lot"], []],
+	"campaign_start": [["type", "duree"], ["cible"]],
+	"campaign_stop": [["index"], []],
+	"lab_hire": [[], []],
+	"bribe": [[], []],
+	"lab_fire": [["index"], []],
+	"lab_set": [["index"], ["tech", "budget"]],
 	"change_capacity": [["delta"], []],
 	"set_research": [["tech"], []],
 	"set_rd_budget": [["amount"], []],
@@ -80,7 +86,7 @@ static func _execute(world: T.World, comp: T.Company, order: Dictionary) -> Dict
 	match name:
 		"found": return found(world, comp, a["capacity"], a["dealers"], a.get("lots"))
 		"design_model": return design_model(world, comp, a["name"], a["body"], a["engine"], a["finish"], a["price"],
-				a.get("options", []), a.get("immediate", false))
+				a.get("options", []), a.get("immediate", false), a.get("ligne"))
 		"modernize_model": return modernize_model(world, comp, a["model"], a.get("restyle", false), a.get("engine"),
 				a.get("finish"), a.get("options"), a.get("price"))
 		"retire": return retire(world, comp, a["model"])
@@ -100,6 +106,12 @@ static func _execute(world: T.World, comp: T.Company, order: Dictionary) -> Dict
 		"set_garage_tariff": return set_garage_tariff(world, comp, a["district"], a["tariff"])
 		"dealer_close": return dealer_close(world, comp, a["district"])
 		"annex_close": return annex_close(world, comp, a["lot"])
+		"campaign_start": return campaign_start(world, comp, a["type"], a["duree"], a.get("cible"))
+		"campaign_stop": return campaign_stop(world, comp, a["index"])
+		"lab_hire": return lab_hire(world, comp)
+		"bribe": return bribe(world, comp)
+		"lab_fire": return lab_fire(world, comp, a["index"])
+		"lab_set": return lab_set(world, comp, a["index"], a.get("tech", "keep"), a.get("budget"))
 		"change_capacity": return change_capacity(world, comp, a["delta"])
 		"set_research": return set_research(world, comp, a["tech"])
 		"set_rd_budget": return set_rd_budget(world, comp, a["amount"])
@@ -221,7 +233,7 @@ static func found(world: T.World, comp: T.Company, capacity, dealers, lots = nul
 
 # ----------------------------------------------------------------------------- gamme
 static func design_model(world: T.World, comp: T.Company, name, body, engine, finish, price, options = [],
-		immediate = false) -> Dictionary:
+		immediate = false, ligne = null) -> Dictionary:
 	var opts := D.ordered_options(options if typeof(options) == TYPE_ARRAY else [])
 	var err = check_spec(world, comp, body, engine, finish, opts)
 	if err != null:
@@ -236,7 +248,14 @@ static func design_model(world: T.World, comp: T.Company, name, body, engine, fi
 				return no("Vous avez déjà une voiture appelée %s : choisissez un autre nom." % x.name)
 	if not comp.in_dev().is_empty():
 		return no("Un modèle est déjà en développement.")
-	var spec := E.make_spec(body, engine, finish, opts, comp.passive_techs())
+	var lg := ""
+	if world.lignes_actives():
+		lg = E.ligne_par_defaut(world, comp) if ligne == null else str(ligne)
+		if not D.LIGNES.has(lg):
+			return no("Ligne de carrosserie inconnue.")
+	elif ligne != null:
+		return no("La ligne de carrosserie ne compte pas dans cette partie.")
+	var spec := E.make_spec(body, engine, finish, opts, comp.passive_techs(), lg)
 	var cost := spec.dev_cost(world.t)
 	if cost > financing(comp):
 		return no("Financement insuffisant pour ce développement.")
@@ -272,7 +291,7 @@ static func modernized_spec(world: T.World, comp: T.Company, m: T.Model, restyle
 	if truthy(engine) and comp.techs.has("oht") and not passive.has("oht"):
 		passive.append("oht")
 	passive.sort()
-	return [E.make_spec(m.spec.body, new_engine, new_finish, opts, passive), null]
+	return [E.make_spec(m.spec.body, new_engine, new_finish, opts, passive, m.spec.ligne), null]
 
 
 static func modernize_model(world: T.World, comp: T.Company, model, restyle = false, engine = null, finish = null,
@@ -346,7 +365,7 @@ static func dealer_open(world: T.World, comp: T.Company, district, lot = null) -
 	var err := _lot_error(world, district, lot)
 	if err != "":
 		return no(err)
-	var cost: float = E.dealer_cost(world, lot)
+	var cost: float = E.prix_terrain(world, comp, lot)
 	if comp.cash < cost:
 		return no("Trésorerie insuffisante : ce terrain coûte %s." % Fmt.money(cost))
 	E.open_dealer(comp, district, lot, cost)
@@ -374,11 +393,113 @@ static func _annexe(world: T.World, comp: T.Company, district, lot) -> Dictionar
 		return no("Ce terrain n'est pas dans le quartier %s." % D.DISTRICT[district].name)
 	if E.lot_owner(world, lot) != null:
 		return no("Ce terrain est déjà occupé.")
-	var cost: float = E.dealer_cost(world, lot)
+	var cost: float = E.prix_terrain(world, comp, lot)
 	if comp.cash < cost:
 		return no("Trésorerie insuffisante : ce terrain coûte %s." % Fmt.money(cost))
 	E.open_annex(comp, district, lot, cost)
 	return ok("Deuxième concession ouverte : %s, pour %s." % [D.DISTRICT[district].name, Fmt.money(cost)], {"lot": lot, "cost": cost, "annexe": true})
+
+
+## Règles 0.9g : lance une campagne de publicité de 1 à 4 trimestres ; sa cible dépend de son genre (un modèle, désigné par
+## son nom d'origine ; un quartier où l'on a une concession ; rien).
+static func campaign_start(world: T.World, comp: T.Company, type, duree, cible = null) -> Dictionary:
+	if not world.campagnes_actives():
+		return no("Les campagnes ne comptent pas dans cette partie.")
+	if not D.CAMPAGNES.has(type):
+		return no("Campagne inconnue.")
+	var p: Dictionary = D.CAMPAGNES[type]
+	if world.year() < int(p.get("annee", 0)):
+		return no("%s : pas avant %d." % [p["nom"], int(p["annee"])])
+	if not number(duree, 1, int(p.get("duree_max", 4))):
+		return no("Durée invalide : de 1 à %d trimestres." % int(p.get("duree_max", 4)))
+	var c_ok := ""
+	match str(p.get("cible", "aucune")):
+		"modele":
+			for m in comp.active_models():
+				if m.base_name == cible or m.name == cible:
+					c_ok = m.base_name
+			if c_ok == "":
+				return no("Choisissez une de vos voitures en vente.")
+		"quartier":
+			if typeof(cible) != TYPE_STRING or not comp.dealers.has(cible):
+				return no("Choisissez un quartier où vous avez une concession.")
+			c_ok = cible
+	for x in comp.campagnes:
+		if x["type"] == type and x["cible"] == c_ok:
+			return no("Cette campagne est déjà en cours.")
+	if comp.cash < float(p["cout"]):
+		return no("Trésorerie insuffisante.")
+	comp.campagnes.append({"type": type, "cible": c_ok, "reste": int(duree)})
+	return ok("%s lancée pour %d trimestre%s : %s par trimestre." % [p["nom"], int(duree), "s" if int(duree) > 1 else "", Fmt.money(float(p["cout"]))])
+
+
+## Règles 0.9g : une enveloppe au maire. Il facilite les choses pendant un an (terrains et loyers des concessions),
+## jusqu'à ce qu'un journaliste s'en mêle.
+static func bribe(world: T.World, comp: T.Company) -> Dictionary:
+	if not world.pot_de_vin_actif():
+		return no("Le maire ne reçoit pas d'enveloppes dans cette partie.")
+	var p := D.POT_DE_VIN
+	if world.t - comp.enveloppe_t < int(p.get("delai", 4)):
+		return no("Le maire ne veut pas vous revoir avant un an.")
+	var cout := float(p.get("cout", 40000))
+	if comp.cash < cout:
+		return no("Trésorerie insuffisante.")
+	E.book(comp, "coups", cout)              # payé avec le trimestre, comme les coups bas
+	comp.enveloppe_t = world.t
+	comp.faveur_t = world.t + int(p.get("duree", 4)) - 1
+	return ok("Enveloppe remise au maire (%s) : terrains de la commune moins chers de %d %% et loyers des concessions allégés de %d %% pendant %d trimestres, tant que la presse n'en sait rien." % [
+			Fmt.money(cout), int(round(100 * float(p.get("remise_terrain", 0.2)))), int(round(100 * float(p.get("remise_frais", 0.25)))), int(p.get("duree", 4))])
+
+
+## Règles 0.9g : une équipe d'ingénieurs de plus (salaire fixe par trimestre), pour mener un programme en parallèle.
+static func lab_hire(world: T.World, comp: T.Company) -> Dictionary:
+	if not world.labos_actifs():
+		return no("Une seule équipe de recherche dans cette partie.")
+	if comp.labos.size() >= int(D.EQUIPES_RD.get("max", 2)):
+		return no("Le bureau d'études ne peut pas accueillir d'autre équipe.")
+	comp.labos.append({"tech": "", "budget": 0.0})
+	return ok("Nouvelle équipe d'ingénieurs : %s de salaires par trimestre." % Fmt.money(E.salaire_labo(world)))
+
+
+static func lab_fire(world: T.World, comp: T.Company, index) -> Dictionary:
+	if not number(index, 0, comp.labos.size() - 1):
+		return no("Équipe inconnue.")
+	var l: Dictionary = comp.labos[int(index)]
+	comp.labos.remove_at(int(index))
+	return ok("Équipe dissoute%s : ce qu'elle a investi reste acquis." % ((" (programme %s)" % D.TECH[l["tech"]].name) if l["tech"] != "" else ""))
+
+
+## Programme et budget d'une équipe en plus ; tech "" la met en attente, "keep" ne change pas le programme.
+static func lab_set(world: T.World, comp: T.Company, index, tech = "keep", budget = null) -> Dictionary:
+	if not number(index, 0, comp.labos.size() - 1):
+		return no("Équipe inconnue.")
+	var l: Dictionary = comp.labos[int(index)]
+	if tech != "keep":
+		if tech == null or tech == "":
+			l["tech"] = ""
+		else:
+			if not D.TECH.has(tech) or comp.techs.has(tech):
+				return no("Technologie inconnue ou déjà maîtrisée.")
+			if D.TECH[tech].year > world.year() + 1:
+				return no("Trop tôt : cette technologie n'est pas encore à portée.")
+			if not E.tech_terms(world, comp, tech)[0]:
+				return no("Un brevet du concurrent vous en interdit l'accès pour l'instant.")
+			if comp.research == tech or comp.labos.any(func(x): return x != l and x["tech"] == tech):
+				return no("Une autre équipe mène déjà ce programme.")
+			l["tech"] = tech
+	if budget != null:
+		if not number(budget, 0, 10000000):
+			return no("Budget invalide.")
+		l["budget"] = float(budget)
+	return ok("Équipe %d : %s, %s par trimestre." % [int(index) + 2, D.TECH[l["tech"]].name if l["tech"] != "" else "sans programme", Fmt.money(float(l["budget"]))])
+
+
+static func campaign_stop(world: T.World, comp: T.Company, index) -> Dictionary:
+	if not number(index, 0, comp.campagnes.size() - 1):
+		return no("Campagne inconnue.")
+	var x: Dictionary = comp.campagnes[int(index)]
+	comp.campagnes.remove_at(int(index))
+	return ok("%s arrêtée." % D.CAMPAGNES[x["type"]]["nom"])
 
 
 static func annex_close(world: T.World, comp: T.Company, lot) -> Dictionary:
@@ -422,6 +543,8 @@ static func set_research(world: T.World, comp: T.Company, tech) -> Dictionary:
 		return no("Trop tôt : cette technologie n'est pas encore à portée.")
 	if not E.tech_terms(world, comp, tech)[0]:
 		return no("Un brevet du concurrent vous en interdit l'accès pour l'instant.")
+	if comp.labos.any(func(x): return x["tech"] == tech):
+		return no("Une autre équipe mène déjà ce programme.")
 	comp.research = tech
 	return ok("Programme lancé : %s." % D.TECH[tech].name)
 

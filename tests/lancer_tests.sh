@@ -46,6 +46,10 @@ lancer test_variete        300 "$GODOT" --headless --path . --script res://tests
 lancer test_chronique      300 "$GODOT" --headless --path . --script res://tests/test_chronique.gd
 lancer test_foncier        300 "$GODOT" --headless --path . --script res://tests/test_foncier.gd
 lancer test_annexes        300 "$GODOT" --headless --path . --script res://tests/test_annexes.gd
+lancer test_lignes         300 "$GODOT" --headless --path . --script res://tests/test_lignes.gd
+lancer test_campagnes      600 "$GODOT" --headless --path . --script res://tests/test_campagnes.gd
+lancer test_labos          300 "$GODOT" --headless --path . --script res://tests/test_labos.gd
+lancer test_pot_de_vin     300 "$GODOT" --headless --path . --script res://tests/test_pot_de_vin.gd
 # tests avec interface : sous xvfb s'il n'y a pas d'écran, sur l'écran s'il y en a un, sinon sans affichage
 if command -v xvfb-run > /dev/null 2>&1 && [ -z "$DISPLAY" ] && [ -z "$WAYLAND_DISPLAY" ]; then
 	AVANT='xvfb-run -a -s "-screen 0 1920x1080x24"'
@@ -57,7 +61,6 @@ else
 	AVANT=""
 	MODE="--headless"
 fi
-for essai in "test_pincer 300" "test_offres_ui 300" "test_ville_ui 300" "test_interface_13 400" "test_interface_15 400" "test_interface_09 400" "test_interface_092 400" "test_interface_093 400" "test_interface_094 400" "test_partie_ui 900"; do
 for essai in "test_pincer 300" "test_offres_ui 300" "test_ville_ui 300" "test_interface_13 400" "test_interface_15 400" "test_interface_09 400" "test_interface_092 400" "test_interface_093 400" "test_interface_094 400" "test_temps 400" "test_partie_ui 900"; do
 	set -- $essai
 	eval lancer "$1" "$2" $AVANT '"$GODOT"' --path . $MODE --resolution 1920x1080 --script "res://tests/$1.gd"

@@ -309,12 +309,55 @@ func _essai() -> void:
 		if bd.size() == 1:
 			bd[0].pressed.emit()
 			await _attendre(4)
-			_verifier(jeu.joueur.annexes.size() == 1 and jeu.occupant(libres[0]) == jeu.joueur and carte._concessions.has(libres[0]), "elle est ouverte et dessinée sur la carte")
+			_verifier(jeu.joueur.annexes.size() == 1 and jeu.occupant(libres[0]) == jeu.joueur and vil.carte._concessions.has(libres[0]), "elle est ouverte et dessinée sur la carte")
 			vil.selection = "lot:" + libres[0]
 			vil.rafraichir()
 			await _attendre()
 			var bf := _boutons(vil, "Fermer cette concession")
 			_verifier(bf.size() == 1, "son panneau propose de la fermer, elle seule")
+
+	print("Campagnes")
+	jeu.joueur.cash += 500000.0
+	var mq: String = jeu.joueur.active_models()[0].base_name
+	var r_c1 = jeu.commande({"cmd": "campaign_start", "type": "affiches", "duree": 2})
+	var r_c2 = jeu.commande({"cmd": "campaign_start", "type": "portes_ouvertes", "duree": 1, "cible": jeu.joueur.dealers[0]})
+	var carte2 = p.ecrans["ville"].carte
+	carte2._pub_t = 1.0
+	await _attendre(3)
+	var pub = carte2._publicite
+	_verifier(r_c1["ok"] and r_c2["ok"] and pub.affiches != null and pub.affiches.visible and pub.nb_affiches > 20 and pub.fanions.has(jeu.joueur.dealers[0]), "affiches dans les rues (%d) et fanions devant la concession" % (pub.nb_affiches if pub.affiches else 0))
+	p.aller("reseau")
+	await _attendre()
+	var tr := _textes(p)
+	_verifier("Lancer une campagne" in tr and "Affiches en ville" in tr and "encore 2 trim." in tr, "la fenêtre Concessions montre les campagnes en cours et à lancer")
+	var arr := _boutons(p, "Arrêter")
+	if not arr.is_empty():
+		arr[0].pressed.emit()
+		await _attendre()
+	_verifier(jeu.joueur.campagnes.size() == 1, "« Arrêter » arrête une campagne")
+	jeu.joueur.campagnes.clear()
+	carte2._pub_t = 1.0
+	await _attendre(3)
+	p.aller("ville")
+	await _attendre()
+
+	print("Équipes de recherche")
+	p.aller("recherche")
+	await _attendre()
+	var be := _boutons(p, "Embaucher une équipe")
+	_verifier(be.size() == 1, "le bureau d'études propose d'embaucher une équipe")
+	if be.size() == 1:
+		be[0].pressed.emit()
+		await _attendre()
+		_verifier(jeu.joueur.labos.size() == 1 and "Équipe 2" in _textes(p), "l'équipe 2 est là, avec son programme à choisir")
+		var b2 := _boutons(p, "Équipe 2")
+		if not b2.is_empty():
+			b2[0].pressed.emit()
+			await _attendre()
+		_verifier(jeu.joueur.labos[0]["tech"] != "", "« Équipe 2 » sur une carte lui confie le programme (%s)" % jeu.joueur.labos[0]["tech"])
+		jeu.joueur.labos.clear()
+	p.aller("ville")
+	await _attendre()
 
 	print("Équipe et ville")
 	p._annuaire()

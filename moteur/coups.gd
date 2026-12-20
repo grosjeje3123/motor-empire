@@ -168,6 +168,8 @@ static func cout_securite(world: T.World) -> float:
 static func debut_de_trimestre(world: T.World) -> void:
 	if not world.coups_actifs():
 		return
+	if world.pot_de_vin_actif():
+		_scandales(world)
 	if world.variete_active() and world.t >= 8 and world.t % 4 == 0:
 		# règles 0.9d : une fois par an, le concurrent le mieux valorisé engage un service de sécurité (c'est lui que
 		# visent les coups) ; celui qui ne l'est plus le congédie
@@ -216,6 +218,22 @@ static func debut_de_trimestre(world: T.World) -> void:
 
 ## Le coup rapporterait-il quelque chose ? Les concurrents ne paient pas pour rien : pas d'espion là où il n'y a
 ## rien à copier, pas de sabotage d'une usine qui a de la marge.
+## Règles 0.9g : chaque trimestre de faveur, la presse peut découvrir l'enveloppe : amende, réputation, fin de la faveur.
+static func _scandales(world: T.World) -> void:
+	var p := D.POT_DE_VIN
+	for c in world.active():
+		if c.faveur_t < world.t or c.enveloppe_t < 0:
+			continue
+		var h := RandomNumberGenerator.new()
+		h.seed = hash([world.seed, world.t, c.name, "enveloppe"])
+		if h.randf() < float(p.get("scandale", 0.12)):
+			var amende := float(p.get("amende", 100000))
+			c.reputation = maxf(0.0, c.reputation - float(p.get("reputation", 6)))
+			c.faveur_t = -1
+			E.book(c, "coups", amende)
+			world.news.append("SCANDALE À LA MAIRIE : %s a glissé une enveloppe au maire. Amende de %s, et la faveur s'arrête là." % [c.name, Fmt.money(amende)])
+
+
 static func _utile(type: String, ch: Dictionary) -> bool:
 	match type:
 		"espionnage": return float(ch.get("gain", 0.0)) > 0.0

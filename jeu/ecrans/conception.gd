@@ -89,7 +89,24 @@ func rafraichir() -> void:
 
 
 func _spec() -> T.Spec:
-	return E.make_spec(body, engine, finish, D.ordered_options(options), Jeu.joueur.passive_techs())
+	return E.make_spec(body, engine, finish, D.ordered_options(options), Jeu.joueur.passive_techs(), ligne if Jeu.world.lignes_actives() else "")
+
+
+## Ce que la ligne change, en clair (règles 0.9g) : « Utilité +5 · Prestige −5 · Main-d'œuvre −5 % ».
+static func effets_ligne(l: String) -> String:
+	var e: Dictionary = D.LIGNES.get(l, {})
+	var out := []
+	for k in [["utilite", "Utilité"], ["confort", "Confort"], ["prestige", "Prestige"]]:
+		var v := int(e.get(k[0], 0))
+		if v != 0:
+			out.append("%s %s%d" % [k[1], "+" if v > 0 else "−", absi(v)])
+	var cda := float(e.get("cda", 1.0))
+	if cda < 0.999:
+		out.append("Cx −%d %%" % int(round(100 * (1.0 - cda))))
+	var mo := float(e.get("labor", 1.0))
+	if absf(mo - 1.0) > 0.001:
+		out.append("main-d'œuvre %s%d %%" % ["+" if mo > 1 else "−", int(round(100 * absf(mo - 1.0)))])
+	return " · ".join(out)
 
 
 func _valider_choix() -> void:
@@ -149,8 +166,9 @@ func _gauche() -> void:
 		bl.toggle_mode = true
 		bl.button_pressed = l[0] == ligne
 		bl.focus_mode = Control.FOCUS_NONE
-		bl.custom_minimum_size = Vector2(195, 128)
-		bl.tooltip_text = l[2] + " Affaire de goût : les notes de la voiture ne changent pas."
+		bl.custom_minimum_size = Vector2(195, 150 if Jeu.world.lignes_actives() else 128)
+		var compte: bool = Jeu.world.lignes_actives()
+		bl.tooltip_text = l[2] + (" " + effets_ligne(l[0]) + "." if compte else " Affaire de goût : les notes de la voiture ne changent pas.")
 		var vl := U.vbox(0)
 		vl.set_anchors_preset(Control.PRESET_FULL_RECT)
 		vl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -161,6 +179,13 @@ func _gauche() -> void:
 		ll.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		ll.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		vl.add_child(ll)
+		if compte:
+			var el := U.label(effets_ligne(l[0]), 12, S.ENCRE_DOUCE, 500)
+			el.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			el.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			el.custom_minimum_size.x = 185
+			el.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			vl.add_child(el)
 		bl.add_child(vl)
 		bl.pressed.connect(func(): ligne = l[0]; rafraichir())
 		hl.add_child(bl)
@@ -421,7 +446,7 @@ func _meilleur_prix(spec: T.Spec) -> float:
 func _lancer() -> void:
 	var r := Jeu.commande({"cmd": "design_model", "name": nom.strip_edges() if nom.strip_edges() != "" else NOMS[body],
 			"body": body, "engine": engine, "finish": finish, "price": prix, "options": D.ordered_options(options),
-			"immediate": premiere})
+			"immediate": premiere}.merged({"ligne": ligne} if Jeu.world.lignes_actives() else {}))
 	if r["ok"]:
 		var m: T.Model = Jeu.joueur.models[int(r["model"])]
 		Jeu.lignes[m.base_name if m.base_name != "" else m.name] = ligne

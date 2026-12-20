@@ -88,6 +88,10 @@ static var DISTRICT: Dictionary = {}
 static var EXPECT_1975: Dictionary = {}
 static var SEGMENT_EXPECT: Dictionary = {}   # carrosserie -> {attribut: [début, fin]}
 static var HISTORY: Array = []         # [début, fin, effets, message]
+static var CAMPAGNES: Dictionary = {}  # règles 0.9g : campagnes de publicité
+static var POT_DE_VIN: Dictionary = {}  # règles 0.9g : enveloppe au maire
+static var EQUIPES_RD: Dictionary = {}  # règles 0.9g : équipes d'ingénieurs en plus (salaire, max)
+static var LIGNES: Dictionary = {}     # règles 0.9g : effets des deux lignes de carrosserie ("a", "b")
 static var CHRONIQUE: Array = []       # règles 0.9e : [début, fin, effets, message, clé, décor, fin du décor, titre]
 static var PRAISE: Dictionary = {}
 static var BLAME: Dictionary = {}
@@ -305,6 +309,16 @@ static func charger() -> void:
 	for h in RAW["histoire"]:
 		HISTORY.append([qidx(int(h["debut"][0]), int(h["debut"][1])), qidx(int(h["fin"][0]), int(h["fin"][1])),
 				h["effets"].duplicate(), h["message"]])
+	EQUIPES_RD = RAW.get("equipes_rd", {"salaire": 12000, "max": 2}).duplicate()
+	POT_DE_VIN = RAW.get("pot_de_vin", {}).duplicate()
+	CAMPAGNES = {}
+	for k in RAW.get("campagnes", {}):
+		if RAW["campagnes"][k] is Dictionary:
+			CAMPAGNES[k] = RAW["campagnes"][k].duplicate(true)
+	LIGNES = {}
+	for k in ["a", "b"]:
+		if RAW.get("lignes", {}).has(k):
+			LIGNES[k] = RAW["lignes"][k].duplicate()
 	CHRONIQUE = []
 	for h in RAW.get("chronique", []):
 		var fin := qidx(int(h["fin"][0]), int(h["fin"][1]))

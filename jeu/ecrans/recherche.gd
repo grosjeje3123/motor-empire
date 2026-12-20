@@ -73,6 +73,8 @@ func rafraichir() -> void:
 	else:
 		cours.add_child(U.texte("Aucun programme. Choisissez une technologie ci-dessous.", 16))
 	h.add_child(cours)
+	if w.labos_actifs():
+		_equipes(c, w)
 	liste.add_child(U.separateur())
 
 	# sous-catégories : on choisit à gauche, les programmes de la catégorie s'affichent à droite
@@ -146,6 +148,54 @@ func rafraichir() -> void:
 		liste.add_child(hh)
 
 
+## Règles 0.9g : les équipes d'ingénieurs en plus, chacune sur son programme, avec son budget.
+func _equipes(c: T.Company, w: T.World) -> void:
+	liste.add_child(U.separateur())
+	var salaire: float = E.salaire_labo(w)
+	var t0 := U.hbox(12)
+	t0.add_child(U.titre("Équipes en plus", 19))
+	t0.add_child(U.texte("[color=#6b5d4f]Chacune mène un programme de front, avec son budget, et coûte %s de salaires par trimestre, même sans programme.[/color]" % Fmt.money(salaire), 14))
+	liste.add_child(t0)
+	for i in c.labos.size():
+		var l: Dictionary = c.labos[i]
+		var p := U.panneau(S.PAPIER_CLAIR, 10)
+		var v := U.vbox(6)
+		p.add_child(v)
+		var h := U.hbox(10)
+		h.add_child(U.titre("Équipe %d" % (i + 2), 17))
+		var ob := OptionButton.new()
+		ob.focus_mode = Control.FOCUS_NONE
+		ob.add_item("Sans programme")
+		ob.set_item_metadata(0, "")
+		for t in D.TECHS:
+			if c.techs.has(t.key) or t.year > w.year() + 1 or not E.tech_terms(w, c, t.key)[0]:
+				continue
+			if c.research == t.key or c.labos.any(func(x): return x != l and x["tech"] == t.key):
+				continue
+			ob.add_item(t.name)
+			ob.set_item_metadata(ob.item_count - 1, t.key)
+			if t.key == l["tech"]:
+				ob.select(ob.item_count - 1)
+		ob.item_selected.connect(func(k): Jeu.commande({"cmd": "lab_set", "index": i, "tech": ob.get_item_metadata(k)}); rafraichir())
+		h.add_child(ob)
+		h.add_child(U.etire())
+		for d in [-10000, 10000, 50000]:
+			h.add_child(U.bouton(("+" if d > 0 else "") + Fmt.money_short(d), func(): Jeu.commande({"cmd": "lab_set", "index": i, "budget": maxf(0.0, float(l["budget"]) + d)}, false); rafraichir(), "", 14))
+		h.add_child(U.label(Fmt.money(float(l["budget"])) + " / trim.", 16, S.ENCRE, 700))
+		h.add_child(U.bouton("Dissoudre", func(): Jeu.commande({"cmd": "lab_fire", "index": i}); rafraichir(), "Ce qu'elle a investi reste acquis.", 14))
+		v.add_child(h)
+		if l["tech"] != "":
+			var tt := E.tech_terms(w, c, l["tech"])
+			var fait: float = c.rd_progress.get(l["tech"], 0.0)
+			v.add_child(U.jauge(100.0 * fait / maxf(1.0, tt[1]), S.VERT, -1, 520, 12))
+			var reste := E.reste_programme(w, c, l["tech"])
+			var n := int(ceil(reste / float(l["budget"]))) if float(l["budget"]) > 0 else -1
+			v.add_child(U.label("%s investis sur %s · %s" % [Fmt.money(fait), Fmt.money(tt[1]), ("encore %d trimestre(s) à ce rythme" % n) if n > 0 else "aucun budget : à l'arrêt"], 14, S.ENCRE_DOUCE))
+		liste.add_child(p)
+	if c.labos.size() < int(D.EQUIPES_RD.get("max", 2)):
+		liste.add_child(U.bouton("Embaucher une équipe d'ingénieurs — %s par trimestre" % Fmt.money(salaire), func(): Jeu.commande({"cmd": "lab_hire"}); rafraichir(), "", 16))
+
+
 func _date(t: int) -> String:
 	return "T%d %d" % [t % 4 + 1, D.START_YEAR + t / 4]
 
@@ -183,8 +233,13 @@ func _carte(t: D.Tech) -> Control:
 			bas.add_child(U.label("En cours", 17, S.OR, 700))
 		elif t.year > w.year() + 1:
 			bas.add_child(U.label("Le bureau d'études pourra s'y mettre en %d" % (t.year - 1), 16, S.ENCRE_DOUCE))
+		elif c.labos.any(func(x): return x["tech"] == t.key):
+			bas.add_child(U.label("En cours (équipe %d)" % (c.labos.map(func(x): return x["tech"]).find(t.key) + 2), 17, S.OR, 700))
 		else:
 			bas.add_child(U.bouton("Lancer ce programme", func(): Jeu.commande({"cmd": "set_research", "tech": t.key})))
+			for i in c.labos.size():                 # règles 0.9g : ou le confier à une équipe en plus
+				if c.labos[i]["tech"] == "":
+					bas.add_child(U.bouton("Équipe %d" % (i + 2), func(): Jeu.commande({"cmd": "lab_set", "index": i, "tech": t.key}); rafraichir(), "Confier ce programme à l'équipe %d" % (i + 2), 15))
 	v.add_child(bas)
 	# décision permanente : acheter le savoir-faire tout de suite, au double de ce qui reste à financer
 	if not maitrise and tt[0] and w.offres_actives():

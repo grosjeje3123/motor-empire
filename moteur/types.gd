@@ -24,6 +24,7 @@ class Spec:
 	var fiab: float
 	var cost_parts: float    # moteur + finition + options
 	var labor: float
+	var ligne := ""          # règles 0.9g : "a" (ronde) ou "b" (basse) ; "" avant (aucun effet)
 
 	func label() -> String:
 		return "%s, %s, %s" % [D.BODIES[body].name, D.ENGINES[engine].name, D.FINISHES[finish].name]
@@ -43,7 +44,10 @@ class Spec:
 		return 0.0
 
 	func recipe() -> Array:
-		return [body, engine, finish, options.duplicate(), passive.duplicate()]
+		var r := [body, engine, finish, options.duplicate(), passive.duplicate()]
+		if ligne != "":
+			r.append(ligne)
+		return r
 
 
 class Model:
@@ -113,6 +117,10 @@ class Company:
 	# règles 0.9b : concessions gérées une par une
 	var halls: Dictionary = {}       # quartier -> {places, auto, vitrine: [noms d'origine des modèles exposés], remise}
 	var annexes: Array = []          # règles 0.9g : concessions en plus dans un quartier déjà servi, [{"q": quartier, "lot": id}]
+	var campagnes: Array = []        # règles 0.9g : campagnes de publicité en cours, [{"type", "cible", "reste"}]
+	var labos: Array = []            # règles 0.9g : équipes d'ingénieurs en plus, [{"tech": clé ou "", "budget"}]
+	var faveur_t := -1               # règles 0.9g : dernier trimestre de la faveur du maire (-1 : aucune)
+	var enveloppe_t := -99           # trimestre de la dernière enveloppe
 	#                                  règles 0.9c, en plus : atelier, tarif, atelier_t, atelier_prix
 	var parc: Dictionary = {}        # règles 0.9c : quartier -> voitures de la marque en circulation
 	var models: Array = []
@@ -289,3 +297,19 @@ class World:
 	## Règles 0.9g ou plus récentes : plusieurs concessions dans un même quartier, sur tout terrain à vendre.
 	func annexes_actives() -> bool:
 		return foncier_actif() and regles != "0.9f"
+
+	## Règles 0.9g : la ligne de carrosserie (ronde ou basse) compte dans les notes et le coût.
+	func lignes_actives() -> bool:
+		return annexes_actives()
+
+	## Règles 0.9g : campagnes de publicité au choix.
+	func campagnes_actives() -> bool:
+		return annexes_actives()
+
+	## Règles 0.9g : plusieurs équipes de recherche en parallèle.
+	func labos_actifs() -> bool:
+		return annexes_actives()
+
+	## Règles 0.9g : l'enveloppe au maire.
+	func pot_de_vin_actif() -> bool:
+		return annexes_actives()
