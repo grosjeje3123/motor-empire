@@ -119,6 +119,13 @@ jobs:
         if: always()
         run: |
           mkdir -p /tmp/sortie && cp -r journal /tmp/sortie/ && cp build/*.apk /tmp/sortie/ 2>/dev/null || true
+          # GitHub refuse les fichiers de plus de 100 Mo : un APK plus gros est coupé en morceaux de 90 Mo
+          # (à recoller avec cat MotorEmpire_X.apk.part-* > MotorEmpire_X.apk) ; l'APK entier reste dans le brouillon de release.
+          for f in /tmp/sortie/*.apk; do
+            if [ -f "$f" ] && [ "$(stat -c %s "$f")" -gt 95000000 ]; then
+              split -b 90000000 -d "$f" "$f.part-" && sha256sum "$f" > "$f.sha256" && rm "$f"
+            fi
+          done
           echo "run ${{ github.run_number }} : ${{ job.status }} ($(date -u +%FT%TZ), commit ${GITHUB_SHA::7})" > /tmp/sortie/etat.txt
           cd /tmp/sortie && git init -q && git checkout -q -b apk && git add -A
           git -c user.name="CI Motor Empire" -c user.email="ci@users.noreply.github.com" commit -qm "APK et journal du run ${{ github.run_number }}"
