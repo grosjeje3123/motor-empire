@@ -1,6 +1,6 @@
 # Motor Empire 0.8 et 0.9 — notes pour la relecture et la session de test
 
-État au 20 décembre 2026, version 0.9-alpha8. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
+État au 20 décembre 2026, version 0.9-alpha9. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
 
 ## Ce que la 0.8 ajoute
 
@@ -18,6 +18,37 @@ partie de onze ans.
 | Transfert de technologie | ingénieur en chef | à partir de 1952, recherche en cours sans brevet | 150 % de ce qui reste à financer ; acquis tout de suite |
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
+
+## Ce que la 0.9a9 corrige et ajoute : l'audit de la 0.9a7, la vie de la ville, le mode économie
+
+Toujours les règles 0.9g, complétées ; les scénarios de référence 0.9g ont été régénérés, les plus anciens sont
+inchangés.
+
+**Les quatre défauts de l'audit de la 0.9a7, confirmés puis corrigés** (test `test_audit_a7.gd`, d'après les
+scripts de l'audit) :
+
+- *Match de presse* : la rédaction note les deux voitures au prix du dernier trimestre terminé. Baisser son prix le
+  temps de commander l'essai ne change plus rien (avant : 39 % de chances à 6 040 F, 95 % à 1 040 F).
+- *Débauchage* : notre programme ne recule plus jamais. Déjà au-delà du plafond de 95 %, il garde son avancement, et
+  le message dit ce qu'il gagne vraiment (avant : 495 000 → 475 000).
+- *Fermer une concession* ferme d'abord son atelier, qui sort du bilan pour sa propre valeur : la valeur de
+  l'entreprise ne dépend plus de l'ordre des clics (avant : 25 000 F d'écart).
+- *Outillage* : une seule modernisation par trimestre, offre ou décision (avant : trois le même trimestre).
+- La police Inter manquante de la chaîne de montage est remplacée par Source Sans 3, embarquée.
+
+**Production par séries.** Sur la chaîne de l'écran Production, un modèle remplit la ligne plusieurs voitures de
+suite, au prorata de sa part de la production, au lieu d'alterner voiture par voiture.
+
+**Un peu de hasard dans le prix des terrains.** Chaque partie tire un écart de ±8 % par quartier et de ±12 % par
+terrain autour du prix calculé (quartier, valeur, proximité de la mairie). La même partie garde les mêmes prix.
+
+**Le calendrier de la ville** (saisons affichées) : carnaval en janvier (fanfare et parapluies), muguet en mai,
+défilé aérien du 14 Juillet, braderie en août, sapin, Père Noël et guirlandes en décembre.
+
+**Le train de la gare.** Un train à vapeur arrive, reste à quai, repart ; un autre entre en gare à son tour.
+
+**Mode économie** (Options) : un passant sur deux, environ moitié moins de voitures, pas de halo autour des
+réverbères, pas de teinte de saison sur les arbres ni de neige sur les toits. Pour les tablettes modestes.
 
 ## Ce que la 0.9a8 ajoute : concessions, lignes, campagnes, équipes, enveloppe, tracteurs
 

@@ -125,11 +125,18 @@ static func lancer(world: T.World, c: T.Company, type: String, cible: T.Company)
 			if reussi:
 				if cible.research != null:
 					cible.rd_progress[cible.research] = maxf(0.0, cible.rd_progress.get(cible.research, 0.0) - float(ch["recul"]))
+				var gain := 0.0
 				if c.research != null:
 					var tt: Array = E.tech_terms(world, c, c.research)
-					c.rd_progress[c.research] = minf(0.95 * tt[1], c.rd_progress.get(c.research, 0.0) + float(ch["elan"]))
-				msg = "Un ingénieur %s rejoint notre bureau d'études : son ancien programme prend du retard%s." % [Fmt.de(cible.name),
-						", le nôtre avance" if c.research != null else " (nous n'avions aucun programme à lui confier)"]
+					var avant: float = c.rd_progress.get(c.research, 0.0)
+					# jamais de recul : un programme déjà au-delà du plafond garde son avancement (audit 0.9a7)
+					var plafond := minf(0.95 * tt[1], avant + float(ch["elan"]))
+					c.rd_progress[c.research] = maxf(avant, plafond) if world.annexes_actives() else plafond
+					gain = c.rd_progress[c.research] - avant
+				var notre := " (nous n'avions aucun programme à lui confier)"
+				if c.research != null:
+					notre = (", le nôtre avance de %s" % Fmt.money(gain)) if gain >= 1.0 else ", mais le nôtre était presque achevé : il n'y gagne rien"
+				msg = "Un ingénieur %s rejoint notre bureau d'études : son ancien programme prend du retard%s." % [Fmt.de(cible.name), notre]
 				world.news.append("%s débauche un ingénieur %s." % [c.name, Fmt.de(cible.name)])
 			else:
 				cout = float(ch["frais_echec"])

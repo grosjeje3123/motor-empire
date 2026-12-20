@@ -565,9 +565,22 @@ static func notoriete_campagnes(c: T.Company) -> float:
 static func dealer_cost(world: T.World, id: String = "") -> float:
 	if world.regles == "0.6" or id == "" or not D.LOTS.has(id):
 		return D.DEALER_OPEN
+	if world.annexes_actives():
+		return roundf(D.LOTS[id].cost_foncier * alea_terrain(world, id) / 1000.0) * 1000.0
 	if world.foncier_actif():
 		return D.LOTS[id].cost_foncier
 	return D.LOTS[id].cost
+
+
+## Règles 0.9g : un peu de hasard dans le prix des terrains, propre à chaque partie (tiré de sa graine) : chaque quartier
+## est un peu plus ou moins recherché (± alea_quartier), chaque terrain un peu mieux ou moins bien coté (± alea_terrain).
+static func alea_terrain(world: T.World, id: String) -> float:
+	var fo: Dictionary = D.RAW.get("foncier", {})
+	var hq := RandomNumberGenerator.new()
+	hq.seed = hash([world.seed, "quartier", D.LOTS[id].district])
+	var ht := RandomNumberGenerator.new()
+	ht.seed = hash([world.seed, "terrain", id])
+	return (1.0 + float(fo.get("alea_quartier", 0.0)) * (2.0 * hq.randf() - 1.0)) * (1.0 + float(fo.get("alea_terrain", 0.0)) * (2.0 * ht.randf() - 1.0))
 
 
 ## Ce qu'un terrain de départ coûte en plus de la concession ordinaire comprise dans la fondation. En règles 0.9f,
@@ -1353,6 +1366,7 @@ static func run_quarter(world: T.World) -> void:
 			m.revenue_total += sold * pv
 			m.cost_total += m_cogs + m_warranty + D.SALES_RATE * sold * pv
 			m.last["sold"] = sold
+			m.last["prix"] = m.price                     # prix du trimestre terminé (essais de presse, règles 0.9g)
 			m.last["missed"] = maxi(0, D.rnd(demand.get(m, 0.0)) - sold)
 			m.last["demand"] = want
 			revenue += sold * pv

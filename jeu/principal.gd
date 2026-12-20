@@ -197,6 +197,7 @@ func _barre() -> PanelContainer:
 
 
 func _maj() -> void:
+	Jeu.mois = mois
 	if not Jeu.en_cours():
 		return
 	var w := Jeu.world
@@ -1038,6 +1039,14 @@ func _reglages(v: VBoxContainer) -> void:
 	cf.add_theme_font_size_override("font_size", 17)
 	cf.toggled.connect(func(on): Sons.fps = on; Sons.enregistrer())
 	v.add_child(cf)
+	var ce := CheckBox.new()
+	ce.text = "Mode économie (tablettes modestes)"
+	ce.tooltip_text = "Un passant sur deux, moins de voitures, ni halos de réverbères, ni teinte des arbres, ni neige sur les toits."
+	ce.focus_mode = Control.FOCUS_NONE
+	ce.button_pressed = Sons.economie
+	ce.add_theme_font_size_override("font_size", 17)
+	ce.toggled.connect(func(on): Sons.economie = on; Sons.enregistrer())
+	v.add_child(ce)
 
 
 ## Fenêtre Options : en partie, sauvegarder et charger ; partout, le son, les saisons, le guide ; puis le menu

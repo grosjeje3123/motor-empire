@@ -513,6 +513,8 @@ static func annex_close(world: T.World, comp: T.Company, lot) -> Dictionary:
 static func dealer_close(world: T.World, comp: T.Company, district) -> Dictionary:
 	if not comp.dealers.has(district):
 		return no("Vous n'avez pas de concession dans ce quartier.")
+	if world.annexes_actives() and comp.halls.has(district) and comp.halls[district].get("atelier", false):
+		R.fermer_atelier(world, comp, district)      # règles 0.9g : l'atelier sort du bilan pour sa propre valeur (audit 0.9a7)
 	E.close_dealer(comp, district)
 	return ok("Concession fermée : %s." % D.DISTRICT[district].name)
 

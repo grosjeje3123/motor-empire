@@ -59,6 +59,9 @@ var decors: Array = []              # décors de la chronique montrés (règles 
 var _chronique                      # jeu/chronique.gd : guirlandes, piquets de grève, course cycliste
 var _publicite                      # jeu/publicite.gd : affiches et portes ouvertes des campagnes du joueur
 var _tracteurs                      # jeu/tracteurs.gd : labours et moissons dans les champs
+var _calendrier                     # jeu/calendrier.gd : 14 Juillet, Noël, carnaval, braderie, muguet
+var _train                          # jeu/train.gd : le train de la gare
+var _economie := false              # mode économie appliqué
 var _pub_t := 0.0
 var _trafic := 1.0                  # part de la circulation qui roule (essence rationnée : 0,4)
 var _fondu_saison: Tween
@@ -111,6 +114,8 @@ func _ready() -> void:
 	_chronique = preload("res://jeu/chronique.gd").new(ville, _rues, _pietons.textures)
 	_publicite = preload("res://jeu/publicite.gd").new(ville, _rues)
 	_tracteurs = preload("res://jeu/tracteurs.gd").new(ville)
+	_calendrier = preload("res://jeu/calendrier.gd").new(ville, _rues, _pietons.textures)
+	_train = preload("res://jeu/train.gd").new(ville)
 	meteo = preload("res://jeu/meteo.gd").new()
 	meteo.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(meteo)
@@ -624,6 +629,17 @@ func _process(delta: float) -> void:
 	_plage.avancer(delta, zoom)
 	_chronique.avancer(delta, zoom)
 	_tracteurs.avancer(delta, zoom)
+	if Jeu.en_cours() and Jeu.fondee() and Sons.saisons:
+		_calendrier.regler(Jeu.mois_annee(), self)
+	else:
+		_calendrier.regler(-1, self)
+	_calendrier.avancer(delta, zoom)
+	_train.avancer(delta, zoom)
+	if Sons.economie != _economie:
+		_economie = Sons.economie
+		_pietons.economiser(_economie)
+		_mobilier.economiser(_economie)
+		_sol_saison.economiser(_economie)
 	_pub_t += delta
 	if _pub_t > 0.5 and Jeu.en_cours() and Jeu.fondee() and Jeu.world.campagnes_actives():
 		_pub_t = 0.0
@@ -696,8 +712,9 @@ func _circuler(q: String, delta: float) -> void:
 	# 0.8a14 : des rues plus pleines (la circulation ne compare plus chaque voiture qu'à ses voisines)
 	var plafond: int = mini(densite["centre"] if q == "centre" else densite["quartier"], int(_rues[q].size() * densite["par_rue"]))
 	var maxi := clampi(int(densite["base"]) + int(sqrt(poids) * densite["racine"]), mini(int(densite["base"]), plafond), plafond) if not Jeu.parc.get(q, {}).is_empty() else 8
-	if _trafic < 1.0:
-		maxi = clampi(int(maxi * _trafic), 3, maxi)
+	var part := _trafic * (0.55 if Sons.economie else 1.0)          # rationnement, mode économie
+	if part < 1.0:
+		maxi = clampi(int(maxi * part), 3, maxi)
 	_attente[q] = _rng.randf_range(0.4, 1.2) * 4.0 / maxi
 	_circulation.reduire(q, maxi)
 	var n: int = _circulation.nombre(q)

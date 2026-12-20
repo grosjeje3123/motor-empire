@@ -635,7 +635,9 @@
       "industriel": 0.6
     },
     "proche_mairie": 0.25,
-    "portee_mairie": 8.0
+    "portee_mairie": 8.0,
+    "alea_quartier": 0.08,
+    "alea_terrain": 0.12
   },
   "quartiers": [
     {

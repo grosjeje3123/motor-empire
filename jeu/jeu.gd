@@ -158,6 +158,14 @@ var lecons_vues := {}             # leçons déjà données
 var teinte := "vert"
 var embleme := "chouette"
 var lignes := {}                  # nom de base du modèle -> "a" ou "b"
+var mois := 0                     # mois écoulés dans le trimestre affiché (0 à 2), tenu par l'interface (temps continu)
+
+
+## Mois de l'année affiché (0 : janvier), ou -1 sans partie.
+func mois_annee() -> int:
+	if world == null:
+		return -1
+	return (world.t % 4) * 3 + clampi(mois, 0, 2)
 var _materiaux := {}
 
 

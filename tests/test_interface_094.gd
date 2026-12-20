@@ -413,6 +413,21 @@ func _essai() -> void:
 	_boutons(p.calque_fenetres, "Afficher les images")[0].button_pressed = false
 	await _attendre()
 	_verifier(not sons.fps and not p.compteur_fps.visible, "et se retire")
+	_boutons(p.calque_fenetres, "Mode économie")[0].button_pressed = true
+	await _attendre()
+	_verifier(sons.economie, "la case « Mode économie » s'enregistre")
+	var cte = p.ecrans["ville"].carte if p.ecrans.has("ville") and is_instance_valid(p.ecrans["ville"]) else null
+	if cte != null:
+		cte._process(0.016)
+		var gens: Array = cte._pietons.gens
+		_verifier(cte._economie and cte._pietons.economie and gens.size() > 10 and not gens[1]["sp"].visible, "la ville passe en mode économie : un passant sur deux disparaît")
+		_verifier(cte._mobilier.economie and cte._sol_saison.economie, "réverbères sans halo, saisons allégées")
+	_boutons(p.calque_fenetres, "Mode économie")[0].button_pressed = false
+	await _attendre()
+	if cte != null:
+		cte._process(0.016)
+		_verifier(not cte._economie and not cte._pietons.economie, "et revient à la ville complète")
+	_verifier(not sons.economie, "case décochée")
 
 	print("TOUT BON" if echecs == 0 else "%d ÉCHEC(S)" % echecs)
 	quit(echecs)

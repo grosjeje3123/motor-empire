@@ -21,6 +21,7 @@ var rng := RandomNumberGenerator.new()
 var textures := {}
 var objets: Node2D
 var visibles := true
+var economie := false               # un passant sur deux seulement
 
 
 func _init(rues_par_quartier: Dictionary, objets_ville: Node2D, lieux: Array = []) -> void:
@@ -151,6 +152,19 @@ func _suite(g: Dictionary) -> void:
 		g["pause"] = rng.randf_range(1.0, 4.0)        # on s'arrête un instant (vitrine, conversation)
 
 
+## Mode économie : un passant sur deux disparaît (ni dessiné ni animé).
+func economiser(oui: bool) -> void:
+	if oui == economie:
+		return
+	economie = oui
+	_montrer()
+
+
+func _montrer() -> void:
+	for i in gens.size():
+		gens[i]["sp"].visible = visibles and not (economie and i % 2 == 1)
+
+
 func avancer(delta: float, zoom: float) -> void:
 	if not _a_basculer.is_empty():                 # la pluie arrive ou s'en va : les parapluies suivent en cinq secondes
 		for k in mini(maxi(1, int(ceil(parapluies.size() * delta / 5.0))), _a_basculer.size()):
@@ -158,11 +172,13 @@ func avancer(delta: float, zoom: float) -> void:
 	var voir := zoom >= ZOOM_MINI
 	if voir != visibles:
 		visibles = voir
-		for g in gens:
-			g["sp"].visible = voir
+		_montrer()
 	if not voir:
 		return
-	for g in gens:
+	for i in gens.size():
+		if economie and i % 2 == 1:
+			continue
+		var g: Dictionary = gens[i]
 		if g["pause"] > 0.0:
 			g["pause"] -= delta
 			var sp: Sprite2D = g["sp"]

@@ -54,6 +54,26 @@ func _initialize() -> void:
 			neutre = false
 	_verifier(neutre, "en règles 0.9e : prix et suppléments d'avant")
 
+	print("Un peu de hasard (règles 0.9g)")
+	var g1 := _monde("0.9g")
+	var g2 := _monde("0.9g")
+	g2.seed = g1.seed + 1
+	var differents := 0
+	var ecart_max := 0.0
+	for id in D.LOTS:
+		if E.dealer_cost(g1, id) != E.dealer_cost(g2, id):
+			differents += 1
+		ecart_max = maxf(ecart_max, absf(E.dealer_cost(g1, id) / D.LOTS[id].cost_foncier - 1.0))
+	_verifier(differents > D.LOTS.size() / 2 and ecart_max <= 0.215, "deux parties, deux prix pour %d terrains sur %d (écart au plus %d %%)" % [differents, D.LOTS.size(), int(round(100 * ecart_max))])
+	_verifier(E.dealer_cost(g1, "t2") == E.dealer_cost(_monde("0.9g"), "t2"), "même partie, même prix")
+	var ordre_tient := 0
+	for graine in 40:
+		var gg := _monde("0.9g")
+		gg.seed = 1000 + graine
+		if _moyenne(gg, "bourgeois") > _moyenne(gg, "residentiel") and _moyenne(gg, "residentiel") > _moyenne(gg, "industriel"):
+			ordre_tient += 1
+	_verifier(ordre_tient >= 34, "le bourgeois reste plus cher que le résidentiel, lui-même plus cher que l'industriel (%d parties sur 40)" % ordre_tient)
+
 	print("La fondation")
 	for regles in ["0.9f", "0.9e"]:
 		var x := _monde(regles)

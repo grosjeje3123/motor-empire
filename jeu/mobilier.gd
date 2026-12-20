@@ -26,6 +26,7 @@ var _etat: Array = []                # réverbère par réverbère : allumé ?
 var _file: Array = []                # réverbères qui restent à basculer
 var compte := {}                     # type -> nombre posé (pour les contrôles)
 var visibles := true
+var economie := false               # pas de halos autour des réverbères
 var _ville: Ville
 
 
@@ -46,7 +47,15 @@ func regler(zoom: float) -> void:
 	for sp in sprites:
 		sp.visible = voir
 	for i in halos.size():
-		halos[i].visible = voir and _etat[i / 2]
+		halos[i].visible = voir and _etat[i / 2] and not economie
+
+
+func economiser(oui: bool) -> void:
+	if oui == economie:
+		return
+	economie = oui
+	for i in halos.size():
+		halos[i].visible = visibles and _etat[i / 2] and not economie
 
 
 ## Les réverbères s'allument et s'éteignent l'un après l'autre, en cinq secondes, pas tous ensemble.
@@ -61,7 +70,7 @@ func avancer(delta: float) -> void:
 		var i: int = _file.pop_back()
 		_etat[i] = allumes
 		for h in [halos[2 * i], halos[2 * i + 1]]:
-			h.visible = visibles and allumes
+			h.visible = visibles and allumes and not economie
 
 
 ## Allume ou éteint les réverbères (automne et hiver). Les lueurs sont des dessins ajoutés à la lumière de la scène,

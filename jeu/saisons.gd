@@ -103,6 +103,8 @@ const FEUILLAGES := {
 
 var arbres := 0                      # nombre d'arbres et de bosquets teintés
 var _mat_arbre: ShaderMaterial
+var _sprites_arbres: Array = []
+var economie := false                # mode économie : ni teinte des arbres ni neige sur les toits
 var _palette: Array = [[Color(0.3, 0.45, 0.25), Color(0.3, 0.45, 0.25), Color(0.3, 0.45, 0.25), Color(0.3, 0.45, 0.25)], 0.0]
 var _fondu_arbres: Tween
 var feuillage := ""                  # saison des feuillages montrée
@@ -142,6 +144,7 @@ func _init(ville: Ville) -> void:
 				sp.material = _mat_arbre
 				sp.modulate = Color(1.0, r.randf(), 1.0)          # le numéro de l'arbre, lu par le shader
 				arbres += 1
+				_sprites_arbres.append(sp)
 	_flaques = _Flaques.new()
 	_flaques.ville = ville
 	_flaques.transform = ville.sol.transform
@@ -215,13 +218,29 @@ func _poser_neige(x: float) -> void:
 	_mat_decor.set_shader_parameter("neige", x)
 
 
+## Mode économie : les arbres perdent leur shader de saison, les toits leur neige (le sol garde la sienne).
+func economiser(oui: bool) -> void:
+	if oui == economie:
+		return
+	economie = oui
+	for sp in _sprites_arbres:
+		sp.material = null if oui else _mat_arbre
+		if oui:
+			sp.modulate = Color.WHITE
+	for sp in _ville.objets.get_children():
+		if sp is Sprite2D and sp.has_meta("decor") and oui and sp.material == _mat_decor:
+			sp.material = null
+	if not oui and enneige:
+		_materiaux(true)
+
+
 ## Pose ou retire les shaders de neige : le sol (net et cuit), et chaque dessin fixe qui n'a pas déjà le sien.
 func _materiaux(oui: bool) -> void:
 	_ville.sol.material = _mat_sol if oui else null
 	_ville.sol_cuit.material = _mat_sol if oui else null
 	for sp in _ville.objets.get_children():
 		if sp is Sprite2D and sp.has_meta("decor"):
-			if oui and sp.material == null:
+			if oui and sp.material == null and not economie:
 				sp.material = _mat_decor
 			elif not oui and sp.material == _mat_decor:
 				sp.material = null

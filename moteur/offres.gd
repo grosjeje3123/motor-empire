@@ -443,8 +443,8 @@ static func _essai(world: T.World, c: T.Company) -> Dictionary:
 	var note := note_essai(world, c, choix[0])
 	var note_rival := note_essai(world, choix[1], choix[2])
 	var proba: float = 1.0 / (1.0 + exp(-(note - note_rival) / float(D.OFFRES["essai"]["ecart"])))
-	return {"type": "essai", "qui": "journaliste", "modele": choix[0].name, "body": choix[0].spec.body, "prix": choix[0].price,
-			"rival": choix[1].name, "rival_modele": choix[2].name, "rival_prix": choix[2].price,
+	return {"type": "essai", "qui": "journaliste", "modele": choix[0].name, "body": choix[0].spec.body, "prix": prix_essai(world, choix[0]),
+			"rival": choix[1].name, "rival_modele": choix[2].name, "rival_prix": prix_essai(world, choix[2]),
 			"note": note, "note_rival": note_rival, "proba": clampf(proba, 0.05, 0.95)}
 
 
@@ -491,11 +491,20 @@ static func voiture(nom: String, marque: String = "") -> String:
 static func note_essai(world: T.World, c: T.Company, m: T.Model) -> float:
 	var tot := 0.0
 	var poids := 0.0
+	var prix := prix_essai(world, m)
 	for d in D.DISTRICTS:
 		var b: float = d.buyers(world.t)
-		tot += b * (E.utility_base(m.spec, c, d, world, m.q_mature, m.q_style) - d.beta * m.price / d.budget(world.t))
+		tot += b * (E.utility_base(m.spec, c, d, world, m.q_mature, m.q_style) - d.beta * prix / d.budget(world.t))
 		poids += b
 	return tot / poids if poids > 0 else 0.0
+
+
+## Prix d'une voiture pour un essai de presse. Règles 0.9g : celui du dernier trimestre terminé (la rédaction a acheté la
+## voiture au prix du catalogue d'alors) : un prix baissé le temps de commander l'essai n'y change rien (audit 0.9a7).
+static func prix_essai(world: T.World, m: T.Model) -> float:
+	if world.annexes_actives() and m.last.has("prix"):
+		return float(m.last["prix"])
+	return m.price
 
 
 static func _modele(c, nom: String):
@@ -593,6 +602,8 @@ static func permanente(world: T.World, c: T.Company, type: String, arg = null) -
 						"cout": maxf(10000.0, round(places * float(q["cout_place"]) * k * c.outillage_n * E.wage(world.t) / 5000.0) * 5000.0)}
 			if c.outillage_n >= int(q["maxi"]):
 				return {}
+			if world.annexes_actives() and c.chantier_t == world.t:       # règles 0.9g : un chantier à la fois (audit 0.9a7)
+				return {}
 			return {"type": "outillage", "qui": "directeur_usine", "gain": float(q["gain"]), "places": c.capacity, "permanente": true,
 					"cout": round(c.capacity * float(q["cout_place"]) * k * E.wage(world.t) / 10000.0) * 10000.0}
 		"transfert":
@@ -624,8 +635,8 @@ static func permanente(world: T.World, c: T.Company, type: String, arg = null) -
 			var note := note_essai(world, c, m)
 			var note_rival := note_essai(world, meilleur[0], meilleur[1])
 			var proba: float = 1.0 / (1.0 + exp(-(note - note_rival) / float(D.OFFRES["essai"]["ecart"])))
-			return {"type": "essai", "qui": "journaliste", "modele": m.name, "body": m.spec.body, "prix": m.price,
-					"rival": meilleur[0].name, "rival_modele": meilleur[1].name, "rival_prix": meilleur[1].price,
+			return {"type": "essai", "qui": "journaliste", "modele": m.name, "body": m.spec.body, "prix": prix_essai(world, m),
+					"rival": meilleur[0].name, "rival_modele": meilleur[1].name, "rival_prix": prix_essai(world, meilleur[1]),
 					"note": note, "note_rival": note_rival, "proba": clampf(proba, 0.05, 0.95), "permanente": true,
 					"cout": round(float(p["essai"]) * E.wage(world.t) / 1000.0) * 1000.0}
 	return {}
@@ -639,6 +650,8 @@ static func refus_permanente(world: T.World, c: T.Company, type: String, arg = n
 		"outillage":
 			if c.outillage_n >= int(D.OFFRES["outillage"]["maxi"]):
 				return "L'outillage a déjà été modernisé %d fois : il n'y a plus rien à gagner de ce côté." % c.outillage_n
+			if world.annexes_actives() and c.chantier_t == world.t:
+				return "Un chantier d'outillage est déjà en cours ce trimestre : le suivant attendra le prochain."
 		"transfert":
 			if typeof(arg) != TYPE_STRING or not D.TECH.has(arg):
 				return "Technologie inconnue."

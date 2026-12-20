@@ -146,21 +146,13 @@ func _chaine(c: T.Company, w: T.World) -> Control:
 		for m in c.active_models():
 			file.append(m.spec.body)
 	else:
-		# douze voitures qui se suivent, réparties comme la production
+		# fabrication par séries : un modèle occupe toute la chaîne un moment (au moins six voitures de suite, assez
+		# pour la remplir), puis le suivant ; la longueur des séries suit la production
 		for p in parts:
-			for k in int(round(12.0 * p[1] / total)):
+			if p[1] <= 0.0:
+				continue
+			for k in maxi(6, int(round(24.0 * p[1] / total))):
 				file.append(p[0])
-		var melange := []
-		var types := {}
-		for b in file:
-			types[b] = types.get(b, 0) + 1
-		while not types.is_empty():                 # on alterne les types plutôt que de les grouper
-			for b in types.keys():
-				melange.append(b)
-				types[b] -= 1
-				if types[b] <= 0:
-					types.erase(b)
-		file = melange
 	if file.is_empty():
 		file = ["berline"]
 	ch.file = file

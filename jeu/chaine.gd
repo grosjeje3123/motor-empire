@@ -75,7 +75,7 @@ func phase() -> Vector2:
 func _draw() -> void:
 	var w := size.x
 	var h := size.y
-	var police := S.police("Inter", 600)
+	var police := S.police("SourceSans3", 600)
 	var n := POSTES.size()
 	var pas := w / float(n + 1)
 	var ph := phase()
