@@ -1,6 +1,6 @@
 # La ville grandit (0.9a9) : d'année en année, des parcelles de campagne qui touchent les quartiers d'habitation
-# deviennent des îlots. Chaque îlot passe par un an de chantier (palissade, terre retournée, une grue qui tourne,
-# l'immeuble qui monte de mois en mois), puis apparaît dans le style du quartier voisin : corons, pavillons,
+# deviennent des îlots. Chaque îlot passe par un an de chantier (palissade, terre retournée, grue, baraque, bétonnière,
+# les maisons qui montent étape par étape, d.après les planches GPT), puis apparaît dans le style du quartier voisin : corons, pavillons,
 # immeubles du centre, villas. Le calendrier des chantiers est tiré une fois par partie (graine du monde) :
 # quelques chantiers par an dans les années 1950, davantage ensuite. Pure affaire d'image : le moteur n'en sait rien.
 extends RefCounted
@@ -14,11 +14,78 @@ const POIDS := {"pavillons": 1.0, "ouvrier": 0.9, "touristique": 0.6, "centre": 
 const DUREE := 4.0                   # trimestres de chantier
 const PREMIERE := 1951
 const DERNIERE := 1975
-const ROUILLE := Color("a5502f")
+## Planches de chantier GPT (assets/chantier) : boîte utile de chaque dessin [x min, x max, bas], et celles des
+## bâtiments finis qu'elles remplacent pendant le chantier (alignés par le bas et le milieu, à la même largeur).
+const BOITES := {
+	"acc_1_1": [3, 359, 391],
+	"acc_1_2": [3, 378, 267],
+	"acc_1_3": [3, 349, 287],
+	"acc_2_1": [3, 323, 287],
+	"acc_2_2": [3, 334, 282],
+	"acc_2_3": [3, 387, 280],
+	"acc_3_1": [3, 371, 302],
+	"acc_3_2": [3, 400, 225],
+	"acc_3_3": [3, 360, 353],
+	"centre_1_1": [3, 220, 351],
+	"centre_1_2": [3, 240, 467],
+	"centre_1_3": [3, 282, 496],
+	"centre_2_1": [3, 330, 487],
+	"centre_2_2": [3, 354, 542],
+	"centre_2_3": [3, 373, 552],
+	"coron_1_1": [3, 237, 227],
+	"coron_1_2": [3, 266, 357],
+	"coron_1_3": [3, 268, 463],
+	"coron_1_4": [3, 255, 444],
+	"coron_2_1": [3, 299, 265],
+	"coron_2_2": [3, 335, 424],
+	"coron_2_3": [3, 348, 565],
+	"coron_2_4": [3, 332, 533],
+	"coron_3_1": [3, 238, 238],
+	"coron_3_2": [3, 268, 382],
+	"coron_3_3": [3, 273, 496],
+	"coron_3_4": [3, 266, 464],
+	"pavillons_1": [0, 695, 658],
+	"pavillons_2": [0, 699, 658],
+	"pavillons_3": [0, 701, 658],
+	"pavillons_4": [1, 702, 658],
+	"coron_a1": [1, 256, 326],
+	"centre_a1": [2, 241, 415],
+	"coron_b1": [0, 275, 339],
+	"centre_b1": [2, 231, 380],
+	"coron_a2": [0, 334, 397],
+	"centre_a2": [2, 243, 444],
+	"coron_b2": [1, 353, 400],
+	"centre_b2": [2, 239, 447],
+	"coron_a3": [1, 271, 341],
+	"centre_a3": [2, 267, 450],
+	"coron_b3": [1, 300, 360],
+	"centre_b3": [2, 242, 457],
+	"coron_a4": [0, 328, 393],
+	"centre_a4": [2, 267, 441],
+	"coron_b4": [1, 364, 402],
+	"centre_b4": [2, 269, 445],
+	"coron_a5": [0, 290, 372],
+	"centre_a5": [2, 261, 439],
+	"coron_b5": [0, 304, 367],
+	"centre_b5": [2, 258, 437],
+	"coron_a6": [1, 326, 412],
+	"centre_a6": [2, 300, 468],
+	"coron_b6": [1, 335, 414],
+	"centre_b6": [2, 290, 457],
+	"centre_a7": [2, 295, 479],
+	"angle_artdeco": [2, 325, 418],
+	"banque": [2, 318, 590],
+	"cafe_angle": [2, 311, 659],
+	"immeuble_angle": [2, 290, 668],
+}
+## Accessoires : [dessin, largeur à l'écran en largeurs d'îlot]. Grue : pied du mât à x = 150 px, 388 px de haut.
+const GRUE_PIED := Vector2(150.4, 391.0)
+const ACCESSOIRES := {"baraque": ["acc_3_1", 0.15], "betonniere": ["acc_2_1", 0.075], "briques": ["acc_3_2", 0.11],
+		"brouette": ["acc_1_3", 0.06], "poutrelles": ["acc_2_3", 0.13], "ouvriers": ["acc_3_3", 0.095]}
 const PALISSADE := Color("6e5236")
 const TERRE_CHANTIER := Color("8d7a5c")
 
-var sites: Array = []                # {cell, fam, t0, etat ("", "chantier", "fini"), noeuds, grue, p}
+var sites: Array = []                # {cell, fam, t0, etat ("", "chantier", "fini"), noeuds, decor}
 var tracteurs                        # jeu/tracteurs.gd : ses champs bâtis sont rayés de sa liste
 var sol: Node2D                      # chaussées, trottoirs, terre des chantiers : dans le plan de la ville
 var _ville: Ville
@@ -109,8 +176,9 @@ func _remettre() -> void:
 		for n in s.get("noeuds", []):
 			if is_instance_valid(n):
 				n.queue_free()
-		if s.get("grue") != null and is_instance_valid(s["grue"]):
-			s["grue"].queue_free()
+		for d in s.get("decor", []):
+			if is_instance_valid(d):
+				d.queue_free()
 	sites.clear()
 	_tau = -1.0
 	if tracteurs != null:
@@ -137,10 +205,6 @@ func avancer(delta: float, zoom: float) -> void:
 	if tau != _tau:
 		_tau = tau
 		_mettre_a_jour(tau)
-	for s in sites:
-		if s["etat"] == "chantier" and s["grue"] != null:
-			s["grue"].visible = zoom >= 0.1
-			s["grue"].avancer(_temps)
 
 
 func _mettre_a_jour(tau: float) -> void:
@@ -161,7 +225,7 @@ func _mettre_a_jour(tau: float) -> void:
 		sol.queue_redraw()
 
 
-## Pose les dessins de l'îlot (cachés ou rognés pendant le chantier) et la grue.
+## Pose les dessins de l'îlot (remplacés par leurs étapes, ou rognés, pendant le chantier) et le décor du chantier.
 func _ouvrir(s: Dictionary) -> void:
 	var c: Vector2i = s["cell"]
 	var avant := _ville.objets.get_child_count()
@@ -180,51 +244,138 @@ func _ouvrir(s: Dictionary) -> void:
 	for k in range(avant, _ville.objets.get_child_count()):
 		var n: Node = _ville.objets.get_child(k)
 		noeuds.append(n)
-		if n is Sprite2D:
+		if n is Sprite2D and n.texture != null:
 			n.set_meta("offset0", n.offset)
+			n.set_meta("tex0", n.texture)
+			n.set_meta("scale0", n.scale)
+			n.set_meta("etapes", etapes_de(n.texture.resource_path.get_file().get_basename()))
 	s["noeuds"] = noeuds
-	var g := _Grue.new()
-	g.position = Ville.ecran(Ville.bloc_u(c.x) + 0.45, Ville.bloc_v(c.y) + 0.45)      # au milieu de l'îlot
-	g.phase = float(absi(c.x * 73856093 ^ c.y * 19349663) % 628) / 100.0
-	g.hauteur = 1.05 if s["fam"] == "centre" else 0.85
-	_ville.objets.add_child(g)
-	s["grue"] = g
+	s["decor"] = []
+	if s["fam"] in ["ouvrier", "centre"]:
+		var g := _poser(_texture("acc_1_1"), Vector2(c.x + 0.42, c.y + 0.42), 0.0, (c.x + c.y) % 2 == 1)
+		g.offset = -GRUE_PIED
+		g.scale = Vector2.ONE * (1.0 if s["fam"] == "centre" else 0.85) * Ville.L / 388.0
+		s["decor"].append(g)
+	if s["fam"] != "pavillons":
+		var r := RandomNumberGenerator.new()
+		r.seed = hash([c, "accessoires"])
+		var places := [Vector2(0.62, 0.30), Vector2(0.32, 0.62), Vector2(0.55, 0.55), Vector2(0.30, 0.34), Vector2(0.66, 0.66), Vector2(0.45, 0.70)]
+		var quoi := ["baraque", "betonniere", "briques", "poutrelles", "brouette", "ouvriers"]
+		for k in quoi.size():
+			var acc: Array = ACCESSOIRES[quoi[k]]
+			s["decor"].append(_poser(_texture(acc[0]), Vector2(c.x, c.y) + places[k] + Vector2(r.randf_range(-0.04, 0.04), r.randf_range(-0.04, 0.04)), acc[1], r.randf() < 0.5))
 	if tracteurs != null:
 		tracteurs.exclus[c] = true
 
 
-## Chantier : terrassement (premier dixième), puis les bâtiments montent jusqu'aux derniers mois ; fini : tout est là.
+var _textures := {}
+
+
+func _texture(nom: String) -> Texture2D:
+	if not _textures.has(nom):
+		_textures[nom] = load("res://assets/chantier/%s.png" % nom)
+	return _textures[nom]
+
+
+## Un accessoire posé au sol (p : case + position dans l'îlot), à « largeur » d'îlot de large, pied au milieu du bas.
+func _poser(tex: Texture2D, p: Vector2, largeur: float, miroir: bool) -> Sprite2D:
+	var sp := Sprite2D.new()
+	sp.texture = tex
+	sp.centered = false
+	sp.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	sp.flip_h = miroir
+	var nom := tex.resource_path.get_file().get_basename()
+	var bt: Array = BOITES[nom]
+	var pied := Vector2((bt[0] + bt[1]) / 2.0, bt[2])
+	if miroir:
+		pied.x = tex.get_width() - 1.0 - pied.x
+	sp.offset = -pied
+	if largeur > 0.0:
+		sp.scale = Vector2.ONE * largeur * Ville.L / float(bt[1] - bt[0])
+	sp.position = Ville.ecran(Ville.bloc_u(int(p.x)) + fposmod(p.x, 1.0), Ville.bloc_v(int(p.y)) + fposmod(p.y, 1.0))
+	_ville.objets.add_child(sp)
+	return sp
+
+
+## Les étapes de chantier d'un dessin de bâtiment fini, s'il y en a : corons (4), immeubles du centre (3), îlot de
+## pavillons (4, même cadre que le dessin fini).
+static func etapes_de(nom: String) -> Array:
+	if nom == "pavillons":
+		return ["pavillons_1", "pavillons_2", "pavillons_3", "pavillons_4"]
+	if nom.begins_with("coron_"):
+		var col: int = {"1": 1, "2": 2, "3": 3, "4": 2, "5": 1, "6": 2}.get(nom.right(1), 1)
+		return ["coron_%d_1" % col, "coron_%d_2" % col, "coron_%d_3" % col, "coron_%d_4" % col]
+	if nom.begins_with("centre_") or nom in ["angle_artdeco", "banque", "cafe_angle", "immeuble_angle"]:
+		var col := 2 if nom.right(1) in ["4", "5", "6", "7"] else 1
+		return ["centre_%d_1" % col, "centre_%d_2" % col, "centre_%d_3" % col]
+	return []
+
+
+## Chantier : chaque bâtiment qui a ses planches passe par ses étapes ; les autres montent par le bas après le
+## terrassement (premier dixième). Fini : les dessins d'origine reviennent, le décor de chantier s'en va.
 func _montrer(s: Dictionary, q: float) -> void:
-	var monte := clampf((q - 0.12) / 0.8, 0.0, 1.0)
-	if s["etat"] == "fini":
-		monte = 1.0
-	if absf(monte - float(s["p"])) < 0.001 and s["etat"] != "fini":
+	var fini: bool = s["etat"] == "fini"
+	var monte := 1.0 if fini else clampf((q - 0.12) / 0.8, 0.0, 1.0)
+	var cle := -1 if fini else int(q * 48.0)          # un changement par mois au plus
+	if s.get("cle", -2) == cle:
 		return
-	if s["etat"] == "fini" and s.get("acheve", false):
-		return
-	s["acheve"] = s["etat"] == "fini"
-	s["p"] = monte
+	s["cle"] = cle
 	for n in s["noeuds"]:
 		if not is_instance_valid(n):
 			continue
-		if n is Sprite2D and n.texture != null:
-			var h: float = n.texture.get_height()
-			var w: float = n.texture.get_width()
-			if monte >= 1.0:
-				n.region_enabled = false
-				n.offset = n.get_meta("offset0")
-				n.visible = true
-			else:
-				n.visible = monte > 0.02
-				n.region_enabled = true
-				n.region_rect = Rect2(0, h * (1.0 - monte), w, h * monte)
-				n.offset = n.get_meta("offset0") + Vector2(0, h * (1.0 - monte))
-			n.self_modulate = Color.WHITE if s["etat"] == "fini" else Color(0.86, 0.82, 0.76)
+		if not (n is Sprite2D and n.has_meta("tex0")):
+			n.visible = fini
+			continue
+		var etapes: Array = n.get_meta("etapes")
+		var tex0: Texture2D = n.get_meta("tex0")
+		if fini:
+			n.texture = tex0
+			n.region_enabled = false
+			n.offset = n.get_meta("offset0")
+			n.scale = n.get_meta("scale0")
+			n.self_modulate = Color.WHITE
+			n.visible = true
+		elif not etapes.is_empty():
+			var k := clampi(int(q * etapes.size()), 0, etapes.size() - 1)
+			_etape(n, etapes[k], tex0)
+			n.visible = true
+		elif tex0.resource_path.contains("/campagne/"):
+			n.visible = false                   # les arbres seront plantés à la fin
 		else:
-			n.visible = s["etat"] == "fini"
-	if s["etat"] == "fini" and s["grue"] != null:
-		s["grue"].queue_free()
-		s["grue"] = null
+			var h: float = tex0.get_height()
+			var w: float = tex0.get_width()
+			n.visible = monte > 0.02
+			n.region_enabled = true
+			n.region_rect = Rect2(0, h * (1.0 - monte), w, h * monte)
+			n.offset = n.get_meta("offset0") + Vector2(0, h * (1.0 - monte))
+			n.self_modulate = Color(0.86, 0.82, 0.76)
+	if fini:
+		for d in s.get("decor", []):
+			if is_instance_valid(d):
+				d.queue_free()
+		s["decor"] = []
+
+
+## Met l'étape « nom » à la place du dessin fini : même largeur utile, même milieu du bas (même cadre pour les
+## pavillons, dessinés à l'échelle de l'îlot fini).
+func _etape(n: Sprite2D, nom: String, tex0: Texture2D) -> void:
+	var tex := _texture(nom)
+	n.texture = tex
+	n.region_enabled = false
+	n.self_modulate = Color.WHITE
+	if nom.begins_with("pavillons"):
+		return
+	var b0: Array = BOITES[tex0.resource_path.get_file().get_basename()]
+	var b1: Array = BOITES[nom]
+	var s0: Vector2 = n.get_meta("scale0")
+	var k: float = float(b0[1] - b0[0]) / float(b1[1] - b1[0])
+	var p0 := Vector2((b0[0] + b0[1]) / 2.0, b0[2])
+	var p1 := Vector2((b1[0] + b1[1]) / 2.0, b1[2])
+	if n.flip_h:
+		p0.x = tex0.get_width() - 1.0 - p0.x
+		p1.x = tex.get_width() - 1.0 - p1.x
+	n.scale = s0 * k
+	n.offset = (n.get_meta("offset0") + p0) / k - p1
 
 
 func compte(etat: String) -> int:
@@ -272,61 +423,3 @@ class _Dalles extends Node2D:
 						draw_rect(Rect2(b, Vector2.ONE), Sol.COUR)
 					_:
 						draw_rect(Rect2(b, Vector2.ONE), Sol.PELOUSE)
-
-
-## Grue à tour, dessinée au trait : mât en treillis, flèche qui pivote lentement, contre-flèche et son lest,
-## chariot, câble et charge. Coordonnées en pixels de la ville (un îlot fait Ville.L de large).
-class _Grue extends Node2D:
-	var phase := 0.0
-	var hauteur := 0.85               # hauteur du mât, en largeurs d'îlot
-	var _angle := 0.0
-	var _chariot := 0.6
-	var _crochet := 0.5
-
-	func avancer(t: float) -> void:
-		_angle = phase + 0.9 * sin(t * 0.11 + phase)
-		_chariot = 0.45 + 0.3 * sin(t * 0.17 + phase * 2.0)
-		_crochet = 0.35 + 0.25 * sin(t * 0.23 + phase)
-		if visible:
-			queue_redraw()
-
-	func _draw() -> void:
-		var L := Ville.L
-		var h := hauteur * L
-		var w := 0.04 * L
-		var ep := maxf(2.5, 0.0058 * L)
-		var c: Color = ROUILLE
-		# ombre au sol
-		var d := Vector2(cos(_angle), sin(_angle) * Ville.K)
-		draw_line(Vector2.ZERO, d * 0.55 * L * 0.5 + Vector2(0.25 * L, 0.06 * L), Color(0, 0, 0, 0.12), w * 0.6)
-		# mât
-		draw_line(Vector2(-w / 2, 0), Vector2(-w / 2, -h), c, ep)
-		draw_line(Vector2(w / 2, 0), Vector2(w / 2, -h), c, ep)
-		var y := 0.0
-		var gauche := true
-		while y > -h + w:
-			var y2 := y - w * 1.1
-			draw_line(Vector2(-w / 2 if gauche else w / 2, y), Vector2(w / 2 if gauche else -w / 2, y2), c, ep * 0.7)
-			gauche = not gauche
-			y = y2
-		var sommet := Vector2(0, -h)
-		var pointe := sommet + Vector2(0, -0.09 * L)
-		var bout := sommet + d * 0.58 * L
-		var arriere := sommet - d * 0.2 * L
-		# flèche en treillis, contre-flèche, haubans
-		draw_line(sommet, bout, c, ep * 1.3)
-		draw_line(sommet + Vector2(0, -0.025 * L), bout, c, ep)
-		draw_line(sommet, arriere, c, ep * 1.3)
-		draw_line(pointe, bout, c.darkened(0.2), ep * 0.6)
-		draw_line(pointe, arriere, c.darkened(0.2), ep * 0.6)
-		draw_line(sommet + Vector2(-w / 2, 0), pointe, c, ep)
-		draw_line(sommet + Vector2(w / 2, 0), pointe, c, ep)
-		# lest de béton et cabine
-		draw_rect(Rect2(arriere + Vector2(-0.03 * L, -0.005 * L), Vector2(0.06 * L, 0.045 * L)), Color("8e8c86"))
-		draw_rect(Rect2(sommet + Vector2(w * 0.5, -0.005 * L), Vector2(0.04 * L, 0.035 * L)), Color("d8cfbe"))
-		# chariot, câble, crochet et sa charge (une palette de briques)
-		var ch := sommet.lerp(bout, _chariot)
-		var crochet := ch + Vector2(0, _crochet * h)
-		draw_line(ch, crochet, Color("3a3632"), maxf(1.0, ep * 0.4))
-		draw_rect(Rect2(ch + Vector2(-0.012 * L, -0.004 * L), Vector2(0.024 * L, 0.012 * L)), c.darkened(0.3))
-		draw_rect(Rect2(crochet + Vector2(-0.03 * L, 0.0), Vector2(0.06 * L, 0.03 * L)), Color("9c5a3c"))

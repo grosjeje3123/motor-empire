@@ -70,8 +70,11 @@ publicitaire, avocat, payés à l'affaire) et la ville.
 montent de mois en mois), puis l'îlot apparaît dans le style du quartier voisin (corons, pavillons, immeubles,
 villas). Un chantier par an jusqu'en 1955, deux jusqu'en 1960, trois ensuite : une quinzaine d'îlots neufs sur la
 démo, une soixantaine d'ici 1975. Le calendrier est tiré par partie ; les tracteurs ne labourent plus les champs
-entamés. Pure affaire d'image pour l'instant : le moteur et les terrains de concession ne changent pas. Rendu
-provisoire, en attendant les planches de chantier GPT.
+entamés. Pure affaire d'image pour l'instant : le moteur et les terrains de concession ne changent pas. Dessins :
+planches de chantier GPT (`assets/chantier`) : quatre étapes pour les corons, trois pour les immeubles du centre
+(alignées sur la maison ou l'immeuble qu'elles remplacent), quatre pour l'îlot de pavillons (même cadre que l'îlot
+fini) ; grue à tour, baraque, bétonnière, briques, poutrelles, brouette et ouvriers sur les autres chantiers ; les
+villas montent par le bas.
 
 **Mode économie** (Options) : un passant sur deux, environ moitié moins de voitures, pas de halo autour des
 réverbères, pas de teinte de saison sur les arbres ni de neige sur les toits. Pour les tablettes modestes. Sur

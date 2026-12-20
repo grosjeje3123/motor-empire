@@ -470,11 +470,15 @@ func _essai() -> void:
 			familles[st["fam"]] = true
 		_verifier(cro.sites.size() >= 30 and cro.compte("fini") >= 3 and cro.compte("chantier") >= 1 and not cte._tracteurs.exclus.is_empty() and familles.size() >= 3,
 				"la ville grandit : %d îlots neufs et %d chantiers au T3 1955, %d prévus d'ici 1975 (%s)" % [cro.compte("fini"), cro.compte("chantier"), cro.sites.size(), ", ".join(familles.keys())])
-		var grue = null
+		var decor_ok := true
+		var etapes := 0
 		for st in cro.sites:
 			if st["etat"] == "chantier":
-				grue = st["grue"]
-		_verifier(grue != null and is_instance_valid(grue), "chaque chantier a sa grue")
+				decor_ok = decor_ok and (st["fam"] == "pavillons" or st["decor"].size() >= 6)
+				for nd in st["noeuds"]:
+					if nd is Sprite2D and nd.texture.resource_path.contains("/chantier/"):
+						etapes += 1
+		_verifier(decor_ok and etapes > 0, "les chantiers ont leur décor (grue, baraque, bétonnière…) et leurs étapes de construction (%d dessins)" % etapes)
 		jeu.world.t = t_av
 		cro.avancer(0.1, 1.0)
 		var tau_av: float = float(jeu.world.t) + float(jeu.mois) / 3.0
