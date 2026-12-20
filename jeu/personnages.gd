@@ -22,10 +22,11 @@ const LISTE := {
 	"concessionnaire": ["Roger Lemaire", "Concessionnaire"],
 	"journaliste": ["Claire Dumont", "Journaliste automobile"],
 	"delegue": ["Marcel Dewaele", "Délégué du personnel"],
+	"detective": ["Victor Lenoir", "Détective privé"],
 }
-const ORDRE := ["maire", "banquier", "directrice", "ingenieur", "directeur_usine", "concessionnaire", "journaliste", "delegue"]
+const ORDRE := ["maire", "banquier", "directrice", "ingenieur", "directeur_usine", "concessionnaire", "journaliste", "delegue", "detective"]
 ## Fenêtre « Équipe » : ceux qui travaillent pour l'entreprise, puis ceux de la ville (pas à ses ordres).
-const EQUIPE := ["directrice", "ingenieur", "directeur_usine", "concessionnaire", "delegue"]
+const EQUIPE := ["directrice", "ingenieur", "directeur_usine", "concessionnaire", "delegue", "detective"]
 const VILLE := ["maire", "banquier", "journaliste"]
 
 ## Qui porte un conseil, selon l'écran vers lequel il renvoie.
@@ -53,6 +54,11 @@ static func nom(id: String) -> String:
 
 static func fonction(id: String) -> String:
 	return LISTE[id][1]
+
+
+## Ceux qui comptent dans cette partie : le détective n'existe qu'avec les coups bas (règles 0.9).
+static func presents(ids: Array, w: T.World) -> Array:
+	return ids.filter(func(id): return id != "detective" or (w != null and w.coups_actifs()))
 
 
 static func pour_ecran(ecran: String) -> String:
@@ -87,6 +93,14 @@ static func paroles(r: Dictionary, jeu) -> Array:
 			cands.append([70, "directrice", "Attention : %s Surveillons nos prix dans les quartiers où nous nous croisons." % n.replace("C'est un", "il s'agit d'un"), "direct:" + n, 0.0, false])
 		elif n.begins_with("La presse : "):
 			cands.append([65, "journaliste", n.substr(12), "presse:" + n, 0.0, false])
+		elif n.begins_with("Un homme ") and n.contains("surpris dans notre bureau d'études"):
+			cands.append([75, "detective", "%s Mes gens l'ont reconnu. %s" % [n, "Notre service de sécurité a fait son travail." if c.securite else "Sans service de sécurité, ils reviendront : je vous conseille d'en monter un (fenêtre Concessions)."], "coup:" + n, 0.0, false])
+		elif n.begins_with("Un de nos ingénieurs est parti chez"):
+			cands.append([72, "detective", "%s Rien d'illégal, hélas : on lui a fait une meilleure offre. %s" % [n, "La sécurité n'y pouvait rien cette fois." if c.securite else "Un service de sécurité aurait surveillé les approches."], "coup:" + n, 0.0, false])
+		elif n.begins_with("Sabotage ou accident ?") or n.begins_with("Notre usine a été sabotée"):
+			cands.append([78, "detective", "%s %s" % [n, "Je cherche qui a payé ces hommes. En attendant, un service de sécurité compliquerait la prochaine tentative." if not c.securite else "Ils sont passés malgré notre sécurité : du travail de professionnels."], "coup:" + n, 0.0, false])
+		elif n.begins_with("Scandale : %s pris la main dans le sac" % c.name):
+			cands.append([76, "detective", "Mauvaise affaire, patron : notre homme s'est fait prendre. L'amende est payée ; la presse va en parler un moment. On fera profil bas un trimestre ou deux.", "coup:" + n, 0.0, false])
 		elif n.begins_with("Nouvelle technologie accessible"):
 			cands.append([60, "ingenieur", "%s Si vous me donnez le budget, mon bureau d'études peut s'y mettre dès ce trimestre." % n, "tech:" + n, 0.0, false])
 	if r.get("manque_nouveau", false):
@@ -102,6 +116,13 @@ static func paroles(r: Dictionary, jeu) -> Array:
 			else:
 				txt = "Deux trimestres de pertes de suite : votre trésorerie est descendue à %s. Pas de dette pour l'instant, mais c'est le moment de réduire les frais ou de vendre davantage." % Fmt.money(c.cash)
 			cands.append([55, "banquier", txt, "pertes", c.debt, false])
+	if w.coups_actifs() and not c.securite and not c.bankrupt and w.t >= 4:
+		var premier := true
+		for x in w.active():
+			if x != c and x.value() >= c.value():
+				premier = false
+		if premier:
+			cands.append([40, "detective", "Vous êtes désormais le constructeur le mieux valorisé de la ville. Montclair et Adler visent d'abord celui-là : sans service de sécurité, vous êtes une cible facile.", "cible:%d" % (w.t / 8), 0.0, false])
 	var routine = _routine_concessionnaire(c, w, memoire)
 	if routine != null:
 		cands.append(routine)
@@ -300,4 +321,20 @@ static func etat(id: String, jeu) -> String:
 			if w.strike < 1.0:
 				return "Le mouvement social ralentit la production : les ateliers tournent à %d %% de leur rythme." % int(round(100 * w.strike))
 			return "Pas de conflit en cours. Les salaires ont progressé de %d %% depuis 1950." % int(round(100 * (E.wage(w.t) - 1.0)))
+		"detective":
+			var t := ""
+			if c.securite:
+				t = "Notre service de sécurité veille sur l'usine et le bureau d'études."
+			else:
+				t = "[color=#a33a2a]Pas de service de sécurité :[/color] Montclair et Adler ont les mains libres chez nous."
+			var infos := []
+			for x in w.active():
+				if x != c and int(c.espions.get(x.name, -1)) >= w.t:
+					infos.append("chez %s jusqu'au %s" % [x.name, jeu.date_t(int(c.espions[x.name]))])
+			t += (" Nos informateurs : %s." % ", ".join(infos)) if not infos.is_empty() else " Aucun informateur en place : on ne sait rien de leurs projets."
+			if int(c.coups_mem.get("_", -99)) == w.t:
+				t += " Un coup a déjà été tenté ce trimestre : le prochain attendra."
+			else:
+				t += " Un coup est possible ce trimestre : ouvrez le dossier d'un concurrent (fenêtre Concessions)."
+			return t
 	return ""

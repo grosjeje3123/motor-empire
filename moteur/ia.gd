@@ -7,6 +7,7 @@ const D = preload("res://moteur/D.gd")
 const T = preload("res://moteur/types.gd")
 const E = preload("res://moteur/moteur.gd")
 const O = preload("res://moteur/offres.gd")
+const R = preload("res://moteur/reseau.gd")
 
 
 ## Pré-calcul du marché sans le modèle `removed` : un contexte par quartier et par
@@ -442,6 +443,8 @@ static func _survive(world: T.World, c: T.Company, mem: Dictionary) -> bool:
 			if worst == null or net < worst[0]:
 				worst = [net, k]
 		if worst != null and worst[0] < 0:
+			if world.annexes_actives() and c.halls.has(worst[1]) and c.halls[worst[1]].get("atelier", false):
+				R.fermer_atelier(world, c, worst[1])
 			E.close_dealer(c, worst[1])
 			mem["close_t"] = world.t
 	if c.last.get("util", 1.0) < 0.7 and c.capacity > 100 and not c.pending_capacity:
@@ -475,6 +478,7 @@ static func _open_on_lot(world: T.World, c: T.Company, mem: Dictionary) -> void:
 				best = [gain, d.key, id, cost]
 	if best != null:
 		E.open_dealer(c, best[1], best[2], best[3])
+		E.noter_terrain(world, c, best[2], best[3])
 		mem["dealer_t"] = world.t
 
 

@@ -412,7 +412,7 @@ static func close_annex(comp: T.Company, lot: String) -> void:
 	for i in comp.annexes.size():
 		if comp.annexes[i]["lot"] == lot:
 			var key: String = comp.annexes[i]["q"]
-			var nbv: float = comp.dealer_book / maxi(1, nb_concessions(comp))
+			var nbv: float = _valeur_terrain(comp, lot, comp.dealer_book / maxi(1, nb_concessions(comp)))
 			comp.annexes.remove_at(i)
 			comp.dealer_book -= nbv
 			book(comp, "disposal", -nbv)
@@ -868,12 +868,29 @@ static func close_dealer(comp: T.Company, key: String) -> void:
 	for a in comp.annexes.duplicate():               # règles 0.9g : fermer le quartier ferme aussi ses annexes
 		if a["q"] == key:
 			close_annex(comp, a["lot"])
-	var nbv: float = comp.dealer_book / comp.dealers.size()
+	var nbv: float = _valeur_terrain(comp, String(comp.lots.get(key, "")), comp.dealer_book / comp.dealers.size())
 	comp.dealers.erase(key)
 	comp.lots.erase(key)
 	comp.halls.erase(key)
 	comp.dealer_book -= nbv
 	book(comp, "disposal", -nbv)
+
+
+## Règles 0.9g : la valeur au bilan d'un terrain est suivie terrain par terrain (prix payé, amorti comme le reste des
+## concessions). Fermer une concession retire sa propre valeur, plus la moyenne de toutes (audit 0.9a7) : ouvrir un
+## terrain bon marché puis fermer un terrain cher ne gonfle plus la valeur de l'entreprise.
+static func noter_terrain(world: T.World, comp: T.Company, lot: String, prix: float) -> void:
+	if world.annexes_actives() and lot != "":
+		comp.livre_lots[lot] = prix
+
+
+## Valeur à retirer du bilan pour le terrain lot (et l'oublier) ; la moyenne si le terrain n'est pas suivi.
+static func _valeur_terrain(comp: T.Company, lot: String, moyenne: float) -> float:
+	if not comp.livre_lots.has(lot):
+		return moyenne
+	var v: float = minf(comp.dealer_book, float(comp.livre_lots[lot]))
+	comp.livre_lots.erase(lot)
+	return v
 
 
 ## Concessions de départ sur des terrains (règles 0.7) : la fondation couvre le prix d'une concession
@@ -882,6 +899,7 @@ static func found_lots(world: T.World, comp: T.Company, lots: Dictionary) -> voi
 	for k in lots:
 		comp.lots[k] = lots[k]
 		var extra: float = lot_supplement(world, lots[k])
+		noter_terrain(world, comp, lots[k], extra)        # la fondation paie le reste : seul le supplément est au bilan
 		if extra > 0:
 			comp.cash -= extra
 			comp.dealer_book += extra
@@ -1434,6 +1452,8 @@ static func run_quarter(world: T.World) -> void:
 		var deprec: float = D.DEPREC_RATE * (c.factory_book + c.dealer_book)
 		c.factory_book *= 1 - D.DEPREC_RATE
 		c.dealer_book *= 1 - D.DEPREC_RATE
+		for l in c.livre_lots:
+			c.livre_lots[l] *= 1 - D.DEPREC_RATE
 		var interest: float = c.debt * D.INTEREST + maxf(0.0, c.debt - c.credit_line()) * D.INTEREST_PENALTY + loan[0]
 		var operating: float = (revenue - cogs - sales - warranty - factory - dealers - overhead - rd - ads - holding
 				- deprec - amort + c.last["disposal"] - c.last["study"] + c.last["licence"]) - penalty - prime

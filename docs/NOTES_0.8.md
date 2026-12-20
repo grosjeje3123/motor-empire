@@ -34,6 +34,9 @@ scripts de l'audit) :
 - *Fermer une concession* ferme d'abord son atelier, qui sort du bilan pour sa propre valeur : la valeur de
   l'entreprise ne dépend plus de l'ordre des clics (avant : 25 000 F d'écart).
 - *Outillage* : une seule modernisation par trimestre, offre ou décision (avant : trois le même trimestre).
+- *Valeur des terrains* (recommandation de l'audit) : chaque terrain de concession garde au bilan son propre prix,
+  amorti comme le reste. Avant, fermer une concession retirait la moyenne de toutes : ouvrir un terrain bon marché
+  puis fermer un terrain cher gonflait la valeur de l'entreprise (centre à 349 000 F, industriel à 106 000 F).
 - La police Inter manquante de la chaîne de montage est remplacée par Source Sans 3, embarquée.
 
 **Production par séries.** Sur la chaîne de l'écran Production, un modèle remplit la ligne plusieurs voitures de
@@ -48,7 +51,8 @@ défilé aérien du 14 Juillet, braderie en août, sapin, Père Noël et guirlan
 **Le train de la gare.** Un train à vapeur arrive, reste à quai, repart ; un autre entre en gare à son tour.
 
 **Mode économie** (Options) : un passant sur deux, environ moitié moins de voitures, pas de halo autour des
-réverbères, pas de teinte de saison sur les arbres ni de neige sur les toits. Pour les tablettes modestes.
+réverbères, pas de teinte de saison sur les arbres ni de neige sur les toits. Pour les tablettes modestes. Sur
+tablette, si la ville tourne sous 28 images par seconde en moyenne pendant 20 secondes, le jeu le propose une fois.
 
 ## Ce que la 0.9a8 ajoute : concessions, lignes, campagnes, équipes, enveloppe, tracteurs
 

@@ -117,6 +117,7 @@ class Company:
 	# règles 0.9b : concessions gérées une par une
 	var halls: Dictionary = {}       # quartier -> {places, auto, vitrine: [noms d'origine des modèles exposés], remise}
 	var annexes: Array = []          # règles 0.9g : concessions en plus dans un quartier déjà servi, [{"q": quartier, "lot": id}]
+	var livre_lots: Dictionary = {}  # règles 0.9g : valeur au bilan de chaque terrain de concession, amortie chaque trimestre
 	var campagnes: Array = []        # règles 0.9g : campagnes de publicité en cours, [{"type", "cible", "reste"}]
 	var labos: Array = []            # règles 0.9g : équipes d'ingénieurs en plus, [{"tech": clé ou "", "budget"}]
 	var faveur_t := -1               # règles 0.9g : dernier trimestre de la faveur du maire (-1 : aucune)

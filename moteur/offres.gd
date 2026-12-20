@@ -1001,6 +1001,7 @@ static func accepter(world: T.World, c: T.Company, id) -> String:
 				world.news.append("Match de %s : %s s'incline devant %s." % [D.OFFRES["essai"]["journal"], nous, eux])
 		"terrain":
 			E.open_dealer(c, o["district"], o["lot"], o["prix"])
+			E.noter_terrain(world, c, o["lot"], o["prix"])
 			if c.is_ai:
 				c.ai_mem["dealer_t"] = world.t
 				var j = _joueur(world)

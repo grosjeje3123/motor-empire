@@ -369,6 +369,7 @@ static func dealer_open(world: T.World, comp: T.Company, district, lot = null) -
 	if comp.cash < cost:
 		return no("Trésorerie insuffisante : ce terrain coûte %s." % Fmt.money(cost))
 	E.open_dealer(comp, district, lot, cost)
+	E.noter_terrain(world, comp, lot, cost)
 	return ok("Concession ouverte : %s, pour %s." % [D.DISTRICT[district].name, Fmt.money(cost)], {"lot": lot, "cost": cost})
 
 
@@ -397,6 +398,7 @@ static func _annexe(world: T.World, comp: T.Company, district, lot) -> Dictionar
 	if comp.cash < cost:
 		return no("Trésorerie insuffisante : ce terrain coûte %s." % Fmt.money(cost))
 	E.open_annex(comp, district, lot, cost)
+	E.noter_terrain(world, comp, lot, cost)
 	return ok("Deuxième concession ouverte : %s, pour %s." % [D.DISTRICT[district].name, Fmt.money(cost)], {"lot": lot, "cost": cost, "annexe": true})
 
 

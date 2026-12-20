@@ -366,7 +366,14 @@ func _essai() -> void:
 	var i_ville := ta.find("En ville")
 	_verifier(ta.find("Votre équipe") >= 0 and i_ville > 0 and ta.find("Jacques Morel") > i_ville and ta.find("Paul Duhamel") > i_ville and ta.find("Henri Delcourt") < i_ville,
 			"le maire et le banquier sont « en ville », pas dans « votre équipe »")
+	var i_vic := ta.find("Victor Lenoir")
+	_verifier(i_vic > 0 and i_vic < i_ville and ta.find("Détective privé") > 0 and (ta.find("service de sécurité") > 0 or ta.find("sécurité veille") > 0), "le détective est dans l'équipe et fait le point sur la sécurité")
 	p.fermer_fenetres()
+	var Pg = load("res://jeu/personnages.gd")
+	var voix_av: Dictionary = jeu.voix.duplicate(true)
+	var dits: Array = Pg.paroles({"nouvelles": ["Notre usine a été sabotée par des hommes d'Adler : elle tournera au ralenti ce trimestre, et il faut payer la remise en état."]}, jeu)
+	_verifier(dits.size() >= 1 and dits[0][0] == "detective" and "sabot" in dits[0][1], "un sabotage subi : le détective en parle à la fin du trimestre")
+	jeu.voix = voix_av
 
 	print("Options")
 	_verifier(_boutons(p, "☰  Options").size() == 1 and _boutons(p, "Sauver").is_empty() and _boutons(p, "Charger").is_empty(), "la barre n'a plus qu'un bouton Options (plus de Sauver ni de Charger)")

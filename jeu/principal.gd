@@ -1815,7 +1815,8 @@ func _dossier(r: T.Company) -> void:
 	corps.add_child(infos)
 	corps.add_child(U.separateur())
 	corps.add_child(U.titre("Les coups bas", 21, S.BORDEAUX))
-	corps.add_child(U.texte("[color=#6b5d4f]Un seul coup par trimestre. Montclair et Adler ne s'en privent pas : un [b]service de sécurité[/b] (fenêtre Concessions) vous en protège. L'issue est tirée une fois pour toutes : recharger la partie n'y change rien.[/color]", 14))
+	corps.add_child(_parole("detective", "« Un seul coup par trimestre, et choisissez bien la cible : je vous dis ce qu'il y a à gagner avant que vous payiez. %s »" % ("Notre sécurité nous protège de leurs coups." if c.securite else "Montclair et Adler ne s'en privent pas : un service de sécurité (fenêtre Concessions) nous en protégerait."), 15, 64))
+	corps.add_child(U.texte("[color=#6b5d4f]L'issue est tirée une fois pour toutes : recharger la partie n'y change rien.[/color]", 14))
 	for type in K.TYPES:
 		var ch := K.chiffres(w, c, type, r)
 		var pc := U.panneau(S.PAPIER_CLAIR, 12)
@@ -2151,7 +2152,7 @@ func _annuaire() -> void:
 	v.add_child(U.texte("[i]Ce que chacun vous dirait aujourd'hui, d'après la situation de l'entreprise et de la ville.[/i]", 15))
 	var corps := U.vbox(14)
 	# ceux qui travaillent pour vous, puis ceux de la ville, qui ne sont pas à vos ordres
-	for groupe in [["Votre équipe", P.EQUIPE], ["En ville", P.VILLE]]:
+	for groupe in [["Votre équipe", P.presents(P.EQUIPE, Jeu.world)], ["En ville", P.VILLE]]:
 		corps.add_child(U.titre(groupe[0], 21))
 		var grille := GridContainer.new()
 		grille.columns = 2

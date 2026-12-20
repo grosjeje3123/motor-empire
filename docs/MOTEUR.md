@@ -575,3 +575,16 @@ moins `remise_terrain`), `frais_concessions` × (1 − `remise_frais`). La comma
 coups bas), réputation, fin de la faveur, nouvelle « SCANDALE À LA MAIRIE ». Test : `tests/test_pot_de_vin.gd`.
 
 Scénarios de référence 0.9g : `trio_lignes_1950_1960` et `ia_trio_lignes_1950_1975`.
+
+### Compléments 0.9a9 (audit de la 0.9a7)
+
+- Prix des terrains : un écart tiré par partie, ±8 % par quartier et ±12 % par terrain (`E.alea_terrain`, graines
+  `[seed, "quartier", q]` et `[seed, "terrain", id]`).
+- Match de presse : les deux voitures sont notées au prix du dernier trimestre terminé (`m.last["prix"]`,
+  `O.prix_essai`), à défaut au prix affiché.
+- Débauchage : `avancement = max(avant, min(0,95 × coût, avant + élan))` : jamais de recul.
+- Outillage : une modernisation par trimestre (`chantier_t == t` bloque, offre comme décision).
+- Fermer une concession ferme d'abord son atelier (`R.fermer_atelier`), y compris pour l'IA.
+- Valeur des terrains : `Company.livre_lots` (terrain → valeur au bilan), remplie à l'achat (`E.noter_terrain` : prix
+  payé ; à la fondation, le seul supplément), amortie au taux des concessions ; une fermeture retire cette valeur
+  (bornée par `dealer_book`), la moyenne pour un terrain non suivi (partie reprise d'avant la 0.9g).

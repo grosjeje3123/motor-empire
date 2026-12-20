@@ -50,6 +50,8 @@ static func world_to_dict(world: T.World, extra: Dictionary = {}) -> Dictionary:
 		d["lots"] = c.lots.duplicate()
 		if not c.annexes.is_empty():
 			d["annexes"] = c.annexes.duplicate(true)
+		if not c.livre_lots.is_empty():
+			d["livre_lots"] = c.livre_lots.duplicate()
 		if not c.campagnes.is_empty():
 			d["campagnes"] = c.campagnes.duplicate(true)
 		if not c.labos.is_empty():
@@ -222,6 +224,12 @@ static func world_from_dict(doc) -> Array:
 			for a in cd.get("annexes", []):
 				if a is Dictionary and D.LOTS.has(str(a.get("lot", ""))) and D.DISTRICT.has(str(a.get("q", ""))):
 					c.annexes.append({"q": str(a["q"]), "lot": str(a["lot"])})
+		c.livre_lots = {}
+		var ll = cd.get("livre_lots", {})
+		if ll is Dictionary:
+			for l in ll:
+				if D.LOTS.has(str(l)):
+					c.livre_lots[str(l)] = float(ll[l])
 		c.enveloppe_t = int(cd.get("enveloppe_t", -99))
 		c.faveur_t = int(cd.get("faveur_t", -1))
 		c.labos = []

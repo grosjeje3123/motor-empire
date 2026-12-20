@@ -55,6 +55,35 @@ func _initialize() -> void:
 			C.execute(z, j, {"cmd": action, "district": "residentiel"})
 		valeurs.append(j.value())
 	_verifier(absf(valeurs[0] - valeurs[1]) < 1.0, "même valeur d'entreprise quel que soit l'ordre des fermetures (%s)" % str(valeurs))
+	print("Terrains de prix différents")
+	var z3: T.World = SV.world_from_dict(depart.duplicate(true))[0]
+	var j3: T.Company = z3.companies[0]
+	j3.cash += 2000000.0
+	var cher := ""
+	var bon := ""
+	for q in ["centre", "touristique"]:
+		var libres := E.free_lots(z3, q)
+		if not libres.is_empty() and not j3.dealers.has(q):
+			var r := C.execute(z3, j3, {"cmd": "dealer_open", "district": q, "lot": libres[0]})
+			if r["ok"]:
+				cher = q if cher == "" else cher
+	for q in ["industriel", "ouvrier"]:
+		var libres := E.free_lots(z3, q)
+		if bon == "" and not libres.is_empty() and not j3.dealers.has(q):
+			if C.execute(z3, j3, {"cmd": "dealer_open", "district": q, "lot": libres[0]})["ok"]:
+				bon = q
+	var prix_cher: float = j3.livre_lots.get(j3.lots.get(cher, ""), 0.0)
+	var prix_bon: float = j3.livre_lots.get(j3.lots.get(bon, ""), 0.0)
+	_verifier(cher != "" and bon != "" and prix_cher > prix_bon * 1.3, "deux terrains de prix différents (%s : %s, %s : %s)" % [cher, str(prix_cher), bon, str(prix_bon)])
+	var livre_avant := j3.dealer_book
+	var valeur_avant := j3.value()
+	C.execute(z3, j3, {"cmd": "dealer_close", "district": cher})
+	_verifier(absf((livre_avant - j3.dealer_book) - prix_cher) < 1.0 and absf((valeur_avant - j3.value()) - prix_cher) < 1.0, "fermer le terrain cher retire sa propre valeur (%s), pas la moyenne" % str(livre_avant - j3.dealer_book))
+	var z4: T.World = SV.world_from_dict(SV.world_to_dict(z3, {}).duplicate(true))[0]
+	_verifier(z4.companies[0].livre_lots == j3.livre_lots, "les valeurs des terrains passent la sauvegarde")
+	C.advance(z4)
+	var reste: float = z4.companies[0].livre_lots.get(z4.companies[0].lots.get(bon, ""), 0.0)
+	_verifier(absf(reste - prix_bon * (1.0 - D.DEPREC_RATE)) < 1.0, "et s'amortissent comme le reste des concessions")
 	print("Outillage")
 	var z2: T.World = SV.world_from_dict(depart.duplicate(true))[0]
 	var j2: T.Company = z2.companies[0]
