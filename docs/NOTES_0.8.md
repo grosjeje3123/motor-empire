@@ -39,6 +39,9 @@ d'enregistrement) et une vignette de la ville ; remplacer, charger, supprimer, a
 propre dossier : les quatre derniers trimestres et le début de chaque décennie (gardé pour toujours) ; une nouvelle
 partie n'écrase jamais une autre. L'état final (faillite, fin) va à part. « Reprendre » prend la plus récente.
 
+**La conception tourne.** La voiture du bureau d'études tourne sur elle-même (rendus 3D en 16 directions), et on
+la fait pivoter du doigt ou à la souris.
+
 **La fenêtre de l'usine.** Les chiffres du trimestre en grandes cases (capacité, demande prévue, utilisation, coût de
 revient, stock), Lucien Carpentier et sa proposition du moment, acceptable d'un clic (agrandir quand la demande
 dépasse l'usine, moderniser, repasser un modèle en automatique, céder des places quand l'usine tourne à moitié),
