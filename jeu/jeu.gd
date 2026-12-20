@@ -67,6 +67,10 @@ func nouvelle_partie(nom: String, graine: int = -1) -> void:
 	guide_etape = -1
 	lecons = false
 	lecons_vues = {}
+	chantiers_debuts = []
+	croissance_besoin = 0.0
+	cap_vue = -1
+	croissance_emplois = true
 	bilans = {}
 	voix = {}
 	lignes = {}
@@ -155,6 +159,13 @@ const LIGNES := [["a", "Ligne ronde", "Pavillon haut, dos rond : la silhouette d
 var guide_etape := -1
 var lecons := false               # après la première année : une explication quand la partie y arrive (0.9a4)
 var lecons_vues := {}             # leçons déjà données
+## La ville grandit avec l'emploi (0.9a9, jeu/croissance.gd) : un fond de quelques îlots par an, plus un îlot pour
+## 80 places d'usine ouvertes (commandées) dans la ville ; une usine qui ferme freine la suite.
+var chantiers_debuts: Array = []      # trimestre de début de chaque chantier d'îlot, dans l'ordre du plan
+var croissance_besoin := 0.0
+var cap_vue := -1
+var croissance_emplois := true        # false : partie reprise d'avant, calendrier fixe
+const CAP_PAR_ILOT := 80.0
 var teinte := "vert"
 var embleme := "chouette"
 var lignes := {}                  # nom de base du modèle -> "a" ou "b"
@@ -338,12 +349,30 @@ func trimestre_suivant() -> void:
 		historique[c.name].append(c.value())
 	_maj_parc(en_vente)
 	_clore_concessions()
+	_croissance_trimestre()
 	dernier_rapport = _rapport(date, nouvelles, en_vente[world.companies.find(joueur)])
 	change.emit()
 	trimestre_joue.emit(dernier_rapport)
 	sauver_auto()
 	if finie():
 		partie_finie.emit()
+
+
+## Besoin de logements du trimestre : le fond de l'époque, plus les places d'usine gagnées (ou perdues) dans la ville.
+func _croissance_trimestre() -> void:
+	var cap := 0
+	for c in world.companies:
+		if c != null and not c.bankrupt:
+			cap += c.capacity + c.pending_capacity
+	if cap_vue < 0:
+		cap_vue = cap
+	var an := world.year()
+	var fond := 0.0 if an <= 1950 else (0.5 if an <= 1955 else (1.0 if an <= 1960 else 1.5))
+	croissance_besoin = maxf(-2.0, croissance_besoin + fond / 4.0 + float(cap - cap_vue) / CAP_PAR_ILOT)
+	cap_vue = cap
+	while croissance_besoin >= 1.0:
+		chantiers_debuts.append(world.t)
+		croissance_besoin -= 1.0
 
 
 ## Parc roulant : les voitures vendues restent en circulation et disparaissent peu à peu,
@@ -468,7 +497,8 @@ func _sauver_dans(chemin: String) -> String:
 	return SV.save(world, chemin, {"joueur": world.companies.find(joueur), "historique": historique,
 			"etude": etude, "etude_date": etude_date, "parc": parc, "rapports_importants": rapports_importants, "difficulte": difficulte, "voix": voix,
 			"teinte": teinte, "embleme": embleme, "lignes": lignes, "bilans": bilans, "guide_etape": guide_etape,
-			"lecons": lecons, "lecons_vues": lecons_vues})
+			"lecons": lecons, "lecons_vues": lecons_vues,
+			"chantiers": {"debuts": chantiers_debuts, "besoin": croissance_besoin, "cap": cap_vue}})
 
 
 func sauver() -> bool:
@@ -536,6 +566,16 @@ func charger(chemin: String = FICHIER) -> bool:
 	lecons = bool(extra.get("lecons", false))
 	lecons_vues = extra.get("lecons_vues", {}) if extra.get("lecons_vues", {}) is Dictionary else {}
 	bilans = extra.get("bilans", {}) if extra.get("bilans", {}) is Dictionary else {}
+	var ch = extra.get("chantiers")
+	croissance_emplois = ch is Dictionary
+	chantiers_debuts = []
+	croissance_besoin = 0.0
+	cap_vue = -1
+	if ch is Dictionary:
+		for x in ch.get("debuts", []):
+			chantiers_debuts.append(int(x))
+		croissance_besoin = float(ch.get("besoin", 0.0))
+		cap_vue = int(ch.get("cap", -1))
 	_migrer_lots(extra.get("lots", {}))
 	for n in E.repair_lots(world):
 		world.journal.append([world.date(), n])

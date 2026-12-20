@@ -463,6 +463,10 @@ func _essai() -> void:
 		_verifier(cal.actif == "", "saisons coupées : plus d'événement")
 		var cro = cte._croissance
 		var t_av: int = jeu.world.t
+		var debuts_av: Array = jeu.chantiers_debuts.duplicate()
+		var emplois_av: bool = jeu.croissance_emplois
+		jeu.croissance_emplois = true
+		jeu.chantiers_debuts = [4, 8, 12, 15, 20]
 		jeu.world.t = 22
 		cro.avancer(0.1, 1.0)
 		var familles := {}
@@ -480,10 +484,23 @@ func _essai() -> void:
 						etapes += 1
 		_verifier(decor_ok and etapes > 0, "les chantiers ont leur décor (grue, baraque, bétonnière…) et leurs étapes de construction (%d dessins)" % etapes)
 		jeu.world.t = t_av
+		jeu.chantiers_debuts = debuts_av
 		cro.avancer(0.1, 1.0)
 		var tau_av: float = float(jeu.world.t) + float(jeu.mois) / 3.0
 		_verifier(cro.sites.all(func(st): return (st["etat"] == "") == (float(st["t0"]) > tau_av) and (st["etat"] != "fini") == (float(st["t0"]) + 4.0 > tau_av)),
 				"une partie reprise plus tôt retrouve la ville d'alors (T%d %d : %d îlots neufs)" % [t_av % 4 + 1, 1950 + t_av / 4, cro.compte("fini")])
+		# l'emploi fait pousser la ville : 160 places d'usine de plus, deux îlots de plus à lancer
+		var besoin_av: float = jeu.croissance_besoin
+		var cap_av: int = jeu.cap_vue
+		var n_av: int = jeu.chantiers_debuts.size()
+		jeu.croissance_besoin = 0.0
+		jeu.cap_vue -= 160
+		jeu._croissance_trimestre()
+		_verifier(jeu.chantiers_debuts.size() - n_av >= 2, "160 places d'usine de plus : %d chantiers d'îlots lancés ce trimestre" % (jeu.chantiers_debuts.size() - n_av))
+		jeu.chantiers_debuts = debuts_av
+		jeu.croissance_besoin = besoin_av
+		jeu.cap_vue = cap_av
+		jeu.croissance_emplois = emplois_av
 		var trn = cte._train
 		var vus := {}
 		for k in 3000:

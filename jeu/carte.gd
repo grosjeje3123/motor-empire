@@ -60,6 +60,7 @@ var _chronique                      # jeu/chronique.gd : guirlandes, piquets de 
 var _publicite                      # jeu/publicite.gd : affiches et portes ouvertes des campagnes du joueur
 var _tracteurs                      # jeu/tracteurs.gd : labours et moissons dans les champs
 var _croissance                     # jeu/croissance.gd : la ville s'étend sur la campagne, un an de chantier par îlot
+var _chantiers                      # jeu/chantiers.gd : concessions qui ouvrent, usines qui s'agrandissent
 var _calendrier                     # jeu/calendrier.gd : 14 Juillet, Noël, carnaval, braderie, muguet
 var _train                          # jeu/train.gd : le train de la gare
 var _economie := false              # mode économie appliqué
@@ -117,6 +118,8 @@ func _ready() -> void:
 	_tracteurs = preload("res://jeu/tracteurs.gd").new(ville)
 	_croissance = preload("res://jeu/croissance.gd").new(ville)
 	_croissance.tracteurs = _tracteurs
+	_chantiers = preload("res://jeu/chantiers.gd").new(ville, _croissance)
+	_croissance.chantiers = _chantiers
 	_calendrier = preload("res://jeu/calendrier.gd").new(ville, _rues, _pietons.textures)
 	_train = preload("res://jeu/train.gd").new(ville)
 	meteo = preload("res://jeu/meteo.gd").new()
@@ -284,6 +287,7 @@ func rafraichir() -> void:
 		var cap: int = c.capacity if c and not c.bankrupt else 0
 		var f := 0.80 if cap <= 150 else (0.90 if cap <= 300 else 1.0)
 		ville.regler_usine(usage, f, cap > 0)
+	_chantiers.noter_concessions(_concessions)
 	_garer()
 	calque.queue_redraw()
 
@@ -633,6 +637,7 @@ func _process(delta: float) -> void:
 	_chronique.avancer(delta, zoom)
 	_tracteurs.avancer(delta, zoom)
 	_croissance.avancer(delta, zoom)
+	_chantiers.avancer(delta)
 	if Jeu.en_cours() and Jeu.fondee() and Sons.saisons:
 		_calendrier.regler(Jeu.mois_annee(), self)
 	else:

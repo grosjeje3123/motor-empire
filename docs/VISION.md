@@ -1,0 +1,59 @@
+# Motor Empire — vision à long terme et feuille de route
+
+Notes du 20 décembre 2026, d'après les échanges avec Jérôme et les propositions relayées de GPT. Rien de ce qui
+suit n'est décidé au-delà de la démo et de la 0.10 : c'est la direction, pour que chaque choix technique la garde
+possible.
+
+## Périmètre commercial envisagé
+
+| Produit | Contenu | Prix envisagé |
+|---|---|---:|
+| Démo | 1950–1960, Côte d'Opale | gratuit |
+| Accès anticipé | 1950–1975, une ou plusieurs cartes, scénarios | 9,99 € |
+| Jeu de base | 1950–1989 : 4 chapitres, 5 cartes, 15 à 20 scénarios, mode libre (départs 1950, 1960, 1970, 1980), musée | 14,99 € |
+| Extension « Globalisation » | 1990–2009 : plusieurs marques, rachats, plateformes, délocalisation, normes, crash-tests | 6,99 € |
+| Extension « Electric Revolution » | 2010–2029 : batteries, recharge, reconversion des usines, logiciel, vente en ligne | 6,99 € |
+| Édition complète | tout | 24,99 € |
+
+L'essentiel de l'effort va à 1950–1989 : c'est l'esprit de Car Tycoon et de l'esthétique de maquette miniature.
+Prix : positionnement à revoir au moment de la sortie.
+
+## Trois modes
+
+- **Histoire d'un constructeur** : campagne en chapitres (I Reconstruction 1950–59, II Trente Glorieuses 1960–69,
+  III Chocs pétroliers 1970–79, IV Bataille mondiale 1980–89, puis V à VIII dans les extensions). Une dynastie :
+  le fondateur en 1950, la deuxième génération en 1975, la troisième en 2000 ; les personnages vieillissent, les
+  anciens modèles rejoignent le musée. Chaque décennie atteinte se débloque en partie libre.
+- **Partie libre** : ville (Côte d'Opale, bassin minier, métropole lilloise, grand port, ville frontalière), époque
+  (états historiques de chaque ville, que la croissance urbaine fait ensuite évoluer), profil de départ, réglages.
+- **Défis historiques** : scénarios de 20 à 90 minutes, médailles bronze, argent, or.
+
+Contre la monotonie d'une longue campagne : la nature des décisions change (concevoir une voiture → gérer une
+gamme → piloter des marques ; une concession → un réseau → des marchés) et la délégation devient indispensable.
+
+## Ce que cela impose dès maintenant
+
+- **Contenus rangés par époque** dans les données (véhicules et carrosseries, technologies, bâtiments et mobilier,
+  personnages et portraits, événements, réglementations, paramètres économiques, scénarios), pour qu'une extension
+  ajoute des fichiers sans toucher au jeu de base.
+- **Sauvegardes compatibles** d'une version à l'autre (déjà la règle : `world.regles`, scénarios de référence).
+- **Ville vivante** : croissance urbaine (0.9a9) liée à l'emploi, chantiers d'un an, états historiques prédéfinis
+  par carte ; timelapse de la ville en fin de partie.
+
+## Prochaine version : 0.10, l'ergonomie
+
+Retrouver la simplicité de manipulation de Car Tycoon (la ville comme interface) avec la profondeur du moteur.
+
+1. Ville quasi plein écran : colonne de gauche repliée en portrait et bulle, journal à la demande, bouton
+   « Contempler ».
+2. Un bâtiment par interlocuteur, avec sa petite fenêtre (personnage, 3 à 5 actions, propositions acceptables d'un
+   clic) : mairie, agence de réclame, cabinet d'avocat, agence de détective, circuit d'essai, journal, syndicats.
+3. Registre des établissements, avec « Voir sur la carte ».
+4. Fenêtre d'usine : Produire, Moderniser, Agrandir, Personnel, avec les propositions du directeur d'usine.
+5. Conception visuelle : grande voiture qu'on fait tourner (rendus 3D en 16 directions), couleurs, variantes,
+   indicateurs simples, fiche technique en second plan.
+6. Bureau du PDG illustré, objets cliquables (téléphone, journal, calendrier, grand livre, miniatures, carte
+   murale, dossiers, trophées), qui évolue avec la réussite et les décennies.
+
+Pour plus tard : écran d'accueil animé, musée commun à toutes les parties, timelapse de fin de partie, voitures
+qu'on touche pour connaître marque, modèle et année.

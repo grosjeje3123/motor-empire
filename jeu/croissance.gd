@@ -13,7 +13,7 @@ const DE_QUARTIER := {"ouvrier": "ouvrier", "residentiel": "pavillons", "centre"
 const POIDS := {"pavillons": 1.0, "ouvrier": 0.9, "touristique": 0.6, "centre": 0.5, "bourgeois": 0.4}
 const DUREE := 4.0                   # trimestres de chantier
 const PREMIERE := 1951
-const DERNIERE := 1975
+const DERNIERE := 1985              # le plan va au-delà de la fin : la croissance liée aux emplois peut aller plus vite
 ## Planches de chantier GPT (assets/chantier) : boîte utile de chaque dessin [x min, x max, bas], et celles des
 ## bâtiments finis qu'elles remplacent pendant le chantier (alignés par le bas et le milieu, à la même largeur).
 const BOITES := {
@@ -87,10 +87,12 @@ const TERRE_CHANTIER := Color("8d7a5c")
 
 var sites: Array = []                # {cell, fam, t0, etat ("", "chantier", "fini"), noeuds, decor}
 var tracteurs                        # jeu/tracteurs.gd : ses champs bâtis sont rayés de sa liste
+var chantiers                        # jeu/chantiers.gd : terrains de concession en travaux (sol en terre)
 var sol: Node2D                      # chaussées, trottoirs, terre des chantiers : dans le plan de la ville
 var _ville: Ville
 var _graine := -1
 var _tau := -1.0
+var _debuts_vus: Array = []          # chantiers déjà lancés : une autre sauvegarde qui les contredit fait tout repartir
 var _temps := 0.0
 
 
@@ -195,7 +197,10 @@ func avancer(delta: float, zoom: float) -> void:
 			_remettre()
 		return
 	var tau: float = float(w.t) + float(Jeu.mois) / 3.0
-	if w.seed != _graine or tau < _tau - 0.01:          # autre partie, ou partie reprise plus tôt
+	var d: Array = Jeu.chantiers_debuts
+	var contredit: bool = d.size() < _debuts_vus.size() or d.slice(0, _debuts_vus.size()) != _debuts_vus
+	_debuts_vus = d.duplicate()
+	if w.seed != _graine or tau < _tau - 0.01 or contredit:          # autre partie, partie reprise plus tôt
 		_remettre()
 		_graine = w.seed
 		for s in planifier(w.seed):
@@ -209,6 +214,10 @@ func avancer(delta: float, zoom: float) -> void:
 
 func _mettre_a_jour(tau: float) -> void:
 	var change := false
+	if Jeu.croissance_emplois:              # débuts décidés trimestre après trimestre par l'emploi (jeu/jeu.gd)
+		var d: Array = Jeu.chantiers_debuts
+		for k in sites.size():
+			sites[k]["t0"] = int(d[k]) if k < d.size() else 1000000
 	for s in sites:
 		var q: float = (tau - float(s["t0"])) / DUREE
 		var etat := "" if q < 0.0 else ("chantier" if q < 1.0 else "fini")
@@ -389,6 +398,13 @@ class _Dalles extends Node2D:
 	var hote
 
 	func _draw() -> void:
+		if hote.chantiers != null:
+			for c in hote.chantiers.terrains():
+				var b0 := Vector2(Ville.bloc_u(c.x), Ville.bloc_v(c.y))
+				draw_rect(Rect2(b0, Vector2.ONE), TERRE_CHANTIER)
+				for k in 3:
+					draw_line(b0 + Vector2(0.08, 0.3 + 0.2 * k), b0 + Vector2(0.92, 0.36 + 0.2 * k), Sol.TERRE.darkened(0.25), 0.018)
+				draw_rect(Rect2(b0 + Vector2.ONE * 0.015, Vector2.ONE * 0.97), PALISSADE, false, 0.022)
 		var actifs: Array = hote.sites.filter(func(s): return s["etat"] != "")
 		var demi := Ville.TROT + Ville.RUE / 2.0
 		for s in actifs:

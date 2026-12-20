@@ -76,6 +76,18 @@ planches de chantier GPT (`assets/chantier`) : quatre étapes pour les corons, t
 fini) ; grue à tour, baraque, bétonnière, briques, poutrelles, brouette et ouvriers sur les autres chantiers ; les
 villas montent par le bas.
 
+**La ville suit l'emploi.** Le rythme des îlots neufs n'est plus un calendrier fixe : un fond selon l'époque
+(un demi-îlot par an jusqu'en 1955, un jusqu'en 1960, un et demi ensuite) plus un îlot pour 80 places d'usine
+gagnées dans la ville (agrandissements commandés compris) ; une usine qui ferme ou vend de la capacité freine la
+suite. Une quinzaine d'îlots neufs sur la démo avec une croissance industrielle ordinaire. Les débuts de chantier
+sont gardés dans la sauvegarde ; une partie reprise d'avant garde le calendrier fixe.
+
+**Chantiers des constructeurs.** Une concession qui ouvre (la vôtre ou celle d'un concurrent) est en travaux
+jusqu'à la fin du trimestre : terrain en terre et palissade, bâtiment qui monte, baraque, bétonnière, briques et
+ouvriers ; enseigne, drapeau et voiture en vitrine à l'achèvement. Une usine dont l'agrandissement est commandé a
+sa grue, ses accessoires et les halles du stade suivant qui montent jusqu'à la livraison. Le moteur compte la
+concession ouverte et la capacité livrée comme avant : c'est l'image qui suit.
+
 **Voitures à l'échelle.** Voitures, camions et autobus sont réduits d'un tiers environ (×0,62) pour aller avec
 la taille des maisons ; la distance de sécurité de la circulation suit (0,30 → 0,21 côté d'îlot).
 
