@@ -428,6 +428,20 @@ func _essai() -> void:
 		cte._process(0.016)
 		_verifier(not cte._economie and not cte._pietons.economie, "et revient à la ville complète")
 	_verifier(not sons.economie, "case décochée")
+	if cte != null:
+		var cal = cte._calendrier
+		cal.regler(11, cte)
+		_verifier(cal.actif == "noel" and int(cal.compte.get("noel", 0)) > 0 and cal.groupes["noel"].all(func(n): return n.visible), "décembre : sapin, Père Noël et guirlandes sur la place (%d éléments)" % int(cal.compte.get("noel", 0)))
+		cal.regler(6, cte)
+		_verifier(cal.actif == "quatorze" and cal.defile != null, "juillet : le défilé aérien du 14 Juillet")
+		cal.regler(-1, cte)
+		_verifier(cal.actif == "", "saisons coupées : plus d'événement")
+		var trn = cte._train
+		var vus := {}
+		for k in 3000:
+			trn.avancer(0.1, 1.0)
+			vus[trn.etat] = true
+		_verifier(trn.vehicules.size() == 5 and vus.has("arrivee") and vus.has("a_quai") and vus.has("depart") and trn.passages >= 1, "le train entre en gare, s'arrête à quai et repart (%d départs en 5 minutes)" % trn.passages)
 
 	print("TOUT BON" if echecs == 0 else "%d ÉCHEC(S)" % echecs)
 	quit(echecs)
