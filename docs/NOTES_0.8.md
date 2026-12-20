@@ -76,6 +76,9 @@ planches de chantier GPT (`assets/chantier`) : quatre étapes pour les corons, t
 fini) ; grue à tour, baraque, bétonnière, briques, poutrelles, brouette et ouvriers sur les autres chantiers ; les
 villas montent par le bas.
 
+**Voitures à l'échelle.** Voitures, camions et autobus sont réduits d'un tiers environ (×0,62) pour aller avec
+la taille des maisons ; la distance de sécurité de la circulation suit (0,30 → 0,21 côté d'îlot).
+
 **Mode économie** (Options) : un passant sur deux, environ moitié moins de voitures, pas de halo autour des
 réverbères, pas de teinte de saison sur les arbres ni de neige sur les toits. Pour les tablettes modestes. Sur
 tablette, si la ville tourne sous 28 images par seconde en moyenne pendant 20 secondes, le jeu le propose une fois.

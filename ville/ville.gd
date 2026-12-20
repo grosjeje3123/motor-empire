@@ -37,7 +37,7 @@ const VITRE := [Vector2(395, 590), Vector2(850, 545), Vector2(1150, 470), Vector
 const BOSQUET_BAS := Vector2(485.5, 834.0)
 ## Cimetière : pointe avant du mur dans le dessin ; le losange y fait 640 px, on lui donne 90 % d'un îlot.
 const CIMETIERE := {"ancre": Vector2(313.1, 502.2), "echelle": 0.9 * 685.0 / 640.0}
-const VOITURE := 0.145 * L / 300.0    # une voiture de 4 m fait 300 px dans son image
+const VOITURE := 0.145 * 0.62 * L / 300.0    # une voiture de 4 m fait 300 px dans son image ; ×0,62 (0.9a9) : à l'échelle des maisons
 ## Immeubles mitoyens du centre (planche 1) : ancre = coin au sol avant, puis largeurs au sol en pixels de l'image
 ## (face gauche = façade ou arrière, face droite = pignon). « a » = vue côté rue, « b » = vue côté cour.
 const CENTRE := {

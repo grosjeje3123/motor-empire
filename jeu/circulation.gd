@@ -12,7 +12,7 @@ const Ville = preload("res://ville/ville.gd")
 const ACCEL := 0.55                 # côtés d'îlot par seconde²
 const FREIN := 1.6
 const RAYON := 0.10                 # rayon des virages
-const ECART := 0.30                 # distance de sécurité (centre à centre)
+const ECART := 0.21                 # distance de sécurité (centre à centre), pour des voitures à l'échelle (0.9a9)
 const ZONE := 0.16                  # rayon d'un carrefour pour la priorité
 
 var voies_par_noeud := {}
