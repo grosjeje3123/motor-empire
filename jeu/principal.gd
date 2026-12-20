@@ -2312,7 +2312,7 @@ func journal(i: int = -1) -> void:
 	if cph != null:
 		var cadre := PanelContainer.new()
 		cadre.add_theme_stylebox_override("panel", S.boite(Color("e9e1cd"), Color("3a332c"), 1, 0, 6))
-		var img := Jeu.image_voiture(cph, String(ph.get("carrosserie", "berline")), Vector2(500, 270), _modele(cph, String(ph.get("modele", ""))))
+		var img := _photo_presse(cph, String(ph.get("carrosserie", "berline")), _modele(cph, String(ph.get("modele", ""))), Vector2(500, 290))
 		if _mat_photo == null:
 			var sh := Shader.new()
 			sh.code = SHADER_PHOTO
@@ -2386,6 +2386,28 @@ func journal(i: int = -1) -> void:
 	tout.add_child(_defilant(feuille, size.y - 200))
 	tout.add_child(nav)
 	fenetre(tout, 1060)
+
+
+## La voiture en grand pour la une : une vue de trois quarts de la planche 3D (16 directions), recadrée serrée.
+func _photo_presse(c, body: String, m, taille: Vector2) -> TextureRect:
+	var chemin: String = Jeu.sprite_marque(c, body, m)
+	var rendu := "res://assets/voitures3d/" + chemin.get_file()
+	if not ResourceLoader.exists(rendu):
+		return Jeu.image_voiture(c, body, taille, m)
+	var tex: Texture2D = load(rendu)
+	var cote := tex.get_width() / 4.0
+	var vue := 5                                       # trois quarts avant
+	var at := AtlasTexture.new()
+	at.atlas = tex
+	var mx := cote * 0.19
+	var my := cote * 0.27
+	at.region = Rect2((vue % 4) * cote + mx, (vue / 4) * cote + my, cote - 2 * mx, cote - 2 * my)
+	var tr := TextureRect.new()
+	tr.texture = at
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tr.custom_minimum_size = taille
+	return tr
 
 
 func _filet(ep: int) -> Control:
