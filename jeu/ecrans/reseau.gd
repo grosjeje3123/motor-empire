@@ -54,6 +54,8 @@ func _marque() -> void:
 	h.add_child(Jeu.pastille(c, 44))
 	h.add_child(U.titre(c.name, 28, Jeu.encre(c)))
 	gauche.add_child(h)
+	# 0.10a5 : tout ce qu'on possède en ville, sur une page
+	gauche.add_child(U.bouton("Registre des établissements…", func(): get_tree().call_group("principal", "registre"), "Usine, concessions, annexes, et les adresses de vos interlocuteurs : chacun se montre sur la carte.", 15))
 	gauche.add_child(V._note("Notoriété", c.awareness * 100, "Part des acheteurs qui connaissent votre marque. La publicité et les concessions la font monter."))
 	gauche.add_child(V._note("Réputation", c.reputation, "Elle suit la fiabilité des voitures vendues."))
 	var img := "populaire" if c.image < 0.85 else ("haut de gamme" if c.image > 1.25 else "milieu de gamme")

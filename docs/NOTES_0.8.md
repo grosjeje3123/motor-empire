@@ -1,6 +1,6 @@
 # Motor Empire 0.8 et 0.9 — notes pour la relecture et la session de test
 
-État au 20 décembre 2026, version 0.10-alpha4. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
+État au 20 décembre 2026, version 0.10-alpha5. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
 
 ## Ce que la 0.8 ajoute
 
@@ -18,6 +18,22 @@ partie de onze ans.
 | Transfert de technologie | ingénieur en chef | à partir de 1952, recherche en cours sans brevet | 150 % de ce qui reste à financer ; acquis tout de suite |
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
+
+## Ce que la 0.10a5 ajoute : le registre des établissements, des fiches de sauvegarde plus complètes
+
+- **Registre des établissements** (point 3 de la 0.10) : l'usine (capacité, occupation, agrandissement en cours),
+  chaque concession et annexe (ventes et résultat du dernier trimestre, hall, atelier), et les adresses des
+  interlocuteurs. Chaque ligne se montre sur la carte (« Voir en ville ») ou s'ouvre (« Entrer », « Gérer… »).
+  On l'ouvre par la carte murale du bureau du président et par la fenêtre Concessions.
+- **Fiches de sauvegarde** : le temps de jeu (« 2 h 14 de jeu »), gardé avec la partie ; « Dupliquer » un
+  emplacement et « Copier dans un emplacement » une automatique (le premier emplacement libre), pour garder un état
+  ou essayer une autre stratégie.
+
+- **Les voitures qu'on touche** (texte de GPT sur la ville vivante) : toucher une voiture de marque dans la rue (vue
+  assez rapprochée) affiche ce qu'elle est : « Minerva Familiale, sortie en 1950 (break) », et « plus au catalogue »
+  pour les anciens modèles qui roulent encore.
+
+Test : tests/test_interface_10a5.gd ; capture : outils/vues_registre.gd.
 
 ## Ce que la 0.10a4 ajoute : la crise financière mise en scène, et une vraie page de faillite
 

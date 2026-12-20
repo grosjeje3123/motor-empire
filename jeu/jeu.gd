@@ -73,6 +73,7 @@ func nouvelle_partie(nom: String, graine: int = -1) -> void:
 	cap_vue = -1
 	croissance_emplois = true
 	journaux = []
+	temps_jeu = 0.0
 	bilans = {}
 	voix = {}
 	lignes = {}
@@ -170,6 +171,7 @@ var lecons := false               # après la première année : une explication
 var lecons_vues := {}             # leçons déjà données
 ## La ville grandit avec l'emploi (0.9a9, jeu/croissance.gd) : un fond de quelques îlots par an, plus un îlot pour
 ## 80 places d'usine ouvertes (commandées) dans la ville ; une usine qui ferme freine la suite.
+var temps_jeu := 0.0                  # 0.10a5 : secondes passées dans la partie (fiche de sauvegarde)
 var journaux: Array = []              # L'Écho de l'Automobile (jeu/journal.gd) : un numéro par trimestre, le plus récent à la fin
 var chantiers_debuts: Array = []      # trimestre de début de chaque chantier d'îlot, dans l'ordre du plan
 var croissance_besoin := 0.0
@@ -511,7 +513,8 @@ func _sauver_dans(chemin: String) -> String:
 			"etude": etude, "etude_date": etude_date, "parc": parc, "rapports_importants": rapports_importants, "difficulte": difficulte, "voix": voix,
 			"teinte": teinte, "embleme": embleme, "lignes": lignes, "bilans": bilans, "guide_etape": guide_etape,
 			"lecons": lecons, "lecons_vues": lecons_vues,
-			"chantiers": {"debuts": chantiers_debuts, "besoin": croissance_besoin, "cap": cap_vue}, "journaux": journaux})
+			"chantiers": {"debuts": chantiers_debuts, "besoin": croissance_besoin, "cap": cap_vue}, "journaux": journaux,
+			"temps_jeu": temps_jeu})
 
 
 # ----------------------------------------------------------------------------- gestionnaire de sauvegardes (0.10)
@@ -540,7 +543,7 @@ func _fiche() -> Dictionary:
 	return {"nom": joueur.name, "date": world.date(), "t": world.t, "tresorerie": joueur.cash, "valeur": joueur.value(),
 			"rang": rang, "sur": vivants, "modeles": joueur.active_models().size(), "concessions": joueur.dealers.size() + joueur.annexes.size(),
 			"capacite": joueur.capacity, "difficulte": difficulte, "quand": Time.get_datetime_string_from_system(false, true),
-			"finie": finie(), "faillite": joueur.bankrupt, "couleur": couleur(joueur).to_html(false)}
+			"finie": finie(), "faillite": joueur.bankrupt, "couleur": couleur(joueur).to_html(false), "temps": temps_jeu}
 
 
 ## Sauvegarde avec sa fiche et sa vignette. Rend "" ou le message d'erreur.
@@ -575,6 +578,25 @@ static func fiche_de(chemin: String) -> Dictionary:
 	if d is Dictionary:
 		return d
 	return {"date": "?", "quand": Time.get_datetime_string_from_unix_time(FileAccess.get_modified_time(chemin), true)}
+
+
+## 0.10a5 : copie une sauvegarde (avec sa fiche et sa vignette) dans le premier emplacement libre ; rend son numéro, 0 si
+## tout est pris.
+func copier_sauvegarde(chemin: String) -> int:
+	for k in range(1, EMPLACEMENTS + 1):
+		var dst := fichier_emplacement(k)
+		if FileAccess.file_exists(dst) or FileAccess.file_exists(dst + ".bak"):
+			continue
+		for suffixe in ["", ".fiche.json", ".png"]:
+			if FileAccess.file_exists(chemin + suffixe):
+				var src := FileAccess.get_file_as_bytes(chemin + suffixe)
+				var f := FileAccess.open(dst + suffixe, FileAccess.WRITE)
+				if f == null:
+					return 0
+				f.store_buffer(src)
+				f.close()
+		return k
+	return 0
 
 
 static func supprimer_sauvegarde(chemin: String) -> void:
@@ -691,6 +713,7 @@ func charger(chemin: String = FICHIER) -> bool:
 	lecons_vues = extra.get("lecons_vues", {}) if extra.get("lecons_vues", {}) is Dictionary else {}
 	bilans = extra.get("bilans", {}) if extra.get("bilans", {}) is Dictionary else {}
 	journaux = extra.get("journaux", []) if extra.get("journaux", []) is Array else []
+	temps_jeu = float(extra.get("temps_jeu", 0.0))
 	var ch = extra.get("chantiers")
 	croissance_emplois = ch is Dictionary
 	chantiers_debuts = []

@@ -471,6 +471,8 @@ func _guide_maj() -> void:
 
 
 func _process(delta: float) -> void:
+	if etape == "jeu" and Jeu.en_cours():
+		Jeu.temps_jeu += delta
 	_compteur_fps(delta)
 	_sonde_fps(delta)
 	_temps(delta)
@@ -2375,7 +2377,7 @@ func _agenda() -> void:
 const ZONES_BUREAU := [
 	["fenetre_usine", Rect2(150, 0, 323, 424), "La fenêtre : l'usine"],
 	["trophees", Rect2(548, 35, 221, 423), "La vitrine des trophées : rallyes et essais"],
-	["carte", Rect2(850, 0, 505, 370), "La carte de la ville : terrains et concessions"],
+	["carte", Rect2(850, 0, 505, 370), "La carte de la ville : le registre de vos établissements"],
 	["dossiers", Rect2(1407, 64, 259, 437), "Les dossiers : projets au bureau d'études"],
 	["telephone", Rect2(345, 468, 204, 121), "Le téléphone : votre équipe"],
 	["journal", Rect2(325, 590, 278, 100), "Le journal : L'Écho de l'Automobile"],
@@ -2467,7 +2469,7 @@ func objet_bureau(objet: String) -> void:
 			else:
 				_vers("catalogue")
 		"carte":
-			_vers("reseau")
+			registre()
 		"dossiers":
 			_vers("etudes")
 		"telephone":
@@ -2702,6 +2704,82 @@ func _faillite() -> void:
 	h.add_child(U.bouton_fort("Nouvelle partie", _fondation_usine, S.VERT, 17))
 	v.add_child(h)
 	fenetre(v, 980)
+
+
+# ----------------------------------------------------------------------------- registre des établissements (0.10a5)
+## Tout ce que la marque possède en ville, et les adresses de ceux qu'on y rencontre : chaque ligne se montre sur la
+## carte ou s'ouvre. (Car Tycoon : avec la croissance, on ne retrouvait plus ses propriétés.)
+func registre() -> void:
+	if etape != "jeu" or not Jeu.en_cours() or Jeu.joueur == null:
+		return
+	var c := Jeu.joueur
+	var w := Jeu.world
+	var v := U.vbox(10)
+	v.add_child(U.titre("Registre des établissements", 30, S.BORDEAUX))
+	var corps := U.vbox(8)
+	var ligne := func(titre: String, detail: String, boutons: Array) -> void:
+		var pc := U.panneau(S.PAPIER_CLAIR, 10)
+		var h := U.hbox(12)
+		pc.add_child(h)
+		var g := U.vbox(2)
+		g.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		g.add_child(U.label(titre, 17, S.ENCRE, 700))
+		if detail != "":
+			g.add_child(U.texte(detail, 14))
+		h.add_child(g)
+		for b in boutons:
+			h.add_child(U.bouton(b[0], b[1], "", 15))
+		corps.add_child(pc)
+	corps.add_child(U.titre("L'usine", 20))
+	var util: float = float(c.last.get("util", 0.0))
+	var detail_u := "%d voitures par trimestre, %d %% occupée au dernier trimestre" % [c.capacity, int(round(util * 100))]
+	if c.pending_capacity > 0:
+		detail_u += " ; agrandissement en chantier : +%d au prochain trimestre" % c.pending_capacity
+	ligne.call("Usine %s" % c.name, detail_u + ".", [["Voir en ville", _voir_usine], ["Entrer", _vers.bind("usine")]])
+	corps.add_child(U.titre("Les concessions (%d)" % (c.dealers.size() + c.annexes.size()), 20))
+	if c.dealers.is_empty():
+		corps.add_child(U.texte("[i]Aucune concession.[/i]", 15))
+	for k in c.dealers:
+		var lot: String = String(c.lots.get(k, ""))
+		var d := ""
+		if w.reseau_actif() and c.halls.has(k):
+			var bl := R.bilan(w, c, k)
+			d = "%d voitures vendues au dernier trimestre, résultat %s%s" % [int(round(float(bl["total"]))), ("+" if float(bl["resultat"]) >= 0 else ""), Fmt.money(float(bl["resultat"]))]
+			d += " ; hall de %d places%s" % [int(c.halls[k].get("places", 0)), ", atelier" if c.halls[k].get("atelier", false) else ""]
+			d += "."
+		var bs := []
+		if lot != "":
+			bs.append(["Voir en ville", func(): fermer_fenetres(); montrer_en_ville("lot:" + lot)])
+		if w.reseau_actif() and c.halls.has(k):
+			bs.append(["Gérer…", _concession.bind(k)])
+		ligne.call("Concession — %s" % D.DISTRICT[k].name, d, bs)
+	for a in c.annexes:
+		var lot_a: String = String(a["lot"])
+		ligne.call("Annexe — %s" % D.DISTRICT[a["q"]].name, "Une concession de plus dans le quartier.", [["Voir en ville", func(): fermer_fenetres(); montrer_en_ville("lot:" + lot_a)]])
+	corps.add_child(U.titre("En ville", 20))
+	for id in P.LIEUX:
+		if _lieu(id) != null:
+			ligne.call("%s — %s" % [P.LIEUX[id], P.nom(id)], P.fonction(id), [["Voir en ville", voir_lieu.bind(id)], ["Entrer", interlocuteur.bind(id)]])
+	v.add_child(_defilant(corps, size.y - 260))
+	var bas := U.hbox(10)
+	bas.add_child(U.bouton("Fenêtre Concessions", _vers.bind("reseau"), "", 16))
+	bas.add_child(U.etire())
+	var bf := U.bouton_fort("Fermer", fermer_fenetres, S.VERT, 17)
+	bf.custom_minimum_size.x = 200
+	bas.add_child(bf)
+	v.add_child(bas)
+	fenetre(v, 900)
+
+
+func _voir_usine() -> void:
+	_vers("ville")
+	var carte = ecrans["ville"].carte
+	for a in carte.ville.parcelles:
+		if a.get("usage", "") == "usine_joueur":
+			carte.viser(carte.ville.centre_parcelle(a), 0.4)
+			ecrans["ville"].selection = "usine_joueur"
+			ecrans["ville"].rafraichir()
+			return
 
 
 ## Le concurrent le mieux valorisé (hors faillite).
@@ -3063,7 +3141,11 @@ func _fiche_sauvegarde(chemin: String, libelle: String, peut_sauver: bool, empla
 					int(fi.get("concessions", 0)), "s" if int(fi.get("concessions", 0)) > 1 else "", int(fi.get("capacite", 0)), String(fi.get("difficulte", "normal"))], 14, S.ENCRE_DOUCE))
 		if fi.get("faillite", false):
 			info.add_child(U.label("Faillite", 14, S.NEGATIF, 700))
-		info.add_child(U.label("Enregistrée le %s" % String(fi.get("quand", "?")).replace("T", " à ").left(22), 13, S.ENCRE_DOUCE))
+		var duree := ""
+		if float(fi.get("temps", 0.0)) >= 60.0:
+			var mn := int(float(fi["temps"]) / 60.0)
+			duree = " · %s de jeu" % (("%d h %02d" % [mn / 60, mn % 60]) if mn >= 60 else "%d min" % mn)
+		info.add_child(U.label("Enregistrée le %s%s" % [String(fi.get("quand", "?")).replace("T", " à ").left(22), duree], 13, S.ENCRE_DOUCE))
 	h.add_child(info)
 	var bt := U.vbox(6)
 	if peut_sauver:
@@ -3088,6 +3170,13 @@ func _fiche_sauvegarde(chemin: String, libelle: String, peut_sauver: bool, empla
 				return
 			_charger_fichier(chemin))
 		bt.add_child(bc)
+		# 0.10a5 : garder une automatique dans un emplacement, ou partir d'une copie pour essayer autre chose
+		var libre := range(1, Jeu.EMPLACEMENTS + 1).any(func(k): return not FileAccess.file_exists(Jeu.fichier_emplacement(k)))
+		var bcp := U.bouton("Copier dans un emplacement" if emplacement == 0 else "Dupliquer", func():
+			if Jeu.copier_sauvegarde(chemin) > 0:
+				_sauvegardes(), "Une copie dans le premier emplacement libre : de quoi essayer une autre stratégie." if libre else "Aucun emplacement libre.", 14)
+		bcp.disabled = not libre
+		bt.add_child(bcp)
 		if emplacement > 0:
 			var conf_s := [false]
 			var bd := U.bouton("Supprimer", Callable(), "", 14)

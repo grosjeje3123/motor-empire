@@ -14,7 +14,8 @@ signal quartier_choisi(key: String)
 signal usine_choisie(usage: String)
 signal lot_choisi(id: String)
 signal vide_choisi
-signal interlocuteur_choisi(id: String)     # 0.10a3 : bâtiment d'un interlocuteur (agence, cabinet, journal, mairie...)
+signal interlocuteur_choisi(id: String)
+signal voiture_choisie(fiche: String)       # 0.10a5 : une voiture qu'on touche dans la rue (marque, modèle, année)     # 0.10a3 : bâtiment d'un interlocuteur (agence, cabinet, journal, mairie...)
 
 const ZOOM_MIN := 0.025
 const ZOOM_MAX := 1.1
@@ -586,6 +587,21 @@ func _touche(p: Vector2) -> String:
 
 
 func cliquer(p: Vector2) -> void:
+	# 0.10a5 : une voiture de marque sous le doigt (assez près pour être visée) dit ce qu'elle est
+	if zoom >= 0.25:
+		var m := vers_monde(p)
+		var proche = null
+		var dmin := Ville.L * 0.05
+		for a in _circulation.autos:
+			var sp: Sprite2D = a["sp"]
+			if is_instance_valid(sp) and sp.has_meta("fiche") and String(sp.get_meta("fiche")) != "":
+				var d := (sp.position + Vector2(0, -Ville.L * 0.02)).distance_to(m)
+				if d < dmin:
+					dmin = d
+					proche = sp
+		if proche != null:
+			voiture_choisie.emit(String(proche.get_meta("fiche")))
+			return
 	var s := _touche(p)
 	lot_choix = ""
 	if s.begins_with("perso:"):
@@ -700,7 +716,7 @@ func _flotte(k: String) -> Array:
 			var ij: PackedStringArray = key.split("|")
 			var c: T.Company = Jeu.world.companies[int(ij[0])]
 			var m: T.Model = c.models[int(ij[1])]
-			out.append([Jeu.sprite_voiture(c, m.spec.body, m), parc[key], Jeu.couleur(c)])
+			out.append([Jeu.sprite_voiture(c, m.spec.body, m), parc[key], Jeu.couleur(c), _fiche_voiture(c, m)])
 		return out
 	var mk: Dictionary = Jeu.world.market.get(k, {})
 	for c in Jeu.world.companies:
@@ -716,8 +732,15 @@ func _flotte(k: String) -> Array:
 		for m in modeles:
 			var w: float = (m.last.get("sold", 0) / total) if total > 0 else 1.0 / modeles.size()
 			if part * w > 0:
-				out.append([Jeu.sprite_voiture(c, m.spec.body, m), part * w, Jeu.couleur(c)])
+				out.append([Jeu.sprite_voiture(c, m.spec.body, m), part * w, Jeu.couleur(c), _fiche_voiture(c, m)])
 	return out
+
+
+## Ce qu'on lit d'une voiture qu'on touche : « Minerva Familiale, sortie en 1951 (break) ».
+static func _fiche_voiture(c: T.Company, m: T.Model) -> String:
+	var nom := m.name if m.name.begins_with(c.name) else "%s %s" % [c.name, m.name]
+	return "%s, sortie en %d (%s)%s" % [nom, D.START_YEAR + int(m.launch_t / 4), D.BODIES[m.spec.body].name.to_lower(),
+			"" if not m.retired else " — plus au catalogue"]
 
 
 ## Véhicules de ville par quartier (planche des utilitaires) : ils ne sont pas vendus par les constructeurs du jeu.
@@ -757,6 +780,7 @@ func _circuler(q: String, delta: float) -> void:
 	# même avant les premières ventes
 	var chemin := ""
 	var marque = null                  # couleur de la marque, pour les voitures des constructeurs
+	var fiche := ""
 	if poids <= 0:
 		if n >= 2:
 			return
@@ -769,11 +793,13 @@ func _circuler(q: String, delta: float) -> void:
 		var r := _rng.randf() * poids
 		chemin = flotte[0][0]
 		marque = flotte[0][2]
+		fiche = flotte[0][3]
 		for f in flotte:
 			r -= f[1]
 			if r <= 0:
 				chemin = f[0]
 				marque = f[2]
+				fiche = f[3]
 				break
 	# rue de départ tirée au hasard, les routes principales deux fois plus souvent
 	var rues: Array = _rues[q]
@@ -786,6 +812,7 @@ func _circuler(q: String, delta: float) -> void:
 	sp.modulate.a = 0.0
 	if marque != null and not _essai_3d:
 		sp.set_meta("marque", marque)
+		sp.set_meta("fiche", fiche)
 		_peindre(sp, chemin, marque)
 	ville.objets.add_child(sp)
 	var vu := Rect2()

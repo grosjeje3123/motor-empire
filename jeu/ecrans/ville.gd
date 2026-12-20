@@ -103,6 +103,7 @@ func _ready() -> void:
 	carte.vide_choisi.connect(func(): selection = ""; rafraichir())
 	carte.lot_choisi.connect(_lot_choisi)
 	carte.interlocuteur_choisi.connect(func(id): get_tree().call_group("principal", "interlocuteur", id))
+	carte.voiture_choisie.connect(func(fiche): get_tree().call_group("principal", "_message", fiche, true))
 	Jeu.change.connect(rafraichir)
 	rafraichir()
 
