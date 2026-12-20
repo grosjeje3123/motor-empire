@@ -57,3 +57,25 @@ Retrouver la simplicité de manipulation de Car Tycoon (la ville comme interface
 
 Pour plus tard : écran d'accueil animé, musée commun à toutes les parties, timelapse de fin de partie, voitures
 qu'on touche pour connaître marque, modèle et année.
+
+## Faire vivre l'histoire de sa marque (idées retenues, avec ce qui existe déjà)
+
+| Idée | Ce qui existe | Ce qu'il faudrait |
+|---|---|---|
+| Presse illustrée (« L'Écho de l'Automobile ») | journaliste, match de presse, chronique, gros titres (scandales) | une une par trimestre : titre, photo de la voiture du joueur, réclames des concurrents, résultats ; archives |
+| Modèles mythiques | catalogue et musée, ventes cumulées, rallyes | étiquettes au musée (succès, icône sportive, fiabilité, échec, collection), séries anniversaire |
+| Contrats institutionnels | commandes de flotte (maire, directrice) | cahiers des charges (Poste, taxis, police…), véhicules livrés visibles en ville avec leur livrée |
+| Salon de l'automobile | offre « Salon » (grand stand) | scène dédiée : stand, modèles exposés, prototype, stands concurrents, réactions de la presse |
+| Prototypes et concept-cars | — | prototype avant industrialisation : salon, essais, presse, abandon ou production |
+| Usine modulaire | trois stades visibles, chantiers d'agrandissement | ateliers choisis (emboutissage, peinture, piste d'essai, cantine, embranchement ferroviaire…) |
+| Concurrents qui ont une histoire | Montclair (prix), Adler (prestige) | renouvellement : faillites, fusions, rachats, nouveaux venus (Bellandi, Kingsley, Hoshida, Nordwerk) |
+| Personnalité de la marque | réputation, image de marque | plusieurs axes (populaire, sportive, innovante, robuste…), marque secondaire |
+| Profils de départ, histoire variable, uchronie | événements historiques datés (chronique) | réglages de partie libre |
+| Multijoueur asynchrone | moteur par trimestre, déterministe | plus tard : à tour de rôle sur un même appareil d'abord |
+| Extensions géographiques | — | après les décennies : American Dream, Rising Sun, Bella Italia… |
+
+Principe directeur : chaque grande décision économique produit, autant que possible, une conséquence visible dans
+la ville.
+
+Ordre proposé : 0.10 ergonomie et presse illustrée (toutes deux de l'interface, sur des données qui existent) ;
+0.11 contrats institutionnels visibles et modèles mythiques ; ensuite salon et prototypes.
