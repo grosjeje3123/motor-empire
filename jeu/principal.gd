@@ -177,10 +177,8 @@ func _barre() -> PanelContainer:
 		v.custom_minimum_size.x = 128
 		h.add_child(v)
 	h.add_child(U.etire())
-	h.add_child(U.bouton("Contempler", contempler.bind(true), "Masquer toute l'interface pour regarder la ville vivre (Échap pour revenir).", 17))
-	var lire := U.bouton("Journal", journal, "L'Écho de l'Automobile : la une du trimestre et les anciens numéros.", 17)
-	h.add_child(lire)
-	var options := U.bouton("☰  Options", _options, "Sauvegarder, charger, son, saisons, guide, menu principal (touche Échap).", 17)
+	h.add_child(U.bouton("Contempler", contempler.bind(true), "Masquer toute l'interface pour regarder la ville vivre (Échap pour revenir).", 16))
+	var options := U.bouton("☰", _options, "Sauvegarder, charger, son, saisons, guide, menu principal (touche Échap).", 17)
 	options.custom_minimum_size = Vector2(110, 50)
 	h.add_child(options)
 	# le temps : pause et trois vitesses ; il avance mois par mois, les comptes tombent à la fin de chaque trimestre
@@ -595,13 +593,14 @@ func _barre_bas() -> void:
 	for f in FENETRES:
 		liste.append([f[0], f[1]])
 	liste.append(["equipe", "Équipe"])
+	liste.append(["journal", "Journal"])
 	for e in liste:
 		var cle: String = e[0]
 		var b := Button.new()
-		b.toggle_mode = cle != "equipe"
+		b.toggle_mode = not cle in ["equipe", "journal"]
 		b.focus_mode = Control.FOCUS_NONE
 		b.custom_minimum_size = Vector2(118, 84)
-		b.pressed.connect(_annuaire if cle == "equipe" else aller.bind(cle))
+		b.pressed.connect(_annuaire if cle == "equipe" else (journal.bind(-1) if cle == "journal" else aller.bind(cle)))
 		var v := U.vbox(4)
 		v.set_anchors_preset(Control.PRESET_FULL_RECT)
 		v.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -831,6 +830,7 @@ func _temps(delta: float) -> void:
 	if mois >= 3:
 		mois = 0
 		_en_continu = true
+		_prendre_vignette()
 		Jeu.trimestre_suivant()
 		_en_continu = false
 	_maj()
@@ -929,11 +929,15 @@ func _notification(what: int) -> void:
 
 ## `recent` : la sauvegarde la plus récente, automatique comprise (écran titre) ; sinon celle du joueur (« Charger »).
 func _charger(recent: bool = false) -> void:
+	_charger_fichier(Jeu.fichier_recent() if recent else Jeu.FICHIER)
+
+
+func _charger_fichier(chemin: String) -> void:
 	fermer_fenetres()
 	vitesse = 0                  # une partie reprise attend qu'on relance le temps
 	mois = 0
 	_horloge = 0.0
-	if Jeu.charger(Jeu.fichier_recent() if recent else Jeu.FICHIER):
+	if Jeu.charger(chemin):
 		etape = "jeu"
 		_reconstruire_ecrans()
 		aller("ville")
@@ -1015,6 +1019,7 @@ func _ecran_titre() -> void:
 	var b2 := U.bouton("Reprendre la partie sauvegardée", _charger.bind(true), "La plus récente : votre sauvegarde, ou la sauvegarde automatique faite à chaque trimestre.", 19)
 	b2.disabled = not Jeu.sauvegarde_existe()
 	v.add_child(b2)
+	v.add_child(U.bouton("Toutes les sauvegardes…", _sauvegardes, "Vos trois emplacements, et pour chaque partie ses derniers trimestres et le début de chaque décennie.", 18))
 	v.add_child(U.bouton("Options : son, saisons sur la ville", _options, "", 19))
 	v.add_child(U.bouton("Guide du joueur : ce qu'on peut faire, et ce que la démonstration ne fait pas", _guide, "", 18))
 	v.add_child(U.bouton("Quitter", func(): get_tree().quit(), "", 19))
@@ -1068,6 +1073,7 @@ func _reglages(v: VBoxContainer) -> void:
 ## Fenêtre Options : en partie, sauvegarder et charger ; partout, le son, les saisons, le guide ; puis le menu
 ## principal. Ouverte par le bouton de la barre, la touche Échap ou le bouton retour de la tablette.
 func _options() -> void:
+	_prendre_vignette()
 	var en_partie := etape == "jeu"
 	var v := U.vbox(12)
 	v.add_child(U.titre("Options", 30, S.BORDEAUX))
@@ -1090,6 +1096,7 @@ func _options() -> void:
 				return
 			_charger())
 		v.add_child(charge)
+		v.add_child(U.bouton("Toutes les sauvegardes…", _sauvegardes, "Trois emplacements, les derniers trimestres et le début de chaque décennie de chaque partie.", 18))
 		v.add_child(etat)
 	v.add_child(U.titre("Son et affichage", 20))
 	_reglages(v)
@@ -2433,3 +2440,132 @@ func contempler(oui: bool) -> void:
 		c.add_child(_sortie_contemplation)
 	_sortie_contemplation.visible = oui
 	_maj_cote()
+
+
+# ----------------------------------------------------------------------------- sauvegardes (0.10)
+## La ville en petit, pour la fiche des sauvegardes : prise quand aucune fenêtre ne la cache.
+func _prendre_vignette() -> void:
+	if etape != "jeu" or calque_fenetres.get_child_count() > 0 or fenetre_ouverte != "" or DisplayServer.get_name() == "headless":
+		return
+	var img := get_viewport().get_texture().get_image()
+	if img == null or img.is_empty():
+		return
+	img.resize(384, int(384.0 * img.get_height() / img.get_width()), Image.INTERPOLATE_BILINEAR)
+	Jeu.vignette = img
+
+
+## Gestionnaire de sauvegardes : trois emplacements, puis les automatiques de la partie en cours et des autres parties.
+func _sauvegardes() -> void:
+	var en_partie := etape == "jeu" and Jeu.en_cours() and Jeu.fondee()
+	fermer_fenetres()
+	var v := U.vbox(12)
+	v.add_child(U.titre("Sauvegardes", 30, S.BORDEAUX))
+	var corps := U.vbox(12)
+	corps.add_child(U.titre("Vos emplacements", 20))
+	for k in range(1, Jeu.EMPLACEMENTS + 1):
+		corps.add_child(_fiche_sauvegarde(Jeu.fichier_emplacement(k), "Emplacement %d" % k, en_partie, k))
+	if en_partie:
+		var auto: Array = Jeu.automatiques(Jeu.dossier_partie())
+		if not auto.is_empty():
+			corps.add_child(U.titre("Cette partie : sauvegardes automatiques", 20))
+			corps.add_child(U.texte("[color=#6b5d4f]Les quatre derniers trimestres, et le début de chaque décennie (gardé pour toujours). Une faillite ou une fin de partie ne remplace jamais le dernier état jouable.[/color]", 14))
+			for f in auto:
+				corps.add_child(_fiche_sauvegarde(f, _libelle_auto(f), false, 0))
+	var autres: Array = Jeu.parties().filter(func(d): return not en_partie or d != Jeu.dossier_partie())
+	if not autres.is_empty():
+		corps.add_child(U.titre("Autres parties", 20))
+		for d in autres.slice(0, 6):
+			var a: Array = Jeu.automatiques(d).filter(func(f): return not f.ends_with("/fin.json"))
+			if not a.is_empty():
+				corps.add_child(_fiche_sauvegarde(a[0], "Dernier trimestre joué", false, 0))
+	v.add_child(_defilant(corps, size.y - 240))
+	var bas := U.hbox(10)
+	bas.add_child(U.etire())
+	var f := U.bouton_fort("Fermer", fermer_fenetres, S.VERT, 18)
+	f.custom_minimum_size.x = 200
+	bas.add_child(f)
+	v.add_child(bas)
+	fenetre(v, 880)
+
+
+func _libelle_auto(f: String) -> String:
+	var n := f.get_file().get_basename()
+	if n.begins_with("decennie_"):
+		return "Début de la décennie %s" % n.trim_prefix("decennie_")
+	if n == "fin":
+		return "Fin de la partie"
+	return "Trimestre récent"
+
+
+## Une fiche : vignette, ce qu'on sait de la partie, et les boutons (sauvegarder ici, charger, supprimer).
+func _fiche_sauvegarde(chemin: String, libelle: String, peut_sauver: bool, emplacement: int) -> Control:
+	var p := U.panneau(S.PAPIER_CLAIR, 10)
+	var h := U.hbox(14)
+	p.add_child(h)
+	var existe := FileAccess.file_exists(chemin) or FileAccess.file_exists(chemin + ".bak")
+	var fi: Dictionary = Jeu.fiche_de(chemin) if existe else {}
+	var cadre := PanelContainer.new()
+	cadre.add_theme_stylebox_override("panel", S.boite(Color("d8ceb8"), S.BORD, 1, 2, 0))
+	cadre.custom_minimum_size = Vector2(192, 108)
+	if existe and FileAccess.file_exists(chemin + ".png"):
+		var img := Image.load_from_file(ProjectSettings.globalize_path(chemin + ".png"))
+		if img != null and not img.is_empty():
+			var tr := TextureRect.new()
+			tr.texture = ImageTexture.create_from_image(img)
+			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+			tr.custom_minimum_size = Vector2(192, 108)
+			cadre.add_child(tr)
+	h.add_child(cadre)
+	var info := U.vbox(2)
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info.add_child(U.label(libelle, 14, S.ENCRE_DOUCE, 600))
+	if not existe:
+		info.add_child(U.label("Vide", 18, S.ENCRE_DOUCE, 500))
+	else:
+		info.add_child(U.titre("%s — %s" % [String(fi.get("nom", "Partie")), String(fi.get("date", "?"))], 19))
+		if fi.has("valeur"):
+			info.add_child(U.label("Valeur %s · trésorerie %s · %s sur %d" % [Fmt.money(float(fi["valeur"])), Fmt.money(float(fi.get("tresorerie", 0.0))),
+					"1er" if int(fi.get("rang", 1)) == 1 else "%de" % int(fi.get("rang", 1)), int(fi.get("sur", 3))], 14))
+			info.add_child(U.label("%d modèle%s · %d concession%s · usine de %d voitures · %s" % [int(fi.get("modeles", 0)), "s" if int(fi.get("modeles", 0)) > 1 else "",
+					int(fi.get("concessions", 0)), "s" if int(fi.get("concessions", 0)) > 1 else "", int(fi.get("capacite", 0)), String(fi.get("difficulte", "normal"))], 14, S.ENCRE_DOUCE))
+		if fi.get("faillite", false):
+			info.add_child(U.label("Faillite", 14, S.NEGATIF, 700))
+		info.add_child(U.label("Enregistrée le %s" % String(fi.get("quand", "?")).replace("T", " à ").left(22), 13, S.ENCRE_DOUCE))
+	h.add_child(info)
+	var bt := U.vbox(6)
+	if peut_sauver:
+		var conf := [not existe]
+		var bs := U.bouton("Sauvegarder ici" if not existe else "Remplacer", Callable(), "", 15)
+		bs.pressed.connect(func():
+			if not conf[0]:
+				conf[0] = true
+				bs.text = "Confirmer : remplacer"
+				return
+			_prendre_vignette()
+			if Jeu.sauver_emplacement(emplacement):
+				_sauvegardes())
+		bt.add_child(bs)
+	if existe:
+		var conf_c := [etape != "jeu"]
+		var bc := U.bouton("Charger", Callable(), "", 15)
+		bc.pressed.connect(func():
+			if not conf_c[0]:
+				conf_c[0] = true
+				bc.text = "Confirmer : quitter la partie"
+				return
+			_charger_fichier(chemin))
+		bt.add_child(bc)
+		if emplacement > 0:
+			var conf_s := [false]
+			var bd := U.bouton("Supprimer", Callable(), "", 14)
+			bd.pressed.connect(func():
+				if not conf_s[0]:
+					conf_s[0] = true
+					bd.text = "Confirmer la suppression"
+					return
+				Jeu.supprimer_sauvegarde(chemin)
+				_sauvegardes())
+			bt.add_child(bd)
+	h.add_child(bt)
+	return p

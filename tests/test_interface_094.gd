@@ -387,7 +387,7 @@ func _essai() -> void:
 	var avant_auto := FileAccess.get_file_as_string(jeu.FICHIER_AUTO)
 	j0.bankrupt = true
 	jeu.sauver_auto()
-	_verifier(FileAccess.get_file_as_string(jeu.FICHIER_AUTO) == avant_auto and FileAccess.file_exists(jeu.FICHIER_FIN), "faillite : la sauvegarde automatique garde le dernier état jouable, la fin va à part")
+	_verifier(FileAccess.get_file_as_string(jeu.FICHIER_AUTO) == avant_auto and FileAccess.file_exists(jeu.dossier_partie() + "/fin.json"), "faillite : la sauvegarde automatique garde le dernier état jouable, la fin va à part")
 	j0.bankrupt = false
 	j0.over_limit = 0
 	j0.debt = dette_av
@@ -418,6 +418,28 @@ func _essai() -> void:
 	_verifier(("N° %d" % int(jeu.journaux[-2]["n"])) in txj, "on feuillette les anciens numéros")
 	p.fermer_fenetres()
 
+	print("Sauvegardes")
+	jeu.sauver_auto()
+	_verifier(jeu.sauver_emplacement(2) and FileAccess.file_exists(jeu.fichier_emplacement(2) + ".fiche.json"), "sauvegarde dans l'emplacement 2, avec sa fiche")
+	var fi2: Dictionary = jeu.fiche_de(jeu.fichier_emplacement(2))
+	_verifier(fi2.get("nom", "") == jeu.joueur.name and fi2.get("date", "") == jeu.world.date() and fi2.has("valeur"), "la fiche dit la marque, la date et la valeur")
+	_verifier(not jeu.automatiques(jeu.dossier_partie()).is_empty(), "la partie a ses sauvegardes automatiques dans son propre dossier")
+	p._sauvegardes()
+	await _attendre()
+	var txs := _textes(p.calque_fenetres)
+	_verifier("Emplacement 2" in txs and "Emplacement 3" in txs and "Vide" in txs and "Cette partie : sauvegardes automatiques" in txs, "le gestionnaire montre les emplacements et les automatiques")
+	var date_av: String = jeu.world.date()
+	var t_av2: int = jeu.world.t
+	var bchg: Array = _boutons(p.calque_fenetres, "Charger")
+	bchg[1].pressed.emit()
+	bchg[1].pressed.emit()
+	await _attendre(20)
+	_verifier(jeu.world.date() == date_av and jeu.world.t == t_av2, "on recharge l'emplacement 2 (%s)" % jeu.world.date())
+	jeu.supprimer_sauvegarde(jeu.fichier_emplacement(2))
+	_verifier(not FileAccess.file_exists(jeu.fichier_emplacement(2)), "et on peut le supprimer")
+	vil = p.ecrans["ville"]
+	p.fermer_fenetres()
+
 	print("Ville plein écran")
 	var sons0 = root.get_node("Sons")
 	sons0.cote_ouvert = false
@@ -437,7 +459,7 @@ func _essai() -> void:
 	_verifier(not p.contemplation and p.barre.visible and p.barre_bas.visible and p.cote_defile.visible, "Échap ramène l'interface")
 
 	print("Options")
-	_verifier(_boutons(p, "☰  Options").size() == 1 and _boutons(p, "Sauver").is_empty() and _boutons(p, "Charger").is_empty(), "la barre n'a plus qu'un bouton Options (plus de Sauver ni de Charger)")
+	_verifier(_boutons(p, "☰").size() == 1 and _boutons(p, "Sauver").is_empty() and _boutons(p, "Charger").is_empty(), "la barre n'a plus qu'un bouton Options (plus de Sauver ni de Charger)")
 	var ev := InputEventAction.new()
 	ev.action = "ui_cancel"
 	ev.pressed = true

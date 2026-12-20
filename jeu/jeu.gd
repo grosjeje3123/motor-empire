@@ -507,6 +507,106 @@ func _sauver_dans(chemin: String) -> String:
 			"chantiers": {"debuts": chantiers_debuts, "besoin": croissance_besoin, "cap": cap_vue}, "journaux": journaux})
 
 
+# ----------------------------------------------------------------------------- gestionnaire de sauvegardes (0.10)
+## Trois emplacements libres (le premier est l'ancienne « sauvegarde du joueur »), et, pour chaque partie (dossier
+## propre : une nouvelle partie n'écrase jamais une autre), les quatre derniers trimestres et le début de chaque
+## décennie. Chaque sauvegarde a sa fiche (.fiche.json) et, si l'on a pu la prendre, une vignette de la ville (.png).
+const EMPLACEMENTS := 3
+var vignette: Image = null           # la ville, prise par l'interface quand aucune fenêtre ne la cache
+
+
+func fichier_emplacement(k: int) -> String:
+	return FICHIER if k <= 1 else "user://motor_empire_sauvegarde_%d.json" % k
+
+
+func dossier_partie() -> String:
+	var nom := joueur.name.to_lower().validate_filename().replace(" ", "_") if joueur else "partie"
+	return "user://parties/%s_%d" % [nom, world.seed if world else 0]
+
+
+func _fiche() -> Dictionary:
+	var rang := 1
+	for c in world.companies:
+		if c != null and c != joueur and not c.bankrupt and c.value() > joueur.value():
+			rang += 1
+	var vivants := world.companies.filter(func(c): return c != null and not c.bankrupt).size()
+	return {"nom": joueur.name, "date": world.date(), "t": world.t, "tresorerie": joueur.cash, "valeur": joueur.value(),
+			"rang": rang, "sur": vivants, "modeles": joueur.active_models().size(), "concessions": joueur.dealers.size() + joueur.annexes.size(),
+			"capacite": joueur.capacity, "difficulte": difficulte, "quand": Time.get_datetime_string_from_system(false, true),
+			"finie": finie(), "faillite": joueur.bankrupt, "couleur": couleur(joueur).to_html(false)}
+
+
+## Sauvegarde avec sa fiche et sa vignette. Rend "" ou le message d'erreur.
+func _sauver_fiche(chemin: String) -> String:
+	DirAccess.make_dir_recursive_absolute(chemin.get_base_dir())
+	var err := _sauver_dans(chemin)
+	if err != "":
+		return err
+	var f := FileAccess.open(chemin + ".fiche.json", FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(_fiche()))
+		f.close()
+	if vignette != null:
+		vignette.save_png(chemin + ".png")
+	return ""
+
+
+func sauver_emplacement(k: int) -> bool:
+	var err := _sauver_fiche(fichier_emplacement(k))
+	if err != "":
+		message.emit(err, false)
+		return false
+	message.emit("Partie sauvegardée dans l'emplacement %d (%s)." % [k, world.date()], true)
+	return true
+
+
+static func fiche_de(chemin: String) -> Dictionary:
+	if not FileAccess.file_exists(chemin):
+		return {}
+	var txt := FileAccess.get_file_as_string(chemin + ".fiche.json")
+	var d = JSON.parse_string(txt) if txt != "" else null
+	if d is Dictionary:
+		return d
+	return {"date": "?", "quand": Time.get_datetime_string_from_unix_time(FileAccess.get_modified_time(chemin), true)}
+
+
+static func supprimer_sauvegarde(chemin: String) -> void:
+	for suffixe in ["", ".bak", ".tmp", ".fiche.json", ".png"]:
+		if FileAccess.file_exists(chemin + suffixe):
+			DirAccess.remove_absolute(chemin + suffixe)
+
+
+## Les sauvegardes automatiques d'une partie (dossier) : [[chemin, libellé]], les plus récentes d'abord.
+static func automatiques(dossier: String) -> Array:
+	var out := []
+	var d := DirAccess.open(dossier)
+	if d == null:
+		return out
+	for f in d.get_files():
+		if f.ends_with(".json") and not f.ends_with(".fiche.json"):
+			out.append(dossier + "/" + f)
+	out.sort_custom(func(a, b): return FileAccess.get_modified_time(a) > FileAccess.get_modified_time(b))
+	return out
+
+
+static func parties() -> Array:
+	var out := []
+	var d := DirAccess.open("user://parties")
+	if d == null:
+		return out
+	for x in d.get_directories():
+		out.append("user://parties/" + x)
+	out.sort_custom(func(a, b): return _dernier(a) > _dernier(b))
+	return out
+
+
+static func _dernier(dossier: String) -> int:
+	var t := 0
+	for f in automatiques(dossier):
+		t = maxi(t, FileAccess.get_modified_time(f))
+	return t
+
+
 func sauver() -> bool:
 	var err := _sauver_dans(FICHIER)
 	if err != "":
@@ -522,19 +622,26 @@ func sauver_auto() -> bool:
 	if world == null or joueur == null or not fondee():
 		return false
 	if finie():          # faillite ou fin de période : jamais par-dessus le dernier état encore jouable
-		return _sauver_dans(FICHIER_FIN) == ""
-	return _sauver_dans(FICHIER_AUTO) == ""
+		return _sauver_fiche(dossier_partie() + "/fin.json") == ""
+	# les quatre derniers trimestres de cette partie, et le début de chaque décennie (gardé pour toujours)
+	_sauver_fiche(dossier_partie() + "/trimestre_%d.json" % (world.t % 4))
+	if world.t % 40 == 0 and not FileAccess.file_exists(dossier_partie() + "/decennie_%d.json" % world.year()):
+		_sauver_fiche(dossier_partie() + "/decennie_%d.json" % world.year())
+	return _sauver_fiche(FICHIER_AUTO) == ""
 
 
 ## La sauvegarde la plus récente, celle du joueur ou l'automatique (à égalité, celle du joueur).
 func fichier_recent() -> String:
-	var manuel := FileAccess.file_exists(FICHIER) or FileAccess.file_exists(FICHIER + ".bak")
-	if not FileAccess.file_exists(FICHIER_AUTO):
-		return FICHIER
-	if not manuel:
-		return FICHIER_AUTO
-	var tm := FileAccess.get_modified_time(FICHIER) if FileAccess.file_exists(FICHIER) else 0
-	return FICHIER_AUTO if FileAccess.get_modified_time(FICHIER_AUTO) > tm else FICHIER
+	var meilleur := FICHIER
+	var tm := FileAccess.get_modified_time(FICHIER) if FileAccess.file_exists(FICHIER) else -1
+	for k in range(2, EMPLACEMENTS + 1):
+		var f := fichier_emplacement(k)
+		if FileAccess.file_exists(f) and FileAccess.get_modified_time(f) > tm:
+			meilleur = f
+			tm = FileAccess.get_modified_time(f)
+	if FileAccess.file_exists(FICHIER_AUTO) and FileAccess.get_modified_time(FICHIER_AUTO) > tm:
+		meilleur = FICHIER_AUTO
+	return meilleur
 
 
 ## Vrai aussi quand seule la copie de secours reste : charger() sait la reprendre (0.8a13).
