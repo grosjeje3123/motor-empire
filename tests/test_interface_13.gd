@@ -121,7 +121,10 @@ func _essai() -> void:
 	var notes_b = E.scores(conc._spec(), jeu.joueur, jeu.world, 8)
 	conc.ligne = "a"
 	var notes_a = E.scores(conc._spec(), jeu.joueur, jeu.world, 8)
-	_verifier(str(notes_a) == str(notes_b), "la ligne ne change aucune note")
+	if jeu.world.lignes_actives():
+		_verifier(notes_b["prestige"] > notes_a["prestige"] and notes_b["utilite"] < notes_a["utilite"], "la ligne basse gagne du prestige et perd de la place")
+	else:
+		_verifier(str(notes_a) == str(notes_b), "la ligne ne change aucune note")
 	conc.ligne = "b"
 	conc._lancer()
 	await _attendre()

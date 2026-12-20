@@ -61,6 +61,10 @@ func _marque() -> void:
 	gauche.add_child(U.titre("Publicité", 21))
 	gauche.add_child(U.texte("Budget par trimestre. Il entretient la notoriété : sans publicité, elle retombe peu à peu.", 15))
 	gauche.add_child(V._pas_a_pas(c.ad_budget, 5000, 0, 400000, func(v): Jeu.commande({"cmd": "set_ad_budget", "amount": v}, false)))
+	if Jeu.world.campagnes_actives():
+		_campagnes(c)
+	if Jeu.world.pot_de_vin_actif():
+		_maire(c)
 	if Jeu.world.coups_actifs():
 		gauche.add_child(U.separateur())
 		gauche.add_child(U.titre("Service de sécurité", 21))
@@ -77,6 +81,98 @@ func _marque() -> void:
 	gauche.add_child(U.bouton("Ouvrir le catalogue", func(): get_tree().call_group("principal", "aller", "catalogue"), "", 16))
 
 
+## Règles 0.9g : l'enveloppe au maire.
+func _maire(c: T.Company) -> void:
+	var w := Jeu.world
+	var p := D.POT_DE_VIN
+	gauche.add_child(U.separateur())
+	gauche.add_child(U.titre("Le maire", 21))
+	if E.en_faveur(w, c):
+		gauche.add_child(U.texte("Jacques Morel vous est acquis jusqu'à la fin du %s : terrains de la commune [b]−%d %%[/b], loyers des concessions [b]−%d %%[/b]. Chaque trimestre, la presse peut l'apprendre (%d chances sur 100) : amende de %s, réputation en baisse, et la faveur s'arrête." % [
+				"T%d %d" % [c.faveur_t % 4 + 1, 1950 + c.faveur_t / 4], int(round(100 * float(p["remise_terrain"]))), int(round(100 * float(p["remise_frais"]))), int(round(100 * float(p["scandale"]))), Fmt.money(float(p["amende"]))], 15))
+		return
+	gauche.add_child(U.texte("Une enveloppe de [b]%s[/b], et la mairie vous facilite la vie pendant %d trimestres : terrains de la commune moins chers de %d %%, loyers des concessions allégés de %d %%. Chaque trimestre, %d chances sur 100 que la presse l'apprenne : amende de %s, réputation en baisse, fin de la faveur." % [
+			Fmt.money(float(p["cout"])), int(p["duree"]), int(round(100 * float(p["remise_terrain"]))), int(round(100 * float(p["remise_frais"]))), int(round(100 * float(p["scandale"]))), Fmt.money(float(p["amende"]))], 15))
+	var b := U.bouton("Glisser une enveloppe au maire — " + Fmt.money(float(p["cout"])), func():
+		if Jeu.commande({"cmd": "bribe"})["ok"]:
+			rafraichir(), "", 16)
+	b.disabled = w.t - c.enveloppe_t < int(p.get("delai", 4))
+	if b.disabled:
+		b.tooltip_text = "Le maire ne veut pas vous revoir avant un an."
+	gauche.add_child(b)
+
+
+## Règles 0.9g : les campagnes en cours, puis celles qu'on peut lancer (cible, durée, coût).
+func _campagnes(c: T.Company) -> void:
+	var w := Jeu.world
+	gauche.add_child(U.separateur())
+	gauche.add_child(U.titre("Campagnes", 21))
+	if c.campagnes.is_empty():
+		gauche.add_child(U.texte("[color=#6b5d4f]Aucune campagne en cours. Une campagne s'ajoute au budget ci-dessus, pour un à quatre trimestres.[/color]", 14))
+	for i in c.campagnes.size():
+		var x: Dictionary = c.campagnes[i]
+		var p: Dictionary = D.CAMPAGNES[x["type"]]
+		var h := U.hbox(8)
+		var t := String(p["nom"])
+		if x["cible"] != "":
+			t += " — " + (D.DISTRICT[x["cible"]].name if D.DISTRICT.has(x["cible"]) else x["cible"])
+		var l := U.label("%s · encore %d trim. · %s" % [t, int(x["reste"]), Fmt.money(float(p["cout"]))], 15, S.ENCRE, 600)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(l)
+		h.add_child(U.bouton("Arrêter", func(): Jeu.commande({"cmd": "campaign_stop", "index": i}); rafraichir(), "", 14))
+		gauche.add_child(h)
+	gauche.add_child(U.titre("Lancer une campagne", 17))
+	for type in D.CAMPAGNES:
+		var p: Dictionary = D.CAMPAGNES[type]
+		var boite := U.panneau(S.PAPIER_CLAIR, 8)
+		var v := U.vbox(4)
+		boite.add_child(v)
+		var hh := U.hbox(8)
+		var nom := U.label(String(p["nom"]), 16, S.ENCRE, 700)
+		nom.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		nom.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		hh.add_child(nom)
+		hh.add_child(U.label(Fmt.money(float(p["cout"])) + " / trim.", 15, S.ENCRE_DOUCE, 600))
+		v.add_child(hh)
+		v.add_child(U.texte("[color=#6b5d4f]%s[/color]" % p["texte"], 13))
+		if w.year() < int(p.get("annee", 0)):
+			v.add_child(U.label("Pas avant %d." % int(p["annee"]), 14, S.ENCRE_DOUCE))
+			gauche.add_child(boite)
+			continue
+		var h := U.hbox(6)
+		var cible := OptionButton.new()
+		cible.focus_mode = Control.FOCUS_NONE
+		match String(p["cible"]):
+			"modele":
+				for m in c.active_models():
+					cible.add_item(m.name)
+					cible.set_item_metadata(cible.item_count - 1, m.base_name)
+			"quartier":
+				for k in E.dealer_keys(c):
+					cible.add_item(D.DISTRICT[k].name)
+					cible.set_item_metadata(cible.item_count - 1, k)
+		if cible.item_count > 0:
+			h.add_child(cible)
+		var duree := OptionButton.new()
+		duree.focus_mode = Control.FOCUS_NONE
+		for n in range(1, int(p.get("duree_max", 4)) + 1):
+			duree.add_item("%d trim." % n)
+		duree.select(duree.item_count - 1)
+		h.add_child(duree)
+		h.add_child(U.etire())
+		var b := U.bouton("Lancer", func():
+			var o := {"cmd": "campaign_start", "type": type, "duree": duree.selected + 1}
+			if cible.item_count > 0:
+				o["cible"] = cible.get_item_metadata(cible.selected)
+			if Jeu.commande(o)["ok"]:
+				rafraichir(), "", 15)
+		b.disabled = String(p["cible"]) != "aucune" and cible.item_count == 0
+		h.add_child(b)
+		v.add_child(h)
+		gauche.add_child(boite)
+
+
 func _voir(selection: String) -> void:
 	get_tree().call_group("principal", "montrer_en_ville", selection)
 
@@ -86,7 +182,7 @@ func _reseau() -> void:
 	var c := Jeu.joueur
 	var w := Jeu.world
 	centre.add_child(U.titre("Vos concessions", 26))
-	centre.add_child(U.texte("Une concession par quartier. Chacune vend aussi aux quartiers voisins que son emplacement lui amène" + (", n'expose que ce que son hall peut contenir et peut accorder sa remise." if w.reseau_actif() else "."), 15))
+	centre.add_child(U.texte(("Une concession par quartier, et d'autres si un terrain s'y libère. " if w.annexes_actives() else "Une concession par quartier. ") + "Chacune vend aussi aux quartiers voisins que son emplacement lui amène" + (", n'expose que ce que son hall peut contenir et peut accorder sa remise." if w.reseau_actif() else "."), 15))
 	var total := 0.0
 	for k in c.dealers:
 		var d: D.District = D.DISTRICT[k]
@@ -100,6 +196,13 @@ func _reseau() -> void:
 		h.add_child(U.etire())
 		h.add_child(U.bouton("Voir dans la ville", _voir.bind("lot:" + id), "", 15))
 		v.add_child(h)
+		for a in c.annexes:                            # règles 0.9g : les concessions en plus du quartier
+			if a["q"] == k:
+				var ha := U.hbox(10)
+				ha.add_child(U.label("   + concession en plus : " + V._nom_terrain(a["lot"]), 15, S.ENCRE_DOUCE))
+				ha.add_child(U.etire())
+				ha.add_child(U.bouton("Voir", _voir.bind("lot:" + a["lot"]), "", 14))
+				v.add_child(ha)
 		var vc: Dictionary = Jeu.ventes_concession(c, k)
 		var frais := E.dealer_fixed(d, w.t)
 		total += frais

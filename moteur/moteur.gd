@@ -46,13 +46,16 @@ static func fuel_consumption(mass_run: float, cda: float, power_w: float, eta_ma
 	return (0.6 * e_route + 0.4 * e_ville) / (D.FUEL_MJ_L * 1e6)
 
 
-static func spec_key(body: String, engine: String, finish: String, options: Array, passive: Array) -> String:
-	return "%s|%s|%s|%s|%s" % [body, engine, finish, ",".join(options), ",".join(passive)]
+static func spec_key(body: String, engine: String, finish: String, options: Array, passive: Array, ligne: String = "") -> String:
+	return "%s|%s|%s|%s|%s%s" % [body, engine, finish, ",".join(options), ",".join(passive), ("|" + ligne) if ligne != "" else ""]
 
 
 ## Fiche technique (fonction pure, mise en cache).
-static func make_spec(body: String, engine: String, finish: String, options: Array = [], passive: Array = []) -> T.Spec:
-	var key := spec_key(body, engine, finish, options, passive)
+static func make_spec(body: String, engine: String, finish: String, options: Array = [], passive: Array = [], ligne: String = "") -> T.Spec:
+	if not D.LIGNES.has(ligne):
+		ligne = ""
+	var key := spec_key(body, engine, finish, options, passive, ligne)
+	var lg: Dictionary = D.LIGNES.get(ligne, {})
 	var cached = _spec_cache.get(key)
 	if cached != null:
 		return cached
@@ -63,7 +66,7 @@ static func make_spec(body: String, engine: String, finish: String, options: Arr
 			+ (15 if options.has("susp") else 0) + (25 if options.has("securite") else 0))
 	var power: float = e.power * (1.08 if passive.has("oht") else 1.0) * (1.10 if options.has("injection") else 1.0)
 	var eta: float = e.eta + (0.015 if passive.has("oht") else 0.0) + (0.02 if options.has("injection") else 0.0)
-	var cda: float = b.cda * (0.90 if passive.has("aero") else 1.0)
+	var cda: float = b.cda * (0.90 if passive.has("aero") else 1.0) * float(lg.get("cda", 1.0))
 	var m_run: float = mass + D.PAYLOAD
 	var vmax := top_speed(m_run, cda, power * 1000) * 3.6
 	var t0100: float = 386 * m_run / (0.55 * D.ETA_TRANS * power * 1000) if vmax > 105 else INF
@@ -72,16 +75,16 @@ static func make_spec(body: String, engine: String, finish: String, options: Arr
 	var perf: float = 100 * (0.5 * D.clampx((pw - 12) / 68, 0, 1) + 0.5 * D.clampx((vmax - 80) / 110, 0, 1))
 	perf = D.clampx(perf + (5 if options.has("disques") else 0))
 	var confort := D.clampx(b.confort + f.confort + e.confort
-			+ (8 if options.has("susp") else 0) + (2 if options.has("securite") else 0))
+			+ (8 if options.has("susp") else 0) + (2 if options.has("securite") else 0) + float(lg.get("confort", 0.0)))
 	var prestige := D.clampx(b.prestige + f.prestige + e.prestige
-			+ (6 if options.has("disques") else 0) + (3 if options.has("securite") else 0))
-	var utilite := D.clampx(b.utilite - (15 if pw < 14 else 0))
+			+ (6 if options.has("disques") else 0) + (3 if options.has("securite") else 0) + float(lg.get("prestige", 0.0)))
+	var utilite := D.clampx(b.utilite - (15 if pw < 14 else 0) + float(lg.get("utilite", 0.0)))
 	var fiab: float = D.clampx(e.fiab + f.fiab - (5 if options.has("injection") else 0))
 	var opt_costs := []
 	for o in options:
 		opt_costs.append(float(D.OPTION_COST[o]))
 	var parts: float = e.cost + f.cost + D.psum(opt_costs)
-	var labor: float = b.labor * (0.97 if passive.has("mono") else 1.0)
+	var labor: float = b.labor * (0.97 if passive.has("mono") else 1.0) * float(lg.get("labor", 1.0))
 
 	var s := T.Spec.new()
 	s.body = body; s.engine = engine; s.finish = finish
@@ -89,12 +92,21 @@ static func make_spec(body: String, engine: String, finish: String, options: Arr
 	s.mass = mass; s.power = power; s.vmax = vmax; s.t0100 = t0100; s.conso = conso
 	s.confort = confort; s.perf = perf; s.prestige = prestige; s.utilite = utilite; s.fiab = fiab
 	s.cost_parts = parts; s.labor = labor
+	s.ligne = ligne
 	_spec_cache[key] = s
 	return s
 
 
 static func spec_from(recipe: Array) -> T.Spec:
-	return make_spec(recipe[0], recipe[1], recipe[2], recipe[3], recipe[4])
+	return make_spec(recipe[0], recipe[1], recipe[2], recipe[3], recipe[4], str(recipe[5]) if recipe.size() > 5 else "")
+
+
+## Règles 0.9g : la ligne qu'un constructeur donne à ses voitures quand il ne choisit pas (les concurrents : Adler la
+## basse, Montclair la ronde ; le joueur la ronde par défaut). "" avant 0.9g.
+static func ligne_par_defaut(world: T.World, comp: T.Company) -> String:
+	if not world.lignes_actives():
+		return ""
+	return "b" if comp.name == "Adler" else "a"
 
 
 # ----------------------------------------------------------------------------- coûts, notes, attentes
@@ -242,6 +254,9 @@ static func coverage(comp: T.Company, d: D.District, dealers = null) -> float:
 				best = maxf(best, 1.0)
 		else:
 			best = maxf(best, D.LOTS[id].reach.get(d.key, 0.0))
+	for a in comp.annexes:                           # règles 0.9g : la meilleure portée l'emporte, elle ne s'additionne pas
+		if dl.has(a["q"]) and D.LOTS.has(a["lot"]):
+			best = maxf(best, D.LOTS[a["lot"]].reach.get(d.key, 0.0))
 	return comp.awareness * best
 
 
@@ -264,6 +279,12 @@ static func desservant(comp: T.Company, d: D.District, dealers = null) -> String
 		if r > best:
 			best = r
 			qui = q.key
+	for a in comp.annexes:                           # une annexe sert ses clients par le hall de son quartier
+		if dl.has(a["q"]) and D.LOTS.has(a["lot"]):
+			var ra := float(D.LOTS[a["lot"]].reach.get(d.key, 0.0))
+			if ra > best:
+				best = ra
+				qui = a["q"]
 	return qui
 
 
@@ -334,7 +355,70 @@ static func lot_owner(world: T.World, id: String):
 		for k in c.lots:
 			if c.lots[k] == id and c.dealers.has(k):
 				return c
+		for a in c.annexes:
+			if a["lot"] == id:
+				return c
 	return null
+
+
+## Règles 0.9g : nombre de concessions (principales et annexes).
+static func nb_concessions(comp: T.Company) -> int:
+	return comp.dealers.size() + comp.annexes.size()
+
+
+## Frais fixes de toutes les concessions d'une entreprise pour un trimestre.
+static func frais_concessions(world: T.World, comp: T.Company) -> Array:
+	var df := []
+	var f := 1.0 - (float(D.POT_DE_VIN.get("remise_frais", 0.0)) if en_faveur(world, comp) else 0.0)
+	for k in dealer_keys(comp):
+		df.append(dealer_fixed(D.DISTRICT[k], world.t) * f)
+	for a in comp.annexes:
+		df.append(dealer_fixed(D.DISTRICT[a["q"]], world.t) * f)
+	return df
+
+
+## Règles 0.9g : le maire est-il bien disposé envers comp ce trimestre (enveloppe acceptée, pas encore de scandale) ?
+static func en_faveur(world: T.World, comp: T.Company) -> bool:
+	return world.pot_de_vin_actif() and comp.faveur_t >= world.t
+
+
+## Prix d'un terrain pour comp : celui de la commune, moins la remise du maire s'il est bien disposé.
+static func prix_terrain(world: T.World, comp: T.Company, id: String) -> float:
+	var p := dealer_cost(world, id)
+	if en_faveur(world, comp):
+		p = roundf(p * (1.0 - float(D.POT_DE_VIN.get("remise_terrain", 0.0))) / 1000.0) * 1000.0
+	return p
+
+
+## Règles 0.9g : ouvre une concession de plus dans un quartier déjà servi. Ses places d'exposition s'ajoutent au hall
+## du quartier ; sa portée compte partout où elle est la meilleure ; ses frais fixes sont ceux d'une concession.
+static func open_annex(comp: T.Company, key: String, lot: String, cost: float) -> void:
+	comp.annexes.append({"q": key, "lot": lot})
+	comp.cash -= cost
+	comp.dealer_book += cost
+	book(comp, "capex", cost)
+	if comp.halls.has(key):
+		comp.halls[key]["places"] = int(comp.halls[key]["places"]) + _places_lot(lot)
+
+
+static func _places_lot(lot: String) -> int:
+	if D.LOTS.has(lot) and D.LOTS[lot].vitrine:
+		return int(D.RESEAU.get("places_vitrine", 3))
+	return int(D.RESEAU.get("places", 2))
+
+
+## Ferme une annexe : sa part de la valeur des concessions sort du bilan, ses places quittent le hall.
+static func close_annex(comp: T.Company, lot: String) -> void:
+	for i in comp.annexes.size():
+		if comp.annexes[i]["lot"] == lot:
+			var key: String = comp.annexes[i]["q"]
+			var nbv: float = comp.dealer_book / maxi(1, nb_concessions(comp))
+			comp.annexes.remove_at(i)
+			comp.dealer_book -= nbv
+			book(comp, "disposal", -nbv)
+			if comp.halls.has(key):
+				comp.halls[key]["places"] = maxi(1, int(comp.halls[key]["places"]) - _places_lot(lot))
+			return
 
 
 ## Terrains libres d'un quartier, meilleure valeur d'abord.
@@ -398,6 +482,8 @@ const AW_PAR_CONCESSION := 0.05
 
 
 static func dealer_forecast(world: T.World, c: T.Company, q: String, id: String) -> Dictionary:
+	if c.dealers.has(q) and world.annexes_actives():
+		return _annex_forecast(world, c, q, id)
 	var base: Array = forecast(world, c)
 	var avant_lot = c.lots.get(q)
 	c.lots[q] = id
@@ -416,7 +502,64 @@ static func dealer_forecast(world: T.World, c: T.Company, q: String, id: String)
 		marge_u *= possible / gain_u
 	var frais := dealer_fixed(D.DISTRICT[q], world.t)
 	return {"clients": gain_u, "possibles": possible, "marge": marge_u - frais, "frais": frais,
-			"prix": dealer_cost(world, id), "terrain": id, "usine": cap}
+			"prix": prix_terrain(world, c, id), "terrain": id, "usine": cap}
+
+
+## Règles 0.9g : ce qu'une concession de plus dans le quartier q, sur le terrain id, apporterait (mêmes clés que
+## dealer_forecast, plus "annexe" : true).
+static func _annex_forecast(world: T.World, c: T.Company, q: String, id: String) -> Dictionary:
+	var base: Array = forecast(world, c)
+	c.annexes.append({"q": q, "lot": id})
+	var avec: Array = forecast(world, c)
+	c.annexes.pop_back()
+	var avant := D.psum(base[0].values())
+	var gain_u := D.psum(avec[0].values()) - avant
+	var marge_u: float = avec[1] - base[1]
+	var cap := float(c.capacity + c.pending_capacity)
+	var possible := clampf(cap - avant, 0.0, gain_u)
+	if gain_u > 0 and possible < gain_u:
+		marge_u *= possible / gain_u
+	var frais := dealer_fixed(D.DISTRICT[q], world.t)
+	return {"clients": gain_u, "possibles": possible, "marge": marge_u - frais, "frais": frais,
+			"prix": prix_terrain(world, c, id), "terrain": id, "usine": cap, "annexe": true}
+
+
+# ----------------------------------------------------------------------------- campagnes (règles 0.9g)
+## Bonus d'utilité que les campagnes en cours donnent au modèle `nom` (nom d'origine) dans le quartier q.
+static func attrait_campagnes(c: T.Company, nom: String, q: String) -> float:
+	var u := 0.0
+	for x in c.campagnes:
+		var p: Dictionary = D.CAMPAGNES.get(x["type"], {})
+		var a := float(p.get("attrait", 0.0))
+		if a <= 0.0:
+			continue
+		match str(p.get("cible", "aucune")):
+			"modele":
+				if x["cible"] != nom:
+					continue
+			"quartier":
+				if x["cible"] != q:
+					continue
+		if p.has("quartiers") and not p["quartiers"].has(q):
+			continue
+		u += a
+	return u
+
+
+## Ce que coûtent les campagnes en cours, ce trimestre.
+static func cout_campagnes(c: T.Company) -> float:
+	var s := 0.0
+	for x in c.campagnes:
+		s += float(D.CAMPAGNES.get(x["type"], {}).get("cout", 0.0))
+	return s
+
+
+## Notoriété visée en plus grâce aux campagnes en cours.
+static func notoriete_campagnes(c: T.Company) -> float:
+	var s := 0.0
+	for x in c.campagnes:
+		s += float(D.CAMPAGNES.get(x["type"], {}).get("notoriete", 0.0))
+	return s
 
 
 static func dealer_cost(world: T.World, id: String = "") -> float:
@@ -483,7 +626,8 @@ static func district_shares(world: T.World, d: D.District, focus = null, prices 
 			var p: float = prices.get(m, m.price) if (mine and prices) else m.price
 			if rem > 0:
 				p *= 1.0 - rem * visible          # une remise se sait moins qu'un prix affiché
-			var w := exp(utility_base(m.spec, c, d, world, m.q_mature, m.q_style) - d.beta * p / budget)
+			var w := exp(utility_base(m.spec, c, d, world, m.q_mature, m.q_style) - d.beta * p / budget
+					+ (attrait_campagnes(c, m.base_name, d.key) if not c.campagnes.is_empty() else 0.0))
 			if hall and not expose(c, k, m.base_name):
 				w *= catalogue
 			if bonus > 0:
@@ -603,18 +747,37 @@ static func rd_remaining(world: T.World, comp: T.Company) -> float:
 	return maxf(0.0, tt[1] - comp.rd_progress.get(comp.research, 0.0)) if tt[0] else 0.0
 
 
+## Règles 0.9g : ce qui reste à financer sur le programme `key` d'une équipe en plus.
+static func reste_programme(world: T.World, comp: T.Company, key: String) -> float:
+	if key == "" or not D.TECH.has(key) or comp.techs.has(key):
+		return 0.0
+	var tt := tech_terms(world, comp, key)
+	return maxf(0.0, tt[1] - comp.rd_progress.get(key, 0.0)) if tt[0] else 0.0
+
+
+## Règles 0.9g : salaire d'une équipe de recherche en plus ce trimestre (indexé, arrondi à la centaine).
+static func salaire_labo(world: T.World) -> float:
+	return roundf(float(D.EQUIPES_RD.get("salaire", 12000)) * wage(world.t) / 100.0) * 100.0
+
+
+## Règles 0.9g : salaires des équipes en plus, et ce que leurs programmes consommeront ce trimestre (hors trésorerie).
+static func cout_labos(world: T.World, comp: T.Company) -> float:
+	var s := 0.0
+	for l in comp.labos:
+		s += salaire_labo(world) + minf(float(l["budget"]), reste_programme(world, comp, l["tech"]))
+	return s
+
+
 ## Charges fixes d'un trimestre : ce que la marge des ventes doit couvrir.
 static func fixed_charges(world: T.World, comp: T.Company) -> float:
 	var am := []
 	for m in comp.active_models():
 		am.append(minf(m.book, m.dev_cost / D.DEV_AMORT_Q))
 	var amort := D.DEPREC_RATE * (comp.factory_book + comp.dealer_book) + D.psum(am)
-	var rd := minf(comp.rd_budget, rd_remaining(world, comp))
-	var df := []
-	for k in dealer_keys(comp):
-		df.append(dealer_fixed(D.DISTRICT[k], world.t))
+	var rd := minf(comp.rd_budget, rd_remaining(world, comp)) + cout_labos(world, comp)
+	var df := frais_concessions(world, comp)
 	return (comp.capacity * D.FACTORY_FIXED * wage(world.t) + D.OVERHEAD * wage(world.t)
-			+ D.psum(df) + rd + comp.ad_budget + amort + comp.debt * D.INTEREST)
+			+ D.psum(df) + rd + comp.ad_budget + cout_campagnes(comp) + amort + comp.debt * D.INTEREST)
 
 
 ## [charges fixes, marge moyenne par voiture, ventes nécessaires, ventes prévues] pour un trimestre.
@@ -689,6 +852,9 @@ static func open_dealer(comp: T.Company, key: String, lot: String = "", cost: fl
 
 
 static func close_dealer(comp: T.Company, key: String) -> void:
+	for a in comp.annexes.duplicate():               # règles 0.9g : fermer le quartier ferme aussi ses annexes
+		if a["q"] == key:
+			close_annex(comp, a["lot"])
 	var nbv: float = comp.dealer_book / comp.dealers.size()
 	comp.dealers.erase(key)
 	comp.lots.erase(key)
@@ -884,6 +1050,9 @@ static func grant_tech(world: T.World, c: T.Company, key: String) -> void:
 	c.rd_progress[key] = maxf(c.rd_progress.get(key, 0.0), D.TECH[key].cost)
 	if c.research == key:
 		c.research = null
+	for l in c.labos:
+		if l["tech"] == key:
+			l["tech"] = ""
 	world.news.append("%s maîtrise une nouvelle technologie : %s." % [c.name, D.TECH[key].name])
 	if not world.patents.has(key):
 		world.patents[key] = {"holder": c, "t": world.t}
@@ -1107,11 +1276,25 @@ static func run_quarter(world: T.World) -> void:
 	for c in comps:
 		var rd := minf(minf(c.rd_budget, rd_remaining(world, c)), maxf(0.0, c.cash))
 		c.last["rd"] = rd
+		var en_cours := []
 		if c.research:
 			var key: String = c.research
 			c.rd_progress[key] = c.rd_progress.get(key, 0.0) + rd
+			en_cours.append(key)
+		# règles 0.9g : les équipes en plus, chacune sur son programme ; leurs salaires passent en recherche
+		var reste_caisse := maxf(0.0, c.cash - rd)
+		for l in c.labos:
+			var salaire: float = salaire_labo(world)
+			var part := minf(minf(float(l["budget"]), reste_programme(world, c, l["tech"])), reste_caisse)
+			reste_caisse -= part
+			c.last["rd"] += salaire + part
+			if l["tech"] != "" and part > 0.0:
+				c.rd_progress[l["tech"]] = c.rd_progress.get(l["tech"], 0.0) + part
+			if l["tech"] != "" and not en_cours.has(l["tech"]):
+				en_cours.append(l["tech"])
+		for key in en_cours:
 			var tt := tech_terms(world, c, key)
-			if tt[0] and c.rd_progress[key] >= tt[1] - 0.5 and world.year() >= D.TECH[key].year:
+			if tt[0] and c.rd_progress.get(key, 0.0) >= tt[1] - 0.5 and world.year() >= D.TECH[key].year:
 				if not done.has(key):
 					done[key] = []
 				done[key].append([c, tt[2]])
@@ -1122,7 +1305,11 @@ static func run_quarter(world: T.World) -> void:
 			var holder = w[1]
 			if not c.techs.has(key):
 				c.techs.append(key)
-			c.research = null
+			if c.research == key:
+				c.research = null
+			for l in c.labos:                       # règles 0.9g : l'équipe qui l'a menée est libre
+				if l["tech"] == key:
+					l["tech"] = ""
 			world.news.append("%s maîtrise une nouvelle technologie : %s." % [c.name, D.TECH[key].name])
 			if holder:
 				var fee: float = D.LICENSE_RATE * D.TECH[key].cost
@@ -1197,10 +1384,7 @@ static func run_quarter(world: T.World) -> void:
 
 		# --- Compte de résultat
 		var factory: float = c.capacity * D.FACTORY_FIXED * wage(world.t)
-		var dfs := []
-		for k in dealer_keys(c):
-			dfs.append(dealer_fixed(D.DISTRICT[k], world.t))
-		var dealers: float = D.psum(dfs)
+		var dealers: float = D.psum(frais_concessions(world, c))
 		var overhead: float = D.OVERHEAD * wage(world.t)
 		var sales: float = D.SALES_RATE * revenue
 		# règles 0.8 : ventes aux flottes (sans commission de concession), pénalités, prêts
@@ -1232,7 +1416,7 @@ static func run_quarter(world: T.World) -> void:
 		var prime: float = c.last.get("prime", 0.0) + c.last.get("transfert", 0.0) + c.last.get("outillage", 0.0) + c.last.get("essai", 0.0) + c.last.get("coups", 0.0) + c.last.get("promotion", 0.0)   # 0.8 : prime, savoir-faire, outillage, essai de presse ; 0.9 : coups bas
 		var loan := loan_payments(world, c)
 		var rd: float = c.last["rd"]
-		var ads: float = c.ad_budget
+		var ads: float = c.ad_budget + cout_campagnes(c)           # règles 0.9g : les campagnes passent en publicité
 		var deprec: float = D.DEPREC_RATE * (c.factory_book + c.dealer_book)
 		c.factory_book *= 1 - D.DEPREC_RATE
 		c.dealer_book *= 1 - D.DEPREC_RATE
@@ -1281,6 +1465,12 @@ static func run_quarter(world: T.World) -> void:
 		for k in c.lots:
 			if c.dealers.has(k) and D.LOTS.has(c.lots[k]) and D.LOTS[c.lots[k]].vitrine:
 				aw += D.LOT_VITRINE
+		for a in c.annexes:                          # règles 0.9g : une annexe fait connaître la marque comme une concession
+			aw += AW_PAR_CONCESSION + (D.LOT_VITRINE if D.LOTS.has(a["lot"]) and D.LOTS[a["lot"]].vitrine else 0.0)
+		aw += notoriete_campagnes(c)
+		for x in c.campagnes:                        # un trimestre de campagne de moins
+			x["reste"] = int(x["reste"]) - 1
+		c.campagnes = c.campagnes.filter(func(x): return int(x["reste"]) > 0)
 		c.awareness = D.clampx(c.awareness + 0.25 * (minf(1.0, aw) - c.awareness), 0.0, 1.0)
 
 		# --- Développements et usine

@@ -293,6 +293,8 @@ func _detail_quartier(k: String) -> void:
 			var id_c: String = c.lots.get(k, "")
 			if id_c != "":
 				panneau.add_child(U.bouton("Voir votre concession", func(): selection = "lot:" + id_c; rafraichir()))
+			if w.annexes_actives():                    # règles 0.9g : on peut en ouvrir une autre sur un terrain libre
+				_liste_terrains(k)
 		else:
 			_liste_terrains(k)
 	elif mode_fondation:
@@ -511,11 +513,12 @@ func _concession(id: String, k: String, occ: T.Company) -> void:
 			panneau.add_child(U.ligne("Marge estimée de ses ventes, frais déduits", ("+" if net >= 0 else "") + Fmt.money(net), S.POSITIF if net >= 0 else S.NEGATIF))
 			panneau.add_child(U.texte("[color=#6b5d4f]Estimation : ses ventes à la marge moyenne d'une voiture vendue en concession (les flottes ne comptent pas).[/color]", 13))
 		if not mode_fondation and Jeu.fondee():
-			panneau.add_child(U.bouton("Fermer la concession", func():
-				var r := Jeu.commande({"cmd": "dealer_close", "district": k})
+			var annexe := occ.annexes.any(func(x): return x["lot"] == id)
+			panneau.add_child(U.bouton("Fermer cette concession" if annexe else "Fermer la concession", func():
+				var r := Jeu.commande({"cmd": "annex_close", "lot": id} if annexe else {"cmd": "dealer_close", "district": k})
 				if r.get("ok", false):
 					selection = k
-					rafraichir(), "Sa valeur comptable restante est perdue."))
+					rafraichir(), "Sa valeur comptable restante est perdue." + ("" if annexe or occ.annexes.filter(func(x): return x["q"] == k).is_empty() else " Les autres concessions du quartier ferment avec elle.")))
 	else:
 		panneau.add_child(U.texte("[color=#6b5d4f]Concession d'un concurrent : son terrain ne se libère que s'il la ferme ou fait faillite.[/color]", 14))
 	panneau.add_child(U.bouton("Voir la fiche du quartier", func(): selection = k; rafraichir()))
@@ -555,12 +558,15 @@ func _terrain(id: String) -> void:
 		return
 	if not Jeu.fondee():
 		return
-	if c.dealers.has(k):
+	var deuxieme: bool = c.dealers.has(k)
+	if deuxieme and not Jeu.world.annexes_actives():
 		panneau.add_child(U.texte("Vous avez déjà une concession dans ce quartier (%s) : une seule par quartier." % _nom_terrain(c.lots.get(k, "")), 16))
 		return
+	if deuxieme:
+		panneau.add_child(U.texte("[color=#6b5d4f]Vous avez déjà une concession dans ce quartier (%s). Une deuxième n'y attire pas plus de clients que la mieux placée des deux : elle agrandit le hall du quartier (plus de modèles exposés) et porte vers les quartiers voisins. Ses frais sont ceux d'une concession.[/color]" % _nom_terrain(c.lots.get(k, "")), 15))
 	var pv: Dictionary = Jeu.prevision_concession(k, id)
 	_texte_prevision(pv)
-	var b := U.bouton_fort("Ouvrir une concession ici — " + Fmt.money(pv["prix"]), func():
+	var b := U.bouton_fort(("Ouvrir une deuxième concession ici — " if deuxieme else "Ouvrir une concession ici — ") + Fmt.money(pv["prix"]), func():
 			var r := Jeu.ouvrir_sur(id, k)
 			if r.get("ok", false):
 				selection = k

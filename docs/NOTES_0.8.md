@@ -1,6 +1,6 @@
 # Motor Empire 0.8 et 0.9 — notes pour la relecture et la session de test
 
-État au 20 décembre 2026, version 0.9-alpha7. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 27.
+État au 20 décembre 2026, version 0.9-alpha8. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
 
 ## Ce que la 0.8 ajoute
 
@@ -18,6 +18,61 @@ partie de onze ans.
 | Transfert de technologie | ingénieur en chef | à partir de 1952, recherche en cours sans brevet | 150 % de ce qui reste à financer ; acquis tout de suite |
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
+
+## Ce que la 0.9a8 ajoute : concessions, lignes, campagnes, équipes, enveloppe, tracteurs
+
+Règles 0.9g. Une partie reprise passe aux nouvelles règles ; rien n'est refait pour les trimestres déjà joués.
+
+**Plusieurs concessions dans un même quartier** (règles 0.9g). Tout terrain à vendre peut recevoir une concession,
+même dans un quartier où l'on en a déjà une. Une deuxième n'y attire pas plus de clients que la mieux placée des deux
+(la portée la plus forte l'emporte, elle ne s'additionne pas) : elle agrandit le hall du quartier (2 places, 3 sur un
+terrain en vue), porte vers les quartiers voisins, fait connaître la marque comme une concession, et coûte son terrain
+et des frais fixes de concession. Elle se ferme seule depuis son panneau ; fermer la concession principale ferme aussi
+celles du quartier. Les concurrents n'en ouvrent pas encore.
+
+**Les deux lignes de carrosserie comptent** (règles 0.9g). Au dessin, la ligne n'est plus un simple habillage :
+
+| Ligne | Utilité | Confort | Prestige | Cx | Main-d'œuvre |
+|---|---|---|---|---|---|
+| Ronde | +4 | +2 | −4 | — | — |
+| Basse | −4 | — | +5 | −7 % | +4 % |
+
+Pour l'acheteur, à prix égal, une berline basse vaut environ 400 F de plus dans les quartiers bourgeois et
+touristique, et 200 F de moins dans les quartiers industriel et résidentiel ; pour un utilitaire, la ronde l'emporte
+partout. Adler dessine en ligne basse, Montclair en ligne ronde. Les images des deux lignes restent provisoires en
+attendant les dessins de GPT (une silhouette vraiment différente par ligne). Mesure (36 parties automatiques 1950–1960, mêmes graines) : valeur du joueur 4,85 M en règles 0.9f,
+5,12 M en 0.9g ; concurrents 15,07 M puis 15,49 M. Un premier réglage (ronde à +5 d'utilité et −5 % de main-d'œuvre)
+faisait de la ronde un gain gratuit (+25 % pour le joueur) : la ronde n'a plus d'avantage de coût, et les écarts ont
+été réduits.
+
+**Campagnes de publicité** (règles 0.9g), dans la fenêtre Concessions, de 1 à 4 trimestres, payées avec la publicité :
+
+| Campagne | Coût par trimestre | Effet |
+|---|---|---|
+| Affiches en ville | 12 000 F | notoriété ; des affiches à vos couleurs dans les rues |
+| Annonces dans *L'Écho de l'Automobile* | 20 000 F | un modèle attire davantage dans les quartiers bourgeois, touristique et le centre |
+| Réclame à la radio (dès 1953) | 22 000 F | notoriété, et un peu d'attrait pour toutes vos voitures ; des affiches en ville |
+| Portes ouvertes en concession | 15 000 F | toutes vos voitures attirent davantage dans un quartier ; fanions et chevalet devant la concession |
+| Offre de lancement (un trimestre) | 25 000 F | un modèle attire partout |
+
+Mesure (4 parties types, résultat cumulé sur un an, avec et sans) : affiches +4 400 F, annonces +3 100 F, portes
+ouvertes −2 200 F, offre de lancement +13 000 F en moyenne, avec des parties gagnantes et d'autres perdantes : ce
+sont des paris, pas des évidences. La radio est à peu près neutre sur trois trimestres (la mesure sur un an est
+brouillée par d'autres décisions du joueur automatique).
+
+**Équipes de recherche** (règles 0.9g), au bureau d'études, onglet Recherche : jusqu'à deux équipes en plus de la
+première, 12 000 F de salaires par trimestre chacune (indexés), même sans programme. Chacune mène son programme avec
+son budget ; deux équipes ne peuvent pas mener le même. Sur chaque carte de programme, « Équipe 2 » ou « Équipe 3 »
+le confie à une équipe libre ; une équipe dont le programme aboutit est libérée.
+
+**L'enveloppe au maire** (règles 0.9g), dans la fenêtre Concessions : 40 000 F, une fois par an au plus. Pendant
+quatre trimestres, terrains de la commune moins chers de 20 % et loyers des concessions allégés de 25 %. Chaque
+trimestre, 12 chances sur 100 que la presse l'apprenne : amende de 100 000 F, réputation −6, et la faveur s'arrête
+(12 scandales sur 40 enveloppes dans le test). Elle ne paie vraiment que si l'on achète des terrains dans l'année.
+
+**Les travaux des champs.** Six tracteurs font des allers-retours dans les champs autour de la ville, dans le sens
+des cultures : labour au printemps et à l'automne (terre brune et sillons derrière eux), moisson l'été (chaume clair et
+bottes de paille). L'hiver, ils restent à la ferme. Ils ne se voient que d'assez près.
 
 ## Ce que la 0.9a7 ajoute : le prix des terrains, les Options, la chaîne de montage
 

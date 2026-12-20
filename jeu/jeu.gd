@@ -19,7 +19,7 @@ const U = preload("res://jeu/ui.gd")
 const FICHIER := "user://motor_empire_sauvegarde.json"
 const FICHIER_AUTO := "user://motor_empire_auto.json"   # sauvegarde automatique : chaque trimestre, et quand l'appli passe en arrière-plan
 const FIN := 1960
-const REGLES := "0.9f"            # règles des parties neuves et reprises : offres, coups bas, concessions une par une
+const REGLES := "0.9g"            # règles des parties neuves et reprises : offres, coups bas, concessions une par une
 const CARTE := "res://ville/cartes/officielle.json"   # ville gelée (docs/CARTE_OFFICIELLE.md)
 
 signal change                     # l'état a changé : les écrans se redessinent
@@ -149,8 +149,8 @@ const TEINTES := [
 const EMBLEMES := [["chouette", "La chouette"], ["ecu", "L'écu"], ["laurier", "Le laurier"], ["engrenage", "L'engrenage"],
 		["soleil", "Le soleil levant"], ["tour", "La tour"], ["ancre", "L'ancre"], ["rose", "La rose des vents"]]
 ## Deux lignes de carrosserie par type de voiture (habillage : aucune différence pour le moteur de jeu).
-const LIGNES := [["a", "Ligne ronde", "Pavillon haut, dos rond : la silhouette des années d'après-guerre."],
-		["b", "Ligne basse", "Pavillon plus bas, arrière fuyant : une allure plus tendue."]]
+const LIGNES := [["a", "Ligne ronde", "Pavillon haut, dos rond : la silhouette des années d'après-guerre, logeable et confortable."],
+		["b", "Ligne basse", "Pavillon plus bas, arrière fuyant : une allure plus tendue, plus chic, mais moins de place."]]
 ## Première année guidée (jeu/principal.gd) : -1 si le didacticiel est arrêté ou terminé, sinon l'étape en cours.
 var guide_etape := -1
 var lecons := false               # après la première année : une explication quand la partie y arrive (0.9a4)
@@ -200,6 +200,8 @@ func pastille(c: T.Company, diametre: float = 24) -> Control:
 func ligne_de(m: T.Model) -> String:
 	if m == null:
 		return "a"
+	if m.spec.ligne != "":                           # règles 0.9g : la ligne est dans la fiche du moteur
+		return m.spec.ligne
 	return String(lignes.get(m.base_name if m.base_name != "" else m.name, "a"))
 
 

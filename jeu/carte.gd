@@ -57,6 +57,9 @@ var _plage                          # jeu/plage.gd : serviettes, parasols et bai
 var saison := ""                    # saison montrée : "", "hiver", "printemps", "ete", "automne"
 var decors: Array = []              # décors de la chronique montrés (règles 0.9e)
 var _chronique                      # jeu/chronique.gd : guirlandes, piquets de grève, course cycliste
+var _publicite                      # jeu/publicite.gd : affiches et portes ouvertes des campagnes du joueur
+var _tracteurs                      # jeu/tracteurs.gd : labours et moissons dans les champs
+var _pub_t := 0.0
 var _trafic := 1.0                  # part de la circulation qui roule (essence rationnée : 0,4)
 var _fondu_saison: Tween
 ## Un trimestre, une saison : lumière de la ville, météo, réverbères. T1 hiver, T2 printemps, T3 été, T4 automne.
@@ -106,6 +109,8 @@ func _ready() -> void:
 	_large = preload("res://jeu/large.gd").new(ville)
 	_plage = preload("res://jeu/plage.gd").new(ville)
 	_chronique = preload("res://jeu/chronique.gd").new(ville, _rues, _pietons.textures)
+	_publicite = preload("res://jeu/publicite.gd").new(ville, _rues)
+	_tracteurs = preload("res://jeu/tracteurs.gd").new(ville)
 	meteo = preload("res://jeu/meteo.gd").new()
 	meteo.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(meteo)
@@ -240,8 +245,12 @@ func rafraichir() -> void:
 	for c in Jeu.world.companies:
 		if c == null or c.bankrupt:
 			continue
+		var ids := []
 		for q in c.dealers:
-			var id := Jeu.lot_de(c, q)
+			ids.append(Jeu.lot_de(c, q))
+		for a in c.annexes:                              # règles 0.9g : les concessions en plus
+			ids.append(a["lot"])
+		for id in ids:
 			if id != "":
 				var m := _vedette(c)
 				voulues[id] = [c, Jeu.sprite_marque(c, m.spec.body, m) if m else ""]
@@ -588,6 +597,7 @@ func _regler_saison() -> void:
 	_pietons.abriter(s == "automne")
 	_large.regler(s, dec)
 	_plage.regler(s, self, dec.has("foule_plage"))
+	_tracteurs.regler(s)
 	_trafic = 0.4 if dec.has("rationnement") else 1.0           # essence rationnée : les voitures en trop quittent la ville
 	_chronique.usines_en_greve = []
 	for usage in Ville.USAGES_USINE:
@@ -613,6 +623,15 @@ func _process(delta: float) -> void:
 	_large.avancer(delta, zoom)
 	_plage.avancer(delta, zoom)
 	_chronique.avancer(delta, zoom)
+	_tracteurs.avancer(delta, zoom)
+	_pub_t += delta
+	if _pub_t > 0.5 and Jeu.en_cours() and Jeu.fondee() and Jeu.world.campagnes_actives():
+		_pub_t = 0.0
+		var lots := {}
+		for q in Jeu.joueur.dealers:
+			lots[q] = Jeu.lot_de(Jeu.joueur, q)
+		_publicite.regler(Jeu.joueur.campagnes, Jeu.couleur(Jeu.joueur), Jeu.initiale(Jeu.joueur), lots, self)
+	_publicite.avancer(zoom)
 	_mobilier.regler(zoom)
 	_mobilier.avancer(delta)
 	for q in _autos:

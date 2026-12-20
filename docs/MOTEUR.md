@@ -532,3 +532,46 @@ portee_mairie))`, arrondi au millier ; `D.Lot.distance` vient de `distance_centr
   des concessions baisse d'autant), jamais négatif avant. `E.found_lots(world, comp, lots)` prend désormais le monde.
 - Portée, vitrine et frais fixes des concessions ne changent pas : seul le prix suit le quartier.
 - Scénarios de référence : `trio_foncier_1950_1960` et `ia_trio_foncier_1950_1975`. Test : `tests/test_foncier.gd`.
+
+## 28. Règles 0.9g : concessions multiples, lignes, campagnes, équipes de recherche, enveloppe (0.9a8)
+
+### Plusieurs concessions dans un même quartier
+
+`World.annexes_actives()`. `Company.annexes` : `[{"q": quartier, "lot": id}]`, sauvé seulement s'il n'est pas vide.
+`dealer_open` sur un quartier déjà servi ouvre une annexe (`C._annexe`, `E.open_annex`) ; `annex_close` la ferme
+(`E.close_annex`, valeur comptable au prorata des concessions) ; `dealer_close` ferme aussi les annexes du quartier.
+- `coverage` et `desservant` : la portée d'une annexe compte comme celle d'une concession, la meilleure l'emporte ;
+  une annexe sert ses clients par le hall de son quartier.
+- `frais_concessions` (charges fixes, prévision et compte de résultat) : une annexe coûte `dealer_fixed` de son quartier.
+- Hall : chaque annexe ajoute `places` (ou `places_vitrine`) au hall de son quartier (`R.places_base`, `E.open_annex`).
+- Notoriété : une annexe compte comme une concession (`AW_PAR_CONCESSION`, plus `LOT_VITRINE` en vue).
+- `E.lot_owner` voit les annexes ; `E.dealer_forecast` d'un quartier servi passe par `_annex_forecast`.
+- Les IA n'ouvrent pas d'annexes. Test : `tests/test_annexes.gd`.
+
+### Les lignes de carrosserie
+`Spec.ligne` ("a" ronde, "b" basse, "" avant 0.9g) ; `make_spec(..., ligne)` applique `donnees.json` « lignes »
+(utilite, confort, prestige : points ajoutés ; cda, labor : facteurs). La recette d'une fiche n'a un sixième élément
+que s'il y a une ligne. `design_model` accepte « ligne » en 0.9g (par défaut `E.ligne_par_defaut` : Adler "b", les
+autres "a") et la refuse avant ; les modernisations et les restylages gardent la ligne. Test : `tests/test_lignes.gd`.
+
+### Les campagnes de publicité
+`Company.campagnes` : `[{"type", "cible", "reste"}]` ; `donnees.json` « campagnes » (cout, cible aucune/modele/quartier,
+notoriete, attrait, quartiers, annee, duree_max). `E.attrait_campagnes` s'ajoute à l'utilité du modèle dans
+`district_shares` ; `E.notoriete_campagnes` à la notoriété visée ; `E.cout_campagnes` passe avec la publicité (charges
+fixes, compte de résultat). Chaque trimestre, `reste` baisse d'un ; à zéro, la campagne s'arrête. Commandes
+`campaign_start` (type, duree, cible) et `campaign_stop` (index). Test : `tests/test_campagnes.gd`.
+
+### Les équipes de recherche
+`Company.labos` : `[{"tech", "budget"}]` ; `donnees.json` « equipes_rd » (salaire, max). Au pas de recherche, chaque
+équipe consomme son budget (dans la limite de ce qui reste à financer et de la trésorerie) et son salaire, comptés dans
+`last["rd"]` ; un programme mené par une équipe aboutit comme celui de la première (brevet au premier arrivé) et
+libère l'équipe. `E.cout_labos` entre dans les charges fixes. Commandes `lab_hire`, `lab_fire`, `lab_set` (index, tech,
+budget) ; `set_research` refuse un programme déjà mené par une équipe. Test : `tests/test_labos.gd`.
+
+### L'enveloppe au maire
+`Company.faveur_t`, `enveloppe_t` ; `donnees.json` « pot_de_vin ». `E.en_faveur`, `E.prix_terrain` (prix de la commune
+moins `remise_terrain`), `frais_concessions` × (1 − `remise_frais`). La commande `bribe` passe le coût en coups bas
+(payé avec le trimestre). `K._scandales`, au début de chaque trimestre de faveur : tirage reproductible, amende (en
+coups bas), réputation, fin de la faveur, nouvelle « SCANDALE À LA MAIRIE ». Test : `tests/test_pot_de_vin.gd`.
+
+Scénarios de référence 0.9g : `trio_lignes_1950_1960` et `ia_trio_lignes_1950_1975`.

@@ -14,9 +14,13 @@ const Fmt = preload("res://moteur/fmt.gd")
 ## Places d'exposition d'une concession neuve : une de plus sur un terrain en vue.
 static func places_base(comp: T.Company, k: String) -> int:
 	var id = comp.lots.get(k)
+	var n := int(D.RESEAU["places"])
 	if id != null and D.LOTS.has(id) and D.LOTS[id].vitrine:
-		return int(D.RESEAU["places_vitrine"])
-	return int(D.RESEAU["places"])
+		n = int(D.RESEAU["places_vitrine"])
+	for a in comp.annexes:                           # règles 0.9g : les concessions en plus agrandissent le hall du quartier
+		if a["q"] == k:
+			n += int(D.RESEAU["places_vitrine"]) if D.LOTS.has(a["lot"]) and D.LOTS[a["lot"]].vitrine else int(D.RESEAU["places"])
+	return n
 
 
 ## Quartiers servis par la concession k.

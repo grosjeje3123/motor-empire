@@ -595,6 +595,35 @@
     "injection": 350,
     "securite": 100
   },
+  "pot_de_vin": {
+    "doc": "règles 0.9g : enveloppe au maire. Pendant `duree` trimestres : terrains de la commune moins chers et loyers des concessions allégés ; chaque trimestre, risque de scandale (amende, réputation, la faveur s'arrête). Une fois par an au plus",
+    "cout": 40000,
+    "duree": 4,
+    "remise_terrain": 0.2,
+    "remise_frais": 0.25,
+    "scandale": 0.12,
+    "amende": 100000,
+    "reputation": 6,
+    "delai": 4
+  },
+  "equipes_rd": {
+    "doc": "règles 0.9g : équipes d'ingénieurs en plus de la première ; chacune mène un programme de recherche avec son propre budget et coûte un salaire fixe par trimestre (indexé sur les salaires)",
+    "salaire": 12000,
+    "max": 2
+  },
+  "campagnes": {
+    "doc": "règles 0.9g : campagnes de publicité, de 1 à 4 trimestres, payées chaque trimestre avec la publicité. notoriete : ajoutée à la notoriété visée ; attrait : bonus d'utilité (dans les quartiers listés, ou partout) pour la cible",
+    "affiches": {"nom": "Affiches en ville", "cout": 12000, "cible": "aucune", "notoriete": 0.06, "attrait": 0.0, "texte": "Des panneaux à vos couleurs dans les rues : toute la ville apprend votre nom."},
+    "journal": {"nom": "Annonces dans L'Écho de l'Automobile", "cout": 20000, "cible": "modele", "notoriete": 0.0, "attrait": 0.08, "quartiers": ["bourgeois", "touristique", "centre"], "texte": "Un modèle présenté aux amateurs : il attire davantage dans les quartiers bourgeois, touristique et le centre."},
+    "radio": {"nom": "Réclame à la radio", "cout": 22000, "annee": 1953, "cible": "aucune", "notoriete": 0.08, "attrait": 0.04, "texte": "Toute la ville l'entend : votre nom, et un peu d'envie pour toutes vos voitures."},
+    "portes_ouvertes": {"nom": "Portes ouvertes en concession", "cout": 15000, "cible": "quartier", "notoriete": 0.0, "attrait": 0.07, "texte": "Fanions, café et essais devant votre concession : toutes vos voitures attirent davantage dans ce quartier."},
+    "lancement": {"nom": "Offre de lancement", "cout": 25000, "cible": "modele", "duree_max": 1, "notoriete": 0.0, "attrait": 0.12, "texte": "Un trimestre de conditions spéciales pour un modèle : il attire partout, le temps de se faire connaître."}
+  },
+  "lignes": {
+    "doc": "règles 0.9g : la ligne de carrosserie choisie au dessin. Ronde : plus logeable, moins de prestige ; basse : plus de prestige et un meilleur Cx, moins de place, plus de main-d'œuvre",
+    "a": {"nom": "Ligne ronde", "utilite": 4, "confort": 2, "prestige": -4, "cda": 1.0, "labor": 1.0},
+    "b": {"nom": "Ligne basse", "utilite": -4, "confort": 0, "prestige": 5, "cda": 0.93, "labor": 1.04}
+  },
   "foncier": {
     "doc": "règles 0.9f : prix d'un terrain = ouverture × coefficient du quartier × racine(valeur / LOT_COST_REF) × (1 + proche_mairie × max(0, 1 − distance / portee_mairie)), arrondi au millier",
     "quartiers": {

@@ -48,6 +48,15 @@ static func world_to_dict(world: T.World, extra: Dictionary = {}) -> Dictionary:
 			d[k] = c.get(k)
 		d["dealers"] = E.dealer_keys(c)
 		d["lots"] = c.lots.duplicate()
+		if not c.annexes.is_empty():
+			d["annexes"] = c.annexes.duplicate(true)
+		if not c.campagnes.is_empty():
+			d["campagnes"] = c.campagnes.duplicate(true)
+		if not c.labos.is_empty():
+			d["labos"] = c.labos.duplicate(true)
+		if c.enveloppe_t > -99:
+			d["enveloppe_t"] = c.enveloppe_t
+			d["faveur_t"] = c.faveur_t
 		d["cost_mult"] = c.cost_mult
 		d["contrats"] = c.contrats.duplicate(true)
 		d["prets"] = c.prets.duplicate(true)
@@ -208,6 +217,24 @@ static func world_from_dict(doc) -> Array:
 			c.last["wanted"] = int(c.last["wanted"])
 		c.dealers = cd["dealers"].duplicate()
 		c.lots = cd.get("lots", {}).duplicate()
+		c.annexes = []
+		if cd.get("annexes", []) is Array:
+			for a in cd.get("annexes", []):
+				if a is Dictionary and D.LOTS.has(str(a.get("lot", ""))) and D.DISTRICT.has(str(a.get("q", ""))):
+					c.annexes.append({"q": str(a["q"]), "lot": str(a["lot"])})
+		c.enveloppe_t = int(cd.get("enveloppe_t", -99))
+		c.faveur_t = int(cd.get("faveur_t", -1))
+		c.labos = []
+		if cd.get("labos", []) is Array:
+			for l in cd.get("labos", []):
+				if l is Dictionary:
+					var tk := str(l.get("tech", ""))
+					c.labos.append({"tech": tk if D.TECH.has(tk) else "", "budget": float(l.get("budget", 0.0))})
+		c.campagnes = []
+		if cd.get("campagnes", []) is Array:
+			for x in cd.get("campagnes", []):
+				if x is Dictionary and D.CAMPAGNES.has(str(x.get("type", ""))):
+					c.campagnes.append({"type": str(x["type"]), "cible": str(x.get("cible", "")), "reste": int(x.get("reste", 1))})
 		c.cost_mult = float(cd.get("cost_mult", 1.0))
 		c.contrats = cd.get("contrats", []).duplicate(true)
 		c.prets = cd.get("prets", []).duplicate(true)
