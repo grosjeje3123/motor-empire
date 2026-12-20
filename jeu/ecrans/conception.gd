@@ -8,6 +8,7 @@ const E = preload("res://moteur/moteur.gd")
 const C = preload("res://moteur/commandes.gd")
 const S = preload("res://jeu/style.gd")
 const U = preload("res://jeu/ui.gd")
+const P = preload("res://jeu/personnages.gd")
 const Fmt = preload("res://moteur/fmt.gd")
 
 const NOMS := {"citadine": "Junior", "berline": "Berline", "break": "Familiale", "coupe": "Grand Sport", "utilitaire": "Fourgonnette"}
@@ -160,6 +161,8 @@ func _gauche() -> void:
 
 	# deux lignes par type de voiture : la silhouette qu'on verra dans les rues, à la couleur de la marque
 	gauche.add_child(U.titre("Ligne", 18))
+	if Jeu.world.lignes_actives():
+		gauche.add_child(P.parole("styliste", "« La ligne A est pratique et logeable : les familles et les artisans l'aiment. La B, plus basse et plus fine, flatte la clientèle aisée mais demande un peu plus de main-d'œuvre. »", 14, 52))
 	var hl := U.hbox(6)
 	for l in Jeu.LIGNES:
 		var bl := Button.new()

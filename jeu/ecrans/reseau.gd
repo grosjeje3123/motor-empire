@@ -6,6 +6,7 @@ const T = preload("res://moteur/types.gd")
 const E = preload("res://moteur/moteur.gd")
 const S = preload("res://jeu/style.gd")
 const U = preload("res://jeu/ui.gd")
+const P = preload("res://jeu/personnages.gd")
 const Fmt = preload("res://moteur/fmt.gd")
 const V = preload("res://jeu/ecrans/ville.gd")
 const K = preload("res://moteur/coups.gd")
@@ -107,6 +108,7 @@ func _campagnes(c: T.Company) -> void:
 	var w := Jeu.world
 	gauche.add_child(U.separateur())
 	gauche.add_child(U.titre("Campagnes", 21))
+	gauche.add_child(P.parole("publicitaire", "« Une affiche fait connaître la marque dans toute la ville ; le journal touche les quartiers aisés ; pour un nouveau modèle, rien ne vaut un lancement. Je vous dis ce que chaque campagne rapporterait avant que vous signiez. »", 14, 52))
 	if c.campagnes.is_empty():
 		gauche.add_child(U.texte("[color=#6b5d4f]Aucune campagne en cours. Une campagne s'ajoute au budget ci-dessus, pour un à quatre trimestres.[/color]", 14))
 	for i in c.campagnes.size():

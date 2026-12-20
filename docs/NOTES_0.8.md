@@ -50,6 +50,21 @@ défilé aérien du 14 Juillet, braderie en août, sapin, Père Noël et guirlan
 
 **Le train de la gare.** Un train à vapeur arrive, reste à quai, repart ; un autre entre en gare à son tour.
 
+**Cinq nouveaux personnages** (portraits provisoires en silhouette, en attendant les images GPT) :
+
+- *Victor Lenoir, détective privé* (règles 0.9) : présente les coups bas dans le dossier d'un concurrent, fait le
+  point sur la sécurité et les informateurs, commente les coups subis ou découverts, prévient quand on devient la
+  cible (constructeur le mieux valorisé sans service de sécurité).
+- *Odette Marchal, publicitaire* (0.9g) : notoriété, budget et campagnes ; parle dans les Campagnes ; apporte l'offre
+  du Salon de l'automobile.
+- *Armand Bertin, chef du style* (0.9g) : lignes de la gamme, âge des dessins (restylage conseillé à trois ans) ;
+  conseille dans la Conception.
+- *Me Étienne Vandamme, avocat* (0.9) : brevets, enveloppe au maire en cours ; commente les scandales.
+- *Pierre Lambert, pilote d'essai* (0.8) : apporte les rallyes et commente victoire ou abandon.
+
+La fenêtre « Votre équipe et la ville » a trois groupes : l'équipe (salariés), « Vos conseils » (détective,
+publicitaire, avocat, payés à l'affaire) et la ville.
+
 **Mode économie** (Options) : un passant sur deux, environ moitié moins de voitures, pas de halo autour des
 réverbères, pas de teinte de saison sur les arbres ni de neige sur les toits. Pour les tablettes modestes. Sur
 tablette, si la ville tourne sous 28 images par seconde en moyenne pendant 20 secondes, le jeu le propose une fois.

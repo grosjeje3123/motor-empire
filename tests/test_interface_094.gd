@@ -366,6 +366,9 @@ func _essai() -> void:
 	var i_ville := ta.find("En ville")
 	_verifier(ta.find("Votre équipe") >= 0 and i_ville > 0 and ta.find("Jacques Morel") > i_ville and ta.find("Paul Duhamel") > i_ville and ta.find("Henri Delcourt") < i_ville,
 			"le maire et le banquier sont « en ville », pas dans « votre équipe »")
+	var i_cons := ta.find("Vos conseils")
+	_verifier(i_cons > 0 and i_cons < i_ville and ta.find("Odette Marchal") > i_cons and ta.find("Étienne Vandamme") > i_cons and ta.find("Armand Bertin") < i_cons and ta.find("Pierre Lambert") < i_cons and ta.find("Pierre Lambert") > 0,
+			"publicitaire, avocat et détective dans « Vos conseils » ; chef du style et pilote dans l'équipe")
 	var i_vic := ta.find("Victor Lenoir")
 	_verifier(i_vic > 0 and i_vic < i_ville and ta.find("Détective privé") > 0 and (ta.find("service de sécurité") > 0 or ta.find("sécurité veille") > 0), "le détective est dans l'équipe et fait le point sur la sécurité")
 	p.fermer_fenetres()
@@ -374,6 +377,12 @@ func _essai() -> void:
 	var dits: Array = Pg.paroles({"nouvelles": ["Notre usine a été sabotée par des hommes d'Adler : elle tournera au ralenti ce trimestre, et il faut payer la remise en état."]}, jeu)
 	_verifier(dits.size() >= 1 and dits[0][0] == "detective" and "sabot" in dits[0][1], "un sabotage subi : le détective en parle à la fin du trimestre")
 	jeu.voix = voix_av
+	dits = Pg.paroles({"nouvelles": ["SCANDALE À LA MAIRIE : %s a glissé une enveloppe au maire. Amende de 100 000 F, et la faveur s'arrête là." % jeu.joueur.name]}, jeu)
+	_verifier(dits.size() >= 1 and dits[0][0] == "avocat", "un scandale à la mairie : l'avocat en parle")
+	jeu.voix = voix_av
+	for id in ["publicitaire", "styliste", "avocat", "pilote", "detective"]:
+		_verifier(Pg.etat(id, jeu) != "" and ResourceLoader.exists(Pg.portrait(id)), "%s : un point de situation et un portrait" % Pg.nom(id))
+	_verifier(Pg.qui_offre({"type": "rallye", "qui": "ingenieur"}, jeu.world) == "pilote" and Pg.qui_offre({"type": "salon", "qui": "directrice"}, jeu.world) == "publicitaire", "le pilote apporte les rallyes, la publicitaire le Salon")
 
 	print("Options")
 	_verifier(_boutons(p, "☰  Options").size() == 1 and _boutons(p, "Sauver").is_empty() and _boutons(p, "Charger").is_empty(), "la barre n'a plus qu'un bouton Options (plus de Sauver ni de Charger)")

@@ -12,6 +12,8 @@ const D = preload("res://moteur/D.gd")
 const T = preload("res://moteur/types.gd")
 const E = preload("res://moteur/moteur.gd")
 const Fmt = preload("res://moteur/fmt.gd")
+const S = preload("res://jeu/style.gd")
+const U = preload("res://jeu/ui.gd")
 
 const LISTE := {
 	"maire": ["Jacques Morel", "Maire"],
@@ -23,10 +25,16 @@ const LISTE := {
 	"journaliste": ["Claire Dumont", "Journaliste automobile"],
 	"delegue": ["Marcel Dewaele", "Délégué du personnel"],
 	"detective": ["Victor Lenoir", "Détective privé"],
+	"publicitaire": ["Odette Marchal", "Publicitaire"],
+	"styliste": ["Armand Bertin", "Chef du style"],
+	"avocat": ["Me Étienne Vandamme", "Avocat"],
+	"pilote": ["Pierre Lambert", "Pilote d'essai"],
 }
-const ORDRE := ["maire", "banquier", "directrice", "ingenieur", "directeur_usine", "concessionnaire", "journaliste", "delegue", "detective"]
+const ORDRE := ["maire", "banquier", "directrice", "ingenieur", "styliste", "directeur_usine", "concessionnaire", "pilote", "journaliste",
+		"delegue", "detective", "publicitaire", "avocat"]
 ## Fenêtre « Équipe » : ceux qui travaillent pour l'entreprise, puis ceux de la ville (pas à ses ordres).
-const EQUIPE := ["directrice", "ingenieur", "directeur_usine", "concessionnaire", "delegue", "detective"]
+const EQUIPE := ["directrice", "ingenieur", "styliste", "directeur_usine", "concessionnaire", "pilote", "delegue"]
+const CONSEILS := ["detective", "publicitaire", "avocat"]          # payés à l'affaire, pas salariés
 const VILLE := ["maire", "banquier", "journaliste"]
 
 ## Qui porte un conseil, selon l'écran vers lequel il renvoie.
@@ -56,9 +64,55 @@ static func fonction(id: String) -> String:
 	return LISTE[id][1]
 
 
-## Ceux qui comptent dans cette partie : le détective n'existe qu'avec les coups bas (règles 0.9).
+## Ceux qui comptent dans cette partie : chacun n'existe qu'avec les règles qui lui donnent du travail.
+static func present(id: String, w: T.World) -> bool:
+	match id:
+		"detective", "avocat":
+			return w != null and w.coups_actifs()
+		"publicitaire", "styliste":
+			return w != null and w.annexes_actives()
+		"pilote":
+			return w != null and w.offres_actives() and D.OFFRES.has("rallye")
+	return true
+
+
 static func presents(ids: Array, w: T.World) -> Array:
-	return ids.filter(func(id): return id != "detective" or (w != null and w.coups_actifs()))
+	return ids.filter(func(id): return present(id, w))
+
+
+## Qui apporte une offre : le pilote pour les rallyes, la publicitaire pour le Salon (quand ils existent).
+static func qui_offre(o: Dictionary, w: T.World) -> String:
+	if o.get("type", "") == "rallye" and present("pilote", w):
+		return "pilote"
+	if o.get("type", "") == "salon" and present("publicitaire", w):
+		return "publicitaire"
+	return String(o.get("qui", "directrice"))
+
+
+## Un personnage qui parle : portrait, nom et fonction, puis son texte (BBCode). En dessous de 60 pixels de portrait
+## (colonne étroite), portrait et nom sur une ligne, le texte dessous.
+static func parole(id: String, texte: String, taille: int = 16, cote: float = 72, largeur: float = 0.0) -> Control:
+	var h := U.hbox(10)
+	var cadre := PanelContainer.new()
+	cadre.add_theme_stylebox_override("panel", S.boite(Color("fbf6ea"), S.BORD, 1, 2, 2))
+	cadre.add_child(U.image(portrait(id), Vector2(cote, cote)))
+	cadre.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	h.add_child(cadre)
+	var v := U.vbox(2)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_child(U.label(nom(id), taille, S.ENCRE, 700))
+	v.add_child(U.label(fonction(id), taille - 2, S.ENCRE_DOUCE))
+	var t := U.texte(texte, taille, largeur)
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(v)
+	if cote < 60:
+		v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var pile := U.vbox(4)
+		pile.add_child(h)
+		pile.add_child(t)
+		return pile
+	v.add_child(t)
+	return h
 
 
 static func pour_ecran(ecran: String) -> String:
@@ -100,7 +154,14 @@ static func paroles(r: Dictionary, jeu) -> Array:
 		elif n.begins_with("Sabotage ou accident ?") or n.begins_with("Notre usine a été sabotée"):
 			cands.append([78, "detective", "%s %s" % [n, "Je cherche qui a payé ces hommes. En attendant, un service de sécurité compliquerait la prochaine tentative." if not c.securite else "Ils sont passés malgré notre sécurité : du travail de professionnels."], "coup:" + n, 0.0, false])
 		elif n.begins_with("Scandale : %s pris la main dans le sac" % c.name):
-			cands.append([76, "detective", "Mauvaise affaire, patron : notre homme s'est fait prendre. L'amende est payée ; la presse va en parler un moment. On fera profil bas un trimestre ou deux.", "coup:" + n, 0.0, false])
+			cands.append([76, "detective", "Mauvaise affaire, patron : notre homme s'est fait prendre. On fera profil bas un trimestre ou deux.", "coup:" + n, 0.0, false])
+			cands.append([74, "avocat", "J'ai obtenu qu'on en reste à l'amende : pas de poursuites contre la direction. La presse, en revanche, ne se tiendra pas tranquille avant un moment.", "avocat:" + n, 0.0, false])
+		elif n.begins_with("SCANDALE À LA MAIRIE : %s" % c.name):
+			cands.append([77, "avocat", "L'affaire de l'enveloppe est sortie. J'ai négocié l'amende ; le maire, lui, ne vous connaît plus. Je vous déconseille d'y revenir de sitôt.", "avocat:" + n, 0.0, false])
+		elif n.contains(" remporte sa classe.") and n.contains(c.name):
+			cands.append([66, "pilote", "Victoire de classe ! La voiture n'a pas bronché de toute l'épreuve. Les clients vont en parler dans les concessions.", "rallye:" + n, 0.0, false])
+		elif n.contains(" abandonne sur panne.") and n.contains(c.name):
+			cands.append([66, "pilote", "Abandon sur panne, désolé. J'ai noté ce qui a lâché pour le bureau d'études : une voiture plus fiable tiendrait la distance.", "rallye:" + n, 0.0, false])
 		elif n.begins_with("Nouvelle technologie accessible"):
 			cands.append([60, "ingenieur", "%s Si vous me donnez le budget, mon bureau d'études peut s'y mettre dès ce trimestre." % n, "tech:" + n, 0.0, false])
 	if r.get("manque_nouveau", false):
@@ -321,6 +382,52 @@ static func etat(id: String, jeu) -> String:
 			if w.strike < 1.0:
 				return "Le mouvement social ralentit la production : les ateliers tournent à %d %% de leur rythme." % int(round(100 * w.strike))
 			return "Pas de conflit en cours. Les salaires ont progressé de %d %% depuis 1950." % int(round(100 * (E.wage(w.t) - 1.0)))
+		"publicitaire":
+			var t := "Notoriété de la marque : [b]%d %%[/b] des acheteurs la connaissent. Budget de réclame : %s par trimestre." % [int(round(100 * c.awareness)), Fmt.money(c.ad_budget)]
+			if c.campagnes.is_empty():
+				t += " Aucune campagne en cours : une affiche fait connaître la marque, un lancement fait vendre un modèle (fenêtre Concessions)."
+			else:
+				var noms := []
+				for x in c.campagnes:
+					noms.append("%s (encore %d trim.)" % [String(D.CAMPAGNES[x["type"]]["nom"]).to_lower(), int(x["reste"])])
+				t += " En cours : %s." % ", ".join(noms)
+			return t
+		"styliste":
+			var vieux = null
+			var par := {}
+			for m in c.active_models():
+				par[m.spec.ligne] = int(par.get(m.spec.ligne, 0)) + 1
+				if vieux == null or m.q_style > vieux.q_style:
+					vieux = m
+			if vieux == null:
+				return "Aucun modèle en vente : la planche à dessin attend votre première voiture."
+			var t := "Ligne A (pratique) sur %d modèle%s, ligne B (basse et fine) sur %d." % [int(par.get("a", 0)), "s" if int(par.get("a", 0)) > 1 else "", int(par.get("b", 0))]
+			if vieux.q_style >= 12:
+				t += " La %s a %d ans de dessin : [color=#a33a2a]un restylage la rajeunirait[/color]." % [vieux.name, vieux.q_style / 4]
+			else:
+				t += " Le plus ancien dessin, la %s, date de %d trimestre%s : il tient encore." % [vieux.name, vieux.q_style, "s" if vieux.q_style > 1 else ""]
+			return t
+		"avocat":
+			var brevets := []
+			for k in w.patents:
+				if w.patents[k].get("holder") == c:
+					brevets.append(D.TECH[k].name.to_lower())
+			var t := ("Brevets à votre nom : %s." % ", ".join(brevets)) if not brevets.is_empty() else "Aucun brevet à votre nom."
+			if E.en_faveur(w, c):
+				t += " [color=#a33a2a]L'enveloppe au maire : tant que la presse n'en sait rien, il n'y a pas d'affaire. Si cela sort, amende de %s.[/color]" % Fmt.money(float(D.POT_DE_VIN["amende"]))
+			else:
+				t += " Aucune affaire en cours."
+			return t
+		"pilote":
+			if E.chronique(w, "rallye") == 0.0:
+				return "Les épreuves sont suspendues depuis le drame du Mans. Je roule pour le bureau d'études en attendant."
+			var recent = null
+			for m in c.active_models():
+				if recent == null or m.q_on_sale < recent.q_on_sale:
+					recent = m
+			if recent == null:
+				return "Pas encore de voiture à engager en course."
+			return "Prêt à engager la %s (%d km/h) au prochain rallye : une victoire de classe fait connaître la marque, un abandon coûte de la réputation." % [recent.name, int(round(recent.spec.vmax))]
 		"detective":
 			var t := ""
 			if c.securite:

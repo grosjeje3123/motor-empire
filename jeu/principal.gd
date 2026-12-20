@@ -757,28 +757,7 @@ func _conseil() -> void:
 
 ## Un personnage qui parle : portrait, nom et fonction, puis son texte (BBCode).
 func _parole(id: String, texte: String, taille: int = 16, cote: float = 72, largeur: float = 0.0) -> Control:
-	var h := U.hbox(10)
-	var cadre := PanelContainer.new()
-	cadre.add_theme_stylebox_override("panel", S.boite(Color("fbf6ea"), S.BORD, 1, 2, 2))
-	cadre.add_child(U.image(P.portrait(id), Vector2(cote, cote)))
-	cadre.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	h.add_child(cadre)
-	var v := U.vbox(2)
-	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	v.add_child(U.label(P.nom(id), taille, S.ENCRE, 700))
-	v.add_child(U.label(P.fonction(id), taille - 2, S.ENCRE_DOUCE))
-	var t := U.texte(texte, taille, largeur)
-	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	h.add_child(v)
-	if cote < 60:
-		# colonne étroite (le panneau de l'équipe) : portrait et nom sur une ligne, le texte dessous
-		v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		var pile := U.vbox(4)
-		pile.add_child(h)
-		pile.add_child(t)
-		return pile
-	v.add_child(t)
-	return h
+	return P.parole(id, texte, taille, cote, largeur)
 
 
 # ----------------------------------------------------------------------------- tour de jeu
@@ -1732,7 +1711,7 @@ func _carte_offre(o: Dictionary, largeur: float = 0.0) -> Control:
 			details.append("[color=#6b5d4f]En moyenne, refuser coûte environ %s ; mais ce n'est qu'une moyenne, et une usine plus chargée ou un stock plus bas la feraient monter.[/color]" % Fmt.money(round(ch.get("esperance", 0.0) / 1000.0) * 1000.0))
 	if o["type"] == "flotte" and not (o.get("de", []) as Array).is_empty():
 		details.push_front("[i]Commande d'abord proposée à %s, qui n'y a pas donné suite.[/i]" % " puis à ".join(o["de"]))
-	v.add_child(_parole(o["qui"], parole, 16, 84, largeur))
+	v.add_child(_parole(P.qui_offre(o, w), parole, 16, 84, largeur))
 	if not details.is_empty():
 		v.add_child(U.texte("\n".join(details), 15, largeur))
 	var reste := O.tours_restants(w, o)
@@ -2152,7 +2131,9 @@ func _annuaire() -> void:
 	v.add_child(U.texte("[i]Ce que chacun vous dirait aujourd'hui, d'après la situation de l'entreprise et de la ville.[/i]", 15))
 	var corps := U.vbox(14)
 	# ceux qui travaillent pour vous, puis ceux de la ville, qui ne sont pas à vos ordres
-	for groupe in [["Votre équipe", P.presents(P.EQUIPE, Jeu.world)], ["En ville", P.VILLE]]:
+	for groupe in [["Votre équipe", P.presents(P.EQUIPE, Jeu.world)], ["Vos conseils", P.presents(P.CONSEILS, Jeu.world)], ["En ville", P.VILLE]]:
+		if groupe[1].is_empty():
+			continue
 		corps.add_child(U.titre(groupe[0], 21))
 		var grille := GridContainer.new()
 		grille.columns = 2
