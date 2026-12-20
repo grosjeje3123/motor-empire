@@ -457,6 +457,7 @@ func _guide_maj() -> void:
 
 func _process(delta: float) -> void:
 	_compteur_fps(delta)
+	_sonde_fps(delta)
 	_temps(delta)
 	if Jeu.guide_etape < 0 and not Jeu.lecons and not bandeau_guide.visible:
 		return
@@ -1087,6 +1088,42 @@ func _options() -> void:
 		bas.add_child(U.bouton_fort("Retour au menu", _ecran_titre, S.VERT, 18))
 	v.add_child(bas)
 	fenetre(v, 620)
+
+
+## Sur tablette ou navigateur, si la ville tourne à moins de 28 images par seconde en moyenne sur 20 secondes de jeu
+## (fenêtres fermées), le mode économie est proposé, une seule fois.
+const FPS_SEUIL := 28.0
+var _sonde := [0.0, 0]
+
+
+func _sonde_fps(delta: float) -> void:
+	if Sons.economie or Sons.economie_proposee or not (OS.has_feature("mobile") or OS.has_feature("web")):
+		return
+	if etape != "jeu" or calque_fenetres.get_child_count() > 0 or bandeau_guide.visible:
+		return
+	_sonde[0] += minf(delta, 0.25)          # un à-coup de chargement ne compte pas pour plus d'un quart de seconde
+	_sonde[1] += 1
+	if _sonde[0] < 20.0:
+		return
+	var moyenne: float = _sonde[1] / _sonde[0]
+	_sonde = [0.0, 0]
+	if moyenne < FPS_SEUIL:
+		proposer_economie(moyenne)
+
+
+func proposer_economie(moyenne: float) -> void:
+	Sons.economie_proposee = true
+	Sons.enregistrer()
+	var v := U.vbox(12)
+	v.add_child(U.titre("La ville est un peu lourde", 26, S.BORDEAUX))
+	v.add_child(U.label(("Cet appareil affiche environ %d images par seconde sur la ville. Le mode économie l'allège : un passant "
+			+ "sur deux, moins de voitures, ni halos autour des réverbères, ni neige sur les toits. La partie n'y change "
+			+ "rien, et le réglage reste dans les Options.") % int(round(moyenne)), 17, S.ENCRE, 520))
+	var bas := U.hbox(10)
+	bas.add_child(U.bouton_fort("Activer le mode économie", func(): Sons.economie = true; Sons.enregistrer(); fermer_fenetres(), S.VERT, 18))
+	bas.add_child(U.bouton("Garder la ville complète", fermer_fenetres, "", 17))
+	v.add_child(bas)
+	fenetre(v, 580)
 
 
 ## Compteur d'images par seconde (Options) : en haut à droite, par-dessus tout, rafraîchi deux fois par seconde.

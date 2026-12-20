@@ -428,6 +428,15 @@ func _essai() -> void:
 		cte._process(0.016)
 		_verifier(not cte._economie and not cte._pietons.economie, "et revient à la ville complète")
 	_verifier(not sons.economie, "case décochée")
+	var nfen: int = p.calque_fenetres.get_child_count()
+	p.proposer_economie(19.6)
+	await _attendre()
+	txo = _textes(p.calque_fenetres)
+	_verifier("environ 20 images par seconde" in txo and sons.economie_proposee, "sur un appareil qui peine, le mode économie est proposé")
+	_boutons(p.calque_fenetres, "Activer le mode économie")[0].pressed.emit()
+	await _attendre()
+	_verifier(sons.economie and p.calque_fenetres.get_child_count() < nfen + 1, "et s'active d'un clic")
+	sons.economie = false
 	if cte != null:
 		var cal = cte._calendrier
 		cal.regler(11, cte)
