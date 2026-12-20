@@ -1579,6 +1579,8 @@ func _rapport(r: Dictionary) -> void:
 	bas.add_child(cb)
 	if not Jeu.journaux.is_empty():
 		bas.add_child(U.bouton("Lire la une", journal, "« %s »" % String(Jeu.journaux[-1].get("titre", "")), 17))
+	if not r["fin"] and Jeu.joueur != null and Jeu.joueur.over_limit >= 1:
+		bas.add_child(U.bouton_fort("Réunion de crise…", _crise, S.BORDEAUX, 17))
 	var b := U.bouton_fort("Continuer" if not r["fin"] else "Voir le bilan final", func():
 		fermer_fenetres()
 		if r["fin"]:
@@ -1630,6 +1632,8 @@ func _decider() -> void:
 		if it[1] >= 0:
 			var o := O.trouver(Jeu.world, Jeu.joueur, it[1])
 			decider.add_child(U.bouton("Étudier l'offre", func(): _fenetre_offre(o), "", 15))
+		elif it[2] == "crise":
+			decider.add_child(U.bouton_fort("Réunion de crise…", _crise, S.BORDEAUX, 15))
 		elif it[2] != "":
 			var e: String = it[2]
 			decider.add_child(U.bouton("→ " + _nom_ecran(e), func(): aller(e), "", 14))
@@ -2297,6 +2301,8 @@ func actions_lieu(id: String) -> Array:
 		"banquier":
 			out.append(["Entrer à la banque", _vers.bind("finances"), "Comptes, prêts, ligne de crédit."])
 			out.append(["Les échéances", _agenda, "Prêts, offres, modèles et recherche : ce qui tombe bientôt."])
+			if Jeu.joueur.over_limit >= 1 or Jeu.joueur.debt > 0.8 * Jeu.joueur.credit_line():
+				out.append(["Réunion de crise…", _crise, "Ce qui peut encore ramener la dette sous la ligne de crédit, chiffré."])
 		"publicitaire":
 			out.append(["Campagnes et budget de réclame", _vers.bind("reseau"), "Affiches, journal, lancement d'un modèle : chaque campagne est chiffrée avant d'être signée."])
 			out.append(["Lire le dernier numéro", journal.bind(-1), "Ce que la presse dit de la marque."])
@@ -2352,6 +2358,8 @@ func _agenda() -> void:
 		if it[1] >= 0:
 			var o := O.trouver(Jeu.world, Jeu.joueur, it[1])
 			h.add_child(U.bouton("Étudier l'offre", func(): _fenetre_offre(o), "", 15))
+		elif it[2] == "crise":
+			h.add_child(U.bouton_fort("Réunion de crise…", _crise, S.BORDEAUX, 15))
 		elif it[2] != "":
 			var e: String = it[2]
 			h.add_child(U.bouton("→ " + _nom_ecran(e), func(): _vers(e), "", 15))
@@ -2482,6 +2490,220 @@ func objet_bureau(objet: String) -> void:
 			_vers("catalogue")
 
 
+# ----------------------------------------------------------------------------- crise financière et faillite (0.10a4)
+## Réunion de crise : le banquier dit où l'on en est, chacun propose ce qui peut encore ramener la dette sous la ligne
+## de crédit, chiffré et décidé d'un clic. Rien de nouveau dans le moteur : ce sont des ordres qui existent déjà
+## (rembourser, revendre de la capacité, fermer une concession, couper la recherche ou la réclame).
+func _crise() -> void:
+	if etape != "jeu" or not Jeu.en_cours() or Jeu.joueur == null or Jeu.finie():
+		return
+	var c := Jeu.joueur
+	var w := Jeu.world
+	var v := U.vbox(10)
+	var tete := U.hbox(12)
+	var tt := U.titre("Réunion de crise", 30, S.BORDEAUX)
+	tt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tete.add_child(tt)
+	tete.add_child(U.label(_date_mois(w), 17, S.ENCRE_DOUCE))
+	v.add_child(tete)
+	var corps := U.vbox(12)
+	var ch := chiffres_crise()
+	var reste := 4 - c.over_limit
+	var t := "Votre dette ([b]%s[/b]) %s votre ligne de crédit ([b]%s[/b])" % [Fmt.money(c.debt),
+			"dépasse de [b]%s[/b]" % Fmt.money(ch["exces"]) if ch["exces"] > 0 else "reste sous", Fmt.money(ch["plafond"])]
+	if c.over_limit >= 1:
+		t += ". [color=#a33a2a]C'est le %s trimestre de suite au-delà : %s.[/color]" % ["premier" if c.over_limit == 1 else "%de" % c.over_limit,
+				"si la dette dépasse encore au prochain bilan, c'est la faillite" if reste <= 1 else "la faillite tombe au quatrième"]
+	else:
+		t += "."
+	t += " Au rythme du dernier trimestre (résultat %s), la ligne serait d'environ %s au prochain bilan" % [Fmt.money(ch["resultat"]), Fmt.money(ch["plafond_suivant"])]
+	if ch["decouvert"] > 0:
+		t += ", et la trésorerie ne suffirait pas : environ [b]%s[/b] de découvert passeraient en dette." % Fmt.money(ch["decouvert"])
+	else:
+		t += " ; la trésorerie (%s) suffit à payer le trimestre." % Fmt.money(c.cash)
+	if ch["manque"] > 0:
+		t += " [b]Pour passer sous le plafond au prochain bilan, il faut trouver environ %s.[/b]" % Fmt.money(ch["manque"])
+	else:
+		t += " [b]À ce rythme, la dette repasse sous le plafond au prochain bilan, et le compteur repart de zéro.[/b]"
+	corps.add_child(_parole("banquier", t, 16, 72, 0))
+	corps.add_child(U.separateur())
+	corps.add_child(U.titre("Ce qui peut encore la sauver", 21))
+	var remedes := remedes_crise()
+	if remedes.is_empty():
+		corps.add_child(U.texte("[i]Plus rien à vendre ni à couper : il faut vendre davantage de voitures (prix, réclame, concessions).[/i]", 16))
+	for x in remedes:
+		var pc := U.panneau(S.PAPIER_CLAIR, 12)
+		var cv := U.vbox(6)
+		pc.add_child(cv)
+		cv.add_child(_parole(x["qui"], x["texte"], 15, 56, 0))
+		var hb := U.hbox(10)
+		hb.add_child(U.etire())
+		var b := U.bouton_fort(x["bouton"], func():
+			var rep_ := Jeu.commande(x["ordre"])
+			if rep_.get("ok", false):
+				_maj()
+				_crise(), S.BARRE, 16)
+		hb.add_child(b)
+		cv.add_child(hb)
+		corps.add_child(pc)
+	corps.add_child(_parole("avocat", "« Le tribunal ne regarde que la clôture des comptes : une dette au-delà de la ligne quatre trimestres de suite, et la maison est liquidée. Une seule clôture sous le plafond remet le compteur à zéro. »", 15, 56, 0))
+	v.add_child(_defilant(corps, size.y - 300))
+	var bf := U.bouton_fort("Fermer", fermer_fenetres, S.VERT, 17)
+	bf.custom_minimum_size.x = 200
+	bf.size_flags_horizontal = Control.SIZE_SHRINK_END
+	v.add_child(bf)
+	fenetre(v, 900)
+
+
+## Les chiffres de la crise : dépassement aujourd'hui, ligne et dette prévues au prochain bilan au rythme du dernier
+## trimestre, et ce qu'il faut trouver pour passer sous le plafond.
+func chiffres_crise() -> Dictionary:
+	var c := Jeu.joueur
+	var rev: Array = c.revenue_hist
+	var dernier_ca: float = float(rev[-1]) if not rev.is_empty() else 0.0
+	var plafond := c.credit_line()
+	var plafond_suivant := D.CREDIT_BASE + D.CREDIT_REVENUE * (D.psum_last(rev, 3) + dernier_ca)
+	var resultat: float = float(c.last.get("profit", 0.0))
+	var decouvert := maxf(0.0, -(c.cash + resultat))
+	var manque := maxf(0.0, c.debt + decouvert - plafond_suivant)
+	return {"plafond": plafond, "exces": c.debt - plafond, "plafond_suivant": plafond_suivant, "resultat": resultat,
+			"decouvert": decouvert, "manque": manque}
+
+
+## Les remèdes chiffrés : {qui, texte, bouton, ordre}.
+func remedes_crise() -> Array:
+	var c := Jeu.joueur
+	var w := Jeu.world
+	var out := []
+	var ch := chiffres_crise()
+	# rembourser avec la trésorerie, en gardant de quoi payer le trimestre s'il est en perte
+	var dispo := minf(c.debt, c.cash + minf(ch["resultat"], 0.0))
+	var a := floorf(minf(dispo, maxf(ch["manque"], ch["exces"]) if maxf(ch["manque"], ch["exces"]) > 0 else dispo) / 1000.0) * 1000.0
+	if a >= 1000.0 and c.debt > 0:
+		out.append({"qui": "banquier", "texte": "Rembourser [b]%s[/b] tout de suite avec la trésorerie, en gardant de quoi payer le trimestre%s." % [Fmt.money(a),
+				(" (environ %s de perte)" % Fmt.money(-ch["resultat"])) if ch["resultat"] < 0 else ""],
+				"bouton": "Rembourser %s" % Fmt.money(a), "ordre": {"cmd": "borrow", "amount": -a}})
+	# revendre l'usine qui ne sert pas, à 30 % du neuf
+	var util: float = float(c.last.get("util", 1.0))
+	var inutiles := int(floor(c.capacity * (1.0 - util) / 10.0)) * 10
+	inutiles = mini(inutiles, c.capacity - 50)
+	if inutiles >= 20:
+		var produit := 0.3 * inutiles * D.CAPEX_UNIT
+		out.append({"qui": "directeur_usine", "texte": "L'usine n'a tourné qu'à %d %% : revendre les [b]%d places[/b] qui ne servent pas rapporte [b]%s[/b] tout de suite (30 %% du prix du neuf) et allège les frais fixes. Il faudra racheter du neuf pour repartir." % [int(round(util * 100)), inutiles, Fmt.money(produit)],
+				"bouton": "Revendre %d places (+%s)" % [inutiles, Fmt.money(produit)], "ordre": {"cmd": "change_capacity", "delta": -inutiles}})
+	# fermer la concession qui perd le plus
+	if w.reseau_actif() and c.dealers.size() > 1:
+		var pire := ""
+		var perte := 0.0
+		for k in c.dealers:
+			if c.halls.has(k):
+				var bl := R.bilan(w, c, k)
+				if float(bl["resultat"]) < perte:
+					perte = float(bl["resultat"])
+					pire = k
+		if pire != "":
+			out.append({"qui": "concessionnaire", "texte": "La concession de [b]%s[/b] a perdu [b]%s[/b] au dernier trimestre, loyer et personnel compris. La fermer arrête la perte ; ses clients iront ailleurs, peut-être chez nos concurrents." % [D.DISTRICT[pire].name, Fmt.money(-perte)],
+					"bouton": "Fermer la concession de %s" % D.DISTRICT[pire].name, "ordre": {"cmd": "dealer_close", "district": pire}})
+	if c.rd_budget > 0:
+		out.append({"qui": "ingenieur", "texte": "Suspendre le budget de recherche économise [b]%s[/b] par trimestre. Le programme s'arrête où il en est ; un concurrent peut déposer le brevet avant nous." % Fmt.money(c.rd_budget),
+				"bouton": "Suspendre la recherche (−%s par trim.)" % Fmt.money(c.rd_budget), "ordre": {"cmd": "set_rd_budget", "amount": 0}})
+	if c.ad_budget > 0:
+		out.append({"qui": "publicitaire" if P.present("publicitaire", w) else "directrice", "texte": "Couper le budget de réclame économise [b]%s[/b] par trimestre ; la notoriété de la marque s'érodera lentement." % Fmt.money(c.ad_budget),
+				"bouton": "Couper la réclame (−%s par trim.)" % Fmt.money(c.ad_budget), "ordre": {"cmd": "set_ad_budget", "amount": 0}})
+	return out
+
+
+## La faillite (0.10a4) : la une de L'Écho de l'Automobile, le bilan de carrière, et de quoi reprendre au dernier état
+## encore jouable (les automatiques de la partie : la sauvegarde de fin ne les écrase jamais).
+func _faillite() -> void:
+	var c := Jeu.joueur
+	var w := Jeu.world
+	var rival := _meilleur_rival()
+	var v := U.vbox(10)
+	var tete := U.titre(D.OFFRES["essai"]["journal"].to_upper(), 34, Color("1f1a16"))
+	tete.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(tete)
+	var sous := U.label("Édition spéciale — %s" % Jeu.dernier_rapport.get("date", w.date()), 15, S.ENCRE_DOUCE)
+	sous.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(sous)
+	v.add_child(_filet(3))
+	var gros := U.titre("%s DÉPOSE LE BILAN" % c.name.to_upper(), 40, S.BORDEAUX)
+	gros.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	gros.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(gros)
+	var vendues := 0
+	var meilleur = null
+	for m in c.models:
+		vendues += m.sold_total
+		if meilleur == null or m.sold_total > meilleur.sold_total:
+			meilleur = m
+	var ans := w.t / 4.0
+	var duree := ("%d trimestres" % w.t) if w.t < 4 else (("%s ans" % Fmt.fr(ans, 0 if is_equal_approx(ans, floorf(ans)) else 1)) if ans >= 2.0 else "un peu plus d'un an")
+	var chapeau := "Après %s d'activité et %s voitures vendues, le constructeur nordiste ferme ses portes." % [duree, Fmt.entier(vendues)]
+	if rival != null:
+		chapeau += " %s envisagerait la reprise du site industriel." % rival.name
+	var ch := U.texte("[center][i]%s[/i][/center]" % chapeau, 18)
+	v.add_child(ch)
+	var milieu := U.hbox(24)
+	if meilleur != null:
+		var cadre := PanelContainer.new()
+		cadre.add_theme_stylebox_override("panel", S.boite(Color("e9e1cd"), Color("3a332c"), 1, 0, 6))
+		var img := _photo_presse(c, meilleur.spec.body, meilleur, Vector2(420, 250))
+		if _mat_photo == null:
+			var sh := Shader.new()
+			sh.code = SHADER_PHOTO
+			_mat_photo = ShaderMaterial.new()
+			_mat_photo.shader = sh
+		img.material = _mat_photo
+		cadre.add_child(img)
+		var colp := U.vbox(4)
+		colp.add_child(cadre)
+		colp.add_child(U.texte("[i]La %s, le modèle le plus vendu de la marque.[/i]" % meilleur.name, 14))
+		milieu.add_child(colp)
+	var bilan := U.vbox(3)
+	bilan.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bilan.add_child(U.titre("Le bilan d'une carrière", 21))
+	var hist: Array = Jeu.historique.get(c.name, [])
+	var plus_haut := 0.0
+	for x in hist:
+		plus_haut = maxf(plus_haut, float(x))
+	var brevets := 0
+	for k in w.patents:
+		if w.patents[k].get("holder") == c:
+			brevets += 1
+	bilan.add_child(U.ligne("Années d'activité", duree))
+	bilan.add_child(U.ligne("Voitures vendues", Fmt.entier(vendues)))
+	if meilleur != null:
+		bilan.add_child(U.ligne("Modèle le plus vendu", "%s (%s)" % [meilleur.name, Fmt.entier(meilleur.sold_total)]))
+	bilan.add_child(U.ligne("Modèles lancés", str(c.models.size())))
+	if plus_haut > 0:
+		bilan.add_child(U.ligne("Valeur la plus haute", Fmt.money(plus_haut)))
+	bilan.add_child(U.ligne("Brevets déposés", str(brevets)))
+	bilan.add_child(U.texte("[color=#a33a2a]Cause : une dette de %s, au-delà de la ligne de crédit (%s) quatre trimestres de suite.[/color]" % [Fmt.money(c.debt), Fmt.money(c.credit_line())], 15))
+	milieu.add_child(bilan)
+	v.add_child(milieu)
+	v.add_child(_filet(1))
+	# reprendre : le dernier trimestre encore jouable, un an plus tôt, le début de la décennie
+	var h := HFlowContainer.new()
+	h.add_theme_constant_override("h_separation", 10)
+	h.add_theme_constant_override("v_separation", 8)
+	var autos := Jeu.automatiques(Jeu.dossier_partie()).filter(func(f): return f.get_file().begins_with("trimestre_"))
+	if not autos.is_empty():
+		var dernier: String = autos[0]
+		h.add_child(U.bouton_fort("Reprendre au trimestre précédent", func(): _charger_fichier(dernier), S.BORDEAUX, 17))
+		if autos.size() >= 2:
+			var ancien: String = autos[-1]
+			h.add_child(U.bouton("Reprendre un an plus tôt", func(): _charger_fichier(ancien), "", 17))
+	var decennie := Jeu.dossier_partie() + "/decennie_%d.json" % D.START_YEAR
+	if FileAccess.file_exists(decennie):
+		h.add_child(U.bouton("Reprendre en %s" % String(Jeu.fiche_de(decennie).get("date", str(D.START_YEAR))), func(): _charger_fichier(decennie),
+				"Le début de la partie : la première sauvegarde automatique de la décennie.", 17))
+	h.add_child(U.bouton("Voir la ville", fermer_fenetres, "", 17))
+	h.add_child(U.bouton_fort("Nouvelle partie", _fondation_usine, S.VERT, 17))
+	v.add_child(h)
+	fenetre(v, 980)
+
+
 ## Le concurrent le mieux valorisé (hors faillite).
 func _meilleur_rival() -> T.Company:
 	var best: T.Company = null
@@ -2497,6 +2719,9 @@ func _fin() -> void:
 	etape = "fin"
 	_maj()
 	var c := Jeu.joueur
+	if c.bankrupt:
+		_faillite()
+		return
 	var r := _meilleur_rival()
 	var v := U.vbox(12)
 	var gagne := not c.bankrupt and (r == null or c.value() > r.value())

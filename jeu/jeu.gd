@@ -632,8 +632,10 @@ func sauver_auto() -> bool:
 		return _sauver_fiche(dossier_partie() + "/fin.json") == ""
 	# les quatre derniers trimestres de cette partie, et le début de chaque décennie (gardé pour toujours)
 	_sauver_fiche(dossier_partie() + "/trimestre_%d.json" % (world.t % 4))
-	if world.t % 40 == 0 and not FileAccess.file_exists(dossier_partie() + "/decennie_%d.json" % world.year()):
-		_sauver_fiche(dossier_partie() + "/decennie_%d.json" % world.year())
+	# 0.10a4 : la première automatique de chaque décennie (la partie commence avant la première, au premier trimestre)
+	var decennie := D.START_YEAR + (world.t / 40) * 10
+	if not FileAccess.file_exists(dossier_partie() + "/decennie_%d.json" % decennie):
+		_sauver_fiche(dossier_partie() + "/decennie_%d.json" % decennie)
 	return _sauver_fiche(FICHIER_AUTO) == ""
 
 
@@ -748,6 +750,9 @@ func echeances() -> Array:
 	if world == null or joueur == null or not fondee() or finie():
 		return out
 	var c := joueur
+	if c.over_limit >= 1 and not c.bankrupt:
+		out.append(["[b][color=#a33a2a]Dette au-delà de la ligne de crédit[/color][/b] depuis %d trimestre%s : la faillite tombe au quatrième." % [c.over_limit,
+				"s" if c.over_limit > 1 else ""], -1, "crise"])
 	for o in offres():
 		var reste := O.tours_restants(world, o)
 		out.append(["[b]Offre[/b] — %s %s" % [O._maj(O.resume(o)), "[color=#a33a2a]Dernier trimestre pour répondre.[/color]" if reste <= 1 else "Deux trimestres pour répondre."], int(o["id"]), ""])

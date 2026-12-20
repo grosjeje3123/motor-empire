@@ -1,6 +1,6 @@
 # Motor Empire 0.8 et 0.9 — notes pour la relecture et la session de test
 
-État au 20 décembre 2026, version 0.10-alpha3. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
+État au 20 décembre 2026, version 0.10-alpha4. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
 
 ## Ce que la 0.8 ajoute
 
@@ -18,6 +18,35 @@ partie de onze ans.
 | Transfert de technologie | ingénieur en chef | à partir de 1952, recherche en cours sans brevet | 150 % de ce qui reste à financer ; acquis tout de suite |
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
+
+## Ce que la 0.10a4 ajoute : la crise financière mise en scène, et une vraie page de faillite
+
+D'après le texte de GPT sur les sauvegardes et la faillite (docs/VISION.md). La règle ne change pas (faillite quand la
+dette dépasse la ligne de crédit à quatre clôtures de suite ; une clôture sous le plafond remet le compteur à zéro) ;
+le moteur n'est pas touché : tout passe par des ordres qui existaient déjà.
+
+**La réunion de crise** (banquier, directeur d'usine, concessionnaire, ingénieur, publicitaire, avocat). Elle s'ouvre
+dès le premier trimestre au-delà du plafond : bouton du rapport du trimestre, échéance en tête de la colonne et du
+calendrier, et chez le banquier (aussi quand la dette approche du plafond).
+- Le banquier chiffre la situation : dette, ligne de crédit, dépassement, trimestre du compteur ; la ligne et le
+  découvert prévus au prochain bilan au rythme du dernier trimestre ; ce qu'il faut trouver pour passer sous le
+  plafond.
+- Les remèdes, chacun chiffré et décidé d'un clic (la réunion se rouvre à jour) : rembourser avec la trésorerie en
+  gardant de quoi payer le trimestre ; revendre les places d'usine qui ne servent pas (30 % du neuf) ; fermer la
+  concession qui perd le plus ; suspendre la recherche ; couper la réclame.
+- Piège évité : une trésorerie positive ne protège pas d'une dette au-delà du plafond ; la réunion propose de
+  rembourser.
+
+**La faillite.** Une édition spéciale de L'Écho de l'Automobile : « MINERVA DÉPOSE LE BILAN », la durée et les voitures
+vendues, le concurrent qui reprendrait l'usine, la photo du modèle le plus vendu. Le bilan d'une carrière (années,
+voitures, modèle le plus vendu, modèles lancés, valeur la plus haute, brevets, cause). Puis : reprendre au trimestre
+précédent (la dernière chance), un an plus tôt, au début de la partie, voir la ville, nouvelle partie. La sauvegarde
+de fin ne remplace jamais ces automatiques.
+
+**Sauvegardes de décennie.** La première automatique de chaque décennie est gardée (avant, celle de 1950 n'existait
+jamais : la partie commence avant la première automatique).
+
+Test : tests/test_interface_10a4.gd ; captures : outils/vues_crise.gd.
 
 ## Ce que la 0.10a3 ajoute : la ville comme interface (bâtiments des interlocuteurs, bureau du président)
 
