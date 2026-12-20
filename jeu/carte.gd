@@ -240,8 +240,12 @@ func rafraichir() -> void:
 	for c in Jeu.world.companies:
 		if c == null or c.bankrupt:
 			continue
+		var ids := []
 		for q in c.dealers:
-			var id := Jeu.lot_de(c, q)
+			ids.append(Jeu.lot_de(c, q))
+		for a in c.annexes:                              # règles 0.9g : les concessions en plus
+			ids.append(a["lot"])
+		for id in ids:
 			if id != "":
 				var m := _vedette(c)
 				voulues[id] = [c, Jeu.sprite_marque(c, m.spec.body, m) if m else ""]

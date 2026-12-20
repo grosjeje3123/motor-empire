@@ -112,6 +112,7 @@ class Company:
 	var espions: Dictionary = {}     # nom du concurrent -> dernier trimestre où l'on voit ses modèles à l'étude
 	# règles 0.9b : concessions gérées une par une
 	var halls: Dictionary = {}       # quartier -> {places, auto, vitrine: [noms d'origine des modèles exposés], remise}
+	var annexes: Array = []          # règles 0.9g : concessions en plus dans un quartier déjà servi, [{"q": quartier, "lot": id}]
 	#                                  règles 0.9c, en plus : atelier, tarif, atelier_t, atelier_prix
 	var parc: Dictionary = {}        # règles 0.9c : quartier -> voitures de la marque en circulation
 	var models: Array = []
@@ -223,7 +224,8 @@ class World:
 	## "0.9d" : en plus, offres plus variées (Salon, rallye, rotation des familles) et concurrents à égalité
 	##          (décisions permanentes, service de sécurité) ;
 	## "0.9e" : en plus, la chronique — un événement par année de 1950 à 1960 ;
-	## "0.9f" : en plus, le prix des terrains suit le quartier et la proximité de la mairie.
+	## "0.9f" : en plus, le prix des terrains suit le quartier et la proximité de la mairie ;
+	## "0.9g" : en plus, plusieurs concessions dans un même quartier.
 	var regles: String = "0.8"
 	var offres: Array = []           # règles 0.8 : offres en attente de réponse (voir moteur/offres.gd)
 	var offre_seq: int = 0
@@ -283,3 +285,7 @@ class World:
 	## Règles 0.9f ou plus récentes : le prix d'un terrain suit son quartier et la proximité de la mairie.
 	func foncier_actif() -> bool:
 		return chronique_active() and regles != "0.9e"
+
+	## Règles 0.9g ou plus récentes : plusieurs concessions dans un même quartier, sur tout terrain à vendre.
+	func annexes_actives() -> bool:
+		return foncier_actif() and regles != "0.9f"

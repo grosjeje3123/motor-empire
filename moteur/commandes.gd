@@ -24,6 +24,7 @@ const SIGNATURES := {
 	"set_production": [["model"], ["auto", "target"]],
 	"dealer_open": [["district"], ["lot"]],
 	"dealer_close": [["district"], []],
+	"annex_close": [["lot"], []],
 	"change_capacity": [["delta"], []],
 	"set_research": [["tech"], []],
 	"set_rd_budget": [["amount"], []],
@@ -98,6 +99,7 @@ static func _execute(world: T.World, comp: T.Company, order: Dictionary) -> Dict
 		"close_garage": return close_garage(world, comp, a["district"])
 		"set_garage_tariff": return set_garage_tariff(world, comp, a["district"], a["tariff"])
 		"dealer_close": return dealer_close(world, comp, a["district"])
+		"annex_close": return annex_close(world, comp, a["lot"])
 		"change_capacity": return change_capacity(world, comp, a["delta"])
 		"set_research": return set_research(world, comp, a["tech"])
 		"set_rd_budget": return set_rd_budget(world, comp, a["amount"])
@@ -325,6 +327,8 @@ static func set_production(world: T.World, comp: T.Company, model, auto = true, 
 
 # ----------------------------------------------------------------------------- réseau et usine
 static func dealer_open(world: T.World, comp: T.Company, district, lot = null) -> Dictionary:
+	if D.DISTRICT.has(district) and comp.dealers.has(district) and world.annexes_actives():
+		return _annexe(world, comp, district, lot)
 	if not D.DISTRICT.has(district) or comp.dealers.has(district):
 		return no("Quartier inconnu ou concession déjà ouverte.")
 	if world.regles == "0.6":
@@ -357,6 +361,32 @@ static func _lot_error(world: T.World, district: String, lot) -> String:
 	if E.lot_owner(world, lot) != null:
 		return "Ce terrain est déjà occupé."
 	return ""
+
+
+## Règles 0.9g : une concession de plus dans un quartier où l'on en a déjà une.
+static func _annexe(world: T.World, comp: T.Company, district, lot) -> Dictionary:
+	if lot == null:
+		var free := E.free_lots(world, district)
+		if free.is_empty():
+			return no("Plus aucun terrain libre dans ce quartier.")
+		lot = free[0]
+	if not D.LOTS.has(lot) or D.LOTS[lot].district != district:
+		return no("Ce terrain n'est pas dans le quartier %s." % D.DISTRICT[district].name)
+	if E.lot_owner(world, lot) != null:
+		return no("Ce terrain est déjà occupé.")
+	var cost: float = E.dealer_cost(world, lot)
+	if comp.cash < cost:
+		return no("Trésorerie insuffisante : ce terrain coûte %s." % Fmt.money(cost))
+	E.open_annex(comp, district, lot, cost)
+	return ok("Deuxième concession ouverte : %s, pour %s." % [D.DISTRICT[district].name, Fmt.money(cost)], {"lot": lot, "cost": cost, "annexe": true})
+
+
+static func annex_close(world: T.World, comp: T.Company, lot) -> Dictionary:
+	for a in comp.annexes:
+		if a["lot"] == lot:
+			E.close_annex(comp, lot)
+			return ok("Concession fermée : %s." % D.DISTRICT[a["q"]].name)
+	return no("Ce terrain n'est pas une de vos concessions en plus.")
 
 
 static func dealer_close(world: T.World, comp: T.Company, district) -> Dictionary:

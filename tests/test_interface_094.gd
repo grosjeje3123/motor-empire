@@ -290,6 +290,32 @@ func _essai() -> void:
 	_verifier("Options" in _textes(p.calque_fenetres) and jeu.world != null, "« retour » sur la ville : la fenêtre Options s'ouvre, toujours sans quitter")
 	p.fermer_fenetres()
 
+	print("Deuxième concession dans un quartier")
+	var vil = p.ecrans["ville"]
+	var qk: String = jeu.joueur.dealers[0]
+	var libres: Array = E.free_lots(jeu.world, qk)
+	if libres.is_empty():
+		qk = jeu.joueur.dealers[1]
+		libres = E.free_lots(jeu.world, qk)
+	_verifier(not libres.is_empty(), "un terrain libre dans un quartier déjà servi (%s)" % qk)
+	if not libres.is_empty():
+		jeu.joueur.cash += 1000000.0
+		p.aller("ville")
+		vil.selection = "lot:" + libres[0]
+		vil.rafraichir()
+		await _attendre()
+		var bd := _boutons(vil, "Ouvrir une deuxième concession")
+		_verifier(bd.size() == 1 and not bd[0].disabled, "le terrain propose « Ouvrir une deuxième concession »")
+		if bd.size() == 1:
+			bd[0].pressed.emit()
+			await _attendre(4)
+			_verifier(jeu.joueur.annexes.size() == 1 and jeu.occupant(libres[0]) == jeu.joueur and carte._concessions.has(libres[0]), "elle est ouverte et dessinée sur la carte")
+			vil.selection = "lot:" + libres[0]
+			vil.rafraichir()
+			await _attendre()
+			var bf := _boutons(vil, "Fermer cette concession")
+			_verifier(bf.size() == 1, "son panneau propose de la fermer, elle seule")
+
 	print("Équipe et ville")
 	p._annuaire()
 	await _attendre()

@@ -242,6 +242,9 @@ static func coverage(comp: T.Company, d: D.District, dealers = null) -> float:
 				best = maxf(best, 1.0)
 		else:
 			best = maxf(best, D.LOTS[id].reach.get(d.key, 0.0))
+	for a in comp.annexes:                           # règles 0.9g : la meilleure portée l'emporte, elle ne s'additionne pas
+		if dl.has(a["q"]) and D.LOTS.has(a["lot"]):
+			best = maxf(best, D.LOTS[a["lot"]].reach.get(d.key, 0.0))
 	return comp.awareness * best
 
 
@@ -264,6 +267,12 @@ static func desservant(comp: T.Company, d: D.District, dealers = null) -> String
 		if r > best:
 			best = r
 			qui = q.key
+	for a in comp.annexes:                           # une annexe sert ses clients par le hall de son quartier
+		if dl.has(a["q"]) and D.LOTS.has(a["lot"]):
+			var ra := float(D.LOTS[a["lot"]].reach.get(d.key, 0.0))
+			if ra > best:
+				best = ra
+				qui = a["q"]
 	return qui
 
 
@@ -334,7 +343,56 @@ static func lot_owner(world: T.World, id: String):
 		for k in c.lots:
 			if c.lots[k] == id and c.dealers.has(k):
 				return c
+		for a in c.annexes:
+			if a["lot"] == id:
+				return c
 	return null
+
+
+## Règles 0.9g : nombre de concessions (principales et annexes).
+static func nb_concessions(comp: T.Company) -> int:
+	return comp.dealers.size() + comp.annexes.size()
+
+
+## Frais fixes de toutes les concessions d'une entreprise pour un trimestre.
+static func frais_concessions(world: T.World, comp: T.Company) -> Array:
+	var df := []
+	for k in dealer_keys(comp):
+		df.append(dealer_fixed(D.DISTRICT[k], world.t))
+	for a in comp.annexes:
+		df.append(dealer_fixed(D.DISTRICT[a["q"]], world.t))
+	return df
+
+
+## Règles 0.9g : ouvre une concession de plus dans un quartier déjà servi. Ses places d'exposition s'ajoutent au hall
+## du quartier ; sa portée compte partout où elle est la meilleure ; ses frais fixes sont ceux d'une concession.
+static func open_annex(comp: T.Company, key: String, lot: String, cost: float) -> void:
+	comp.annexes.append({"q": key, "lot": lot})
+	comp.cash -= cost
+	comp.dealer_book += cost
+	book(comp, "capex", cost)
+	if comp.halls.has(key):
+		comp.halls[key]["places"] = int(comp.halls[key]["places"]) + _places_lot(lot)
+
+
+static func _places_lot(lot: String) -> int:
+	if D.LOTS.has(lot) and D.LOTS[lot].vitrine:
+		return int(D.RESEAU.get("places_vitrine", 3))
+	return int(D.RESEAU.get("places", 2))
+
+
+## Ferme une annexe : sa part de la valeur des concessions sort du bilan, ses places quittent le hall.
+static func close_annex(comp: T.Company, lot: String) -> void:
+	for i in comp.annexes.size():
+		if comp.annexes[i]["lot"] == lot:
+			var key: String = comp.annexes[i]["q"]
+			var nbv: float = comp.dealer_book / maxi(1, nb_concessions(comp))
+			comp.annexes.remove_at(i)
+			comp.dealer_book -= nbv
+			book(comp, "disposal", -nbv)
+			if comp.halls.has(key):
+				comp.halls[key]["places"] = maxi(1, int(comp.halls[key]["places"]) - _places_lot(lot))
+			return
 
 
 ## Terrains libres d'un quartier, meilleure valeur d'abord.
@@ -398,6 +456,8 @@ const AW_PAR_CONCESSION := 0.05
 
 
 static func dealer_forecast(world: T.World, c: T.Company, q: String, id: String) -> Dictionary:
+	if c.dealers.has(q) and world.annexes_actives():
+		return _annex_forecast(world, c, q, id)
 	var base: Array = forecast(world, c)
 	var avant_lot = c.lots.get(q)
 	c.lots[q] = id
@@ -417,6 +477,25 @@ static func dealer_forecast(world: T.World, c: T.Company, q: String, id: String)
 	var frais := dealer_fixed(D.DISTRICT[q], world.t)
 	return {"clients": gain_u, "possibles": possible, "marge": marge_u - frais, "frais": frais,
 			"prix": dealer_cost(world, id), "terrain": id, "usine": cap}
+
+
+## Règles 0.9g : ce qu'une concession de plus dans le quartier q, sur le terrain id, apporterait (mêmes clés que
+## dealer_forecast, plus "annexe" : true).
+static func _annex_forecast(world: T.World, c: T.Company, q: String, id: String) -> Dictionary:
+	var base: Array = forecast(world, c)
+	c.annexes.append({"q": q, "lot": id})
+	var avec: Array = forecast(world, c)
+	c.annexes.pop_back()
+	var avant := D.psum(base[0].values())
+	var gain_u := D.psum(avec[0].values()) - avant
+	var marge_u: float = avec[1] - base[1]
+	var cap := float(c.capacity + c.pending_capacity)
+	var possible := clampf(cap - avant, 0.0, gain_u)
+	if gain_u > 0 and possible < gain_u:
+		marge_u *= possible / gain_u
+	var frais := dealer_fixed(D.DISTRICT[q], world.t)
+	return {"clients": gain_u, "possibles": possible, "marge": marge_u - frais, "frais": frais,
+			"prix": dealer_cost(world, id), "terrain": id, "usine": cap, "annexe": true}
 
 
 static func dealer_cost(world: T.World, id: String = "") -> float:
@@ -610,9 +689,7 @@ static func fixed_charges(world: T.World, comp: T.Company) -> float:
 		am.append(minf(m.book, m.dev_cost / D.DEV_AMORT_Q))
 	var amort := D.DEPREC_RATE * (comp.factory_book + comp.dealer_book) + D.psum(am)
 	var rd := minf(comp.rd_budget, rd_remaining(world, comp))
-	var df := []
-	for k in dealer_keys(comp):
-		df.append(dealer_fixed(D.DISTRICT[k], world.t))
+	var df := frais_concessions(world, comp)
 	return (comp.capacity * D.FACTORY_FIXED * wage(world.t) + D.OVERHEAD * wage(world.t)
 			+ D.psum(df) + rd + comp.ad_budget + amort + comp.debt * D.INTEREST)
 
@@ -689,6 +766,9 @@ static func open_dealer(comp: T.Company, key: String, lot: String = "", cost: fl
 
 
 static func close_dealer(comp: T.Company, key: String) -> void:
+	for a in comp.annexes.duplicate():               # règles 0.9g : fermer le quartier ferme aussi ses annexes
+		if a["q"] == key:
+			close_annex(comp, a["lot"])
 	var nbv: float = comp.dealer_book / comp.dealers.size()
 	comp.dealers.erase(key)
 	comp.lots.erase(key)
@@ -1197,10 +1277,7 @@ static func run_quarter(world: T.World) -> void:
 
 		# --- Compte de résultat
 		var factory: float = c.capacity * D.FACTORY_FIXED * wage(world.t)
-		var dfs := []
-		for k in dealer_keys(c):
-			dfs.append(dealer_fixed(D.DISTRICT[k], world.t))
-		var dealers: float = D.psum(dfs)
+		var dealers: float = D.psum(frais_concessions(world, c))
 		var overhead: float = D.OVERHEAD * wage(world.t)
 		var sales: float = D.SALES_RATE * revenue
 		# règles 0.8 : ventes aux flottes (sans commission de concession), pénalités, prêts
@@ -1281,6 +1358,8 @@ static func run_quarter(world: T.World) -> void:
 		for k in c.lots:
 			if c.dealers.has(k) and D.LOTS.has(c.lots[k]) and D.LOTS[c.lots[k]].vitrine:
 				aw += D.LOT_VITRINE
+		for a in c.annexes:                          # règles 0.9g : une annexe fait connaître la marque comme une concession
+			aw += AW_PAR_CONCESSION + (D.LOT_VITRINE if D.LOTS.has(a["lot"]) and D.LOTS[a["lot"]].vitrine else 0.0)
 		c.awareness = D.clampx(c.awareness + 0.25 * (minf(1.0, aw) - c.awareness), 0.0, 1.0)
 
 		# --- Développements et usine

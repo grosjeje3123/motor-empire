@@ -48,6 +48,7 @@ Pour publier sur Google Play, la cible Android 16 (API 36) demandera l'export Gr
   couleur (bandeau, enseigne au nom de la marque, drapeau, liseré au sol), chaque usine aussi (liseré, drapeaux,
   étiquette), et chaque voiture vendue roule à la couleur de sa marque, dans les proportions des ventes. En vue
   d'ensemble, un point de couleur double chaque voiture : la rue montre qui gagne le quartier.
+- **Plusieurs concessions par quartier** (0.9a7) : tout terrain à vendre peut recevoir une concession ; la deuxième agrandit le hall et porte vers les voisins.
 - **Prix des terrains** (0.9a7) : ils suivent le quartier (bourgeois et centre chers, ouvrier et industriel bon marché) et la proximité de la mairie.
 - **La chronique** (0.9a6) : un événement par année de 1950 à 1960, qui se voit en ville (rues pavoisées, meeting aérien, piquets de grève, hiver
   terrible, plage bondée, rues vidées par le rationnement, course cycliste) ou pèse sur les comptes (acier, grèves, demande, fiabilité).

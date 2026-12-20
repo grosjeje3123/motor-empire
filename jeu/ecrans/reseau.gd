@@ -86,7 +86,7 @@ func _reseau() -> void:
 	var c := Jeu.joueur
 	var w := Jeu.world
 	centre.add_child(U.titre("Vos concessions", 26))
-	centre.add_child(U.texte("Une concession par quartier. Chacune vend aussi aux quartiers voisins que son emplacement lui amène" + (", n'expose que ce que son hall peut contenir et peut accorder sa remise." if w.reseau_actif() else "."), 15))
+	centre.add_child(U.texte(("Une concession par quartier, et d'autres si un terrain s'y libère. " if w.annexes_actives() else "Une concession par quartier. ") + "Chacune vend aussi aux quartiers voisins que son emplacement lui amène" + (", n'expose que ce que son hall peut contenir et peut accorder sa remise." if w.reseau_actif() else "."), 15))
 	var total := 0.0
 	for k in c.dealers:
 		var d: D.District = D.DISTRICT[k]
@@ -100,6 +100,13 @@ func _reseau() -> void:
 		h.add_child(U.etire())
 		h.add_child(U.bouton("Voir dans la ville", _voir.bind("lot:" + id), "", 15))
 		v.add_child(h)
+		for a in c.annexes:                            # règles 0.9g : les concessions en plus du quartier
+			if a["q"] == k:
+				var ha := U.hbox(10)
+				ha.add_child(U.label("   + " + V._nom_terrain(a["lot"]), 15, S.ENCRE_DOUCE))
+				ha.add_child(U.etire())
+				ha.add_child(U.bouton("Voir", _voir.bind("lot:" + a["lot"]), "", 14))
+				v.add_child(ha)
 		var vc: Dictionary = Jeu.ventes_concession(c, k)
 		var frais := E.dealer_fixed(d, w.t)
 		total += frais

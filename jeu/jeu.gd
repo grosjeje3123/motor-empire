@@ -19,7 +19,7 @@ const U = preload("res://jeu/ui.gd")
 const FICHIER := "user://motor_empire_sauvegarde.json"
 const FICHIER_AUTO := "user://motor_empire_auto.json"   # sauvegarde automatique : chaque trimestre, et quand l'appli passe en arrière-plan
 const FIN := 1960
-const REGLES := "0.9f"            # règles des parties neuves et reprises : offres, coups bas, concessions une par une
+const REGLES := "0.9g"            # règles des parties neuves et reprises : offres, coups bas, concessions une par une
 const CARTE := "res://ville/cartes/officielle.json"   # ville gelée (docs/CARTE_OFFICIELLE.md)
 
 signal change                     # l'état a changé : les écrans se redessinent

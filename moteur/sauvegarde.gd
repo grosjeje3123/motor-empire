@@ -48,6 +48,8 @@ static func world_to_dict(world: T.World, extra: Dictionary = {}) -> Dictionary:
 			d[k] = c.get(k)
 		d["dealers"] = E.dealer_keys(c)
 		d["lots"] = c.lots.duplicate()
+		if not c.annexes.is_empty():
+			d["annexes"] = c.annexes.duplicate(true)
 		d["cost_mult"] = c.cost_mult
 		d["contrats"] = c.contrats.duplicate(true)
 		d["prets"] = c.prets.duplicate(true)
@@ -208,6 +210,11 @@ static func world_from_dict(doc) -> Array:
 			c.last["wanted"] = int(c.last["wanted"])
 		c.dealers = cd["dealers"].duplicate()
 		c.lots = cd.get("lots", {}).duplicate()
+		c.annexes = []
+		if cd.get("annexes", []) is Array:
+			for a in cd.get("annexes", []):
+				if a is Dictionary and D.LOTS.has(str(a.get("lot", ""))) and D.DISTRICT.has(str(a.get("q", ""))):
+					c.annexes.append({"q": str(a["q"]), "lot": str(a["lot"])})
 		c.cost_mult = float(cd.get("cost_mult", 1.0))
 		c.contrats = cd.get("contrats", []).duplicate(true)
 		c.prets = cd.get("prets", []).duplicate(true)

@@ -40,6 +40,13 @@ rapportée à 1,6 × un bonus de proximité de la mairie (jusqu'à +25 % à côt
 - Mesure (36 parties automatiques 1950–1960, mêmes graines) : valeur du joueur 4,84 M en règles 0.9e, 4,85 M en
   0.9f ; concurrents 14,95 M puis 15,07 M. Le changement ne déséquilibre pas la partie.
 
+**Plusieurs concessions dans un même quartier** (règles 0.9g). Tout terrain à vendre peut recevoir une concession,
+même dans un quartier où l'on en a déjà une. Une deuxième n'y attire pas plus de clients que la mieux placée des deux
+(la portée la plus forte l'emporte, elle ne s'additionne pas) : elle agrandit le hall du quartier (2 places, 3 sur un
+terrain en vue), porte vers les quartiers voisins, fait connaître la marque comme une concession, et coûte son terrain
+et des frais fixes de concession. Elle se ferme seule depuis son panneau ; fermer la concession principale ferme aussi
+celles du quartier. Les concurrents n'en ouvrent pas encore.
+
 **Options.** Les boutons Sauver, Charger et Menu de la barre du haut laissent place à un seul bouton « Options »,
 qui ouvre aussi par la touche Échap, ou par le bouton retour de la tablette quand aucune fenêtre n'est ouverte. On y
 trouve : reprendre, sauvegarder (confirmé dans la fenêtre), charger sa sauvegarde (en deux temps, la partie en cours

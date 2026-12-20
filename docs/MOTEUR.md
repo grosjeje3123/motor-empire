@@ -532,3 +532,16 @@ portee_mairie))`, arrondi au millier ; `D.Lot.distance` vient de `distance_centr
   des concessions baisse d'autant), jamais négatif avant. `E.found_lots(world, comp, lots)` prend désormais le monde.
 - Portée, vitrine et frais fixes des concessions ne changent pas : seul le prix suit le quartier.
 - Scénarios de référence : `trio_foncier_1950_1960` et `ia_trio_foncier_1950_1975`. Test : `tests/test_foncier.gd`.
+
+## 28. Règles 0.9g : plusieurs concessions dans un même quartier (0.9a7)
+
+`World.annexes_actives()`. `Company.annexes` : `[{"q": quartier, "lot": id}]`, sauvé seulement s'il n'est pas vide.
+`dealer_open` sur un quartier déjà servi ouvre une annexe (`C._annexe`, `E.open_annex`) ; `annex_close` la ferme
+(`E.close_annex`, valeur comptable au prorata des concessions) ; `dealer_close` ferme aussi les annexes du quartier.
+- `coverage` et `desservant` : la portée d'une annexe compte comme celle d'une concession, la meilleure l'emporte ;
+  une annexe sert ses clients par le hall de son quartier.
+- `frais_concessions` (charges fixes, prévision et compte de résultat) : une annexe coûte `dealer_fixed` de son quartier.
+- Hall : chaque annexe ajoute `places` (ou `places_vitrine`) au hall de son quartier (`R.places_base`, `E.open_annex`).
+- Notoriété : une annexe compte comme une concession (`AW_PAR_CONCESSION`, plus `LOT_VITRINE` en vue).
+- `E.lot_owner` voit les annexes ; `E.dealer_forecast` d'un quartier servi passe par `_annex_forecast`.
+- Les IA n'ouvrent pas d'annexes : les scénarios de référence 0.9f valent pour la 0.9g. Test : `tests/test_annexes.gd`.
