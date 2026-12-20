@@ -1,0 +1,16 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+OK elegance_berline.glb meshes=5 roues=4 bounds=[P: (-2.132009, -0.000277, -0.873), S: (4.249872, 1.580277, 1.746)]
+OK elegance_break.glb meshes=5 roues=4 bounds=[P: (-2.268889, -0.000277, -0.888), S: (4.524502, 1.740777, 1.776)]
+OK elegance_citadine.glb meshes=5 roues=4 bounds=[P: (-1.635729, -0.000138, -0.763), S: (3.255091, 1.550138, 1.526)]
+OK elegance_coupe.glb meshes=5 roues=4 bounds=[P: (-2.151409, -0.000249, -0.94), S: (4.289522, 1.350249, 1.880001)]
+OK elegance_utilitaire.glb meshes=5 roues=4 bounds=[P: (-2.113729, -0.000164, -0.913), S: (4.213092, 1.980164, 1.826)]
+OK moderne_berline.glb meshes=5 roues=4 bounds=[P: (-2.193369, 0.0, -0.868), S: (4.372982, 1.49, 1.736)]
+OK moderne_break.glb meshes=5 roues=4 bounds=[P: (-2.268889, -0.000161, -0.868), S: (4.524502, 1.693161, 1.736)]
+OK moderne_citadine.glb meshes=5 roues=4 bounds=[P: (-1.616849, -0.000138, -0.753), S: (3.217211, 1.535138, 1.506)]
+OK moderne_coupe.glb meshes=5 roues=4 bounds=[P: (-2.123089, -0.000249, -0.868), S: (4.232702, 1.290249, 1.736)]
+OK moderne_utilitaire.glb meshes=5 roues=4 bounds=[P: (-2.156209, -0.000281, -0.883), S: (4.298321, 1.780281, 1.766)]
+BILAN 10/10 modèles conformes
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+CATALOGUE 10/10

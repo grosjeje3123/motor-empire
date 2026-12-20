@@ -182,7 +182,7 @@ static func _lancement(w: T.World, c: T.Company) -> Dictionary:
 			return {"genre": "lancement", "titre": ("LA NOUVELLE %s EST ARRIVÉE" % m.name.to_upper()) if m.name.begins_with(c.name) else ("LA NOUVELLE %s %s EST ARRIVÉE" % [c.name.to_upper(), m.name.to_upper()]),
 					"chapeau": "%s présente sa %s, %s, à %s. Nous l'avons vue en concession : elle ne passera pas inaperçue." % [c.name, m.name,
 							D.BODIES[m.spec.body].name.to_lower(), Fmt.money(m.price)],
-					"joueur": not c.is_ai, "photo": {"entreprise": c.name, "carrosserie": m.spec.body, "modele": m.name}, "legende": "La %s %s." % [c.name, m.name]}
+					"joueur": not c.is_ai, "photo": {"entreprise": c.name, "carrosserie": m.spec.body, "modele": m.name}, "legende": ("La %s." % m.name) if m.name.begins_with(c.name) else ("La %s %s." % [c.name, m.name])}
 	return {}
 
 

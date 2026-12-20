@@ -162,14 +162,14 @@ func _gauche() -> void:
 	# deux lignes par type de voiture : la silhouette qu'on verra dans les rues, à la couleur de la marque
 	gauche.add_child(U.titre("Ligne", 18))
 	if Jeu.world.lignes_actives():
-		gauche.add_child(P.parole("styliste", "« La ligne ronde est logeable et pratique : les familles et les artisans l'aiment. La ligne basse, plus tendue, flatte la clientèle aisée mais demande un peu plus de main-d'œuvre. »", 14, 52))
+		gauche.add_child(P.parole("styliste", "« La ligne Moderne est logeable et pratique : les familles et les artisans l'aiment. La ligne Élégance, deux tons et pavillon ivoire, flatte la clientèle aisée mais demande un peu plus de main-d'œuvre. »", 14, 52))
 	var hl := U.hbox(6)
 	for l in Jeu.LIGNES:
 		var bl := Button.new()
 		bl.toggle_mode = true
 		bl.button_pressed = l[0] == ligne
 		bl.focus_mode = Control.FOCUS_NONE
-		bl.custom_minimum_size = Vector2(195, 150 if Jeu.world.lignes_actives() else 128)
+		bl.custom_minimum_size = Vector2(195, 172 if Jeu.world.lignes_actives() else 128)
 		var compte: bool = Jeu.world.lignes_actives()
 		bl.tooltip_text = l[2] + (" " + effets_ligne(l[0]) + "." if compte else " Affaire de goût : les notes de la voiture ne changent pas.")
 		var vl := U.vbox(0)
@@ -266,7 +266,7 @@ func _centre(spec: T.Spec) -> void:
 	h.add_child(champ_nom)
 	h.add_child(U.label(spec.label(), 16, S.ENCRE_DOUCE))
 	centre.add_child(h)
-	var chemin_3d := "res://assets/voitures3d/%s_%s.png" % ["montclair" if ligne == "b" and Jeu.world.lignes_actives() else "minerva", body]
+	var chemin_3d := "res://assets/voitures3d/%s_%s.png" % [Jeu.serie_ligne(ligne), body]
 	if ResourceLoader.exists(chemin_3d):
 		# 0.10 : la voiture tourne sur elle-même ; on la fait pivoter du doigt (rendus 3D en 16 directions)
 		var tour := _Tourniquet.new()

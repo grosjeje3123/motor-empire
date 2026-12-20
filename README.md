@@ -218,8 +218,8 @@ Une partie complète photographiée : `godot --path . -- --capture=/chemin/dossi
   au centime près, mais pas au dernier chiffre décimal.
 - Hors mode déterministe, le hasard de Godot n'est pas celui de Python : seuls les scénarios
   déterministes se comparent entre les deux moteurs.
-- Les deux lignes de carrosserie (« ronde », « basse ») sont les deux jeux de modèles 3D existants : elles se
-  ressemblent beaucoup et n'ont aucun effet en jeu.
+- Les deux lignes de carrosserie du joueur (Moderne et Élégance, clefs « a » et « b » du moteur) ont chacune leurs
+  modèles 3D depuis la 0.10a2 ; elles comptent dans les notes en règles 0.9g et plus récentes.
 - La nouvelle interface (0.8a13) n'a été vue que sur des captures en 1920 × 1080 : ni au doigt, ni sur tablette.
 - Les voitures d'Adler sont provisoires (modèles Minerva repeints en bleu nuit).
 - Les offres de la 0.8 ont été réglées sur des parties automatiques (`tests/diag_politiques.gd` : suivre les

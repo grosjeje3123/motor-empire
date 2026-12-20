@@ -154,9 +154,16 @@ const TEINTES := [
 ]
 const EMBLEMES := [["chouette", "La chouette"], ["ecu", "L'écu"], ["laurier", "Le laurier"], ["engrenage", "L'engrenage"],
 		["soleil", "Le soleil levant"], ["tour", "La tour"], ["ancre", "L'ancre"], ["rose", "La rose des vents"]]
-## Deux lignes de carrosserie par type de voiture (habillage : aucune différence pour le moteur de jeu).
-const LIGNES := [["a", "Ligne ronde", "Pavillon haut, dos rond : la silhouette des années d'après-guerre, logeable et confortable."],
-		["b", "Ligne basse", "Pavillon plus bas, arrière fuyant : une allure plus tendue, plus chic, mais moins de place."]]
+## Deux lignes de carrosserie par type de voiture. Clefs du moteur : "a" (ronde dans donnees.json) et "b" (basse).
+## 0.10a2 : chacune a ses propres modèles 3D (séries GPT « moderne » et « elegance », outils/vehicules3d/modeles).
+const LIGNES := [["a", "Ligne Moderne", "Pratique et logeable : toit ouvrant, galerie, grand volume. La voiture des familles et des artisans."],
+		["b", "Ligne Élégance", "Deux tons, pavillon ivoire, arrière soigné : une allure plus chic qui flatte la clientèle aisée, mais moins de place."]]
+## Préfixe des rendus 3D de chaque ligne du joueur (assets/voitures3d, voitures_marque, voitures).
+const SERIES := {"a": "moderne", "b": "elegance"}
+
+
+static func serie_ligne(l: String) -> String:
+	return SERIES.get(l, "moderne")
 ## Première année guidée (jeu/principal.gd) : -1 si le didacticiel est arrêté ou terminé, sinon l'étape en cours.
 var guide_etape := -1
 var lecons := false               # après la première année : une explication quand la partie y arrive (0.9a4)
@@ -228,7 +235,7 @@ func ligne_de(m: T.Model) -> String:
 
 
 ## Matériau qui repeint un rendu de voiture à la couleur du joueur ; null si le rendu a déjà la bonne couleur.
-## Les rendus « minerva_* » sont verts, les « montclair_* » (ligne basse) sont bleus.
+## Les rendus « minerva_* », « moderne_* » et « elegance_* » sont verts, les « montclair_* » sont bleus.
 func materiau_peinture(chemin: String) -> Material:
 	var bleu := chemin.get_file().begins_with("montclair_")
 	if not bleu and teinte == "vert":
@@ -253,11 +260,11 @@ func initiale(c: T.Company) -> String:
 	return c.name.left(1).to_upper()
 
 
-## Préfixe des rendus d'une voiture : le joueur roule en « minerva » (ligne ronde) ou « montclair » (ligne basse),
-## repeints à sa couleur ; Adler et Montclair ont leurs propres planches.
+## Préfixe des rendus d'une voiture : le joueur roule en « moderne » (ligne a) ou « elegance » (ligne b), repeints à
+## sa couleur ; Adler et Montclair gardent leurs propres planches.
 func marque_sprite(c: T.Company, m: T.Model = null) -> String:
 	if c == joueur:
-		return "montclair" if ligne_de(m) == "b" else "minerva"
+		return serie_ligne(ligne_de(m))
 	return "adler" if c.name == "Adler" else "montclair"
 
 
@@ -294,7 +301,7 @@ func sprite_marque(c: T.Company, body: String, m: T.Model = null) -> String:
 func image_voiture(c: T.Company, body: String, taille: Vector2, m: T.Model = null, ligne: String = "") -> TextureRect:
 	var chemin := sprite_marque(c, body, m)
 	if c == joueur and ligne != "":
-		chemin = "res://assets/voitures_marque/%s_%s.png" % ["montclair" if ligne == "b" else "minerva", body]
+		chemin = "res://assets/voitures_marque/%s_%s.png" % [serie_ligne(ligne), body]
 	var img := U.image(chemin, taille)
 	# les rendus laissent une large marge autour de la voiture : on la rogne, la même pour toutes
 	var rogne := AtlasTexture.new()

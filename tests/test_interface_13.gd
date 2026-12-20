@@ -110,7 +110,7 @@ func _essai() -> void:
 			"la première voiture se dessine dans la fenêtre du bureau d'études, sans sortie possible")
 	var conc = p.ecrans["conception"]
 	txt = _textes(conc)
-	_verifier("Ligne ronde" in txt and "Ligne basse" in txt, "deux lignes de carrosserie proposées")
+	_verifier("Ligne Moderne" in txt and "Ligne Élégance" in txt, "deux lignes de carrosserie proposées")
 	conc.body = "break"
 	conc.engine = "4s"
 	conc.finish = "eco"
@@ -130,7 +130,7 @@ func _essai() -> void:
 	await _attendre()
 	p.fermer_fenetres()
 	var m = jeu.joueur.models[0]
-	_verifier(jeu.ligne_de(m) == "b" and jeu.sprite_voiture(jeu.joueur, "break", m).get_file() == "montclair_break.png"
+	_verifier(jeu.ligne_de(m) == "b" and jeu.sprite_voiture(jeu.joueur, "break", m).get_file() == "elegance_break.png"
 			and jeu.materiau_peinture(jeu.sprite_voiture(jeu.joueur, "break", m)) != null,
 			"la Familiale roule en ligne basse, repeinte à la couleur de la marque")
 	_verifier(p.etape == "jeu" and p.fenetre_ouverte == "" and not p.cadre.visible, "la partie commence dans la ville")
@@ -214,9 +214,9 @@ func _essai() -> void:
 	for a in carte._circulation.autos:
 		if a["sp"].has_meta("marque") and a["sp"].get_meta("marque") == jeu.couleur(jeu.joueur):
 			miennes += 1
-			if a["sp"].material != null and a["sp"].texture.resource_path.get_file().begins_with("montclair_"):
+			if (a["sp"].material != null or jeu.teinte == "vert") and a["sp"].texture.resource_path.get_file().begins_with("elegance_"):
 				repeintes += 1
-	_verifier(miennes > 0 and repeintes == miennes, "%d voitures de la marque en circulation, toutes en ligne basse et repeintes (%d)" % [miennes, repeintes])
+	_verifier(miennes > 0 and repeintes == miennes, "%d voitures de la marque en circulation, toutes en ligne Élégance et à sa couleur (%d)" % [miennes, repeintes])
 	var bleues := 0
 	for a in carte._circulation.autos:
 		if a["sp"].has_meta("marque") and a["sp"].get_meta("marque") != jeu.couleur(jeu.joueur) and a["sp"].material != null:

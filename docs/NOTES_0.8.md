@@ -1,6 +1,6 @@
 # Motor Empire 0.8 et 0.9 — notes pour la relecture et la session de test
 
-État au 20 décembre 2026, version 0.10-alpha1. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
+État au 20 décembre 2026, version 0.10-alpha2. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
 
 ## Ce que la 0.8 ajoute
 
@@ -18,6 +18,27 @@ partie de onze ans.
 | Transfert de technologie | ingénieur en chef | à partir de 1952, recherche en cours sans brevet | 150 % de ce qui reste à financer ; acquis tout de suite |
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
+
+## Ce que la 0.10a2 ajoute : deux vraies lignes de carrosserie
+
+Les dix modèles 3D de GPT (séries « moderne » et « élégance », Blender, livrés en GLB avec leurs sources) deviennent
+les deux lignes du joueur. Les clefs du moteur ne changent pas (« a » et « b », donnees.json « lignes ») ; seuls le
+nom affiché et la silhouette changent. Les parties en cours gardent leurs choix et prennent les nouvelles images.
+
+| Ligne | Moteur | Silhouette |
+|---|---|---|
+| Ligne Moderne | « a » (ex-ronde) : utilité +4, confort +2, prestige −4 | citadine à toit ouvrant, berline à ailerons, break à galerie, coupé fastback, fourgon haut |
+| Ligne Élégance | « b » (ex-basse) : utilité −4, prestige +5, Cx −7 %, main-d'œuvre +4 % | deux tons à pavillon ivoire : citadine, berline deux volumes, break à toit vitré, coupé à hardtop, fourgon à tôle ondulée |
+
+- Les mêmes modèles du début à la fin : plateau tournant de la conception, boutons de ligne, rues et parkings
+  (planches 16 directions à 82 px/m), vitrines des concessions, catalogue et photo de la une.
+- Peinture : la caisse prend la couleur de la marque, le pavillon ivoire de l'Élégance reste ivoire (avec la teinte
+  Ivoire, la voiture devient unie).
+- Montclair et Adler gardent leurs voitures : les voitures du joueur se reconnaissent aussi à leur forme.
+- Photo de la une : cadre mesuré sur chaque planche (outils/vehicules3d/cadres_presse.py), ailerons et pavillons
+  compris ; la légende ne répète plus le nom de la marque.
+- Outils : outils/vehicules3d/rendre_lignes.sh (rendu des vingt images), modèles dans outils/vehicules3d/modeles,
+  générateur et manifeste de GPT dans outils/vehicules3d/gpt_moderne_elegance (les fichiers .blend restent hors du dépôt).
 
 ## Ce que la 0.10a1 ajoute : l'ergonomie (premier lot) et la presse
 

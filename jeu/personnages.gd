@@ -414,7 +414,7 @@ static func etat(id: String, jeu) -> String:
 					vieux = m
 			if vieux == null:
 				return "Aucun modèle en vente : la planche à dessin attend votre première voiture."
-			var t := "Ligne ronde sur %d modèle%s, ligne basse sur %d." % [int(par.get("a", 0)), "s" if int(par.get("a", 0)) > 1 else "", int(par.get("b", 0))]
+			var t := "Ligne Moderne sur %d modèle%s, ligne Élégance sur %d." % [int(par.get("a", 0)), "s" if int(par.get("a", 0)) > 1 else "", int(par.get("b", 0))]
 			if vieux.q_style >= 12:
 				t += " La %s a %d ans de dessin : [color=#a33a2a]un restylage la rajeunirait[/color]." % [vieux.name, vieux.q_style / 4]
 			else:

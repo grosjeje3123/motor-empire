@@ -769,7 +769,7 @@ func _circuler(q: String, delta: float) -> void:
 		sp.queue_free()
 
 
-## Les voitures du joueur sortent de la planche verte (ou bleue, ligne basse) et sont repeintes à sa couleur.
+## Les voitures du joueur sortent des planches vertes (lignes Moderne et Élégance) et sont repeintes à sa couleur.
 func _peindre(sp: Sprite2D, chemin: String, marque) -> void:
 	if marque is Color and Jeu.joueur != null and marque == Jeu.couleur(Jeu.joueur):
 		sp.material = Jeu.materiau_peinture(chemin)

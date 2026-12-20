@@ -1,0 +1,142 @@
+[
+  {
+    "id": "elegance_berline",
+    "famille": "berline",
+    "dimensions_m_L_l_H": [
+      4.25,
+      1.746,
+      1.58
+    ],
+    "triangles": 18742,
+    "maillages": 5,
+    "pivots_roues": 4,
+    "glb": "glb/elegance_berline.glb",
+    "blend": "blender/elegance_berline.blend"
+  },
+  {
+    "id": "elegance_break",
+    "famille": "break",
+    "dimensions_m_L_l_H": [
+      4.525,
+      1.776,
+      1.741
+    ],
+    "triangles": 21210,
+    "maillages": 5,
+    "pivots_roues": 4,
+    "glb": "glb/elegance_break.glb",
+    "blend": "blender/elegance_break.blend"
+  },
+  {
+    "id": "elegance_citadine",
+    "famille": "citadine",
+    "dimensions_m_L_l_H": [
+      3.255,
+      1.526,
+      1.55
+    ],
+    "triangles": 18026,
+    "maillages": 5,
+    "pivots_roues": 4,
+    "glb": "glb/elegance_citadine.glb",
+    "blend": "blender/elegance_citadine.blend"
+  },
+  {
+    "id": "elegance_coupe",
+    "famille": "coupe",
+    "dimensions_m_L_l_H": [
+      4.29,
+      1.88,
+      1.35
+    ],
+    "triangles": 17810,
+    "maillages": 5,
+    "pivots_roues": 4,
+    "glb": "glb/elegance_coupe.glb",
+    "blend": "blender/elegance_coupe.blend"
+  },
+  {
+    "id": "elegance_utilitaire",
+    "famille": "utilitaire",
+    "dimensions_m_L_l_H": [
+      4.213,
+      1.826,
+      1.98
+    ],
+    "triangles": 19716,
+    "maillages": 5,
+    "pivots_roues": 4,
+    "glb": "glb/elegance_utilitaire.glb",
+    "blend": "blender/elegance_utilitaire.blend"
+  },
+  {
+    "id": "moderne_berline",
+    "famille": "berline",
+    "dimensions_m_L_l_H": [
+      4.373,
+      1.736,
+      1.49
+    ],
+    "triangles": 19668,
+    "maillages": 5,
+    "pivots_roues": 4,
+    "glb": "glb/moderne_berline.glb",
+    "blend": "blender/moderne_berline.blend"
+  },
+  {
+    "id": "moderne_break",
+    "famille": "break",
+    "dimensions_m_L_l_H": [
+      4.525,
+      1.736,
+      1.693
+    ],
+    "triangles": 20068,
+    "maillages": 5,
+    "pivots_roues": 4,
+    "glb": "glb/moderne_break.glb",
+    "blend": "blender/moderne_break.blend"
+  },
+  {
+    "id": "moderne_citadine",
+    "famille": "citadine",
+    "dimensions_m_L_l_H": [
+      3.217,
+      1.506,
+      1.535
+    ],
+    "triangles": 18312,
+    "maillages": 5,
+    "pivots_roues": 4,
+    "glb": "glb/moderne_citadine.glb",
+    "blend": "blender/moderne_citadine.blend"
+  },
+  {
+    "id": "moderne_coupe",
+    "famille": "coupe",
+    "dimensions_m_L_l_H": [
+      4.233,
+      1.736,
+      1.29
+    ],
+    "triangles": 18702,
+    "maillages": 5,
+    "pivots_roues": 4,
+    "glb": "glb/moderne_coupe.glb",
+    "blend": "blender/moderne_coupe.blend"
+  },
+  {
+    "id": "moderne_utilitaire",
+    "famille": "utilitaire",
+    "dimensions_m_L_l_H": [
+      4.298,
+      1.766,
+      1.78
+    ],
+    "triangles": 14730,
+    "maillages": 5,
+    "pivots_roues": 4,
+    "glb": "glb/moderne_utilitaire.glb",
+    "blend": "blender/moderne_utilitaire.blend"
+  }
+]
