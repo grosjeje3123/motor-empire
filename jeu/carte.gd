@@ -4,6 +4,7 @@
 extends Control
 
 const D = preload("res://moteur/D.gd")
+const P = preload("res://jeu/personnages.gd")
 const T = preload("res://moteur/types.gd")
 const S = preload("res://jeu/style.gd")
 const Ville = preload("res://ville/ville.gd")
@@ -13,6 +14,7 @@ signal quartier_choisi(key: String)
 signal usine_choisie(usage: String)
 signal lot_choisi(id: String)
 signal vide_choisi
+signal interlocuteur_choisi(id: String)     # 0.10a3 : bâtiment d'un interlocuteur (agence, cabinet, journal, mairie...)
 
 const ZOOM_MIN := 0.025
 const ZOOM_MAX := 1.1
@@ -515,11 +517,31 @@ func _gui_input(ev: InputEvent) -> void:
 		else:
 			var s := _touche(ev.position)
 			if s != survol:
+				_surligner(survol, false)
+				_surligner(s, true)
 				survol = s
 				calque.queue_redraw()
 
 
 # ----------------------------------------------------------------------------- ce que touche le pointeur
+## Bâtiment d'interlocuteur survolé : un peu plus clair, et son nom en bulle d'aide.
+func _surligner(s: String, oui: bool) -> void:
+	if not s.begins_with("perso:"):
+		if oui:
+			tooltip_text = ""
+		return
+	var id := s.substr(6)
+	var sp: Sprite2D = ville.lieux.get(id)
+	if sp == null:
+		return
+	if not sp.has_meta("teinte"):
+		sp.set_meta("teinte", sp.modulate)
+	var base: Color = sp.get_meta("teinte")
+	sp.modulate = base * Color(1.14, 1.12, 1.06) if oui else base
+	if oui:
+		tooltip_text = "%s — %s, %s" % [P.LIEUX.get(id, ""), P.nom(id), P.fonction(id).to_lower()]
+
+
 func _alpha(sp: Sprite2D, global: Vector2) -> float:
 	var local: Vector2 = sp.get_global_transform().affine_inverse() * global
 	var r := sp.get_rect()
@@ -547,6 +569,8 @@ func _touche(p: Vector2) -> String:
 	var parcelle := {}
 	for sp in dessins:
 		if _alpha(sp, g) > 0.5:
+			if sp.has_meta("interlocuteur") and Jeu.fondee() and not Jeu.finie():
+				return "perso:" + String(sp.get_meta("interlocuteur"))
 			parcelle = ville.parcelle(sp.get_meta("parcelle"))
 			break
 	if parcelle.is_empty():
@@ -564,7 +588,9 @@ func _touche(p: Vector2) -> String:
 func cliquer(p: Vector2) -> void:
 	var s := _touche(p)
 	lot_choix = ""
-	if s.begins_with("usine_"):
+	if s.begins_with("perso:"):
+		interlocuteur_choisi.emit(s.substr(6))
+	elif s.begins_with("usine_"):
 		choix = ""
 		usine_choisie.emit(s)
 	elif s.begins_with("lot:"):

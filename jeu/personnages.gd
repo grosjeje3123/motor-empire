@@ -32,6 +32,17 @@ const LISTE := {
 }
 const ORDRE := ["maire", "banquier", "directrice", "ingenieur", "styliste", "directeur_usine", "concessionnaire", "pilote", "journaliste",
 		"delegue", "detective", "publicitaire", "avocat"]
+## 0.10a3 : où on les rencontre en ville (ville/ville.gd, LIEUX) ; le pilote au circuit d'essai, que montre sa fenêtre.
+const LIEUX := {
+	"maire": "Hôtel de ville",
+	"banquier": "Banque",
+	"publicitaire": "Agence de réclame",
+	"avocat": "Cabinet d'avocat",
+	"detective": "Agence de détective",
+	"journaliste": "L'Écho de l'Automobile",
+	"delegue": "Maison des syndicats",
+	"pilote": "Circuit d'essai",
+}
 ## Fenêtre « Équipe » : ceux qui travaillent pour l'entreprise, puis ceux de la ville (pas à ses ordres).
 const EQUIPE := ["directrice", "ingenieur", "styliste", "directeur_usine", "concessionnaire", "pilote", "delegue"]
 const CONSEILS := ["detective", "publicitaire", "avocat"]          # payés à l'affaire, pas salariés

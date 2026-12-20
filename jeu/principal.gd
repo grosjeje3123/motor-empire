@@ -160,6 +160,15 @@ func _barre() -> PanelContainer:
 	t.add_child(stats["sous"])
 	marque.add_child(t)
 	marque.custom_minimum_size.x = 220
+	# 0.10a3 : la marque mène au bureau du président
+	marque.mouse_filter = Control.MOUSE_FILTER_STOP
+	marque.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	marque.tooltip_text = "Votre bureau : téléphone, journal, grand livre, carte de la ville, trophées…"
+	marque.gui_input.connect(func(ev):
+		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+			bureau()
+		elif ev is InputEventScreenTouch and ev.pressed:
+			bureau())
 	h.add_child(marque)
 	var date := U.vbox(0)
 	stats["date"] = U.titre("T1 1950", 30, Color("f3e3a6"))
@@ -2192,7 +2201,17 @@ func _annuaire() -> void:
 		for id in groupe[1]:
 			var pv := _parole(id, P.etat(id, Jeu), 15, 72, 390)
 			pv.custom_minimum_size.x = 470
-			grille.add_child(pv)
+			# 0.10a3 : où le trouver en ville (le pilote : au circuit d'essai, que montre sa fenêtre)
+			if _lieu(id) != null or id == "pilote":
+				var cv := U.vbox(4)
+				cv.add_child(pv)
+				var bl := U.bouton("→ " + P.LIEUX[id] + (", en ville" if id != "pilote" else ""),
+						voir_lieu.bind(id) if id != "pilote" else interlocuteur.bind("pilote"), "", 14)
+				bl.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+				cv.add_child(bl)
+				grille.add_child(cv)
+			else:
+				grille.add_child(pv)
 		corps.add_child(grille)
 	v.add_child(_defilant(corps, size.y - 280))
 	var b := U.bouton_fort("Fermer", fermer_fenetres, S.VERT, 18)
@@ -2200,6 +2219,267 @@ func _annuaire() -> void:
 	b.size_flags_horizontal = Control.SIZE_SHRINK_END
 	v.add_child(b)
 	fenetre(v, 1000)
+
+
+# ----------------------------------------------------------------------------- les interlocuteurs en ville (0.10a3)
+## Un interlocuteur chez lui : son bâtiment, ce qu'il dit de la situation, ses propositions (acceptables d'un clic),
+## et ce qu'on vient faire chez lui. On y entre en touchant son bâtiment dans la ville (ville/ville.gd, LIEUX).
+func interlocuteur(id: String) -> void:
+	if etape != "jeu" or not Jeu.en_cours() or not P.LISTE.has(id):
+		return
+	var w := Jeu.world
+	var v := U.vbox(12)
+	var tete := U.hbox(20)
+	var chemin := "res://assets/lieux/%s.png" % id
+	if id == "maire":
+		chemin = "res://assets/batiments/mairie.png"
+	elif id == "banquier":
+		chemin = "res://assets/batiments/banque.png"
+	if ResourceLoader.exists(chemin):
+		var img := U.image(chemin, Vector2(230, 250) if id == "pilote" else Vector2(190, 250))
+		img.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		tete.add_child(img)
+	var droite := U.vbox(10)
+	droite.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	droite.add_child(U.titre(P.LIEUX.get(id, P.fonction(id)), 30, S.BORDEAUX))
+	droite.add_child(_parole(id, P.etat(id, Jeu), 16, 84, 560))
+	tete.add_child(droite)
+	v.add_child(tete)
+	for o in Jeu.offres():
+		if P.qui_offre(o, w) == id:
+			v.add_child(U.separateur())
+			v.add_child(U.titre("Sa proposition", 19))
+			v.add_child(_carte_offre(o, 760))
+	v.add_child(U.separateur())
+	var actions := HFlowContainer.new()
+	actions.add_theme_constant_override("h_separation", 10)
+	actions.add_theme_constant_override("v_separation", 8)
+	for a in actions_lieu(id):
+		actions.add_child(U.bouton(a[0], a[1], a[2], 16))
+	v.add_child(actions)
+	var b := U.bouton_fort("Fermer", fermer_fenetres, S.VERT, 17)
+	b.custom_minimum_size.x = 200
+	b.size_flags_horizontal = Control.SIZE_SHRINK_END
+	v.add_child(b)
+	fenetre(v, 880)
+
+
+## Le bâtiment d'un interlocuteur dans la ville, ou null.
+func _lieu(id: String) -> Sprite2D:
+	if not ecrans.has("ville") or not P.LIEUX.has(id):
+		return null
+	return ecrans["ville"].carte.ville.lieux.get(id)
+
+
+## Montre en ville le bâtiment d'un interlocuteur : la vue s'y centre et il s'éclaire trois fois.
+func voir_lieu(id: String) -> void:
+	var sp := _lieu(id)
+	if sp == null:
+		return
+	_vers("ville")
+	ecrans["ville"].carte.viser(sp.position + Vector2(0, -120), 0.55)
+	if not sp.has_meta("teinte"):
+		sp.set_meta("teinte", sp.modulate)
+	var base: Color = sp.get_meta("teinte")
+	var tw := create_tween()
+	for k in 3:
+		tw.tween_property(sp, "modulate", base * Color(1.35, 1.3, 1.15), 0.3)
+		tw.tween_property(sp, "modulate", base, 0.3)
+
+
+## Ce qu'on vient faire chez un interlocuteur : [libellé, action, bulle d'aide].
+func actions_lieu(id: String) -> Array:
+	var w := Jeu.world
+	var out := []
+	match id:
+		"maire":
+			out.append(["Terrains à vendre et concessions", _vers.bind("reseau"), "Ouvrir une concession sur un terrain libre ; la visite au maire."])
+		"banquier":
+			out.append(["Entrer à la banque", _vers.bind("finances"), "Comptes, prêts, ligne de crédit."])
+			out.append(["Les échéances", _agenda, "Prêts, offres, modèles et recherche : ce qui tombe bientôt."])
+		"publicitaire":
+			out.append(["Campagnes et budget de réclame", _vers.bind("reseau"), "Affiches, journal, lancement d'un modèle : chaque campagne est chiffrée avant d'être signée."])
+			out.append(["Lire le dernier numéro", journal.bind(-1), "Ce que la presse dit de la marque."])
+		"avocat":
+			out.append(["Brevets et recherche", _vers.bind("recherche"), "Brevets déposés, licences, programme en cours."])
+		"detective":
+			if w.coups_actifs():
+				for r in Jeu.rivaux():
+					if not r.bankrupt:
+						out.append(["Dossier %s…" % r.name, _dossier.bind(r), "Ce qu'on sait de lui, et ce qu'on peut tenter contre lui."])
+			out.append(["Service de sécurité", _vers.bind("reseau"), "Protéger l'usine et le bureau d'études de leurs coups."])
+		"journaliste":
+			out.append(["Lire le dernier numéro", journal.bind(-1), "L'Écho de l'Automobile, et ses anciens numéros."])
+			out.append(["Commander un essai comparatif", _vers.bind("catalogue"), "Un match de presse face à la plus vendue des concurrentes (fenêtre Catalogue)."])
+		"delegue":
+			out.append(["Le personnel de l'usine", func(): _usine_section("personnel"), "Effectifs, cadence, salaires."])
+		"pilote":
+			out.append(["La gamme et le musée", _vers.bind("catalogue"), "Les voitures à engager en course, et celles d'hier."])
+	out.append(["Toute l'équipe", _annuaire, "Ce que chacun vous dirait aujourd'hui."])
+	return out
+
+
+## Ferme la fenêtre ouverte par-dessus la ville, puis ouvre l'écran demandé.
+func _vers(nom: String) -> void:
+	fermer_fenetres()
+	aller(nom)
+
+
+func _usine_section(sec: String) -> void:
+	_vers("usine")
+	var u = ecrans.get("production")
+	if u != null and "section" in u:
+		u.section = sec
+		u.rafraichir()
+
+
+## Le calendrier du bureau : ce qui tombe bientôt (Jeu.echeances), chaque ligne menant à sa fenêtre.
+func _agenda() -> void:
+	if etape != "jeu" or not Jeu.en_cours():
+		return
+	var v := U.vbox(10)
+	v.add_child(U.titre("Le calendrier", 28, S.BORDEAUX))
+	v.add_child(U.texte("[i]%s. Les comptes du trimestre tombent à la fin de %s.[/i]" % [_date_mois(Jeu.world),
+			MOIS[(Jeu.world.t % 4) * 3 + 2].to_lower()], 16))
+	var items: Array = Jeu.echeances()
+	if items.is_empty():
+		v.add_child(U.texte("Rien d'inscrit : ni offre à étudier, ni modèle à l'étude, ni prêt en cours.", 16))
+	for it in items:
+		var h := U.hbox(12)
+		var t := U.texte(it[0], 16)
+		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(t)
+		if it[1] >= 0:
+			var o := O.trouver(Jeu.world, Jeu.joueur, it[1])
+			h.add_child(U.bouton("Étudier l'offre", func(): _fenetre_offre(o), "", 15))
+		elif it[2] != "":
+			var e: String = it[2]
+			h.add_child(U.bouton("→ " + _nom_ecran(e), func(): _vers(e), "", 15))
+		v.add_child(h)
+	var b := U.bouton_fort("Fermer", fermer_fenetres, S.VERT, 17)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_END
+	v.add_child(b)
+	fenetre(v, 820)
+
+
+## Le bureau du président (0.10a3) : l'illustration de GPT et ses objets (zones de GPT, outils/batiments/interlocuteurs/
+## zones_gpt.json). Chaque objet mène à sa fenêtre ; au survol, il s'éclaire et son nom s'affiche dessous.
+const ZONES_BUREAU := [
+	["fenetre_usine", Rect2(150, 0, 323, 424), "La fenêtre : l'usine"],
+	["trophees", Rect2(548, 35, 221, 423), "La vitrine des trophées : rallyes et essais"],
+	["carte", Rect2(850, 0, 505, 370), "La carte de la ville : terrains et concessions"],
+	["dossiers", Rect2(1407, 64, 259, 437), "Les dossiers : projets au bureau d'études"],
+	["telephone", Rect2(345, 468, 204, 121), "Le téléphone : votre équipe"],
+	["journal", Rect2(325, 590, 278, 100), "Le journal : L'Écho de l'Automobile"],
+	["comptes", Rect2(652, 509, 441, 115), "Le grand livre : comptes et banque"],
+	["calendrier", Rect2(1180, 471, 150, 119), "Le calendrier : les échéances"],
+	["cendrier", Rect2(1233, 595, 140, 80), "Le cendrier"],
+	["miniature_bleue", Rect2(605, 657, 189, 95), "La miniature bleue : Montclair"],
+	["miniature_bordeaux", Rect2(802, 654, 196, 98), "La miniature bordeaux : Adler"],
+	["miniature_verte", Rect2(1024, 654, 183, 98), "La miniature verte : votre gamme"],
+]
+
+
+func bureau() -> void:
+	if etape != "jeu" or not Jeu.en_cours() or Jeu.joueur == null:
+		return
+	var c := Jeu.joueur
+	var v := U.vbox(8)
+	var tete := U.hbox(14)
+	tete.add_child(Jeu.pastille(c, 40))
+	var tt := U.titre("Le bureau du président", 28, S.BORDEAUX)
+	tt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tete.add_child(tt)
+	tete.add_child(U.label("%s · %s" % [c.name, _date_mois(Jeu.world)], 17, S.ENCRE_DOUCE))
+	v.add_child(tete)
+	var tex: Texture2D = load("res://assets/bureau/bureau.png")
+	var largeur := minf(size.x - 120.0, 1480.0)
+	var hauteur := minf(size.y - 230.0, largeur * tex.get_height() / tex.get_width())
+	var f := hauteur / tex.get_height()
+	largeur = tex.get_width() * f
+	var plan := Control.new()
+	plan.custom_minimum_size = Vector2(largeur, hauteur)
+	plan.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var fond := TextureRect.new()
+	fond.texture = tex
+	fond.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	fond.stretch_mode = TextureRect.STRETCH_SCALE
+	fond.set_anchors_preset(Control.PRESET_FULL_RECT)
+	fond.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	plan.add_child(fond)
+	var legende := U.label("Touchez un objet.", 17, S.ENCRE_DOUCE, 600)
+	legende.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var vide := StyleBoxEmpty.new()
+	var lumiere := StyleBoxFlat.new()
+	lumiere.bg_color = Color(1.0, 0.93, 0.7, 0.13)
+	lumiere.border_color = Color("e2c178")
+	lumiere.set_border_width_all(3)
+	lumiere.set_corner_radius_all(6)
+	for z in ZONES_BUREAU:
+		var bt := Button.new()
+		bt.flat = true
+		bt.focus_mode = Control.FOCUS_NONE
+		bt.position = z[1].position * f
+		bt.size = z[1].size * f
+		bt.tooltip_text = z[2]
+		bt.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		for st in ["normal", "focus", "disabled"]:
+			bt.add_theme_stylebox_override(st, vide)
+		for st in ["hover", "pressed"]:
+			bt.add_theme_stylebox_override(st, lumiere)
+		bt.set_meta("objet", z[0])
+		var nom: String = z[2]
+		bt.mouse_entered.connect(func(): legende.text = nom)
+		bt.mouse_exited.connect(func(): legende.text = "Touchez un objet.")
+		bt.pressed.connect(objet_bureau.bind(z[0]))
+		plan.add_child(bt)
+	v.add_child(plan)
+	v.add_child(legende)
+	var b := U.bouton_fort("Fermer", fermer_fenetres, S.VERT, 17)
+	b.custom_minimum_size.x = 200
+	b.size_flags_horizontal = Control.SIZE_SHRINK_END
+	v.add_child(b)
+	fenetre(v, largeur + 20.0)
+
+
+## Ce que fait chaque objet du bureau.
+func objet_bureau(objet: String) -> void:
+	var w := Jeu.world
+	var rival := func(nom: String):
+		for r in Jeu.rivaux():
+			if r.name == nom and not r.bankrupt:
+				return r
+		return null
+	match objet:
+		"fenetre_usine":
+			_vers("usine")
+		"trophees":
+			if P.present("pilote", w):
+				interlocuteur("pilote")
+			else:
+				_vers("catalogue")
+		"carte":
+			_vers("reseau")
+		"dossiers":
+			_vers("etudes")
+		"telephone":
+			_annuaire()
+		"journal":
+			journal(-1)
+		"comptes":
+			_vers("finances")
+		"calendrier":
+			_agenda()
+		"cendrier":
+			_message("Le cendrier est vide : le banquier ne supporte pas l'odeur du tabac.", true)
+		"miniature_bleue", "miniature_bordeaux":
+			var r = rival.call("Montclair" if objet == "miniature_bleue" else "Adler")
+			if r != null and w.coups_actifs():
+				_dossier(r)
+			else:
+				_vers("catalogue")
+		"miniature_verte":
+			_vers("catalogue")
 
 
 ## Le concurrent le mieux valorisé (hors faillite).

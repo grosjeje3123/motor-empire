@@ -1,6 +1,6 @@
 # Motor Empire 0.8 et 0.9 — notes pour la relecture et la session de test
 
-État au 20 décembre 2026, version 0.10-alpha2. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
+État au 20 décembre 2026, version 0.10-alpha3. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
 
 ## Ce que la 0.8 ajoute
 
@@ -18,6 +18,47 @@ partie de onze ans.
 | Transfert de technologie | ingénieur en chef | à partir de 1952, recherche en cours sans brevet | 150 % de ce qui reste à financer ; acquis tout de suite |
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
+
+## Ce que la 0.10a3 ajoute : la ville comme interface (bâtiments des interlocuteurs, bureau du président)
+
+D'après l'échange avec GPT sur Car Tycoon (docs/VISION.md, points 2 et 6 de la 0.10).
+
+**Les bâtiments des interlocuteurs.** Les cinq bâtiments de la planche de GPT (agence de réclame, cabinet d'avocat,
+agence de détective au-dessus d'un café, siège de L'Écho de l'Automobile, maison des syndicats) sont redressés à
+l'angle de la ville (outils/batiments/interlocuteurs/redresser.py : chaque face ramenée à la pente de la ville, la
+face de côté élargie pour donner de la profondeur) et posés à l'angle avant d'un îlot du centre, à la place d'un
+café ou d'un immeuble d'angle. L'avocat est au plus près de la mairie, le journal et l'agence ensuite, le détective
+au plus loin, les syndicats du côté du quartier ouvrier ; deux bâtiments ne sont jamais voisins, et la même carte
+les met toujours aux mêmes endroits. La mairie (le maire) et les banques d'angle (le banquier) s'ouvrent aussi.
+
+- Toucher un bâtiment ouvre la fenêtre de son interlocuteur : l'image du bâtiment, son portrait et ce qu'il dit de
+  la situation, ses propositions en attente (acceptables tout de suite), et ce qu'on vient faire chez lui :
+  campagnes de réclame ; brevets ; dossiers de Montclair et d'Adler et service de sécurité ; dernier numéro et
+  essai comparatif ; personnel de l'usine ; terrains et concessions ; banque et échéances.
+- Au survol (souris), le bâtiment s'éclaire et son nom s'affiche en bulle.
+- La fenêtre Équipe dit où trouver chacun : « → Agence de réclame, en ville » centre la vue sur le bâtiment et le fait
+  clignoter. Le pilote n'a pas encore de bâtiment en ville (l'image du circuit de GPT est une vignette vue de face,
+  qui ne se pose pas sur la carte) : son circuit s'ouvre par l'Équipe et par la vitrine des trophées.
+- Pendant la fondation, les bâtiments ne s'ouvrent pas (on choisit ses terrains).
+
+**Le bureau du président.** On y entre en touchant sa marque, en haut à gauche. L'illustration de GPT avec ses douze
+objets (zones de GPT) ; au survol, l'objet s'éclaire et son nom s'affiche dessous.
+
+| Objet | Ouvre |
+|---|---|
+| Fenêtre sur l'usine | l'usine |
+| Vitrine des trophées | le circuit d'essai du pilote (rallyes) |
+| Carte de la ville | terrains et concessions |
+| Dossiers | le bureau d'études (projets en cours) |
+| Téléphone | l'équipe |
+| Journal | L'Écho de l'Automobile |
+| Grand livre | la banque |
+| Calendrier | les échéances (offres, flottes, modèles à l'étude, modernisations, recherche, prêts), chacune avec sa fenêtre |
+| Miniatures bleue et bordeaux | les dossiers de Montclair et d'Adler |
+| Miniature verte | le catalogue |
+| Cendrier | une remarque |
+
+Test : tests/test_interface_10a3.gd ; captures : outils/vues_lieux.gd.
 
 ## Ce que la 0.10a2 ajoute : deux vraies lignes de carrosserie
 

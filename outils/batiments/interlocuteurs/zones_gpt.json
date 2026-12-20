@@ -1,0 +1,27 @@
+{
+  "convention": "Rectangles [x, y, largeur, hauteur] en pixels depuis le coin supérieur gauche de l’image, avant mise à l’échelle. Appliquer le décalage et le facteur de la texture affichée.",
+  "bureau.png": {
+    "zones_proposees": {
+      "fenetre_usine":[150,0,323,424],
+      "trophees":[548,35,221,423],
+      "carte":[850,0,505,370],
+      "dossiers":[1407,64,259,437],
+      "telephone":[345,468,204,121],
+      "journal":[325,590,278,100],
+      "comptes":[652,509,441,115],
+      "calendrier":[1180,471,150,119],
+      "cendrier":[1233,595,140,80],
+      "miniature_bleue":[605,657,189,95],
+      "miniature_bordeaux":[802,654,196,98],
+      "miniature_verte":[1024,654,183,98]
+    }
+  },
+  "batiments.png": {
+    "agence_reclame":[0,0,512,512],
+    "avocat":[512,0,512,512],
+    "detective":[1024,0,512,512],
+    "journal":[0,512,512,512],
+    "syndicats":[512,512,512,512],
+    "circuit":[1024,512,512,512]
+  }
+}

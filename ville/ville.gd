@@ -124,6 +124,18 @@ const MONUMENTS := {
 	"pont_roulant": [Vector2(232.1, 339.1), 230.1, 100.9],
 }
 const CORPS := ["berline", "break", "coupe", "citadine", "utilitaire"]
+## 0.10a3 : bâtiments des interlocuteurs (planche GPT redressée, outils/batiments/interlocuteurs/redresser.py), posés à
+## l'angle avant d'un îlot du centre à la place d'un bâtiment d'angle : ancre = coin avant au sol, largeurs au sol.
+const LIEUX := {
+	"avocat": [Vector2(309.7, 575.1), 307.5, 174.9],
+	"journal": [Vector2(324.3, 539.8), 321.6, 157.1],
+	"agence_reclame": [Vector2(231.7, 537.3), 229.7, 143.6],
+	"detective": [Vector2(222.3, 544.2), 220.1, 137.6],
+	"syndicats": [Vector2(346.9, 584.8), 344.3, 129.1],
+}
+## Qui reçoit dans chaque bâtiment (jeu/personnages.gd).
+const PERSO_LIEU := {"avocat": "avocat", "journal": "journaliste", "agence_reclame": "publicitaire", "detective": "detective",
+		"syndicats": "delegue"}
 
 const SHADER_RIVAL := """
 shader_type canvas_item;
@@ -143,6 +155,8 @@ var parcelles: Array = []         # îlots bâtis et terrains
 var campagne: Array = []
 var voies: Array = []             # [{"a": Vector2i, "b": Vector2i, "route": bool}]
 var urbain := {}                  # Vector2i -> parcelle
+var lieux_cases := {}             # 0.10a3 : case -> bâtiment d'interlocuteur (LIEUX) posé à son angle
+var lieux := {}                   # 0.10a3 : personnage -> son bâtiment (Sprite2D) ; le maire, la mairie ; le banquier, la banque
 var manques := {}                 # relevé des dessins manquants : libellé -> nombre
 var sol: Node2D                  # sol vectoriel, net de près
 var sol_cuit: Sprite2D            # le même sol cuit en texture, lisse de loin
@@ -463,6 +477,7 @@ func _construire() -> void:
 	usines.clear()
 	_par_id.clear()
 	_choisir_decors()
+	_choisir_lieux()
 	for a in parcelles:
 		_par_id[a["id"]] = a
 		_courante = a["id"]
@@ -720,9 +735,15 @@ func _ilot_ferme(r: RandomNumberGenerator, x: int, y: int) -> void:
 	# angle avant (le carrefour face au joueur) : bâtiment d'angle à deux façades, souvent
 	var angle := _angle(r)
 	var ta := Vector2.ZERO
-	if angle != "":
+	var lieu: String = lieux_cases.get(Vector2i(x, y), "")
+	if lieu != "":
+		ta = _lieu_taille(lieu)
+		_poser_lieu(lieu, x, y)
+	elif angle != "":
 		ta = _monument_taille(angle, ECHELLE_CENTRE)
-		_monument(angle, x, y, Vector2(1, 1), ECHELLE_CENTRE)
+		var sp := _monument(angle, x, y, Vector2(1, 1), ECHELLE_CENTRE)
+		if angle == "banque":
+			_marquer(sp, "banquier")
 	var devant := _rangee(r, "a", 1.0 - ta.x)
 	var derriere := _rangee(r, "b", 1.0)
 	# devant : façades vers +v, posées de u = 1 vers u = 0 ; derrière : façades vers -v, côté cour visible
@@ -948,9 +969,9 @@ func _mairie(x: int, y: int) -> void:
 	var c := Vector2i(x, y)
 	var rot: bool = decors.get(c + Vector2i(1, 0), "") == "place"     # façade vers +u : tout le plan tourne
 	if rot:
-		_monument("mairie", x, y, Vector2(0.88, 0.5 + t.x / 2), e, true)
+		_marquer(_monument("mairie", x, y, Vector2(0.88, 0.5 + t.x / 2), e, true), "maire")
 	else:
-		_monument("mairie", x, y, Vector2(0.5 + t.x / 2, 0.88), e)
+		_marquer(_monument("mairie", x, y, Vector2(0.5 + t.x / 2, 0.88), e), "maire")
 	# plan dans le repère de la façade (u le long de la façade, v vers la rue)
 	var b0 := 0.5 - t.x / 2
 	var b1 := 0.5 + t.x / 2
@@ -979,6 +1000,77 @@ func _mairie(x: int, y: int) -> void:
 
 
 ## Pose un arbre (ou un arbuste, en petite échelle) en coordonnées de case, éventuellement dans le repère tourné.
+# ----------------------------------------------------------------------------- bâtiments des interlocuteurs (0.10a3)
+## Cases d'angle des bâtiments des interlocuteurs, parmi les îlots du centre (ni décor, ni mairie) : l'avocat au plus
+## près de la mairie, le journal et l'agence de réclame ensuite, le détective au plus loin, la maison des syndicats du
+## côté du quartier ouvrier. Deux bâtiments ne sont jamais voisins. Même carte, mêmes cases.
+func _choisir_lieux() -> void:
+	lieux_cases.clear()
+	lieux.clear()
+	var m := _case_mairie()
+	var cand: Array = []
+	var ouvriers := Vector2.ZERO
+	var n_ouv := 0
+	for c in urbain:
+		var a: Dictionary = urbain[c]
+		if a.get("famille", "") == "ouvrier":
+			ouvriers += Vector2(c)
+			n_ouv += 1
+		if a.get("famille", "") == "centre" and decors.get(c, "") == "" and a.get("lieu", "") != "mairie_place":
+			cand.append(c)
+	if cand.is_empty():
+		return
+	var cle := func(c: Vector2i, vers: Vector2) -> float:
+		return Vector2(c).distance_to(vers) * 1000.0 + c.x * 31 + c.y
+	var vers_mairie := Vector2(m)
+	cand.sort_custom(func(p, q): return cle.call(p, vers_mairie) < cle.call(q, vers_mairie))
+	var pris: Array = []
+	var libre := func(c: Vector2i) -> bool:
+		for p in pris:
+			if maxi(absi(p.x - c.x), absi(p.y - c.y)) < 2:
+				return false
+		return true
+	var poser := func(nom: String, liste: Array) -> void:
+		for c in liste:
+			if libre.call(c):
+				lieux_cases[c] = nom
+				pris.append(c)
+				return
+	poser.call("avocat", cand)
+	poser.call("journal", cand)
+	poser.call("agence_reclame", cand)
+	var inverse := cand.duplicate()
+	inverse.reverse()
+	poser.call("detective", inverse)
+	var vers_ouvriers := ouvriers / n_ouv if n_ouv > 0 else Vector2(gw, gh) - vers_mairie
+	var par_ouvriers := cand.duplicate()
+	par_ouvriers.sort_custom(func(p, q): return cle.call(p, vers_ouvriers) < cle.call(q, vers_ouvriers))
+	poser.call("syndicats", par_ouvriers)
+
+
+func _echelle_lieu(nom: String) -> float:
+	var d: Array = LIEUX[nom]
+	return ECHELLE_CENTRE * 309.0 / (d[1] + d[2])      # l'emprise d'un café d'angle (planche 2)
+
+
+func _lieu_taille(nom: String) -> Vector2:
+	var d: Array = LIEUX[nom]
+	return Vector2(d[1], d[2]) * _echelle_lieu(nom) * 2.0 / L
+
+
+func _poser_lieu(nom: String, x: int, y: int) -> void:
+	_noter("bâtiments des interlocuteurs (0.10a3)")
+	var pied := ecran(bloc_u(x) + 1.0, bloc_v(y) + 1.0)
+	_marquer(_image("res://assets/batiments/interloc_%s.png" % nom, pied, pied, LIEUX[nom][0], _echelle_lieu(nom)), PERSO_LIEU[nom])
+
+
+## Un bâtiment où l'on rencontre un interlocuteur : on le touche, sa fenêtre s'ouvre (jeu/carte.gd).
+func _marquer(sp: Sprite2D, perso: String) -> void:
+	sp.set_meta("interlocuteur", perso)
+	if not lieux.has(perso):
+		lieux[perso] = sp
+
+
 func _arbre_local(x: int, y: int, p: Vector2, rot: bool, k: int, echelle: float) -> void:
 	if rot:
 		p = Vector2(p.y, p.x)
