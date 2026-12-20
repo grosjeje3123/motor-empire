@@ -65,6 +65,14 @@ défilé aérien du 14 Juillet, braderie en août, sapin, Père Noël et guirlan
 La fenêtre « Votre équipe et la ville » a trois groupes : l'équipe (salariés), « Vos conseils » (détective,
 publicitaire, avocat, payés à l'affaire) et la ville.
 
+**La ville grandit.** Dès 1951, des parcelles de campagne qui touchent les quartiers d'habitation deviennent des
+îlots : un an de chantier (rue et trottoir neufs, terre retournée, palissade, grue à tour qui pivote, bâtiments qui
+montent de mois en mois), puis l'îlot apparaît dans le style du quartier voisin (corons, pavillons, immeubles,
+villas). Un chantier par an jusqu'en 1955, deux jusqu'en 1960, trois ensuite : une quinzaine d'îlots neufs sur la
+démo, une soixantaine d'ici 1975. Le calendrier est tiré par partie ; les tracteurs ne labourent plus les champs
+entamés. Pure affaire d'image pour l'instant : le moteur et les terrains de concession ne changent pas. Rendu
+provisoire, en attendant les planches de chantier GPT.
+
 **Mode économie** (Options) : un passant sur deux, environ moitié moins de voitures, pas de halo autour des
 réverbères, pas de teinte de saison sur les arbres ni de neige sur les toits. Pour les tablettes modestes. Sur
 tablette, si la ville tourne sous 28 images par seconde en moyenne pendant 20 secondes, le jeu le propose une fois.

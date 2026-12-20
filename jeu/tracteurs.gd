@@ -18,6 +18,7 @@ const PAILLE := Color("c9a95a")
 var travail := ""                    # "labour", "moisson" ou "" (hiver, ou saisons coupées)
 var champs: Array = []               # champs éligibles : {poly, centre, rayon, dir, perp}
 var chantiers: Array = []            # un par tracteur : {champ, passes, k, s, fait}
+var exclus := {}                     # cases bâties ou en chantier (jeu/croissance.gd) : on n'y laboure plus
 var sol: Node2D                      # ce qui est fait, dans le plan de la ville
 var engins: Array = []               # les tracteurs, à l'écran
 var _ville: Ville
@@ -51,7 +52,7 @@ func _init(ville: Ville) -> void:
 		var rayon := 0.0
 		for p in poly:
 			rayon = maxf(rayon, p.distance_to(centre))
-		champs.append({"poly": poly, "centre": centre, "rayon": rayon, "dir": dir, "perp": Vector2(-dir.y, dir.x), "i": i, "j": j})
+		champs.append({"poly": poly, "centre": centre, "rayon": rayon, "dir": dir, "perp": Vector2(-dir.y, dir.x), "i": i, "j": j, "l": int(a["l"]), "h": int(a["h"])})
 	# les champs les plus proches de la ville d'abord : c'est là qu'on les verra
 	var milieu := Vector2(Ville.axe_u(ville.gw) / 2.0, Ville.axe_v(ville.gh) / 2.0)
 	champs.sort_custom(func(x, y): return x["centre"].distance_to(milieu) < y["centre"].distance_to(milieu))
@@ -89,9 +90,19 @@ func _nouveau_chantier(k: int) -> void:
 	var depart: int = (chantiers[k].get("champ", k - NB) + NB) % maxi(1, champs.size())
 	for d in champs.size():
 		var n := (depart + d) % champs.size()
-		if not pris.has(n):
+		if not pris.has(n) and not _entame(champs[n]):
 			chantiers[k] = {"champ": n, "passes": _passes(champs[n]), "k": 0, "s": 0.0, "fait": []}
 			return
+	chantiers[k] = {}
+
+
+## Un champ dont la ville a pris une case (chantier ou îlot) n'est plus labouré.
+func _entame(ch: Dictionary) -> bool:
+	for x in range(ch["i"], ch["i"] + ch["l"]):
+		for y in range(ch["j"], ch["j"] + ch["h"]):
+			if exclus.has(Vector2i(x, y)):
+				return true
+	return false
 
 
 ## Saison montrée : "printemps" et "automne" labourent, "ete" moissonne, le reste arrête les travaux.

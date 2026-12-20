@@ -59,6 +59,7 @@ var decors: Array = []              # décors de la chronique montrés (règles 
 var _chronique                      # jeu/chronique.gd : guirlandes, piquets de grève, course cycliste
 var _publicite                      # jeu/publicite.gd : affiches et portes ouvertes des campagnes du joueur
 var _tracteurs                      # jeu/tracteurs.gd : labours et moissons dans les champs
+var _croissance                     # jeu/croissance.gd : la ville s'étend sur la campagne, un an de chantier par îlot
 var _calendrier                     # jeu/calendrier.gd : 14 Juillet, Noël, carnaval, braderie, muguet
 var _train                          # jeu/train.gd : le train de la gare
 var _economie := false              # mode économie appliqué
@@ -114,6 +115,8 @@ func _ready() -> void:
 	_chronique = preload("res://jeu/chronique.gd").new(ville, _rues, _pietons.textures)
 	_publicite = preload("res://jeu/publicite.gd").new(ville, _rues)
 	_tracteurs = preload("res://jeu/tracteurs.gd").new(ville)
+	_croissance = preload("res://jeu/croissance.gd").new(ville)
+	_croissance.tracteurs = _tracteurs
 	_calendrier = preload("res://jeu/calendrier.gd").new(ville, _rues, _pietons.textures)
 	_train = preload("res://jeu/train.gd").new(ville)
 	meteo = preload("res://jeu/meteo.gd").new()
@@ -629,6 +632,7 @@ func _process(delta: float) -> void:
 	_plage.avancer(delta, zoom)
 	_chronique.avancer(delta, zoom)
 	_tracteurs.avancer(delta, zoom)
+	_croissance.avancer(delta, zoom)
 	if Jeu.en_cours() and Jeu.fondee() and Sons.saisons:
 		_calendrier.regler(Jeu.mois_annee(), self)
 	else:

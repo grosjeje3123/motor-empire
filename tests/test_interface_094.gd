@@ -461,6 +461,25 @@ func _essai() -> void:
 		_verifier(cal.actif == "quatorze" and cal.defile != null, "juillet : le défilé aérien du 14 Juillet")
 		cal.regler(-1, cte)
 		_verifier(cal.actif == "", "saisons coupées : plus d'événement")
+		var cro = cte._croissance
+		var t_av: int = jeu.world.t
+		jeu.world.t = 22
+		cro.avancer(0.1, 1.0)
+		var familles := {}
+		for st in cro.sites:
+			familles[st["fam"]] = true
+		_verifier(cro.sites.size() >= 30 and cro.compte("fini") >= 3 and cro.compte("chantier") >= 1 and not cte._tracteurs.exclus.is_empty() and familles.size() >= 3,
+				"la ville grandit : %d îlots neufs et %d chantiers au T3 1955, %d prévus d'ici 1975 (%s)" % [cro.compte("fini"), cro.compte("chantier"), cro.sites.size(), ", ".join(familles.keys())])
+		var grue = null
+		for st in cro.sites:
+			if st["etat"] == "chantier":
+				grue = st["grue"]
+		_verifier(grue != null and is_instance_valid(grue), "chaque chantier a sa grue")
+		jeu.world.t = t_av
+		cro.avancer(0.1, 1.0)
+		var tau_av: float = float(jeu.world.t) + float(jeu.mois) / 3.0
+		_verifier(cro.sites.all(func(st): return (st["etat"] == "") == (float(st["t0"]) > tau_av) and (st["etat"] != "fini") == (float(st["t0"]) + 4.0 > tau_av)),
+				"une partie reprise plus tôt retrouve la ville d'alors (T%d %d : %d îlots neufs)" % [t_av % 4 + 1, 1950 + t_av / 4, cro.compte("fini")])
 		var trn = cte._train
 		var vus := {}
 		for k in 3000:
