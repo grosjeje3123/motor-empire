@@ -63,7 +63,7 @@ func _essai() -> void:
 	print("Avant la fondation")
 	var ville = p.ecrans["ville"]
 	_verifier(ville.size.x >= p.size.x - 2 and not ville.fiche.visible, "la ville occupe toute la largeur (%d px), aucune fiche ouverte" % int(ville.size.x))
-	_verifier(p.boutons_nav.size() == 7 and p.boutons_nav.has("usine") and p.boutons_nav.has("etudes") and p.boutons_nav.has("reseau"),
+	_verifier(p.boutons_nav.size() == 8 and p.boutons_nav.has("journal") and p.boutons_nav.has("usine") and p.boutons_nav.has("etudes") and p.boutons_nav.has("reseau"),
 			"barre des bâtiments : %s" % ", ".join(p.boutons_nav.keys()))
 	p.aller("usine")
 	_verifier(p.fenetre_ouverte == "" and p.boutons_nav["usine"].disabled, "pas de fenêtre de bâtiment tant que la marque n'est pas fondée")

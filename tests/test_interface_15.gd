@@ -181,6 +181,9 @@ func _essai() -> void:
 	p.aller("usine")
 	await _attendre()
 	var usine = p.ecrans["production"]
+	usine.section = "moderniser"            # 0.10 : la modernisation a son bouton
+	usine.rafraichir()
+	await _attendre()
 	var txt := _textes(usine)
 	var plein := O.permanente(jeu.world, jeu.joueur, "outillage")
 	_verifier("POSSIBLES À TOUT MOMENT" in txt and "Moderniser l'outillage" in txt and "remboursé en" in txt and not plein.is_empty(), "la fenêtre de l'usine propose la modernisation, avec son délai de remboursement")

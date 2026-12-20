@@ -1,6 +1,6 @@
 # Motor Empire 0.8 et 0.9 — notes pour la relecture et la session de test
 
-État au 20 décembre 2026, version 0.9-alpha9. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
+État au 20 décembre 2026, version 0.10-alpha1. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
 
 ## Ce que la 0.8 ajoute
 
@@ -18,6 +18,31 @@ partie de onze ans.
 | Transfert de technologie | ingénieur en chef | à partir de 1952, recherche en cours sans brevet | 150 % de ce qui reste à financer ; acquis tout de suite |
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
+
+## Ce que la 0.10a1 ajoute : l'ergonomie (premier lot) et la presse
+
+D'après les échanges avec GPT (docs/VISION.md) : rendre la manipulation aussi agréable que le résultat des calculs.
+
+**L'Écho de l'Automobile.** Une une par trimestre (bouton « Journal » de la barre des bâtiments, et « Lire la une »
+dans le bilan) : gros titre tiré des événements (faillite, scandale, rallye, prise de la tête des ventes, nouveau
+modèle, concession ouverte, brevet, grève, crise historique, ventes qui s'envolent ou qui chutent, la ville qui sort
+de terre…), photo de presse de la voiture concernée, brèves, réclame d'un concurrent, classement des ventes. Le même
+genre de titre ne revient pas deux fois de suite. Les numéros sont gardés dans la sauvegarde et se feuillettent.
+
+**La ville presque plein écran.** La colonne des conseils et des offres se replie en un bouton qui compte les offres
+à décider (réglage gardé). « Contempler » masque toute l'interface ; Échap, « retour » ou le bouton discret la
+ramènent. Le bouton Options devient « ☰ ».
+
+**Gestionnaire de sauvegardes** (Options, et écran titre : « Toutes les sauvegardes… »). Trois emplacements libres,
+chacun avec sa fiche (marque, date, valeur, trésorerie, classement, modèles, concessions, usine, difficulté, date
+d'enregistrement) et une vignette de la ville ; remplacer, charger, supprimer, avec confirmation. Chaque partie a son
+propre dossier : les quatre derniers trimestres et le début de chaque décennie (gardé pour toujours) ; une nouvelle
+partie n'écrase jamais une autre. L'état final (faillite, fin) va à part. « Reprendre » prend la plus récente.
+
+**La fenêtre de l'usine.** Les chiffres du trimestre en grandes cases (capacité, demande prévue, utilisation, coût de
+revient, stock), Lucien Carpentier et sa proposition du moment, acceptable d'un clic (agrandir quand la demande
+dépasse l'usine, moderniser, repasser un modèle en automatique, céder des places quand l'usine tourne à moitié),
+puis quatre grands boutons : Produire, Moderniser, Agrandir, Personnel.
 
 ## Ce que la 0.9a9 corrige et ajoute : l'audit de la 0.9a7, la vie de la ville, le mode économie
 

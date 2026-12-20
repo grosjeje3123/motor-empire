@@ -21,6 +21,14 @@ func _ready() -> void:
 	Jeu.change.connect(func(): if visible: rafraichir())
 
 
+## Quatre grands boutons (0.10) : chacun ouvre sa partie de l'usine, sous la chaîne et les chiffres du trimestre.
+const SECTIONS := [["produire", "Produire", "Ce que fabrique chaque modèle, en automatique ou à la main."],
+		["moderniser", "Moderniser", "L'outillage : coût de revient plus bas, contre un chantier."],
+		["agrandir", "Agrandir", "La capacité de l'usine : extension au trimestre suivant, ou vente de places."],
+		["personnel", "Personnel", "Salaires, grèves, ce que dit le délégué."]]
+var section := "produire"
+
+
 func rafraichir() -> void:
 	if not Jeu.en_cours() or not is_inside_tree():
 		return
@@ -29,12 +37,99 @@ func rafraichir() -> void:
 	var w := Jeu.world
 	liste.add_child(U.titre("La chaîne, ce trimestre", 22, S.BORDEAUX))
 	liste.add_child(_chaine(c, w))
+	var units: Dictionary = E.forecast(w, c)[0]
+	var prevu := 0.0
+	for m in c.active_models():
+		prevu += units.get(m, 0.0)
+	liste.add_child(_tableau(c, w, prevu))
+	# les quatre boutons
+	var sel := U.hbox(10)
+	for x in SECTIONS:
+		var b := U.bouton_fort(x[1], func(): section = x[0]; rafraichir(), S.VERT if section == x[0] else S.BARRE, 19)
+		b.tooltip_text = x[2]
+		b.custom_minimum_size = Vector2(200, 52)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sel.add_child(b)
+	liste.add_child(sel)
+	match section:
+		"moderniser":
+			_section_moderniser(c, w)
+		"agrandir":
+			_section_agrandir(c, w, prevu)
+		"personnel":
+			_section_personnel(c, w)
+		_:
+			_section_produire(c, w, units)
+
+
+## Les chiffres du trimestre en grandes cases, et le directeur d'usine avec sa proposition du moment.
+func _tableau(c: T.Company, w: T.World, prevu: float) -> Control:
+	var h := U.hbox(14)
+	var cases := U.hbox(10)
+	var util: float = c.last.get("util", 0.0)
+	var cout := 0.0
+	var n := 0
+	for m in c.active_models():
+		cout += E.unit_cost(m.spec, c, w, m.cum_prod)
+		n += 1
+	var stock := 0
+	for m in c.active_models():
+		stock += m.stock
+	for x in [["Capacité", "%d" % c.capacity + ((" +%d" % c.pending_capacity) if c.pending_capacity else ""), "voitures par trimestre"],
+			["Demande prévue", "%d" % int(round(prevu)), "voitures ce trimestre"],
+			["Utilisation", "%d %%" % int(round(util * 100)), "au dernier trimestre"],
+			["Coût de revient", Fmt.money(cout / maxi(1, n)) if n > 0 else "—", "moyen par voiture"],
+			["En stock", "%d" % stock, "voitures"]]:
+		var p := U.panneau(S.PAPIER_CLAIR, 10)
+		var v := U.vbox(0)
+		p.add_child(v)
+		v.add_child(U.label(x[0], 13, S.ENCRE_DOUCE, 600))
+		v.add_child(U.titre(x[1], 24, S.NEGATIF if (x[0] == "Utilisation" and util > 0.97) else S.ENCRE))
+		v.add_child(U.label(x[2], 12, S.ENCRE_DOUCE))
+		p.custom_minimum_size.x = 150
+		cases.add_child(p)
+	h.add_child(cases)
+	var prop := _proposition(c, w, prevu)
+	var pv := U.vbox(6)
+	pv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pv.add_child(P.parole("directeur_usine", "« %s »" % prop[0], 15, 64))
+	if prop[1] != "":
+		var b := U.bouton_fort(prop[1], prop[2], S.VERT, 16)
+		b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		pv.add_child(b)
+	h.add_child(pv)
+	return h
+
+
+## Ce que propose le directeur d'usine : [texte, bouton ("" si rien), action].
+func _proposition(c: T.Company, w: T.World, prevu: float) -> Array:
+	var util: float = c.last.get("util", 0.0)
+	if c.pending_capacity > 0:
+		return ["Le chantier d'agrandissement avance : %d places de plus au prochain trimestre." % c.pending_capacity, "", Callable()]
+	if prevu * 1.1 > c.capacity:
+		var n := 50 if prevu * 1.1 - c.capacity < 60 else 100
+		if n * D.CAPEX_UNIT <= c.cash:
+			return ["Patron, avec %d voitures demandées l'usine ne suivra pas. Je peux lancer %d places de plus dès ce trimestre." % [int(round(prevu)), n],
+					"Agrandir de %d places (%s)" % [n, Fmt.money(n * D.CAPEX_UNIT)], func(): Jeu.commande({"cmd": "change_capacity", "delta": n})]
+		return ["La demande dépasse l'usine, mais la trésorerie ne permet pas d'agrandir : il faudra des clients patients.", "", Callable()]
+	if w.offres_actives() and util > 0.85 and not O.permanente(w, c, "outillage").is_empty():
+		return ["L'usine tourne bien. Si on modernisait l'outillage, chaque voiture nous coûterait moins cher.", "Voir la modernisation", func(): section = "moderniser"; rafraichir()]
+	for i in c.models.size():
+		var m: T.Model = c.models[i]
+		if m.active() and not m.auto_prod and m.target + m.stock < 0.8 * float(E.forecast(w, c)[0].get(m, 0.0)):
+			return ["La %s est réglée à la main, en dessous de la demande : en automatique, on n'en manquerait pas." % m.name,
+					"Passer la %s en automatique" % m.name, func(): Jeu.commande({"cmd": "set_production", "model": i, "auto": true})]
+	if util > 0.0 and util < 0.5 and c.capacity > 100:
+		return ["L'usine tourne à moins de la moitié : ses frais fixes nous coûtent cher. On pourrait céder 50 places.",
+				"Céder 50 places (récupère %s)" % Fmt.money(0.3 * 50 * D.CAPEX_UNIT), func(): Jeu.commande({"cmd": "change_capacity", "delta": -50})]
+	return ["Tout tourne : %d %% de l'usine occupée au dernier trimestre." % int(round(util * 100)), "", Callable()]
+
+
+func _section_agrandir(c: T.Company, w: T.World, prevu: float) -> void:
 	var haut := U.hbox(24)
 	liste.add_child(haut)
-	# l'usine
 	var f := clampf(0.62 + 0.38 * (c.capacity - 100) / 200.0, 0.55, 1.2)
-	var img := U.image("res://assets/plaques/usine.png", Vector2(250, 250) * (0.7 + 0.3 * f))
-	haut.add_child(img)
+	haut.add_child(U.image("res://assets/plaques/usine.png", Vector2(250, 250) * (0.7 + 0.3 * f)))
 	var info := U.vbox(6)
 	info.custom_minimum_size.x = 500
 	haut.add_child(info)
@@ -46,10 +141,6 @@ func rafraichir() -> void:
 	info.add_child(U.ligne("Utilisation au dernier trimestre", "%d %%" % int(round(util * 100))))
 	info.add_child(U.jauge(util * 100, S.NEGATIF if util > 0.97 else S.VERT, -1, 480, 14))
 	info.add_child(U.ligne("Frais fixes de l'usine", "%s par trimestre" % Fmt.money(c.capacity * D.FACTORY_FIXED * E.wage(w.t))))
-	var units: Dictionary = E.forecast(w, c)[0]
-	var prevu := 0.0
-	for m in c.active_models():
-		prevu += units.get(m, 0.0)
 	info.add_child(U.ligne("Demande prévue ce trimestre", "%d voitures" % int(round(prevu))))
 	if prevu * 1.1 > c.capacity:
 		info.add_child(U.texte("[color=#a33a2a]La demande dépasse ce que l'usine peut fournir : des clients repartiront sans voiture.[/color]", 16))
@@ -57,7 +148,7 @@ func rafraichir() -> void:
 		info.add_child(U.texte("[color=#8c6a2a]L'usine tourne à moins de la moitié de sa capacité : ses frais fixes pèsent sur vos comptes.[/color]", 16))
 	info.add_child(U.separateur())
 	info.add_child(U.titre("Agrandir ou réduire", 19))
-	info.add_child(U.texte("Une extension coûte %s par voiture de capacité et sert au trimestre suivant. Une réduction rapporte 30 %% du prix du neuf." % Fmt.money(D.CAPEX_UNIT), 16))
+	info.add_child(U.texte("Une extension coûte %s par voiture de capacité et sert au trimestre suivant : le chantier se voit sur la carte, et la ville bâtit des logements pour les ouvriers. Une réduction rapporte 30 %% du prix du neuf." % Fmt.money(D.CAPEX_UNIT), 16))
 	var b := U.hbox(8)
 	for n in [50, 100]:
 		var bt := U.bouton_fort("+%d (%s)" % [n, Fmt.money(n * D.CAPEX_UNIT)], func(): Jeu.commande({"cmd": "change_capacity", "delta": n}), S.VERT, 17)
@@ -68,9 +159,36 @@ func rafraichir() -> void:
 	b.add_child(red)
 	info.add_child(b)
 
-	_decisions(haut, c, w)
 
-	liste.add_child(U.separateur())
+func _section_moderniser(c: T.Company, w: T.World) -> void:
+	var haut := U.hbox(24)
+	liste.add_child(haut)
+	_decisions(haut, c, w)
+	if not w.offres_actives():
+		liste.add_child(U.texte("La modernisation de l'outillage n'existe pas dans cette partie.", 16))
+	if c.chantier_t >= 0 and c.chantier_t == w.t - 1:
+		liste.add_child(U.texte("[color=#6b5d4f]Chantier d'outillage au dernier trimestre : %d %% de l'usine était immobilisé.[/color]" % int(round(100 * c.chantier_part)), 15))
+	if c.outillage_n > 0:
+		var couvert := mini(c.outillage_cap, c.capacity)
+		if couvert >= c.capacity:
+			liste.add_child(U.texte("Outillage modernisé %d fois : coût de revient −%s %% sur toute l'usine." % [c.outillage_n, Fmt.fr(100.0 * (1.0 - c.outillage_eff()), 1)], 15))
+		else:
+			liste.add_child(U.texte("Outillage modernisé %d fois sur %d des %d places : coût de revient −%s %% (ce serait −%s %% avec toute l'usine équipée)." % [
+					c.outillage_n, couvert, c.capacity, Fmt.fr(100.0 * (1.0 - c.outillage_eff()), 1), Fmt.fr(100.0 * (1.0 - c.outillage), 1)], 15))
+
+
+func _section_personnel(c: T.Company, w: T.World) -> void:
+	var g := U.vbox(8)
+	liste.add_child(g)
+	g.add_child(U.ligne("Salaires", "indice %d (100 en 1950)" % int(round(100 * E.wage(w.t)))))
+	g.add_child(U.ligne("Frais fixes de l'usine (personnel et entretien)", "%s par trimestre" % Fmt.money(c.capacity * D.FACTORY_FIXED * E.wage(w.t))))
+	if c.greve_t >= 0 and c.greve_t == w.t - 1:
+		g.add_child(U.texte("[color=#a33a2a]Grève au dernier trimestre : l'usine a perdu %d %% de sa capacité et autant du stock est resté bloqué.[/color]" % int(round(100 * float(D.OFFRES["revendication"]["greve"]))), 15))
+	g.add_child(P.parole("delegue", "« %s »" % P.etat("delegue", Jeu), 15, 64))
+	g.add_child(U.texte("[color=#6b5d4f]Quand l'usine tourne fort une année bénéficiaire, le délégué vient demander une prime : la refuser, c'est risquer la grève.[/color]", 14))
+
+
+func _section_produire(c: T.Company, w: T.World, units: Dictionary) -> void:
 	liste.add_child(U.titre("Fabrication par modèle", 22))
 	liste.add_child(U.texte("En [b]automatique[/b], l'usine fabrique la demande prévue plus 25 % de marge de sécurité, moins le stock. " +
 			"En [b]manuel[/b], vous fixez la quantité. Si l'usine ne suffit pas, chaque modèle est réduit dans la même proportion.", 16))
@@ -116,15 +234,6 @@ func rafraichir() -> void:
 				" (en automatique, l'objectif en tient compte ; en manuel, prévoyez-les)" if mf != null else " — [color=#a33a2a]aucun modèle de cette carrosserie en vente : pénalité à l'échéance[/color]"], 15))
 	if c.greve_t >= 0 and c.greve_t == w.t - 1:
 		liste.add_child(U.texte("[color=#a33a2a]Grève au dernier trimestre : l'usine a perdu %d %% de sa capacité et autant du stock est resté bloqué.[/color]" % int(round(100 * float(D.OFFRES["revendication"]["greve"]))), 15))
-	if c.chantier_t >= 0 and c.chantier_t == w.t - 1:
-		liste.add_child(U.texte("[color=#6b5d4f]Chantier d'outillage au dernier trimestre : %d %% de l'usine était immobilisé.[/color]" % int(round(100 * c.chantier_part)), 15))
-	if c.outillage_n > 0:
-		var couvert := mini(c.outillage_cap, c.capacity)
-		if couvert >= c.capacity:
-			liste.add_child(U.texte("Outillage modernisé %d fois : coût de revient −%s %% sur toute l'usine." % [c.outillage_n, Fmt.fr(100.0 * (1.0 - c.outillage_eff()), 1)], 15))
-		else:
-			liste.add_child(U.texte("Outillage modernisé %d fois sur %d des %d places : coût de revient −%s %% (ce serait −%s %% avec toute l'usine équipée)." % [
-					c.outillage_n, couvert, c.capacity, Fmt.fr(100.0 * (1.0 - c.outillage_eff()), 1), Fmt.fr(100.0 * (1.0 - c.outillage), 1)], 15))
 	liste.add_child(U.texte("[i]Le coût unitaire baisse avec la production cumulée (apprentissage) et monte avec les salaires. Un stock coûte 2 % de sa valeur par trimestre.[/i]", 15))
 
 
