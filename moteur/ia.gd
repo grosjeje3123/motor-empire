@@ -404,7 +404,7 @@ static func _decisions_permanentes(world: T.World, c: T.Company) -> void:
 				return
 	# règles 0.10 : un atelier de plus à l'usine, une fois par an au plus, quand la trésorerie le permet largement ;
 	# la marque de prestige commence par la peinture, les autres par les presses
-	if world.regles_010() and world.t % 4 == 1:
+	if world.regles_010() and world.t % 4 == 1 and not c.ai_mem.get("importateur", false):
 		var ordre: Array = ["peinture", "piste", "emboutissage", "cantine", "rail"] if float(c.bias.get("bourgeois", 1.0)) > 1.2 \
 				else ["emboutissage", "rail", "cantine", "piste", "peinture"]
 		for k in ordre:
@@ -661,3 +661,31 @@ static func new_world(seed: int = 0, player_ai: bool = false, archetype = null, 
 		setup_ai(world, bot)
 	E.update_events(world)
 	return world
+
+
+# ----------------------------------------------------------------------------- nouveaux venus (règles 0.10)
+## Bellandi, constructeur italien de voitures de sport, s'installe en 1958 comme importateur : pas d'usine en ville
+## (ses voitures viennent d'Italie), deux concessions dans les quartiers aisés, une gamme haut de gamme. Une seule fois.
+static func nouveaux_venus(world: T.World) -> void:
+	var p: Dictionary = D.REGLES_010.get("bellandi", {})
+	if p.is_empty() or world.t != int(p["t"]) or world.t + 4 >= world.end_t:
+		return
+	for c in world.companies:
+		if c.name == "Bellandi":
+			return
+	var b := T.Company.new("Bellandi", true)
+	var plan: Dictionary = p["plan"]
+	# les deux meilleurs quartiers libres pour son coupé ; s'il n'y a plus de terrain, il reste en Italie
+	var libres := 0
+	for d in D.DISTRICTS:
+		if not E.free_lots(world, d.key).is_empty():
+			libres += 1
+	if libres < 2:
+		return
+	world.companies.append(b)
+	setup_archetype(world, b, plan)
+	b.cost_mult = float(p["cout"])
+	b.ai_mem["importateur"] = true
+	world.news.append("Bellandi, le constructeur italien de voitures de sport, ouvre ses premières concessions : %s." % ", ".join(
+			b.dealers.map(func(k): return D.DISTRICT[k].name)))
+

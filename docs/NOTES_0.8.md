@@ -1,6 +1,6 @@
 # Motor Empire 0.8 et 0.9 — notes pour la relecture et la session de test
 
-État au 21 décembre 2026, version 0.10-alpha16. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
+État au 21 décembre 2026, version 0.10-alpha17. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
 
 ## Ce que la 0.8 ajoute
 
@@ -18,6 +18,22 @@ partie de onze ans.
 | Transfert de technologie | ingénieur en chef | à partir de 1952, recherche en cours sans brevet | 150 % de ce qui reste à financer ; acquis tout de suite |
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
+
+## Ce que la 0.10a17 ajoute : Bellandi, le nouveau venu, et le rachat d'un concurrent (règles 0.10)
+
+- **Bellandi**, constructeur italien de voitures de sport, arrive en janvier 1958 comme importateur : pas d'usine
+  en ville (Montclair et Adler gardent les leurs), deux concessions dans les quartiers aisés (bourgeois et
+  touristique), une gamme de luxe (coupé six cylindres en 1958, berline en 1960, puis V8 dans le
+  jeu complet), un coût de revient majoré de 6 % pour le transport depuis l'Italie, et pas d'ateliers d'usine. Sa
+  couleur est le rouge : vitrines, voitures dans les rues, photos de presse, Salon, légende et dossiers. Le journal
+  annonce son arrivée. Il se bat sur le terrain d'Adler : dans la partie d'essai, les deux se partagent le quartier
+  bourgeois six mois après son arrivée.
+- **Rachat d'un concurrent en faillite** : le trimestre qui suit la faillite, l'avocat propose de racheter ce qui
+  reste — ses terrains de concession encore libres à moitié prix, et 60 % de son usine à 30 % du prix du neuf
+  (places livrées au trimestre suivant). Deux trimestres pour répondre, comme les autres offres. Les terrains
+  ouvrent aussitôt aux couleurs du joueur.
+- Au Salon, Bellandi a sa ligne dans la colonne et peut être la vedette ; l'illustration du Grand Palais n'a que
+  trois estrades, il n'y monte que si le joueur n'expose pas.
 
 ## Ce que la 0.10a16 ajoute : commandes des institutions, ateliers de l'usine (règles 0.10)
 

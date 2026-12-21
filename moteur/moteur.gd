@@ -1550,6 +1550,8 @@ static func run_quarter(world: T.World) -> void:
 		c.over_limit = c.over_limit + 1 if c.debt > c.credit_line() else 0
 		if c.over_limit >= (c.delai_faillite if world.regles_010() else 4):
 			c.bankrupt = true
+			if world.regles_010():
+				c.faillite_t = world.t
 			world.news.append("FAILLITE : %s ne peut plus honorer ses dettes." % c.name)
 	world.t += 1
 

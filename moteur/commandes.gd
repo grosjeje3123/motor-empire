@@ -132,6 +132,8 @@ static func _execute(world: T.World, comp: T.Company, order: Dictionary) -> Dict
 ## Fait passer un trimestre : décisions des IA, simulation, événements du trimestre suivant,
 ## puis arrêt des comptes si la partie se termine.
 static func advance(world: T.World) -> void:
+	if world.regles_010():
+		IA.nouveaux_venus(world)          # règles 0.10 : Bellandi s'installe en 1958
 	for c in world.active():
 		if c.is_ai:
 			IA.ai_decide(world, c)

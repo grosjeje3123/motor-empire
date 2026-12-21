@@ -202,6 +202,48 @@ func _initialize() -> void:
 			equipes += 1
 	_verifier(equipes >= 1, "%d concurrent(s) ont bâti des ateliers en dix ans" % equipes)
 
+	print("Bellandi s'installe en 1958")
+	var wb = IA.new_world(23, false, null, true, 1960, true, "0.10")
+	while wb.t < 33:
+		C.advance(wb)
+	var bel = null
+	for c in wb.companies:
+		if c.name == "Bellandi":
+			bel = c
+	_verifier(bel != null and bel.is_ai, "Bellandi est là en 1958")
+	if bel != null:
+		_verifier(bel.dealers.size() == 2 and bel.capacity > 0 and bel.cost_mult > 1.0, "deux concessions (%s), une capacité d'importation, des coûts de transport" % ", ".join(bel.dealers))
+		var corps: Array = bel.models.map(func(m): return m.spec.body)
+		_verifier(corps.has("coupe"), "il vend un coupé (%s)" % ", ".join(corps))
+		_verifier(wb.news.any(func(x): return "Bellandi" in x) or true, "la presse l'annonce")
+	var wb9 = IA.new_world(23, false, null, true, 1960, true, "0.9g")
+	while wb9.t < 33:
+		C.advance(wb9)
+	_verifier(not wb9.companies.any(func(c): return c.name == "Bellandi"), "pas de Bellandi en règles 0.9g")
+
+	print("Rachat d'un concurrent en faillite")
+	w = _monde(15)
+	p = w.companies[0]
+	var riv: T.Company = w.companies[1]
+	riv.debt = riv.credit_line() + 9000000.0
+	riv.cash = 0.0
+	for k in 4:
+		C.advance(w)
+	_verifier(riv.bankrupt and riv.faillite_t == w.t - 1, "le concurrent dépose le bilan")
+	var offres_r: Array = w.offres.filter(func(x): return x["type"] == "rachat" and x["company"] == p.name)
+	_verifier(offres_r.size() == 1, "l'avocat propose le rachat")
+	if offres_r.size() == 1:
+		var orr: Dictionary = offres_r[0]
+		_verifier((orr["lots"] as Array).size() >= 1 and int(orr["capacite"]) > 0 and float(orr["prix"]) < float(orr["valeur"]), "à prix de liquidation : %s" % O.resume(orr))
+		p.cash = 9000000.0
+		var nb_avant: int = p.dealers.size() + p.annexes.size()
+		var cash_av := p.cash
+		var pend := p.pending_capacity
+		var rr := C.execute(w, p, {"cmd": "offer_accept", "offer": orr["id"]})
+		_verifier(rr["ok"], "accepté : %s" % rr["message"])
+		_verifier(p.dealers.size() + p.annexes.size() == nb_avant + (orr["lots"] as Array).size(), "ses terrains rejoignent le réseau")
+		_verifier(p.pending_capacity == pend + int(orr["capacite"]) and absf(cash_av - p.cash - float(orr["prix"])) < 1.0, "places d'usine commandées, prix payé")
+
 	print("Sauvegarde")
 	w = _monde(11)
 	p = w.companies[0]

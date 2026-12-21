@@ -210,6 +210,8 @@ func _teinte() -> Array:
 func couleur(c: T.Company) -> Color:
 	if c == joueur:
 		return Color(_teinte()[2])
+	if c != null and c.name == "Bellandi":
+		return COULEUR_BELLANDI                     # règles 0.10 : le rouge de l'importateur italien
 	return S.COULEUR_ADLER if c != null and c.name == "Adler" else S.COULEUR_RIVAL
 
 
@@ -237,6 +239,8 @@ func pastille(c: T.Company, diametre: float = 24) -> Control:
 
 ## 0.10a9 : les contrats de flotte se voient en ville (texte de GPT sur l'histoire de la marque) : chaque client a sa
 ## livrée et ses quartiers ; ses voitures y roulent tant que la partie dure, après la fin du contrat aussi.
+const COULEUR_BELLANDI := Color("a8322a")
+
 const LIVREES := {
 	"la commune": ["2c3e5c", ["centre", "ouvrier", "residentiel", "industriel", "bourgeois", "touristique"], "Service de la commune"],
 	"les taxis de la ville": ["1c1a19", ["centre", "touristique", "bourgeois"], "Taxi de la ville"],
@@ -409,6 +413,8 @@ func initiale(c: T.Company) -> String:
 func marque_sprite(c: T.Company, m: T.Model = null) -> String:
 	if c == joueur:
 		return serie_ligne(ligne_de(m))
+	if c.name == "Bellandi":
+		return "elegance"                            # règles 0.10 : les planches vertes, repeintes en rouge (materiau_marque)
 	return "adler" if c.name == "Adler" else "montclair"
 
 
@@ -452,9 +458,20 @@ func image_voiture(c: T.Company, body: String, taille: Vector2, m: T.Model = nul
 	rogne.atlas = img.texture
 	rogne.region = Rect2(34, 26, 320, 288)
 	img.texture = rogne
-	if c == joueur:
-		img.material = materiau_peinture(chemin)
+	var mat := materiau_marque(c, chemin)
+	if mat != null:
+		img.material = mat
 	return img
+
+
+## La peinture d'une voiture de marque : le joueur (sa teinte) et Bellandi (rouge, sur les planches vertes) ; les autres
+## gardent la couleur de leurs planches.
+func materiau_marque(c: T.Company, chemin: String) -> Material:
+	if c == joueur:
+		return materiau_peinture(chemin)
+	if c != null and c.name == "Bellandi":
+		return materiau_couleur(COULEUR_BELLANDI)
+	return null
 
 
 ## Ordre du joueur, transmis au moteur. Renvoie la réponse du moteur.

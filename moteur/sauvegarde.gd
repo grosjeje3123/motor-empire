@@ -81,6 +81,8 @@ static func world_to_dict(world: T.World, extra: Dictionary = {}) -> Dictionary:
 			d["sauvetage_t"] = c.sauvetage_t
 		if not c.ateliers.is_empty():
 			d["ateliers"] = c.ateliers.duplicate()
+		if c.faillite_t >= 0:
+			d["faillite_t"] = c.faillite_t
 		d["espions"] = c.espions.duplicate(true)
 		d["halls"] = c.halls.duplicate(true)
 		d["parc"] = c.parc.duplicate()
@@ -196,6 +198,7 @@ const CHAMPS_OFFRE := {
 	"revendication": ["prime"],
 	"salon": ["cout", "notoriete"],
 	"rallye": ["modele", "cout", "epreuve", "p_abandon", "p_victoire"],
+	"rachat": ["de", "lots", "capacite", "prix"],
 }
 
 
@@ -268,6 +271,7 @@ static func world_from_dict(doc) -> Array:
 		c.sabotage_part = float(cd.get("sabotage_part", 0.0))
 		c.delai_faillite = clampi(int(cd.get("delai_faillite", 4)), 1, 12)
 		c.sauvetage_t = int(cd.get("sauvetage_t", -1))
+		c.faillite_t = int(cd.get("faillite_t", -1))
 		c.ateliers = []
 		var at_lus = cd.get("ateliers", [])
 		if at_lus is Array:

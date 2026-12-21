@@ -91,6 +91,8 @@ static func fin_de_trimestre(world: T.World) -> void:
 						(" %s se tourne vers %s." % [_maj(o["client"]), o["transmise_a"]]) if o.has("transmise_a") else ""])
 	if world.t > world.end_t - 2:
 		return          # il faut deux trimestres pour répondre : rien de nouveau au dernier trimestre
+	if world.regles_010():
+		_rachats(world)
 	for c in world.active():
 		var o := _proposer(world, c)
 		var util: float = c.last.get("util", 0.0)
@@ -109,6 +111,49 @@ static func fin_de_trimestre(world: T.World) -> void:
 			c.offres_mem["n_" + o["type"]] = int(c.offres_mem.get("n_" + o["type"], 0)) + 1
 		if not c.is_ai:
 			world.news.append("Offre à étudier : %s" % resume(o))
+
+
+## Règles 0.10 : le trimestre qui suit la faillite d'un concurrent, l'avocat propose au joueur de racheter son réseau
+## (les terrains de concession encore libres) et une part de son usine, à prix de liquidation.
+static func _rachats(world: T.World) -> void:
+	var j = _joueur(world)
+	if j == null or j.bankrupt or j.capacity <= 0:
+		return
+	for b in world.companies:
+		if b == j or not b.bankrupt or b.faillite_t != world.t - 1:
+			continue
+		var o := _rachat(world, j, b)
+		if o.is_empty():
+			continue
+		world.offre_seq += 1
+		o["id"] = world.offre_seq
+		o["company"] = j.name
+		o["t"] = world.t
+		o["expire"] = world.t + 1
+		world.offres.append(o)
+		world.news.append("Offre à étudier : %s" % resume(o))
+
+
+static func _rachat(world: T.World, j: T.Company, b: T.Company) -> Dictionary:
+	var p: Dictionary = D.REGLES_010["rachat"]
+	var lots := []
+	var valeur := 0.0
+	var ids := []
+	for k in b.dealers:
+		if b.lots.has(k):
+			ids.append([k, String(b.lots[k])])
+	for a in b.annexes:
+		ids.append([String(a["q"]), String(a["lot"])])
+	for x in ids:
+		if D.LOTS.has(x[1]) and E.lot_owner(world, x[1]) == null:
+			lots.append(x)
+			valeur += E.prix_terrain(world, j, x[1])
+	var cap: int = int(round(b.capacity * float(p["capacite_part"]) / 10.0)) * 10
+	if lots.is_empty() and cap <= 0:
+		return {}
+	var prix: float = round((valeur * float(p["remise"]) + cap * D.CAPEX_UNIT * float(p["capacite_prix"])) / 1000.0) * 1000.0
+	return {"type": "rachat", "qui": "avocat", "de": b.name, "lots": lots, "capacite": cap, "prix": prix,
+			"valeur": valeur + cap * D.CAPEX_UNIT}
 
 
 ## Une commande de flotte déclinée ou laissée sans réponse passe au concurrent qui vend le plus de cette
@@ -644,6 +689,9 @@ static func resume(o: Dictionary) -> String:
 			return "%s propose un match entre votre %s et %s." % [D.OFFRES["essai"]["journal"], o["modele"], voiture(o["rival_modele"], o["rival"])]
 		"salon":
 			return "un grand stand au Salon de l'automobile, pour %s." % Fmt.money(o["cout"])
+		"rachat":
+			return "racheter ce qui reste de %s : %d terrain%s de concession et %d places d'usine, pour %s." % [o["de"], (o["lots"] as Array).size(),
+					"s" if (o["lots"] as Array).size() > 1 else "", int(o["capacite"]), Fmt.money(o["prix"])]
 		"rallye":
 			return "engager la %s au %s, pour %s." % [o["modele"], o["epreuve"], Fmt.money(o["cout"])]
 		"transfert":
@@ -757,6 +805,14 @@ static func tours_restants(world: T.World, o: Dictionary) -> int:
 ## Ce qu'on dit au joueur une fois sa réponse donnée (o tel qu'il était avant la réponse).
 static func confirmation(world: T.World, o: Dictionary, oui: bool, avant: Dictionary = {}) -> String:
 	match o["type"]:
+		"rachat":
+			if not oui:
+				return "Pas de rachat : les terrains de %s reviennent à qui les voudra." % o["de"]
+			var n_l: int = (o["lots"] as Array).size()
+			if n_l == 0:
+				return "Rachat conclu : %d places d'usine de plus au trimestre suivant." % int(o["capacite"])
+			return "Rachat conclu : %s (%s) et %d places d'usine rejoignent votre maison." % ["un terrain de concession" if n_l == 1 else "%d terrains de concession" % n_l,
+					", ".join((o["lots"] as Array).map(func(x): return D.DISTRICT[x[0]].name)), int(o["capacite"])]
 		"salon":
 			if not oui:
 				return "Pas de grand stand cette année."
@@ -822,6 +878,14 @@ static func _maj(t: String) -> String:
 ## flotte : marge par voiture livrée et totale ; pret : intérêts totaux ; outillage : économie par trimestre.
 static func chiffres(world: T.World, c: T.Company, o: Dictionary) -> Dictionary:
 	match o["type"]:
+		"rachat":
+			var libres := []
+			for x in o["lots"]:
+				if E.lot_owner(world, String(x[1])) == null:
+					libres.append(x)
+			var payable_r: bool = c.cash + maxf(0.0, c.credit_line() - c.debt) >= float(o["prix"])
+			return {"possible": payable_r and (not libres.is_empty() or int(o["capacite"]) > 0), "libres": libres.size(),
+					"valeur": float(o.get("valeur", 0.0)), "payable": payable_r}
 		"salon":
 			var payable: bool = c.cash + maxf(0.0, c.credit_line() - c.debt) >= float(o["cout"])
 			var bonus: float = minf(float(o["notoriete"]), 1.0 - c.awareness)
@@ -959,6 +1023,8 @@ static func impossible(world: T.World, c: T.Company, o: Dictionary) -> String:
 	match o["type"]:
 		"salon":
 			return "Vous n'avez aucune voiture à exposer." if c.active_models().is_empty() else "Trésorerie et crédit insuffisants pour le stand."
+		"rachat":
+			return "Trésorerie et crédit insuffisants pour le rachat." if not chiffres(world, c, o).get("payable", false) else "Les terrains ont déjà été repris."
 		"rallye":
 			return "Ce modèle n'est plus en vente." if _modele(c, o["modele"]) == null else "Trésorerie et crédit insuffisants pour l'engagement."
 		"flotte":
@@ -1006,6 +1072,38 @@ static func accepter(world: T.World, c: T.Company, id) -> String:
 	if refus != "":
 		return refus
 	match o["type"]:
+		"rachat":
+			var pr: Dictionary = D.REGLES_010["rachat"]
+			c.cash -= float(o["prix"])
+			var reste := float(o["prix"])
+			var cap := int(o["capacite"])
+			var part_usine: float = cap * D.CAPEX_UNIT * float(pr["capacite_prix"])
+			if cap > 0:
+				c.factory_book += part_usine
+				c.pending_capacity += cap
+				E.book(c, "capex", part_usine)
+				reste -= part_usine
+			var libres := []
+			for x in o["lots"]:
+				if E.lot_owner(world, String(x[1])) == null:
+					libres.append(x)
+			if libres.is_empty():
+				c.cash += reste                     # les terrains ont été repris entre-temps : leur part est rendue
+			for x in libres:
+				var k: String = x[0]
+				var lot: String = x[1]
+				var prix_lot: float = reste / libres.size()
+				c.cash += prix_lot                  # open_dealer et open_annex débitent eux-mêmes : on leur rend la part du lot
+				if c.dealers.has(k):
+					if world.annexes_actives():
+						E.open_annex(c, k, lot, prix_lot)
+					else:
+						c.cash -= prix_lot
+						continue
+				else:
+					E.open_dealer(c, k, lot, prix_lot)
+				E.noter_terrain(world, c, lot, prix_lot)
+			world.news.append("%s rachète ce qui reste de %s." % [c.name, o["de"]])
 		"salon":
 			E.book(c, "promotion", o["cout"])
 			c.awareness = minf(1.0, c.awareness + float(o["notoriete"]))

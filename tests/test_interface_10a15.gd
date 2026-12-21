@@ -128,6 +128,35 @@ func _essai() -> void:
 	var cantine = p.ecrans["ville"].carte.ville.ateliers_usine.get("usine_joueur", {}).get("cantine")
 	_verifier(cantine != null and cantine.visible, "la cantine se voit dans la cour de l'usine")
 
+	print("Bellandi")
+	var IA = load("res://moteur/ia.gd")
+	var t_garde: int = jeu.world.t
+	jeu.world.t = 32
+	IA.nouveaux_venus(jeu.world)
+	var bel = null
+	for co in jeu.world.companies:
+		if co.name == "Bellandi":
+			bel = co
+	_verifier(bel != null and jeu.couleur(bel) == jeu.COULEUR_BELLANDI and jeu.marque_sprite(bel) == "elegance", "Bellandi : rouge, sur les planches repeintes")
+	if bel != null:
+		p.ecrans["ville"].carte.rafraichir()
+		await _attendre(3)
+		var conc: Dictionary = p.ecrans["ville"].carte._concessions
+		var siennes := 0
+		for id in conc:
+			if jeu.occupant(id) == bel:
+				siennes += 1
+				var avec_voiture: bool = String(conc[id].get_meta("cle", "")).split("|")[1] != ""
+				_verifier(not avec_voiture or conc[id].get_child(0).material != null, "sa voiture en vitrine est peinte en rouge")
+		_verifier(siennes == 2, "ses deux concessions en ville")
+		_verifier(bel in jeu.rivaux() and jeu.entreprise_usine("usine_rival") != bel and jeu.entreprise_usine("usine_rival_2") != bel, "pas d'usine en ville : Montclair et Adler gardent les leurs")
+		jeu.world.t = 35
+		p.salon()
+		await _attendre(3)
+		_verifier("Bellandi" in _textes(p.calque_fenetres), "au Salon")
+		p.fermer_fenetres()
+	jeu.world.t = t_garde
+
 	print("Crise et sauvetage")
 	var c = jeu.joueur
 	c.debt = c.credit_line() + 1500000.0

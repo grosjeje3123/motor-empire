@@ -1756,6 +1756,14 @@ func _carte_offre(o: Dictionary, largeur: float = 0.0) -> Control:
 				var pluriel: bool = String(o["client"]).begins_with("les ")
 				parole = "« %s %s renouveler %s parc : %d %s à %s pièce, à livrer en %d trimestres. C'est une commande ferme. »" % [O._maj(o["client"]),
 						"veulent" if pluriel else "veut", "leur" if pluriel else "son", int(o["qte"]), corps, Fmt.money(o["prix"]), int(o["delai"])]
+			if o.has("exigences"):
+				# règles 0.10 : le cahier des charges de l'institution
+				var mf = E.fleet_model(c, o["body"])
+				var sc: Dictionary = E.scores(mf.spec, c, w, mf.q_mature) if mf != null else {}
+				var lignes_c := []
+				for k in o["exigences"]:
+					lignes_c.append("%s %d%s" % [O.NOTES.get(k, k), int(o["exigences"][k]), (" (la vôtre : %d)" % int(sc[k])) if sc.has(k) else ""])
+				details.append("[b]Cahier des charges[/b] : %s. Honorée, la commande vaut à la marque deux points de réputation." % ", ".join(lignes_c))
 			if ch.get("possible", false):
 				details.append("Livrées par votre [b]%s[/b], environ %d par trimestre, prises sur la production avant les ventes en concession." % [ch["modele"], ch["par_trimestre"]])
 				details.append("Marge par voiture livrée : [b]%s[/b] (contre %s au détail, après la commission de concession). Sur la commande : [b]%s[/b]." % [Fmt.money(ch["marge"]), Fmt.money(ch["marge_detail"]), Fmt.money(ch["total"])])
@@ -1767,6 +1775,14 @@ func _carte_offre(o: Dictionary, largeur: float = 0.0) -> Control:
 				else:
 					details.append("Votre usine tourne à %d %% : elle a de quoi les produire en plus." % int(round(100 * ch["util"])))
 				details.append("[color=#6b5d4f]Voitures non livrées à l'échéance : %d %% du prix chacune, au plus %d %% de la commande.[/color]" % [int(round(100 * D.OFFRES["flotte"]["penalite"])), int(round(100 * D.OFFRES["flotte"]["penalite_plafond"]))])
+		"rachat":
+			parole = "« %s a déposé le bilan. Le liquidateur vend ce qui reste : ses terrains de concession et une partie de ses machines, à prix de liquidation. Si nous ne prenons pas, d'autres le feront. »" % o["de"]
+			var noms := (o["lots"] as Array).map(func(x): return D.DISTRICT[x[0]].name + (" (un deuxième terrain)" if c.dealers.has(x[0]) else ""))
+			if not noms.is_empty():
+				details.append("Terrains de concession : [b]%s[/b], ouverts aussitôt à vos couleurs." % ", ".join(noms))
+			if int(o["capacite"]) > 0:
+				details.append("[b]%d places d'usine[/b] de plus, livrées au trimestre suivant." % int(o["capacite"]))
+			details.append("Prix : [b]%s[/b], pour une valeur à neuf d'environ %s." % [Fmt.money(o["prix"]), Fmt.money(ch.get("valeur", 0.0))])
 		"pret":
 			parole = "« Votre usine est pleine et des clients repartent sans voiture. La banque peut financer %d places de plus (%s) : prêt à %s %% par trimestre, remboursé en %d trimestres. »" % [int(o["places"]), Fmt.money(o["montant"]), Fmt.fr(100.0 * o["taux"], 1), int(o["echeances"])]
 			details.append("L'agrandissement est commandé dès l'acceptation et l'usine grandit au trimestre suivant. Première échéance : environ [b]%s[/b] (capital et intérêts), puis un peu moins chaque trimestre ; intérêts sur toute la durée : [b]%s[/b]." % [Fmt.money(ch.get("echeance", 0.0)), Fmt.money(ch.get("interets", 0.0))])
@@ -2597,8 +2613,11 @@ func _salon_illustre(v: VBoxContainer, ordre: Array) -> void:
 		var m: T.Model = ex[0][0]
 		var chemin := Jeu.sprite_voiture(c, m.spec.body, m)
 		liste.append({"nom": c.name, "couleur": Jeu.couleur(c), "chemin": chemin,
-				"materiau": Jeu.materiau_peinture(chemin) if c == Jeu.joueur else null,
+				"materiau": Jeu.materiau_marque(c, chemin),
 				"fiche": ("Prototype de " if ex[0][1] else "") + _la_voiture(c, m) + (", sortie prévue en %d" % (D.START_YEAR + int(m.launch_t / 4)) if ex[0][1] else "")})
+	# sans grand stand du joueur, le stand de devant revient au quatrième exposant (Bellandi, règles 0.10)
+	if liste[0].is_empty() and liste.size() > 3 and not liste[3].is_empty():
+		liste[0] = liste[3]
 	var h := U.hbox(20)
 	var vue = preload("res://jeu/salon_vue.gd").new(liste, clampf(size.y - 260.0, 420.0, 800.0))
 	h.add_child(vue)
@@ -3439,6 +3458,10 @@ func _photo_presse(c, body: String, m, taille: Vector2) -> TextureRect:
 	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	tr.custom_minimum_size = taille
+	if c != Jeu.joueur:
+		var mat: Material = Jeu.materiau_marque(c, chemin)        # règles 0.10 : Bellandi en rouge
+		if mat != null:
+			tr.material = mat
 	return tr
 
 

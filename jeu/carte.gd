@@ -288,8 +288,8 @@ func rafraichir() -> void:
 		var chemin: String = voulues[id][1]
 		var sp := ville.poser_concession(ville.parcelle(id), Jeu.couleur(c), c.name, _texture(chemin) if chemin != "" else null)
 		sp.set_meta("cle", "%s|%s|%s" % [c.name, chemin, Jeu.teinte])
-		if c == Jeu.joueur and chemin != "" and sp.get_child_count() > 0:
-			sp.get_child(0).material = Jeu.materiau_peinture(chemin)      # la voiture en vitrine, à la couleur de la marque
+		if chemin != "" and sp.get_child_count() > 0 and Jeu.materiau_marque(c, chemin) != null:
+			sp.get_child(0).material = Jeu.materiau_marque(c, chemin)      # la voiture en vitrine, à la couleur de la marque
 		_concessions[id] = sp
 	_marquer(voulues)
 	# usines : trois stades selon la capacité ; terrain vide tant qu'il n'y a pas d'usine
@@ -882,6 +882,8 @@ func _circuler(q: String, delta: float) -> void:
 func _peindre(sp: Sprite2D, chemin: String, marque) -> void:
 	if marque is Color and Jeu.joueur != null and marque == Jeu.couleur(Jeu.joueur):
 		sp.material = Jeu.materiau_peinture(chemin)
+	elif marque is Color and marque == Jeu.COULEUR_BELLANDI and chemin.get_file().begins_with("elegance_"):
+		sp.material = Jeu.materiau_couleur(marque)          # règles 0.10 : Bellandi, en rouge
 
 
 ## Sprite d'un véhicule : rendu 3D en 16 directions s'il existe (assets/voitures3d/), sinon le dessin vu de l'avant.
