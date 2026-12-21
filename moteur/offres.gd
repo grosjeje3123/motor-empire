@@ -416,7 +416,7 @@ static func _institution(world: T.World, c: T.Company, p: Dictionary) -> Diction
 ## Agrandissement financé : l'usine est pleine, des clients repartent sans voiture, et la trésorerie ne suffit pas
 ## à payer l'extension en gardant une marge.
 static func _pret(world: T.World, c: T.Company) -> Dictionary:
-	if not c.prets.is_empty() or c.pending_capacity > 0:
+	if not c.prets.is_empty() or c.pending_capacity > 0 or E.agrandissements_restants(world, c) == 0:
 		return {}
 	var p: Dictionary = D.OFFRES["pret"]
 	var manque := 0
@@ -427,7 +427,7 @@ static func _pret(world: T.World, c: T.Company) -> Dictionary:
 	# usine (presque) pleine et des clients qui repartent sans voiture ; seuils dans donnees.json depuis la 0.8a9
 	if c.last.get("util", 0.0) < float(p.get("util", 0.95)) or manque < maxi(int(p.get("manque_mini", 20)), int(float(p.get("manque_part", 0.1)) * prod)):
 		return {}
-	var places: int = maxi(int(p["mini"]), int(D.rnd10(p["extension"] * c.capacity)))
+	var places: int = mini(maxi(int(p["mini"]), int(D.rnd10(p["extension"] * c.capacity))), E.pas_maxi_usine(world))
 	var montant: float = places * D.CAPEX_UNIT
 	if c.cash >= montant + float(p.get("tresorerie", 300000)):
 		return {}
@@ -939,7 +939,7 @@ static func chiffres(world: T.World, c: T.Company, o: Dictionary) -> Dictionary:
 			for i in int(o["echeances"]):
 				interets += restant * o["taux"]
 				restant -= o["montant"] / o["echeances"]
-			return {"possible": c.pending_capacity == 0, "interets": interets,
+			return {"possible": c.pending_capacity == 0 and E.agrandissements_restants(world, c) != 0, "interets": interets,
 					"echeance": o["montant"] / o["echeances"] + o["montant"] * o["taux"]}
 		"outillage":
 			var units := 0
@@ -1047,6 +1047,8 @@ static func impossible(world: T.World, c: T.Company, o: Dictionary) -> String:
 			var nom: String = D.BODIES[o["body"]].name.to_lower()
 			return "Vous n'avez plus %s en vente." % (("d'" if "aeiouyéèêh".contains(nom.left(1)) else "de ") + nom)
 		"pret":
+			if E.agrandissements_restants(world, c) == 0:
+				return "Le terrain de l'usine est plein : elle a fait ses trois agrandissements."
 			return "Un agrandissement de l'usine est déjà en cours."
 		"outillage":
 			return "Financement insuffisant (trésorerie et crédit disponible)."
@@ -1153,6 +1155,8 @@ static func accepter(world: T.World, c: T.Company, id) -> String:
 						D.BODIES[o["body"]].name.to_lower() + "s"])
 		"pret":
 			E.buy_capacity(c, int(o["places"]))
+			if world.regles_010():
+				c.agrandissements += 1          # 0.10a21 : un agrandissement financé compte
 			c.cash += o["montant"]
 			E.book(c, "pret", o["montant"])
 			c.prets.append({"id": o["id"], "capital": o["montant"], "restant": o["montant"], "taux": o["taux"],

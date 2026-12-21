@@ -266,9 +266,13 @@ static func ai_decide(world: T.World, c: T.Company) -> void:
 	mem["slack"] = int(mem.get("slack", 0)) + 1 if need < 0.5 * c.capacity else 0
 	if mem["tight"] >= 2 and not c.pending_capacity:
 		var add: int = int(maxf(0.2 * c.capacity, need * 1.15 - c.capacity))
+		if world.regles_010():          # règles 0.10 : trois tranches franches au plus, comme le joueur
+			add = clampi(maxi(add, int(D.rnd10(float(D.REGLES_010["usine"].get("part_ia", 0.4)) * c.capacity))), 50, E.pas_maxi_usine(world))
 		if earning and c.cash + 0.5 * maxf(0, room) > add * D.CAPEX_UNIT + 150000 \
-				and not (world.regles != "0.6" and _en_difficulte(c)):
+				and not (world.regles != "0.6" and _en_difficulte(c)) and E.agrandissements_restants(world, c) != 0:
 			E.buy_capacity(c, add)
+			if world.regles_010():
+				c.agrandissements += 1
 			mem["tight"] = 0
 		else:
 			for m in c.active_models():

@@ -79,6 +79,14 @@ func _appliquer_etude(r: Dictionary) -> void:
 		nom = NOMS[body]
 
 
+## 0.10a21 (audit 0.10a20) : un réglage du brouillon met le temps en pause (le joueur reprend quand il veut).
+func _modifie() -> void:
+	var p := get_tree().get_first_node_in_group("principal") if is_inside_tree() else null
+	if p != null and p.has_method("pause_reglage"):
+		p.pause_reglage()
+	rafraichir()
+
+
 func rafraichir() -> void:
 	if not Jeu.en_cours() or not is_inside_tree():
 		return
@@ -155,7 +163,7 @@ func _gauche() -> void:
 			body = k
 			if not _nom_touche:
 				nom = NOMS[k]
-			rafraichir())
+			_modifie())
 		g.add_child(bt)
 	gauche.add_child(g)
 
@@ -190,7 +198,7 @@ func _gauche() -> void:
 			el.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			vl.add_child(el)
 		bl.add_child(vl)
-		bl.pressed.connect(func(): ligne = l[0]; rafraichir())
+		bl.pressed.connect(func(): ligne = l[0]; _modifie())
 		hl.add_child(bl)
 	gauche.add_child(hl)
 
@@ -211,7 +219,7 @@ func _gauche() -> void:
 			cb.text += "  (en %d)" % e.year
 		else:
 			cb.tooltip_text = "Fiabilité %d, coût %s" % [int(e.fiab), Fmt.money(e.cost)]
-		cb.pressed.connect(func(): engine = k; rafraichir())
+		cb.pressed.connect(func(): engine = k; _modifie())
 		gauche.add_child(cb)
 
 	gauche.add_child(U.titre("Finition", 18))
@@ -221,7 +229,7 @@ func _gauche() -> void:
 		cb.focus_mode = Control.FOCUS_NONE
 		cb.text = "%s — %s" % [f.name, Fmt.money(f.cost)]
 		cb.button_pressed = k == finish
-		cb.pressed.connect(func(): finish = k; rafraichir())
+		cb.pressed.connect(func(): finish = k; _modifie())
 		gauche.add_child(cb)
 
 	gauche.add_child(U.titre("Options", 18))
@@ -239,7 +247,7 @@ func _gauche() -> void:
 				options.append(o)
 			elif not on:
 				options.erase(o)
-			rafraichir())
+			_modifie())
 		gauche.add_child(cb)
 
 
@@ -349,7 +357,7 @@ func _droite(spec: T.Spec) -> void:
 	droite.add_child(U.titre("Prix de vente", 18))
 	var h := U.hbox(4)
 	for d in [-500, -100]:
-		h.add_child(U.bouton(("%d" % d), func(): prix = maxf(100, prix + d); rafraichir()))
+		h.add_child(U.bouton(("%d" % d), func(): prix = maxf(100, prix + d); _modifie()))
 	champ_prix = LineEdit.new()
 	champ_prix.text = Fmt.entier(prix)
 	champ_prix.alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -359,12 +367,12 @@ func _droite(spec: T.Spec) -> void:
 		var v: float = String(s).replace(" ", "").replace("€", "").replace(Fmt.symbole, "").to_float()
 		if v >= 100:
 			prix = v
-		rafraichir())
+		_modifie())
 	h.add_child(champ_prix)
 	for d in [100, 500]:
-		h.add_child(U.bouton(("+%d" % d), func(): prix = minf(1000000, prix + d); rafraichir()))
+		h.add_child(U.bouton(("+%d" % d), func(): prix = minf(1000000, prix + d); _modifie()))
 	droite.add_child(h)
-	droite.add_child(U.bouton("Proposer le prix le plus rentable", func(): prix = _meilleur_prix(spec); rafraichir(),
+	droite.add_child(U.bouton("Proposer le prix le plus rentable", func(): prix = _meilleur_prix(spec); _modifie(),
 			"Cherche le prix qui maximise la marge totale du trimestre, d'après le modèle de marché."))
 
 	var cout := E.unit_cost(spec, c, w)
@@ -403,6 +411,18 @@ func _droite(spec: T.Spec) -> void:
 	droite.add_child(U.separateur())
 	droite.add_child(U.ligne("Coût de développement", Fmt.money(dev)))
 	droite.add_child(U.ligne("Délai", "immédiat" if premiere else "%d trimestres" % D.DEV_QUARTERS))
+	if premiere:
+		# 0.10a21 (audit 0.10a20) : la marge d'une voiture n'est pas le résultat de l'entreprise ; trois lignes fixes
+		# pour le premier trimestre, au prix indiqué et dans la limite de l'usine
+		var ventes1: float = minf(debut[0].get("x0", 0.0), float(c.capacity))
+		var fixes: float = E.fixed_charges(w, c) + minf(dev, dev / D.DEV_AMORT_Q)
+		var net1: float = ventes1 * marge - fixes
+		droite.add_child(U.ligne("Ventes au lancement / usine", "%d / %d" % [int(round(ventes1)), c.capacity]))
+		droite.add_child(U.ligne("Frais fixes de l'entreprise", "%s / trim." % Fmt.money(fixes), S.ENCRE_DOUCE))
+		droite.add_child(U.ligne("Résultat de l'entreprise au 1er trimestre", "environ %s" % Fmt.money(net1), S.POSITIF if net1 >= 0 else S.NEGATIF))
+		droite.add_child(U.ligne("Trésorerie après lancement", Fmt.money(c.cash - dev)))
+		if net1 < 0 and marge > 0:
+			droite.add_child(U.texte("[color=#6b5d4f]Les frais fixes (usine, bureaux, concessions, publicité, recherche) dépassent la marge des premières ventes : il faut environ [b]%d voitures par trimestre[/b] pour équilibrer les comptes.[/color]" % int(ceil(fixes / marge)), 14))
 	if not premiere:
 		droite.add_child(U.ligne("Marge supplémentaire", "%s / trim." % Fmt.money(gain), S.POSITIF if gain > 0 else S.NEGATIF))
 		if gain > 0:
@@ -425,10 +445,10 @@ func _droite(spec: T.Spec) -> void:
 		var gain_etude = e["gain_here"] if e.get("reseau", "local") == "local" else e.get("gain_everywhere")
 		droite.add_child(U.texte("[b]L'étude de marché (%s)[/b] conseille pour ce segment, %s : %s, %s, %s%s." % [Jeu.etude_date, reseau,
 				D.ENGINES[e["engine"]].name, D.FINISHES[e["finish"]].name.to_lower(), Fmt.money(e["price"]),
-				(" (gain prévu : %s par trimestre)" % Fmt.money(gain_etude)) if gain_etude != null else ""], 15))
+				(" (marge du modèle une fois rodé : %s par trimestre, avant les frais fixes de l'entreprise)" % Fmt.money(gain_etude)) if gain_etude != null else ""], 15))
 		if e.has("concessions") and e["concessions"] != E.dealer_keys(c):
 			droite.add_child(U.texte("[color=#a33a2a]Vos concessions ont changé depuis cette étude : ses chiffres ne sont plus à jour. Les prévisions ci-dessus, elles, le sont.[/color]", 14))
-		droite.add_child(U.bouton("Appliquer ce réglage", func(): _appliquer_etude(e); rafraichir()))
+		droite.add_child(U.bouton("Appliquer ce réglage", func(): _appliquer_etude(e); _modifie()))
 
 	droite.add_child(U.espace(8))
 	var financement := C.financing(c)

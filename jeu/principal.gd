@@ -73,6 +73,8 @@ const SECONDES_MOIS := [0.0, 8.0, 4.0, 1.5]
 const MOIS := ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"]
 var vitesse := 0                 # 0 : pause ; 1 à 3 : le temps avance seul
 var _vitesse_avant := 1          # reprise après la pause de la barre d'espace
+var pause_de_reglage := false     # 0.10a21 : le temps s'est arrêté de lui-même pendant un réglage (bouton « Reprendre »)
+var bouton_reprendre: Button
 var mois := 0                    # mois écoulés dans le trimestre en cours (0 à 2) ; les comptes tombent au troisième
 var _horloge := 0.0
 var _en_continu := false         # le trimestre a été bouclé par le temps qui passe (pas par « Trimestre suivant »)
@@ -127,6 +129,7 @@ func _ready() -> void:
 
 	Jeu.change.connect(_maj)
 	Jeu.message.connect(_message)
+	Jeu.reglage.connect(func(): if fenetre_ouverte != "": pause_reglage())
 	Jeu.trimestre_joue.connect(_rapport)
 	Jeu.partie_finie.connect(_fin)
 
@@ -194,6 +197,11 @@ func _barre() -> PanelContainer:
 	h.add_child(options)
 	# le temps : pause et trois vitesses ; il avance mois par mois, les comptes tombent à la fin de chaque trimestre
 	var temps := U.hbox(4)
+	bouton_reprendre = U.bouton_fort("Reprendre ▶", func(): _regler_vitesse(maxi(1, _vitesse_avant)), S.VERT, 17)
+	bouton_reprendre.tooltip_text = "Le temps s'est arrêté pendant votre réglage : il reprend à la vitesse d'avant."
+	bouton_reprendre.custom_minimum_size = Vector2(150, 50)
+	bouton_reprendre.visible = false
+	temps.add_child(bouton_reprendre)
 	boutons_vitesse = []
 	for k in VITESSES.size():
 		var bv := U.bouton(VITESSES[k][0], _regler_vitesse.bind(k), VITESSES[k][1], 18)
@@ -245,9 +253,7 @@ func _maj() -> void:
 	bouton_suivant.disabled = not j or Jeu.finie()
 	bouton_annee.disabled = bouton_suivant.disabled
 	bouton_decision.disabled = bouton_suivant.disabled
-	for k in boutons_vitesse.size():
-		boutons_vitesse[k].disabled = bouton_suivant.disabled
-		boutons_vitesse[k].set_pressed_no_signal(k == vitesse)
+	_maj_vitesses()
 	_entete_cadre()
 	_boutons_bas()
 	_conseil()
@@ -838,10 +844,34 @@ func _regler_vitesse(k: int) -> void:
 	if vitesse > 0:
 		_vitesse_avant = vitesse
 	vitesse = k
+	pause_de_reglage = false
 	_horloge = 0.0
 	if Sons.has_method("jouer"):
 		Sons.jouer("papier", 0.3)
 	_maj()
+
+
+func _maj_vitesses() -> void:
+	for k in boutons_vitesse.size():
+		boutons_vitesse[k].disabled = bouton_suivant.disabled
+		boutons_vitesse[k].set_pressed_no_signal(k == vitesse)
+	if bouton_reprendre != null:
+		bouton_reprendre.visible = pause_de_reglage and vitesse == 0 and not bouton_suivant.disabled
+		bouton_reprendre.text = "Reprendre " + VITESSES[clampi(_vitesse_avant, 1, 3)][0]
+
+
+## 0.10a21 (audit 0.10a20) : un réglage en cours (brouillon du bureau d'études, prix, production, prêt…) met le
+## temps en pause, pour qu'aucun trimestre ne passe pendant qu'on réfléchit ; « Reprendre » rend la vitesse d'avant.
+## Si le temps était déjà arrêté, rien ne change.
+func pause_reglage() -> void:
+	if vitesse <= 0 or etape != "jeu" or Jeu.finie():
+		return
+	_vitesse_avant = vitesse
+	vitesse = 0
+	_horloge = 0.0
+	pause_de_reglage = true
+	_maj_vitesses()
+	_message("En pause pendant le réglage : « Reprendre » relance le temps à la même vitesse.", true)
 
 
 ## Le temps qui passe : arrêté par la pause, une fenêtre ouverte, la fondation ou la fin de partie.
@@ -1321,7 +1351,7 @@ const GUIDE := [
 	["La ville et la barre des bâtiments", "La ville reste toujours à l'écran. En bas, la [b]barre des bâtiments[/b] : Usine, Bureau d'études, Concessions, Catalogue, Banque, Équipe. Chaque bâtiment s'ouvre en fenêtre par-dessus la ville ; « Retour à la ville », ou toucher la ville autour de la fenêtre, la referme. À gauche, ce que votre équipe a à vous dire et les offres [b]à décider[/b] ; « Replier » range cette colonne dans un bouton qui compte les offres. En haut, « Journal » ouvre [b]L'Écho de l'Automobile[/b] (une une par trimestre, anciens numéros compris) et « Contempler » masque toute l'interface pour regarder la ville vivre."],
 	["Dans la ville", "· Toucher un [b]quartier[/b] : ses acheteurs, ce qu'ils attendent d'une voiture, qui leur en vend.\n· Toucher un [b]terrain à vendre[/b] : son adresse, sa portée (les quartiers d'où l'on vient jusqu'à lui), son prix, la prévision de ventes ; vous y ouvrez une concession. Une seule concession par quartier et par marque.\n· Toucher une [b]concession[/b] (la vôtre ou celle d'un concurrent) : ce qu'elle expose, ce qu'elle a vendu au dernier trimestre, ce qu'elle coûte ; vous pouvez fermer la vôtre. Une concession qui vient d'ouvrir donne son premier bilan au trimestre suivant.\n· Toucher votre [b]usine[/b] : on y entre, ou on monte au bureau d'études.\n· Les voitures qui roulent sont celles qui ont été vendues, à la couleur de leur marque : la rue montre qui gagne le quartier."],
 	["Votre marque", "À la fondation, vous choisissez un [b]nom[/b], une [b]couleur[/b] parmi huit teintes d'époque et un [b]emblème[/b]. La couleur est celle de vos voitures, de vos concessions et des drapeaux de votre usine ; elle ne change plus en cours de partie."],
-	["L'usine", "En haut, [b]la chaîne[/b] : vos modèles y avancent de poste en poste, au rythme de la production. Par modèle : production [b]automatique[/b] (elle suit les ventes) ou [b]objectif[/b] fixé à la main ; le stock. Pour l'usine : [b]agrandir ou réduire[/b] la capacité (l'agrandissement arrive au trimestre suivant). Une usine pleine laisse partir des clients ; une usine à moitié vide coûte ses frais fixes."],
+	["L'usine", "En haut, [b]la chaîne[/b] : vos modèles y avancent de poste en poste, au rythme de la production. Par modèle : production [b]automatique[/b] (elle suit les ventes) ou [b]objectif[/b] fixé à la main ; le stock. Pour l'usine : [b]agrandir ou réduire[/b] la capacité (l'agrandissement arrive au trimestre suivant ; [b]trois agrandissements au plus[/b], de 100 à 300 places, pour vous comme pour les concurrents : ensuite le terrain est plein). Une usine pleine laisse partir des clients ; une usine à moitié vide coûte ses frais fixes."],
 	["Le bureau d'études", "Deux onglets.\n· [b]Dessiner une voiture[/b] : type de carrosserie (berline, break, coupé, citadine, utilitaire), [b]ligne[/b] (Moderne ou Élégance : chacune sa silhouette ; selon les règles de la partie, elle change aussi les notes), moteur, finition, options, prix. Le développement prend plusieurs trimestres et coûte cher. Les notes (confort, fiabilité, économie, prestige, performances, utilité) sont celles que comparent les acheteurs de chaque quartier.\n· [b]Recherche[/b] : un budget par trimestre et un programme à la fois, rangés en trois sous-catégories — [b]Conception[/b] (vos prochaines voitures), [b]Fabrication[/b] (l'usine, toute la gamme), [b]Équipements[/b] (des options). Le premier à aboutir dépose un [b]brevet[/b] : six trimestres d'exclusivité, puis les suivants paient une licence."],
 	["Concessions", "Votre marque (notoriété, réputation, image), le [b]budget de publicité[/b], la liste de vos concessions avec leurs ventes et leur marge estimée, les quartiers où vous n'êtes pas, et ce que font vos concurrents."],
 	["Catalogue et musée", "Toutes les voitures en vente, les vôtres et celles des concurrents, avec leurs notes et leurs prix ; et les modèles retirés. C'est ici qu'on change un [b]prix[/b], qu'on [b]modernise[/b] une voiture (retouche de style, autre moteur, autre finition) ou qu'on la [b]retire[/b]."],
@@ -1595,7 +1625,7 @@ func debut_partie() -> void:
 	v.add_child(U.titre("Votre marque est née", 28, S.BORDEAUX))
 	v.add_child(_parole("maire", "« Bienvenue en ville, %s ! La commune compte sur vous : des usines qui embauchent et des voitures dans nos rues. Montclair et Adler ont pris de l'avance ; à vous de jouer. »" % Jeu.joueur.name, 17, 84))
 	v.add_child(U.texte(("[b]%s[/b] est en concession. Il vous reste %s.\n\n" +
-			"Le temps passe mois par mois ([b]▶[/b], [b]▶▶[/b], [b]▶▶▶[/b] en haut à droite ; barre d'espace pour la pause). Réglez à tout moment vos prix, votre production et votre recherche ; à la fin de chaque trimestre, le moteur calcule les ventes et le temps s'arrête si une décision vous attend. " +
+			"Le temps passe mois par mois ([b]▶[/b], [b]▶▶[/b], [b]▶▶▶[/b] en haut à droite ; barre d'espace pour la pause). Réglez à tout moment vos prix, votre production et votre recherche ; à la fin de chaque trimestre, le moteur calcule les ventes et le temps s'arrête si une décision vous attend. Il s'arrête aussi de lui-même pendant que vous réglez quelque chose (un prix, une voiture, un budget) : « Reprendre » le relance. " +
 			"Le moteur calcule alors les ventes, quartier par quartier, face à Montclair et Adler.\n\n" +
 			"Tout se trouve dans la [b]barre des bâtiments[/b], en bas : l'usine, le bureau d'études (pensez à y lancer un programme de recherche), vos concessions, le catalogue, la banque. Votre équipe vous parle en haut à gauche.")
 			% [Jeu.joueur.active_models()[0].name, Fmt.money(Jeu.joueur.cash)], 18))
@@ -1639,6 +1669,8 @@ func _rapport(r: Dictionary) -> void:
 	v.add_child(U.separateur())
 	var corps := U.vbox(10)
 	v.add_child(_defilant(corps, size.y - 300))
+	if r.get("premieres", false):
+		_premier_bilan(r, corps)
 	var g := U.grille(6)
 	for t in ["Modèle", "Produites", "Vendues", "Manquées", "En stock", "Prix"]:
 		g.add_child(U.label(t, 15, S.ENCRE_DOUCE, 600))
@@ -1713,6 +1745,48 @@ func _rapport(r: Dictionary) -> void:
 	v.add_child(U.separateur())
 	v.add_child(bas)
 	fenetre(v, 820)
+
+
+## 0.10a21 (audit 0.10a20) : le bilan des premières ventes arrête toujours le temps et dit en clair ce que
+## le joueur doit réconcilier (ventes, résultat de l'entreprise, caisse), la cause principale et où agir.
+func _premier_bilan(r: Dictionary, corps: VBoxContainer) -> void:
+	if vitesse > 0:
+		_vitesse_avant = vitesse
+		vitesse = 0
+		pause_de_reglage = true
+		_maj_vitesses()
+	var nom: String = r["lignes"][0]["name"] if not r["lignes"].is_empty() else "voiture"
+	var ventes: int = int(r["units"]) + int(r.get("flottes", 0))
+	var profit: float = r["profit"]
+	var ecart: float = float(r["cash"]) - float(r.get("cash_avant", r["cash"]))
+	var manquees := 0
+	var stock := 0
+	for l in r["lignes"]:
+		manquees += int(l["missed"])
+		stock += int(l["stock"])
+	var texte := "« Votre %s a terminé son premier trimestre : %d voiture%s vendue%s. L'entreprise %s [b]%s[/b] ; il reste %s en caisse, soit %s de %s qu'au début du trimestre. " % [
+			nom, ventes, "s" if ventes > 1 else "", "s" if ventes > 1 else "", "gagne" if profit >= 0 else "perd", Fmt.money(absf(profit)),
+			Fmt.money(r["cash"]), Fmt.money(absf(ecart)), "plus" if ecart >= 0 else "moins"]
+	var action := ""
+	if manquees > maxi(5, ventes / 10):
+		texte += "%d clients sont repartis sans voiture : l'usine est trop petite pour la demande. »" % manquees
+		action = "production"
+	elif stock > ventes and ventes > 0:
+		texte += "%d voitures attendent en stock : le prix ou la production sont à revoir. »" % stock
+		action = "catalogue"
+	elif profit < 0:
+		texte += "La marge des voitures vendues ne couvre pas encore les frais fixes (usine, bureaux, concessions, publicité, recherche) : c'est normal au démarrage, la voiture se rode et les ventes montent. Attendre est raisonnable. »"
+	else:
+		texte += "Le démarrage suit le plan : attendre est raisonnable. »"
+	corps.add_child(_parole("directrice", texte, 16, 72))
+	var hb := U.hbox(10)
+	hb.add_child(U.bouton("Voir où passe l'argent", func(): fermer_fenetres(); aller("finances"), "Les comptes du trimestre, ligne par ligne.", 16))
+	hb.add_child(U.bouton("Examiner le prix", func(): fermer_fenetres(); aller("catalogue"), "Le catalogue : prix, stock et ventes de chaque modèle.", 16))
+	if action == "production":
+		hb.add_child(U.bouton("Voir l'usine", func(): fermer_fenetres(); aller("usine"), "Capacité et agrandissement.", 16))
+	corps.add_child(hb)
+	corps.add_child(U.texte("[color=#6b5d4f]Le temps est en pause pour ce premier bilan ; « Reprendre », en haut à droite, le relance à la même vitesse.[/color]" if pause_de_reglage else "", 14))
+	corps.add_child(U.separateur())
 
 
 ## Zone défilante pour le corps d'une fenêtre : elle prend la hauteur de son contenu, au plus hmax, et défile

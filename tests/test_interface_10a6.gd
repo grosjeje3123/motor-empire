@@ -44,7 +44,7 @@ func _essai() -> void:
 	p.fermer_fenetres()
 	p.vitesse = 0
 	jeu.joueur.cash += 8000000.0
-	jeu.commande({"cmd": "change_capacity", "delta": 400})
+	load("res://moteur/moteur.gd").buy_capacity(jeu.joueur, 400)     # 0.10a21 : une commande ne dépasse plus 100 places
 	var cr = ecran.carte._croissance
 	for t in 14:
 		jeu.trimestre_suivant()

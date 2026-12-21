@@ -68,7 +68,12 @@ func _essai() -> void:
 	_verifier(ville.choisis == ["residentiel"] and ville.lots_choisis["residentiel"] == res[1], "un second terrain du même quartier remplace le premier")
 	ville.choisir_terrain(cen[0])
 	ville.choisir_terrain(ouv[0])
-	_verifier(ville.choisis == ["centre", "ouvrier"] and not ville.lots_choisis.has("residentiel"), "un troisième quartier chasse le plus ancien")
+	await _attendre()
+	# 0.10a21 : un troisième quartier demande lequel remplacer
+	_verifier(ville.choisis == ["residentiel", "centre"] and is_instance_valid(ville._remplacement), "un troisième quartier demande lequel remplacer")
+	ville._remplacement.queue_free()
+	ville.choisir_terrain(ouv[0], "residentiel")
+	_verifier(ville.choisis == ["centre", "ouvrier"] and not ville.lots_choisis.has("residentiel"), "… et remplace celui que l'on désigne")
 	ville.choisir_terrain(ouv[0])
 	_verifier(ville.choisis == ["centre"], "retoucher un terrain choisi le retire")
 	# le terrain le moins bon du quartier résidentiel, pas le meilleur : c'est bien le joueur qui choisit

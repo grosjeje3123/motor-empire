@@ -28,6 +28,7 @@ signal change                     # l'état a changé : les écrans se redessine
 signal message(texte: String, ok: bool)
 signal trimestre_joue(rapport: Dictionary)
 signal partie_finie
+signal reglage                    # 0.10a21 : le joueur vient de changer un réglage (prix, production, budget…)
 
 var world: T.World = null
 var joueur: T.Company = null
@@ -482,6 +483,8 @@ func commande(ordre: Dictionary, annoncer: bool = true) -> Dictionary:
 		return fin
 	var offre_avant := O.trouver(world, joueur, ordre["offer"]) if ordre.get("cmd", "") == "offer_accept" and world != null and joueur != null else {}
 	var r := C.execute(world, joueur, ordre)
+	if r["ok"] and not ordre.get("cmd", "") in ["found", "offer_accept", "decide"]:
+		reglage.emit()
 	if r["ok"] and offre_avant.get("type", "") == "salon":
 		salons[str(D.START_YEAR + int(world.t / 4))] = {"t": world.t, "nouveaute": String(offre_avant.get("nouveaute", ""))}
 	if annoncer or not r["ok"]:
@@ -501,6 +504,7 @@ func trimestre_suivant() -> void:
 	if finie():
 		return
 	var date := world.date()
+	var caisse_avant: float = joueur.cash
 	# modèles en vente pendant ce trimestre : eux seuls ont des ventes à compter
 	# (un modèle retiré garde les chiffres de son dernier trimestre)
 	var en_vente := []
@@ -511,6 +515,14 @@ func trimestre_suivant() -> void:
 				ids.append(mi)
 		en_vente.append(ids)
 	C.advance(world)
+	# 0.10a21 : un constructeur entré pendant le trimestre (Bellandi en 1958) vend dès ce trimestre-là ; sans
+	# cette ligne, la mise à jour du parc lisait une case de trop et s'interrompait (signalé par l'audit 0.10a20)
+	for ci in range(en_vente.size(), world.companies.size()):
+		var ids_n := []
+		for mi in world.companies[ci].models.size():
+			if world.companies[ci].models[mi].active():
+				ids_n.append(mi)
+		en_vente.append(ids_n)
 	var nouvelles: Array = world.news.duplicate()
 	world.news.clear()
 	for tech in nouveaux_programmes():
@@ -526,6 +538,7 @@ func trimestre_suivant() -> void:
 	_croissance_trimestre()
 	_noter_livraisons()
 	dernier_rapport = _rapport(date, nouvelles, en_vente[world.companies.find(joueur)])
+	dernier_rapport["cash_avant"] = caisse_avant
 	journaux.append(preload("res://jeu/journal.gd").numero(dernier_rapport, self, journaux[-1] if not journaux.is_empty() else {}))
 	if journaux.size() > 120:
 		journaux = journaux.slice(-120)
@@ -597,6 +610,8 @@ func parc_quartier(dkey: String) -> Dictionary:
 func raison(r: Dictionary) -> String:
 	if r["fin"]:
 		return "fin de partie"
+	if r.get("premieres", false):
+		return "premières ventes"
 	var histoire := []
 	for h in D.HISTORY:
 		histoire.append(h[3])
@@ -633,7 +648,7 @@ func important(r: Dictionary) -> bool:
 
 ## Ce qui arrête « Un an » : une décision à prendre ou une urgence. Le reste (événement, lancement, recherche,
 ## concurrent, clients perdus, pertes) attend le journal de fin d'année.
-const RAISONS_URGENTES := ["fin de partie", "offre", "flotte", "finances"]
+const RAISONS_URGENTES := ["fin de partie", "premières ventes", "offre", "flotte", "finances"]
 
 
 func urgent(r: Dictionary) -> bool:
@@ -667,7 +682,19 @@ func _rapport(date: String, nouvelles: Array, en_vente: Array) -> Dictionary:
 			"rival_units": ventes_totales(r) if r else 0, "rival_revenue": r.last.get("revenue", 0.0) if r else 0.0,
 			"rivaux": rivaux().map(func(x): return {"name": x.name, "units": ventes_totales(x),
 					"revenue": x.last.get("revenue", 0.0), "bankrupt": x.bankrupt}),
-			"nouvelles": nouvelles, "fin": finie()}
+			"nouvelles": nouvelles, "fin": finie(), "premieres": _premieres_ventes(lignes)}
+
+
+## 0.10a21 : le trimestre des toutes premières ventes de la marque (l'audit 0.10a20 : ce bilan-là doit toujours
+## s'afficher, même en temps continu et même si une offre tombe le même trimestre).
+func _premieres_ventes(lignes: Array) -> bool:
+	var ce_trimestre := _livrees_flottes()
+	for l in lignes:
+		ce_trimestre += int(l["sold"])
+	var depuis_toujours := 0
+	for m in joueur.models:
+		depuis_toujours += m.sold_total
+	return ce_trimestre > 0 and depuis_toujours <= ce_trimestre
 
 
 # ----------------------------------------------------------------------------- sauvegarde

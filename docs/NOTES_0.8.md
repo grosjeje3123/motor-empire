@@ -1,6 +1,6 @@
 # Motor Empire 0.8 et 0.9 — notes pour la relecture et la session de test
 
-État au 21 décembre 2026, version 0.10-alpha20. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
+État au 21 décembre 2026, version 0.10-alpha21. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
 
 ## Ce que la 0.8 ajoute
 
@@ -18,6 +18,39 @@ partie de onze ans.
 | Transfert de technologie | ingénieur en chef | à partir de 1952, recherche en cours sans brevet | 150 % de ce qui reste à financer ; acquis tout de suite |
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
+
+## Ce que la 0.10a21 ajoute : l'usine a des limites, et le temps attend le joueur
+
+**Trois agrandissements d'usine au plus**, pour le joueur comme pour les concurrents (règles 0.10, bloc « usine »
+de `donnees.json`). Chaque agrandissement est une vraie tranche : +100, +200 ou +300 places. L'écran de l'usine
+affiche « Agrandissements : n sur 3 » ; au troisième, les boutons sont grisés (« le terrain est plein »), Lucien
+le dit dans sa proposition et la banque ne propose plus de financer un agrandissement. Réduire reste possible et
+ne rend pas d'agrandissement ; racheter l'usine d'un concurrent n'en compte pas. Un concurrent qui s'agrandit
+prend au moins 60 % de sa capacité d'un coup : Montclair finit 1960 vers 810 places (910 auparavant, sans
+limite). Les règles plus anciennes (scénarios de référence) ne changent pas. Nouveau champ de sauvegarde
+`agrandissements`, écrit seulement s'il est non nul.
+
+Ensuite, les premiers points de l'audit 0.10a20 (ergonomie et plaisir de jeu) :
+
+- **Entrée de Bellandi (P0).** Le parc roulant était mis à jour avec la liste des modèles en vente préparée avant
+  le trimestre ; Bellandi, ajouté pendant celui-ci, faisait lire une case de trop et la mise à jour s'interrompait
+  ce trimestre-là. Ses premières ventes entrent désormais dans le parc.
+- **Pause pendant un réglage (P0).** Toucher au brouillon du bureau d'études, ou passer une commande dans une
+  fenêtre de bâtiment (prix, production, budgets, prêt…), arrête le temps s'il courait. Un bouton vert
+  « Reprendre ▶▶ » apparaît à côté des vitesses et relance à la vitesse d'avant. Depuis la ville, rien ne change.
+- **Premier bilan assuré (P0).** Le trimestre des toutes premières ventes arrête toujours le temps, même en vitesse
+  maximale et même si une offre tombe le même trimestre. Madeleine y réconcilie les trois chiffres : ventes,
+  résultat de l'entreprise, caisse par rapport au début du trimestre, puis la cause principale (clients perdus,
+  stock, frais fixes au démarrage) et des boutons « Voir où passe l'argent », « Examiner le prix », « Voir l'usine ».
+- **Étude et premier résultat (P1).** Pour la première voiture, le bureau d'études affiche « Ventes au lancement /
+  usine », « Frais fixes de l'entreprise », « Résultat de l'entreprise au 1er trimestre (environ) » et
+  « Trésorerie après lancement », plus le nombre de voitures nécessaire pour équilibrer. L'étude parle de
+  « marge du modèle une fois rodé, avant les frais fixes » au lieu de « gain prévu ».
+- **Fondation.** Toucher un troisième quartier ne retire plus le premier sans prévenir : « Quel terrain
+  remplacer ? », avec les deux noms et Annuler.
+
+Test : `tests/test_interface_10a21.gd` ; contrôles moteur ajoutés à `tests/test_regles_010.gd` ; diagnostic
+`tests/diag_usine.gd` (taille des usines en 1960).
 
 ## Ce que la 0.10a20 ajoute : le train et les tracteurs en images
 

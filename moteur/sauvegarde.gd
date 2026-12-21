@@ -81,6 +81,8 @@ static func world_to_dict(world: T.World, extra: Dictionary = {}) -> Dictionary:
 			d["sauvetage_t"] = c.sauvetage_t
 		if not c.ateliers.is_empty():
 			d["ateliers"] = c.ateliers.duplicate()
+		if c.agrandissements > 0:
+			d["agrandissements"] = c.agrandissements
 		if c.faillite_t >= 0:
 			d["faillite_t"] = c.faillite_t
 		d["espions"] = c.espions.duplicate(true)
@@ -272,6 +274,7 @@ static func world_from_dict(doc) -> Array:
 		c.delai_faillite = clampi(int(cd.get("delai_faillite", 4)), 1, 12)
 		c.sauvetage_t = int(cd.get("sauvetage_t", -1))
 		c.faillite_t = int(cd.get("faillite_t", -1))
+		c.agrandissements = clampi(int(cd.get("agrandissements", 0)) if typeof(cd.get("agrandissements", 0)) in [TYPE_INT, TYPE_FLOAT] else 0, 0, 99)
 		c.ateliers = []
 		var at_lus = cd.get("ateliers", [])
 		if at_lus is Array:

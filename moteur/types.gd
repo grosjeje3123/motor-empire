@@ -115,6 +115,7 @@ class Company:
 	var sabotage_t: int = -1         # trimestre où l'usine est sabotée (-1 : jamais)
 	var delai_faillite: int = 4      # règles 0.10 : trimestres de suite au-delà de la ligne de crédit avant la faillite
 	var ateliers: Array = []         # règles 0.10 : ateliers ajoutés à l'usine (clés de D.REGLES_010["ateliers"])
+	var agrandissements := 0         # règles 0.10 : agrandissements de l'usine déjà faits (D.REGLES_010["usine"])
 	var sauvetage_t: int = -1        # règles 0.10 : trimestre du prêt de sauvetage (-1 : jamais ; un seul par partie)
 	var faillite_t: int = -1         # règles 0.10 : trimestre de la faillite (pour l'offre de rachat)
 	var sabotage_part: float = 0.0   # part de la capacité perdue ce trimestre-là

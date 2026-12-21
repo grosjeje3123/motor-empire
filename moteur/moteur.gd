@@ -839,6 +839,17 @@ static func found_company(comp: T.Company, capacity: int) -> void:
 	comp.cash = D.START_ENVELOPE - comp.factory_book
 
 
+## Règles 0.10 (0.10a21) : agrandissements de l'usine encore possibles (-1 : sans limite, règles plus anciennes).
+static func agrandissements_restants(world: T.World, comp: T.Company) -> int:
+	if not world.regles_010():
+		return -1
+	return maxi(0, int(D.REGLES_010.get("usine", {}).get("agrandissements", 3)) - comp.agrandissements)
+
+
+static func pas_maxi_usine(world: T.World) -> int:
+	return int(D.REGLES_010.get("usine", {}).get("pas_maxi", 100)) if world.regles_010() else 1000000
+
+
 static func buy_capacity(comp: T.Company, n: int) -> void:
 	comp.cash -= n * D.CAPEX_UNIT
 	comp.factory_book += n * D.CAPEX_UNIT

@@ -244,6 +244,45 @@ func _initialize() -> void:
 		_verifier(p.dealers.size() + p.annexes.size() == nb_avant + (orr["lots"] as Array).size(), "ses terrains rejoignent le réseau")
 		_verifier(p.pending_capacity == pend + int(orr["capacite"]) and absf(cash_av - p.cash - float(orr["prix"])) < 1.0, "places d'usine commandées, prix payé")
 
+	print("Agrandissements de l'usine (0.10a21)")
+	w = _monde(21)
+	p = w.companies[0]
+	p.cash = 9000000.0
+	var r1 := C.execute(w, p, {"cmd": "change_capacity", "delta": 400})
+	_verifier(not r1["ok"] and p.pending_capacity == 0, "plus de 300 places d'un coup refusé : %s" % r1["message"])
+	var cap0 := p.capacity
+	for i in 3:
+		var ra := C.execute(w, p, {"cmd": "change_capacity", "delta": [100, 300, 200][i]})
+		_verifier(ra["ok"] and p.agrandissements == i + 1, "agrandissement %d accepté" % (i + 1))
+		C.advance(w)
+	_verifier(p.capacity == cap0 + 600 and E.agrandissements_restants(w, p) == 0, "trois agrandissements faits, capacité %d → %d" % [cap0, p.capacity])
+	var r4 := C.execute(w, p, {"cmd": "change_capacity", "delta": 50})
+	_verifier(not r4["ok"] and p.pending_capacity == 0, "quatrième refusé : %s" % r4["message"])
+	var rm := C.execute(w, p, {"cmd": "change_capacity", "delta": -50})
+	_verifier(rm["ok"] and p.agrandissements == 3, "réduire reste possible et ne rend pas d'agrandissement")
+	p.last["util"] = 1.0
+	p.models[0].last["missed"] = 500
+	_verifier(O._pret(w, p).is_empty(), "la banque ne finance plus d'agrandissement sur un terrain plein")
+	var wg := _monde(22, "0.9g")
+	var pg: T.Company = wg.companies[0]
+	pg.cash = 9000000.0
+	for i in 4:
+		C.execute(wg, pg, {"cmd": "change_capacity", "delta": 150})
+		C.advance(wg)
+	_verifier(pg.agrandissements == 0 and E.agrandissements_restants(wg, pg) == -1 and pg.capacity >= 800, "en règles 0.9g, aucune limite (capacité %d)" % pg.capacity)
+	# concurrents : même plafond, dans une vraie partie où ils ont de quoi s'agrandir
+	wi = IA.new_world(23, false, null, true, 1960, true, "0.10")
+	for c in wi.companies:
+		if c.is_ai:
+			c.cash += 30000000.0
+	var maxi_ag := 0
+	for t in 60:
+		C.advance(wi)
+	for c in wi.companies:
+		if c.is_ai:
+			maxi_ag = maxi(maxi_ag, c.agrandissements)
+	_verifier(maxi_ag <= 3, "aucun concurrent ne dépasse trois agrandissements en quinze ans (au plus %d)" % maxi_ag)
+
 	print("Sauvegarde")
 	w = _monde(11)
 	p = w.companies[0]
@@ -251,14 +290,15 @@ func _initialize() -> void:
 	p.delai_faillite = 8
 	p.sauvetage_t = 2
 	p.ateliers = ["cantine", "rail"]
+	p.agrandissements = 2
 	var d := SV.world_to_dict(w)
 	var lu: Array = SV.world_from_dict(JSON.parse_string(JSON.stringify(d)))
 	var w2: T.World = lu[0] if lu.size() > 0 and lu[0] is T.World else null
 	_verifier(w2 != null and w2.companies[0].models[0].serie_t == 3 and w2.companies[0].delai_faillite == 8 and w2.companies[0].sauvetage_t == 2
-			and w2.companies[0].ateliers == ["cantine", "rail"], "série, délai, sauvetage et ateliers gardés")
+			and w2.companies[0].ateliers == ["cantine", "rail"] and w2.companies[0].agrandissements == 2, "série, délai, sauvetage, ateliers et agrandissements gardés")
 	var w3 := _monde(12, "0.9g")
 	var d3 := JSON.stringify(SV.world_to_dict(w3))
 	var c3: Dictionary = SV.world_to_dict(w3)["monde"]["companies"][0]
-	_verifier(not ("serie_t" in d3 or "delai_faillite" in d3 or "sauvetage_t" in d3) and not c3.has("ateliers"), "les sauvegardes 0.9g n'ont aucun champ de plus")
+	_verifier(not ("serie_t" in d3 or "delai_faillite" in d3 or "sauvetage_t" in d3 or "agrandissements" in d3) and not c3.has("ateliers"), "les sauvegardes 0.9g n'ont aucun champ de plus")
 	print("TOUT BON" if echecs == 0 else "%d ÉCHEC(S)" % echecs)
 	quit(echecs)

@@ -113,6 +113,10 @@ func _proposition(c: T.Company, w: T.World, prevu: float) -> Array:
 		return ["Le chantier d'agrandissement avance : %d places de plus au prochain trimestre." % c.pending_capacity, "", Callable()]
 	if prevu * 1.1 > c.capacity:
 		var n := 50 if prevu * 1.1 - c.capacity < 60 else 100
+		if E.agrandissements_restants(w, c) > 0:
+			n = clampi(int(ceil((prevu * 1.1 - c.capacity) / 100.0)) * 100, 100, E.pas_maxi_usine(w))
+		if E.agrandissements_restants(w, c) == 0:
+			return ["Patron, la demande dépasse l'usine, mais le terrain est plein : elle a fait ses trois agrandissements. Il faudra vendre un peu plus cher, ou racheter l'usine d'un concurrent.", "", Callable()]
 		if n * D.CAPEX_UNIT <= c.cash:
 			return ["Patron, avec %d voitures demandées l'usine ne suivra pas. Je peux lancer %d places de plus dès ce trimestre." % [int(round(prevu)), n],
 					"Agrandir de %d places (%s)" % [n, Fmt.money(n * D.CAPEX_UNIT)], func(): Jeu.commande({"cmd": "change_capacity", "delta": n})]
@@ -154,10 +158,19 @@ func _section_agrandir(c: T.Company, w: T.World, prevu: float) -> void:
 	info.add_child(U.separateur())
 	info.add_child(U.titre("Agrandir ou réduire", 19))
 	info.add_child(U.texte("Une extension coûte %s par voiture de capacité et sert au trimestre suivant : le chantier se voit sur la carte, et la ville bâtit des logements pour les ouvriers. Une réduction rapporte 30 %% du prix du neuf." % Fmt.money(D.CAPEX_UNIT), 16))
+	# 0.10a21 : trois agrandissements au plus sur le terrain de l'usine (les concurrents aussi), puis boutons grisés
+	var restants := E.agrandissements_restants(w, c)
+	if restants >= 0:
+		var faits: int = c.agrandissements
+		info.add_child(U.ligne("Agrandissements", ("%d sur 3 — le terrain est plein" % faits) if restants == 0 else ("%d sur 3 (encore %d possible%s)" % [faits, restants, "s" if restants > 1 else ""]),
+				S.NEGATIF if restants == 0 else S.ENCRE))
 	var b := U.hbox(8)
-	for n in [50, 100]:
+	# 0.10a21 : trois agrandissements au plus, donc des tranches qui comptent (règles plus anciennes : +50 ou +100)
+	for n in ([100, 200, 300] if restants >= 0 else [50, 100]):
 		var bt := U.bouton_fort("+%d (%s)" % [n, Fmt.money(n * D.CAPEX_UNIT)], func(): Jeu.commande({"cmd": "change_capacity", "delta": n}), S.VERT, 17)
-		bt.disabled = n * D.CAPEX_UNIT > c.cash
+		bt.disabled = n * D.CAPEX_UNIT > c.cash or restants == 0
+		if restants == 0:
+			bt.tooltip_text = "Le terrain de l'usine est plein : elle a fait ses trois agrandissements."
 		b.add_child(bt)
 	var red := U.bouton("−50 (récupère %s)" % Fmt.money(0.3 * 50 * D.CAPEX_UNIT), func(): Jeu.commande({"cmd": "change_capacity", "delta": -50}))
 	red.disabled = c.capacity - 50 < 50

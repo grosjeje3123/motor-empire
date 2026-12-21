@@ -609,9 +609,15 @@ static func change_capacity(world: T.World, comp: T.Company, delta) -> Dictionar
 		return no("Variation de capacité invalide.")
 	var dl := int(delta)
 	if dl > 0:
+		if E.agrandissements_restants(world, comp) == 0:
+			return no("Le terrain de l'usine est plein : elle a fait ses trois agrandissements.")
+		if dl > E.pas_maxi_usine(world):
+			return no("Un agrandissement ne dépasse pas %d places." % E.pas_maxi_usine(world))
 		if dl * D.CAPEX_UNIT > comp.cash:
 			return no("Trésorerie insuffisante.")
 		E.buy_capacity(comp, dl)
+		if world.regles_010():
+			comp.agrandissements += 1
 		return ok("Extension commandée : +%d voitures/trim. au prochain trimestre." % dl)
 	if comp.capacity + dl < 50:
 		return no("L'usine ne peut pas descendre sous 50 voitures par trimestre.")

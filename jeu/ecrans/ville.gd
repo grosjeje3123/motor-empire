@@ -132,8 +132,9 @@ func _quartier(k: String) -> void:
 	rafraichir()
 
 
-## Fondation : choisit (ou retire) un terrain libre. Un terrain par quartier, deux quartiers.
-func choisir_terrain(id: String) -> void:
+## Fondation : choisit (ou retire) un terrain libre. Un terrain par quartier, deux quartiers. Un troisième
+## quartier demande lequel remplacer (0.10a21, audit 0.10a20 : le premier choix disparaissait sans prévenir).
+func choisir_terrain(id: String, remplace := "") -> void:
 	var q: String = carte.ville.parcelle(id).get("quartier", "")
 	if q == "" or Jeu.occupant(id) != null:
 		return
@@ -142,7 +143,11 @@ func choisir_terrain(id: String) -> void:
 		choisis.erase(q)
 	else:
 		if not lots_choisis.has(q) and choisis.size() >= 2:
-			lots_choisis.erase(choisis.pop_front())
+			if remplace == "" or not choisis.has(remplace):
+				_demander_remplacement(id, q)
+				return
+			lots_choisis.erase(remplace)
+			choisis.erase(remplace)
 		lots_choisis[q] = id
 		if not choisis.has(q):
 			choisis.append(q)
@@ -151,6 +156,37 @@ func choisir_terrain(id: String) -> void:
 	fondation_change.emit(choisis)
 	selection = q
 	rafraichir()
+
+
+var _remplacement: Control = null
+
+
+func _demander_remplacement(id: String, q: String) -> void:
+	if is_instance_valid(_remplacement):
+		_remplacement.queue_free()
+	# petite fenêtre posée sur la ville (la fenêtre de fondation, elle, reste ouverte)
+	var pan := U.panneau(S.PAPIER, 22)
+	pan.add_theme_stylebox_override("panel", S.boite(S.PAPIER, S.OR, 2, 8, 22))
+	var v := U.vbox(12)
+	v.add_child(U.titre("Quel terrain remplacer ?", 22, S.BORDEAUX))
+	v.add_child(U.texte("Vous fondez avec deux concessions. Le terrain choisi dans le quartier [b]%s[/b] prendra la place de :" % D.DISTRICT[q].name, 16, 480))
+	var h := U.hbox(10)
+	for k in choisis.duplicate():
+		var kk: String = k
+		var b := U.bouton_fort(D.DISTRICT[kk].name, func(): pan.queue_free(); choisir_terrain(id, kk), S.VERT, 18)
+		b.custom_minimum_size = Vector2(220, 60)
+		h.add_child(b)
+	v.add_child(h)
+	var an := U.bouton("Annuler", pan.queue_free, "Garder les deux terrains déjà choisis.", 17)
+	an.custom_minimum_size = Vector2(160, 54)
+	v.add_child(an)
+	pan.add_child(v)
+	add_child(pan)
+	_remplacement = pan
+	await get_tree().process_frame
+	if is_instance_valid(pan):
+		pan.reset_size()
+		pan.position = (size - pan.size) * 0.5
 
 
 ## Supplément à payer à la fondation pour les terrains choisis (au-delà d'une concession ordinaire).
