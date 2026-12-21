@@ -1,6 +1,6 @@
 # Motor Empire 0.8 et 0.9 — notes pour la relecture et la session de test
 
-État au 21 décembre 2026, version 0.10-alpha19. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
+État au 21 décembre 2026, version 0.10-alpha20. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
 
 ## Ce que la 0.8 ajoute
 
@@ -18,6 +18,18 @@ partie de onze ans.
 | Transfert de technologie | ingénieur en chef | à partir de 1952, recherche en cours sans brevet | 150 % de ce qui reste à financer ; acquis tout de suite |
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
+
+## Ce que la 0.10a20 ajoute : le train et les tracteurs en images
+
+- **Le train** : une 141 R noire aux roues rouges, son tender et trois voitures SNCF vertes, d'après la planche de
+  GPT. Vu de l'avant quand il entre en gare, de l'arrière quand il repart (les feux rouges sur la dernière voiture
+  seulement), retourné selon le sens de la voie ; la fumée sort de la cheminée. Les véhicules sont plus longs
+  qu'avant (la rame fait trois îlots), tampons contre tampons.
+- **Les tracteurs** : un Ferguson TE20, le « petit gris », avec sa charrue au printemps et à l'automne, sa
+  moissonneuse-lieuse en été, vu de l'avant ou de l'arrière selon le sens du sillon.
+- Outil : `outils/vehicules/decouper.py` découpe une planche GPT sur fond gris (fond retiré même dégradé, trous du
+  rabatteur rouverts, liseré gris ôté), redresse chaque engin sur l'axe isométrique du jeu par un cisaillement vertical
+  (les verticales restent droites) et note l'ancre au milieu de la voie (`outils/vehicules/reperes.json`).
 
 ## Ce que la 0.10a19 ajoute : chaque événement allégé, une cadence régulière, et les retours du test sur tablette
 

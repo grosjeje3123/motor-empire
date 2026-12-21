@@ -1,13 +1,24 @@
 # Le train (0.9a9) : sur la voie ferrée qui va de la gare au bord de la carte, un train à vapeur arrive, locomotive en
 # tête, et s'arrête à quai ; un peu plus tard, un autre repart vers la campagne. Une rame : la locomotive, son
 # tender et trois voitures vertes. Fumée au départ. Pur habillage.
+# 0.10a20 : la rame est faite des images de GPT (une 141 R, son tender, des voitures SNCF vertes ; découpées par
+# outils/vehicules/decouper.py), vues de l'avant quand elle descend vers la gare, de l'arrière quand elle remonte.
 extends RefCounted
 
 const Ville = preload("res://ville/ville.gd")
-const LONG_LOCO := 0.26
-const LONG_TENDER := 0.13
-const LONG_VOITURE := 0.30
-const JEU := 0.018                   # entre deux véhicules
+const ECHELLE := 0.7                 # des images à l'écran (même échelle pour toute la rame)
+# longueurs sur la voie, tampons compris, en côtés d'îlot : l'étendue de l'image le long de l'axe (406 px × 0,7 / 405
+# pour la locomotive) moins la largeur du véhicule, qui l'allonge à l'écran (3 m pour 24, 11 et 23 m)
+const LONG_LOCO := 0.62
+const LONG_TENDER := 0.31
+const LONG_VOITURE := 0.56
+## Images (outils/vehicules/reperes.json) : ancre = milieu de la voie sous le véhicule ; cheminée pour la fumée.
+const IMAGES := {
+	"loco_av": [Vector2(184.6, 214.6), Vector2(261.0, 142.8)], "loco_ar": [Vector2(179.2, 199.0), Vector2(75.0, 7.2)],
+	"tender_av": [Vector2(109.6, 146.0)], "tender_ar": [Vector2(105.2, 140.3)],
+	"voiture_av": [Vector2(167.5, 186.5)], "voiture_ar": [Vector2(165.0, 182.5)],
+}
+const JEU := 0.004                   # entre deux véhicules (tampons contre tampons)
 const VMAX := 0.55                   # côtés d'îlot par seconde
 const ACCEL := 0.18
 const ZOOM_MINI := 0.1
@@ -35,6 +46,7 @@ func _init(ville: Ville) -> void:
 	for k in 5:
 		var v := _Vehicule.new()
 		v.genre = ["loco", "tender", "voiture", "voiture", "voiture"][k]
+		v.dernier = k == 4
 		v.visible = false
 		ville.objets.add_child(v)
 		vehicules.append(v)
@@ -127,54 +139,57 @@ func _placer(zoom: float) -> void:
 		v.fumee = k == 0
 		v.effort = clampf(vitesse / VMAX, 0.0, 1.0) if etat == "depart" else 0.25
 		v.t += 0.016
-		v.queue_redraw()
+		v.regler_image()
+		if v.fumee:
+			v.queue_redraw()
 
 
-## Un véhicule de la rame, en volume simple vu en perspective : une caisse posée sur la voie, son toit, ses fenêtres.
+## Un véhicule de la rame : son image (vue de l'avant ou de l'arrière, retournée selon le sens de la voie) et, pour
+## la locomotive, le panache de fumée dessiné par-dessus.
 class _Vehicule extends Node2D:
 	var genre := "voiture"
+	var dernier := false             # la dernière voiture montre ses feux rouges quand le train s'éloigne
 	var avant := Vector2(1, 0)       # direction de marche, à l'écran
 	var longueur := 0.3
 	var fumee := false
 	var effort := 0.0
 	var t := 0.0
+	var _sp: Sprite2D
+	var _cle := ""
+	var _cheminee := Vector2.ZERO    # à l'écran, depuis le milieu du véhicule
+
+	func _ready() -> void:
+		_sp = Sprite2D.new()
+		_sp.centered = false
+		_sp.show_behind_parent = true        # la fumée (dessinée par le nœud) passe devant
+		_sp.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		add_child(_sp)
+
+	func regler_image() -> void:
+		var vers_nous := avant.y > 0.0                       # il descend vers la gare : on le voit de l'avant
+		var vue := "av" if vers_nous or (genre == "voiture" and not dernier) else "ar"
+		if genre == "tender" or genre == "loco":
+			vue = "av" if vers_nous else "ar"
+		# les images vont vers le bas à droite (avant) ou le haut à gauche (arrière) : sinon, en miroir
+		var miroir := (avant.x < 0.0) if vers_nous else (avant.x > 0.0)
+		var cle := "%s_%s_%s" % [genre, vue, miroir]
+		if cle == _cle:
+			return
+		_cle = cle
+		var nom := "%s_%s" % [genre, vue]
+		var rep: Array = IMAGES[nom]
+		_sp.texture = load("res://assets/vehicules/train_%s.png" % nom)
+		_sp.offset = -rep[0]
+		_sp.scale = Vector2(-ECHELLE if miroir else ECHELLE, ECHELLE)
+		if rep.size() > 1:
+			_cheminee = (rep[1] - rep[0]) * ECHELLE * Vector2(-1 if miroir else 1, 1)
+		queue_redraw()
 
 	func _draw() -> void:
-		var L := longueur * 685.0 / 2.0 * 1.15        # demi-longueur en pixels, environ
-		var dir := avant
-		if dir.y < 0:
-			dir = -dir
-		var lat := Vector2(-0.82, 0.57) * 22.0         # demi-largeur, en travers de la voie
-		var h := 52.0 if genre != "tender" else 40.0
-		var couleur: Color = {"loco": Color("2a2725"), "tender": Color("2f2c29"), "voiture": Color("3d5f48")}[genre]
-		var a := -dir * L
-		var b := dir * L
-		# ombre, puis flanc, puis toit
-		draw_colored_polygon(PackedVector2Array([a + lat, b + lat, b - lat, a - lat]), Color(0, 0, 0, 0.2))
-		var bas := PackedVector2Array([a + lat, b + lat, b + lat + Vector2(0, -h), a + lat + Vector2(0, -h)])
-		draw_colored_polygon(bas, couleur)
-		var toit := PackedVector2Array([a + lat + Vector2(0, -h), b + lat + Vector2(0, -h), b - lat + Vector2(0, -h), a - lat + Vector2(0, -h)])
-		draw_colored_polygon(toit, couleur.lightened(0.18) if genre != "loco" else Color("3a3632"))
-		draw_polyline(PackedVector2Array([bas[0], bas[1], bas[2], bas[3], bas[0]]), Color(0, 0, 0, 0.35), 1.2, true)
-		match genre:
-			"voiture":
-				for k in 6:                                # la rangée de fenêtres
-					var f := -0.8 + k * 0.32
-					var c := dir * L * f + lat + Vector2(0, -h * 0.62)
-					draw_colored_polygon(PackedVector2Array([c, c + dir * L * 0.2, c + dir * L * 0.2 + Vector2(0, -h * 0.22), c + Vector2(0, -h * 0.22)]), Color("c9d6d3"))
-				draw_line(a + lat + Vector2(0, -h * 0.3), b + lat + Vector2(0, -h * 0.3), Color("e2b23a"), 1.5, true)
-			"loco":
-				# la chaudière (un cylindre couché, vu de biais), la cheminée, la cabine à l'arrière, les roues rouges
-				var av := avant * L * 0.9
-				var ch := av * 0.55 + Vector2(0, -h - 10)
-				draw_line(-avant * L * 0.3 + Vector2(0, -h - 4), av + Vector2(0, -h - 4), Color("1c1a19"), 22.0, true)
-				draw_rect(Rect2(ch.x - 5, ch.y - 16, 10, 16), Color("1c1a19"))
-				var cab := -avant * L * 0.65 + lat
-				draw_colored_polygon(PackedVector2Array([cab + Vector2(0, -h), cab + Vector2(0, -h - 24), cab + avant * 26 + Vector2(0, -h - 24), cab + avant * 26 + Vector2(0, -h)]), Color("1f1d1b"))
-				for k in 3:
-					draw_circle(lat + dir * L * (-0.5 + k * 0.45) + Vector2(0, -8), 9.0, Color("8c2a20"))
-				if fumee:
-					for k in 7:                            # le panache : des bouffées qui montent, grossissent et pâlissent
-						var age := fposmod(t * (0.6 + effort) + k / 7.0, 1.0)
-						var p := ch + Vector2(0, -16) - avant * age * 60.0 * (0.4 + effort) + Vector2(0, -age * 90.0)
-						draw_circle(p, 7.0 + age * 22.0, Color(0.88, 0.88, 0.86, 0.55 * (1.0 - age)))
+		if not fumee or genre != "loco":
+			return
+		var ch := _cheminee
+		for k in 7:                            # le panache : des bouffées qui montent, grossissent et pâlissent
+			var age := fposmod(t * (0.6 + effort) + k / 7.0, 1.0)
+			var p := ch + Vector2(0, -6) - avant * age * 60.0 * (0.4 + effort) + Vector2(0, -age * 90.0)
+			draw_circle(p, 7.0 + age * 22.0, Color(0.88, 0.88, 0.86, 0.55 * (1.0 - age)))

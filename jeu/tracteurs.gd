@@ -158,6 +158,7 @@ func avancer(delta: float, zoom: float) -> void:
 		e.position = Ville.ecran(pos.x, pos.y)
 		var sens := Ville.ecran(p[1].x, p[1].y) - Ville.ecran(p[0].x, p[0].y)
 		e.vers_gauche = sens.x < 0
+		e.vers_bas = sens.y > 0
 		e.t = _t + k
 		e.queue_redraw()
 	_redessin += delta
@@ -234,36 +235,36 @@ class _Champ extends "res://ville/dessin_fige.gd":
 					s += 0.32
 
 
-## Un tracteur des années 50, de profil (à l'écran), avec sa charrue ou sa moissonneuse-lieuse.
+## Un tracteur des années 50 (un Ferguson TE20, le « petit gris »), avec sa charrue ou sa moissonneuse-lieuse.
+## 0.10a20 : les images de GPT (outils/vehicules/decouper.py), vues de l'avant quand il descend à l'écran, de
+## l'arrière quand il remonte, retournées selon le sens du sillon.
 class _Tracteur extends Node2D:
+	const ECHELLE := 0.5
+	const ANCRES := {"charrue_av": Vector2(134.5, 136.3), "charrue_ar": Vector2(121.5, 156.3),
+			"moisson_av": Vector2(183.5, 186.0), "moisson_ar": Vector2(182.8, 193.7)}
 	var vers_gauche := false
+	var vers_bas := true
 	var moisson := false
 	var t := 0.0
+	var _sp: Sprite2D
+	var _cle := ""
+
+	func _ready() -> void:
+		_sp = Sprite2D.new()
+		_sp.centered = false
+		_sp.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		add_child(_sp)
 
 	func _draw() -> void:
-		var s := -1.0 if vers_gauche else 1.0
-		var rouge := Color("b8452e")
-		var noir := Color("2a2622")
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2(s, 1.0) * 2.3)
-		draw_colored_polygon(PackedVector2Array([Vector2(-14, 1), Vector2(16, 1), Vector2(16, 5), Vector2(-14, 5)]), Color(0, 0, 0, 0.15))
-		# l'outil tiré derrière : charrue (socs) ou moissonneuse (cadre jaune et rabatteur)
-		if moisson:
-			draw_rect(Rect2(-34, -10, 18, 9), Color("d8b23a"))
-			draw_circle(Vector2(-25, -12), 5.0, Color(0.55, 0.43, 0.2, 0.9))
-			draw_line(Vector2(-16, -5), Vector2(-10, -5), noir, 1.5)
-		else:
-			draw_line(Vector2(-11, -4), Vector2(-26, -2), noir, 1.6)
-			for k in 3:
-				draw_line(Vector2(-16 - k * 4, -2), Vector2(-19 - k * 4, 2), Color("8a9095"), 2.0)
-		draw_rect(Rect2(-6, -14, 17, 9), rouge)                         # capot
-		draw_rect(Rect2(-9, -21, 7, 12), rouge.darkened(0.15))          # poste de conduite
-		draw_circle(Vector2(-5, -25), 3.2, Color("d2a27f"))             # le conducteur
-		draw_arc(Vector2(-5, -26), 3.4, PI, TAU, 8, Color("3e5a7a"), 2.0)
-		draw_line(Vector2(8, -14), Vector2(8, -21), noir, 1.5)          # pot d'échappement
-		var bouffee := fposmod(t * 1.5, 1.0)
-		draw_circle(Vector2(8 + bouffee * 4, -23 - bouffee * 8), 2.0 + 2.5 * bouffee, Color(0.35, 0.33, 0.3, 0.45 * (1.0 - bouffee)))
-		draw_circle(Vector2(-6, -4), 7.5, noir)                          # grande roue arrière
-		draw_circle(Vector2(-6, -4), 3.2, rouge)
-		draw_circle(Vector2(10, -2), 4.0, noir)                          # petite roue avant
-		draw_circle(Vector2(10, -2), 1.6, rouge)
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		if _sp == null:
+			return
+		var nom := ("moisson_" if moisson else "charrue_") + ("av" if vers_bas else "ar")
+		# les images vont vers le bas à droite (avant) ou le haut à gauche (arrière) : sinon, en miroir
+		var miroir := vers_gauche if vers_bas else not vers_gauche
+		var cle := nom + str(miroir)
+		if cle == _cle:
+			return
+		_cle = cle
+		_sp.texture = load("res://assets/vehicules/tracteur_%s.png" % nom)
+		_sp.offset = -ANCRES[nom]
+		_sp.scale = Vector2(-ECHELLE if miroir else ECHELLE, ECHELLE)

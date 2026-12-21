@@ -1,0 +1,120 @@
+{
+ "train_loco_av": {
+  "ancre": [
+   184.6,
+   214.6
+  ],
+  "axe": 406.3,
+  "taille": [
+   350,
+   302
+  ],
+  "cheminee": [
+   261.0,
+   142.8
+  ]
+ },
+ "train_tender_av": {
+  "ancre": [
+   109.6,
+   146.0
+  ],
+  "axe": 224.1,
+  "taille": [
+   195,
+   197
+  ]
+ },
+ "train_voiture_av": {
+  "ancre": [
+   167.5,
+   186.5
+  ],
+  "axe": 365.9,
+  "taille": [
+   316,
+   267
+  ]
+ },
+ "train_loco_ar": {
+  "ancre": [
+   179.2,
+   199.0
+  ],
+  "axe": 394.3,
+  "taille": [
+   339,
+   280
+  ],
+  "cheminee": [
+   75.0,
+   7.2
+  ]
+ },
+ "train_tender_ar": {
+  "ancre": [
+   105.2,
+   140.3
+  ],
+  "axe": 214.9,
+  "taille": [
+   187,
+   191
+  ]
+ },
+ "train_voiture_ar": {
+  "ancre": [
+   165.0,
+   182.5
+  ],
+  "axe": 361.7,
+  "taille": [
+   311,
+   259
+  ]
+ },
+ "tracteur_charrue_av": {
+  "ancre": [
+   134.5,
+   136.3
+  ],
+  "axe": 313.2,
+  "taille": [
+   270,
+   210
+  ]
+ },
+ "tracteur_moisson_av": {
+  "ancre": [
+   183.5,
+   186.0
+  ],
+  "axe": 427.8,
+  "taille": [
+   367,
+   284
+  ]
+ },
+ "tracteur_charrue_ar": {
+  "ancre": [
+   121.5,
+   156.3
+  ],
+  "axe": 282.5,
+  "taille": [
+   244,
+   211
+  ]
+ },
+ "tracteur_moisson_ar": {
+  "ancre": [
+   182.8,
+   193.7
+  ],
+  "axe": 426.1,
+  "taille": [
+   366,
+   260
+  ]
+ }
+}

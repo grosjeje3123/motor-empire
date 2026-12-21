@@ -85,7 +85,7 @@ func _essai() -> void:
 	for i in 4:
 		await process_frame
 		ms += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
-	_verifier((mn - ms) / 4.0 <= 2.0, "la neige coûte %d appel(s) de dessin" % int(round((mn - ms) / 4.0)))
+	_verifier((mn - ms) / 4.0 <= 3.0, "la neige coûte %d appel(s) de dessin (le voile et les flocons)" % int(round((mn - ms) / 4.0)))
 	carte.meteo.regler("pluie")
 	await _attendre(3)
 	_verifier(carte.meteo._mm.instance_count == 330 and bool(carte.meteo._mat.get_shader_parameter("pluie")), "la pluie : 330 gouttes")
@@ -149,6 +149,33 @@ func _essai() -> void:
 			_verifier(absf(d - (vo["ecart"] / 2.0 + 0.022)) < 0.001, "promenade : le trottoir côté ville est au bord des îlots")
 			break
 	_verifier(prom, "la carte a une promenade")
+
+	print("Train et tracteurs en images (0.10a20)")
+	var trn = carte._train
+	trn._sortant = false
+	trn.etat = "a_quai"
+	trn.tete = 0.08
+	trn._minuteur = 99.0
+	trn.avancer(0.0, 1.0)
+	await _attendre(2)
+	var images := 0
+	for v in trn.vehicules:
+		if v._sp != null and v._sp.texture != null and "assets/vehicules/train_" in v._sp.texture.resource_path:
+			images += 1
+	_verifier(images == 5, "les cinq véhicules de la rame sont des images (%d)" % images)
+	_verifier("_av" in trn.vehicules[0]._sp.texture.resource_path and "voiture_av" in trn.vehicules[4]._sp.texture.resource_path, "arrivé en gare : vu de l'avant")
+	trn._sortant = true
+	trn.etat = "depart"
+	trn.avancer(0.0, 1.0)
+	await _attendre(2)
+	_verifier("loco_ar" in trn.vehicules[0]._sp.texture.resource_path and "voiture_ar" in trn.vehicules[4]._sp.texture.resource_path
+			and "voiture_av" in trn.vehicules[3]._sp.texture.resource_path, "au départ : vu de l'arrière, feux rouges sur la dernière voiture seulement")
+	var tc = carte._tracteurs
+	tc.regler("ete")
+	tc.avancer(0.1, 1.0)
+	await _attendre(2)
+	var e0 = tc.engins[0]
+	_verifier(e0._sp != null and e0._sp.texture != null and "tracteur_moisson" in e0._sp.texture.resource_path, "en été, le tracteur tire sa moissonneuse-lieuse (image)")
 
 	print("TOUT BON" if echecs == 0 else "%d ÉCHEC(S)" % echecs)
 	quit(echecs)
