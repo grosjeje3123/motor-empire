@@ -143,6 +143,15 @@ const EQUIPEMENTS := {
 	"garage": [Vector2(139.0, 381.0), 137.0, 282.0, 1.0],
 	"station_service": [Vector2(96.0, 312.7), 94.0, 315.0, 1.0],
 }
+## 0.10a12 : le circuit d'essai (planche GPT, outils/batiments/circuit/decouper.py) : ancre = coin avant au sol, largeurs
+## au sol des faces gauche et droite ; le portail est vu de face (ancre au milieu du pied, largeur totale).
+const CIRCUIT := {
+	"tribune": [Vector2(93.0, 331.2), 93.0, 241.0],
+	"tour": [Vector2(91.0, 323.1), 97.0, 82.0],
+	"portail": [Vector2(103.0, 124.0), 212.0, 0.0],
+}
+const ECHELLE_CIRCUIT := 0.78     # pixels de la ville par pixel de la planche (le terrain de GPT = un îlot ; bâtiments × 1,7)
+const PISTE_LARGEUR := 0.24       # ≈ 6,6 m
 ## Qui reçoit dans chaque bâtiment (jeu/personnages.gd).
 const PERSO_LIEU := {"avocat": "avocat", "journal": "journaliste", "agence_reclame": "publicitaire", "detective": "detective",
 		"syndicats": "delegue"}
@@ -167,6 +176,7 @@ var voies: Array = []             # [{"a": Vector2i, "b": Vector2i, "route": boo
 var urbain := {}                  # Vector2i -> parcelle
 var lieux_cases := {}             # 0.10a3 : case -> bâtiment d'interlocuteur (LIEUX) posé à son angle
 var equip_cases := {}             # 0.10a11 : case -> équipement de quartier (EQUIPEMENTS) posé à son angle
+var circuit := {}                 # 0.10a12 : le circuit d'essai (parcelle, rectangle, piste, tribunes…), vide s'il n'a pas de place
 var lieux := {}                   # 0.10a3 : personnage -> son bâtiment (Sprite2D) ; le maire, la mairie ; le banquier, la banque
 var manques := {}                 # relevé des dessins manquants : libellé -> nombre
 var sol: Node2D                  # sol vectoriel, net de près
@@ -404,6 +414,7 @@ func charger(chemin: String) -> Array:
 	_routes_rurales()
 	_tracer_rail()
 	_chemins_de_ferme()
+	_choisir_circuit()
 	_construire()
 	return []
 
@@ -489,6 +500,7 @@ func _construire() -> void:
 	_par_id.clear()
 	_choisir_decors()
 	_choisir_lieux()
+	_poser_circuit()
 	for a in parcelles:
 		_par_id[a["id"]] = a
 		_courante = a["id"]
@@ -2086,3 +2098,190 @@ func regler_usine(usage: String, f: float, visible_: bool) -> void:
 		var sp: Sprite2D = m[0]
 		sp.visible = stade in m[1]
 		sp.modulate = Color(1, 1, 1, 1) if visible_ else Color(1, 1, 1, 0.28)
+
+
+# ----------------------------------------------------------------------------- circuit d'essai (0.10a12)
+## Le circuit d'essai prend une grande parcelle de campagne (six îlots, deux sur trois) à la lisière de la ville, au plus
+## près de la zone industrielle, à l'écart des routes, du rail et des chemins : la parcelle quitte la campagne (ni
+## labours, ni croissance de la ville). Le sol (pelouse, piste, bordures, allée) est dessiné par sol.gd ;
+## tribunes, tour de chronométrage, portail, grillage et arbres sont posés ici (_poser_circuit).
+func _choisir_circuit() -> void:
+	circuit = {}
+	var vise := _centre_plan("industriel")
+	if vise == Vector2.ZERO:
+		vise = _centre_plan("centre")
+	var best := {}
+	var score := INF
+	for a in campagne:
+		var n: int = a["l"] * a["h"]
+		if not a["sous_type"] in ["champ", "pre"] or n < 4:
+			continue
+		var r := Rect2(bloc_u(a["i"]), bloc_v(a["j"]), fin_u(a["i"], a["l"]) - bloc_u(a["i"]), fin_v(a["j"], a["h"]) - bloc_v(a["j"]))
+		var libre := true
+		for s in 6:
+			for t in 6:
+				if libre and not _loin_des_traces(r.position + r.size * Vector2((s + 0.5) / 6.0, (t + 0.5) / 6.0), 0.3):
+					libre = false
+		if not libre:
+			continue
+		var proche := 99
+		for c in urbain:
+			var dx := maxi(maxi(a["i"] - c.x, c.x - (a["i"] + a["l"] - 1)), 0)
+			var dy := maxi(maxi(a["j"] - c.y, c.y - (a["j"] + a["h"] - 1)), 0)
+			proche = mini(proche, maxi(dx, dy))
+		if proche > 2:
+			continue
+		var sc: float = r.get_center().distance_to(vise) + (0.0 if n == 6 else (4.0 if n > 6 else 8.0)) + proche \
+				+ 0.6 * _rue_proche(Vector2i(a["i"] + a["l"], a["j"] + a["h"]))[1]
+		if sc < score:
+			score = sc
+			best = a
+	if best.is_empty():
+		return
+	campagne.erase(best)
+	_geometrie_circuit(best)
+
+
+## Le nœud de rue de ville (voie bordée par la ville) le plus proche d'un nœud de la grille : [nœud, distance en cases].
+func _rue_proche(n: Vector2i) -> Array:
+	var best := n
+	var d := 999
+	for v in voies:
+		if not bordee(v):
+			continue
+		for m in [v["a"], v["b"]]:
+			var dd: int = absi(m.x - n.x) + absi(m.y - n.y)
+			if dd < d:
+				d = dd
+				best = m
+	return [best, d]
+
+
+## Tout le tracé dans un repère local : « a » le long de la grande ligne droite (le long du bord du fond le plus long),
+## « b » en profondeur depuis ce bord. plan(a, b) le remet dans le repère du plan.
+func _geometrie_circuit(p: Dictionary) -> void:
+	var r := Rect2(bloc_u(p["i"]), bloc_v(p["j"]), fin_u(p["i"], p["l"]) - bloc_u(p["i"]), fin_v(p["j"], p["h"]) - bloc_v(p["j"]))
+	var selon_v: bool = r.size.y >= r.size.x        # grande ligne droite le long de v (bord u = u0, en haut à gauche)
+	var A0: float = r.position.y if selon_v else r.position.x
+	var A1: float = r.end.y if selon_v else r.end.x
+	var B0: float = r.position.x if selon_v else r.position.y
+	var B1: float = r.end.x if selon_v else r.end.y
+	var plan := func(a: float, b: float) -> Vector2: return Vector2(b, a) if selon_v else Vector2(a, b)
+	var e := ECHELLE_CIRCUIT
+	var prof_t: float = CIRCUIT["tribune"][1] * e * 2.0 / L       # profondeur d'une tribune (≈ 5 m)
+	var long_t: float = CIRCUIT["tribune"][2] * e * 2.0 / L       # longueur (≈ 13 m)
+	var prof_c: float = CIRCUIT["tour"][1] * e * 2.0 / L
+	var long_c: float = CIRCUIT["tour"][2] * e * 2.0 / L
+	var w := PISTE_LARGEUR
+	var fond := B0 + 0.06 + maxf(prof_t, prof_c) + 0.10             # bord de la piste côté tribunes
+	var m := 0.2
+	# ligne médiane de la piste : rectangle aux coins arrondis
+	var a0 := A0 + m + w / 2.0
+	var a1 := A1 - m - w / 2.0
+	var b0 := fond + w / 2.0
+	var b1 := B1 - m - w / 2.0
+	var rc := minf(0.55, minf(a1 - a0, b1 - b0) * 0.42)
+	var pts := PackedVector2Array()
+	var courbe := []
+	var pas := 0.05
+	# départ au milieu de la grande ligne droite, sens des a croissants
+	var coins := [[Vector2(a1 - rc, b0 + rc), -PI / 2.0], [Vector2(a1 - rc, b1 - rc), 0.0], [Vector2(a0 + rc, b1 - rc), PI / 2.0],
+			[Vector2(a0 + rc, b0 + rc), PI]]
+	var mil := (a0 + a1) / 2.0
+	var cur := Vector2(mil, b0)
+	for k in 4:
+		var c: Vector2 = coins[k][0]
+		var ang: float = coins[k][1]
+		var debut_arc: Vector2 = c + Vector2(cos(ang), sin(ang)) * rc
+		var n := maxi(1, int(cur.distance_to(debut_arc) / pas))
+		for s in n:
+			pts.append(cur.lerp(debut_arc, float(s) / n))
+			courbe.append(false)
+		var na := maxi(6, int(rc * PI / 2.0 / pas))
+		for s in na:
+			var t := ang + PI / 2.0 * float(s) / na
+			pts.append(c + Vector2(cos(t), sin(t)) * rc)
+			courbe.append(true)
+		cur = c + Vector2(cos(ang + PI / 2.0), sin(ang + PI / 2.0)) * rc
+	var n_fin := maxi(1, int(cur.distance_to(Vector2(mil, b0)) / pas))
+	for s in n_fin:
+		pts.append(cur.lerp(Vector2(mil, b0), float(s) / n_fin))
+		courbe.append(false)
+	# tribunes et tour le long de la grande ligne droite, la tour sur la ligne d'arrivée
+	var gap := 0.05
+	var dispo := (a1 - a0) - 0.3                     # les tribunes peuvent déborder un peu derrière les virages
+	var nt := 3
+	while nt > 1 and nt * long_t + (nt - 1) * gap + gap * 2.0 + long_c > dispo:
+		nt -= 1
+	var total := nt * long_t + (nt - 1) * gap + gap * 2.0 + long_c
+	var x := mil - total / 2.0
+	var poses := []
+	for k in nt:
+		x += long_t
+		poses.append(["tribune", plan.call(x, B0 + 0.06 + prof_t)])
+		x += gap
+	x += gap + long_c
+	poses.append(["tour", plan.call(x, B0 + 0.06 + prof_c)])
+	var arrivee := x - long_c / 2.0
+	# portail au coin avant, grillage tout autour, à 0,03 du bord
+	var fi := 0.03
+	var g_l: float = CIRCUIT["portail"][1] * e / L                 # corde du coin coupé par le portail
+	var grille := [plan.call(A1 - fi, B1 - fi - g_l), plan.call(A1 - fi, B0 + fi), plan.call(A0 + fi, B0 + fi),
+			plan.call(A0 + fi, B1 - fi), plan.call(A1 - fi - g_l, B1 - fi)]
+	var porte: Vector2 = plan.call(A1 - fi - g_l / 2.0, B1 - fi - g_l / 2.0)
+	# allée : du portail à la piste, et du portail au carrefour
+	var vers_piste: Vector2 = plan.call(a1 - rc + rc * 0.62, b1 - rc + rc * 0.62)
+	# chemin d'accès : du coin au nœud de la grille, puis le long des axes jusqu'à la rue de ville la plus proche
+	var nf := Vector2i(p["i"] + p["l"], p["j"] + p["h"])
+	var nr: Vector2i = _rue_proche(nf)[0]
+	var acces := PackedVector2Array([porte, plan.call(A1 - fi, B1 - fi), noeud(nf)])
+	if nr.x != nf.x and nr.y != nf.y:
+		acces.append(noeud(Vector2i(nr.x, nf.y)))
+	if nr != nf:
+		acces.append(noeud(nr))
+	var piste := PackedVector2Array()
+	for p_ in pts:
+		piste.append(plan.call(p_.x, p_.y))
+	var arbres := []
+	var y := B0 + 0.55
+	while y < B1 - 0.35:
+		arbres.append(plan.call(A0 + 0.1, y))
+		y += 0.34
+	circuit = {"parcelle": p, "rect": r, "selon_v": selon_v, "piste": piste, "courbe": courbe,
+			"poses": poses, "arrivee": [plan.call(arrivee, b0), plan.call(arrivee + 0.01, b0) - plan.call(arrivee, b0)],
+			"grille": grille, "porte": porte, "allee": [vers_piste, porte], "acces": acces, "arbres": arbres}
+
+
+func _poser_circuit() -> void:
+	if circuit.is_empty():
+		return
+	_noter("circuit d'essai (planche GPT : tribunes, tour, portail)")
+	var p: Dictionary = circuit["parcelle"]
+	_courante = p["id"]
+	var miroir: bool = not circuit["selon_v"]
+	for po in circuit["poses"]:
+		var pied: Vector2 = ecran(po[1].x, po[1].y)
+		var sp := _image("res://assets/batiments/circuit_%s.png" % po[0], pied, pied, CIRCUIT[po[0]][0], ECHELLE_CIRCUIT, miroir)
+		sp.set_meta("interlocuteur", "pilote")
+		if po[0] == "tour":
+			lieux["pilote"] = sp
+	var porte: Vector2 = circuit["porte"]
+	var pied_p := ecran(porte.x, porte.y)
+	_image("res://assets/batiments/circuit_portail.png", pied_p, pied_p, CIRCUIT["portail"][0], ECHELLE_CIRCUIT).set_meta("interlocuteur", "pilote")
+	# grillage : par tronçons courts, pour que chacun se range à sa profondeur
+	var G := preload("res://ville/grillage.gd")
+	var g: Array = circuit["grille"]
+	for k in range(1, g.size()):
+		var a: Vector2 = g[k - 1]
+		var b: Vector2 = g[k]
+		var n := maxi(1, int(ceil(a.distance_to(b) / 0.22)))
+		for s in n:
+			var t := G.new()
+			t.poser(ecran(a.lerp(b, float(s) / n).x, a.lerp(b, float(s) / n).y), ecran(a.lerp(b, float(s + 1) / n).x, a.lerp(b, float(s + 1) / n).y))
+			objets.add_child(t)
+	var rr := RandomNumberGenerator.new()
+	rr.seed = hash(["circuit", p["id"]])
+	for q in circuit["arbres"]:
+		_arbre(q + Vector2(rr.randf_range(-0.02, 0.02), rr.randf_range(-0.02, 0.02)), rr.randi_range(1, 6), rr.randf_range(0.62, 0.8))
+	_courante = ""
+

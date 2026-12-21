@@ -118,6 +118,7 @@ func _draw() -> void:
 	var tout := Rect2(-m, -m, V.axe_u(ville.gw) + 2.0 * m, V.axe_v(ville.gh) + 2.0 * m)
 	_rect(tout, HERBE, 5.0)
 	_campagne()
+	_circuit()
 	_eau(tout)
 	_chemins()
 	_parcelles()
@@ -183,6 +184,107 @@ func _campagne() -> void:
 		var ferme := poly.duplicate()
 		ferme.append(poly[0])
 		draw_polyline(ferme, HAIE, 0.045)
+
+
+# ----------------------------------------------------------------------------- circuit d'essai (0.10a12)
+const PELOUSE_RASE := Color("86a266")
+const BETON_PISTE := Color("d6cab6")
+const JOINT_PISTE := Color("a99d8a")
+const BORD_ROUGE := Color("b4523e")
+const BORD_BLANC := Color("ece6da")
+
+
+## Pelouse tondue en bandes, piste de béton clair aux bordures rouges et blanches dans les virages, joints de dilatation,
+## damier de la ligne d'arrivée, allée du portail. Dessiné dans le repère du plan.
+func _circuit() -> void:
+	var c: Dictionary = ville.circuit
+	if c.is_empty():
+		return
+	var r: Rect2 = c["rect"]
+	_rect(r.grow(0.08), PELOUSE_RASE, 2.0)
+	# bandes de tonte, dans le sens de la grande ligne droite
+	var selon_v: bool = c["selon_v"]
+	var larg := 0.16
+	var k := 0
+	var x := r.position.x if not selon_v else r.position.y
+	var fin := r.end.x if not selon_v else r.end.y
+	while x < fin:
+		if k % 2 == 1:
+			var x2 := minf(x + larg, fin)
+			_rect(Rect2(r.position.x, x, r.size.x, x2 - x) if selon_v else Rect2(x, r.position.y, x2 - x, r.size.y), PELOUSE_RASE.lightened(0.07), 2.0)
+		x += larg
+		k += 1
+	# allée du portail : du carrefour à la piste
+	var al: Array = c["allee"]
+	_ruban(PackedVector2Array([al[1], al[0]]), 0.17, BETON_PISTE.darkened(0.04), false)
+	var ac: PackedVector2Array = c["acces"]
+	if ac.size() >= 2:
+		_ruban(ac, 0.2, BAS_COTE, false)
+		_ruban(ac, 0.14, CHAUSSEE_ROUTE.lightened(0.12), false)
+	# piste
+	var p: PackedVector2Array = c["piste"]
+	var w: float = V.PISTE_LARGEUR
+	_ruban(p, w, BETON_PISTE, true)
+	var n := p.size()
+	var nor := []
+	for i in n:
+		var t := (p[(i + 1) % n] - p[(i - 1 + n) % n]).normalized()
+		nor.append(Vector2(-t.y, t.x))
+	var bords_e := PackedVector2Array()
+	var bords_i := PackedVector2Array()
+	for i in n + 1:
+		bords_e.append(p[i % n] + nor[i % n] * w / 2.0)
+		bords_i.append(p[i % n] - nor[i % n] * w / 2.0)
+	draw_polyline(bords_e, JOINT_PISTE, 0.01)
+	draw_polyline(bords_i, JOINT_PISTE, 0.01)
+	for i in range(0, n, 3):
+		draw_line(p[i] + nor[i] * w / 2.0, p[i] - nor[i] * w / 2.0, JOINT_PISTE, 0.005)
+	# bordures dans les virages, des deux côtés
+	var courbe: Array = c["courbe"]
+	var kb := 0.04
+	for i in n:
+		var j := (i + 1) % n
+		if not (courbe[i] or courbe[j]):
+			continue
+		var col := BORD_ROUGE if (i / 1) % 2 == 0 else BORD_BLANC
+		for sgn in [1.0, -1.0]:
+			var a0: Vector2 = p[i] + nor[i] * sgn * w / 2.0
+			var a1: Vector2 = p[j] + nor[j] * sgn * w / 2.0
+			var b0: Vector2 = p[i] + nor[i] * sgn * (w / 2.0 + kb)
+			var b1: Vector2 = p[j] + nor[j] * sgn * (w / 2.0 + kb)
+			_poly(PackedVector2Array([a0, a1, b1, b0]), col, 1.0)
+	# damier de la ligne d'arrivée
+	var arr: Array = c["arrivee"]
+	var o: Vector2 = arr[0]
+	var tg: Vector2 = Vector2(arr[1]).normalized()
+	var nr := Vector2(-tg.y, tg.x)
+	var cases := 8
+	var cote := w / cases
+	for ri in 2:
+		for ci in cases:
+			var q0 := o + nr * (-w / 2.0 + ci * cote) + tg * (ri - 1) * cote
+			var q := PackedVector2Array([q0, q0 + nr * cote, q0 + nr * cote + tg * cote, q0 + tg * cote])
+			draw_colored_polygon(q, Color("2e2c2a") if (ri + ci) % 2 == 0 else Color("f0ece4"))
+
+
+## Une bande de largeur w le long d'un tracé (fermé ou non), en quadrilatères grainés.
+func _ruban(p: PackedVector2Array, w: float, col: Color, ferme: bool) -> void:
+	var n := p.size()
+	if n < 2:
+		return
+	var nor := []
+	for i in n:
+		var av := p[(i + 1) % n] if (ferme or i < n - 1) else p[i]
+		var ar := p[(i - 1 + n) % n] if (ferme or i > 0) else p[i]
+		var t := (av - ar).normalized()
+		nor.append(Vector2(-t.y, t.x))
+	var fin := n if ferme else n - 1
+	for i in fin:
+		var j := (i + 1) % n
+		var d := 0.003                     # léger recouvrement : pas de fente entre deux morceaux
+		var ti := (p[j] - p[i]).normalized() * d
+		_poly(PackedVector2Array([p[i] + nor[i] * w / 2.0 - ti, p[j] + nor[j] * w / 2.0 + ti, p[j] - nor[j] * w / 2.0 + ti,
+				p[i] - nor[i] * w / 2.0 - ti]), col, 1.5)
 
 
 func _chemins() -> void:

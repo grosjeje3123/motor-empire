@@ -64,6 +64,10 @@ var _publicite                      # jeu/publicite.gd : affiches et portes ouve
 var _tracteurs                      # jeu/tracteurs.gd : labours et moissons dans les champs
 var _greve                          # jeu/greve.gd : le piquet de grève devant l'usine du joueur (0.10a10)
 var _fumees                         # jeu/fumees.gd : la fumée des cheminées d'usine, à la mesure de la production (0.10a6)
+var _essais: Array = []             # 0.10a12 : voitures d'essai au circuit [{sp, trace, cumul, longueur, s, v, vc, decal}]
+var _essais_cle := ""
+var _incidents                      # jeu/incidents_circuit.gd : fumée des pannes, poussière des tête-à-queue
+var _coups                          # jeu/coups_ville.gd : usine sabotée en feu, espion devant le circuit
 var _croissance                     # jeu/croissance.gd : la ville s'étend sur la campagne, un an de chantier par îlot
 var _chantiers                      # jeu/chantiers.gd : concessions qui ouvrent, usines qui s'agrandissent
 var _calendrier                     # jeu/calendrier.gd : 14 Juillet, Noël, carnaval, braderie, muguet
@@ -607,6 +611,13 @@ func cliquer(p: Vector2) -> void:
 				if d < dmin:
 					dmin = d
 					proche = sp
+		var reperes: Array = _essais.map(func(x): return x["sp"]) + (_coups.fiches() if _coups != null else [])
+		for sp in reperes:
+			if is_instance_valid(sp):
+				var d: float = (sp.position + Vector2(0, -Ville.L * 0.02)).distance_to(m)
+				if d < dmin:
+					dmin = d
+					proche = sp
 		if proche != null:
 			voiture_choisie.emit(String(proche.get_meta("fiche")))
 			return
@@ -715,6 +726,10 @@ func _process(delta: float) -> void:
 	for q in _autos:
 		_circuler(q, delta)
 	_circuler_campagne(delta)
+	_rouler_essais(delta)
+	if _coups == null:
+		_coups = preload("res://jeu/coups_ville.gd").new(ville)
+	_coups.avancer(delta, zoom)
 
 
 ## [chemin de texture, poids] des voitures qu'on croise dans le quartier : le parc roulant de chaque
@@ -1135,3 +1150,172 @@ class _Calque:
 			if c != null and mk.get(c.name, 0.0) / total >= 0.005:
 				morceaux.append("%s %d %%" % [c.name, int(round(100.0 * mk.get(c.name, 0.0) / total))])
 		return " · ".join(morceaux)
+
+
+# ----------------------------------------------------------------------------- circuit d'essai (0.10a12)
+## Au circuit d'essai, les prototypes du joueur (modèles en développement) tournent sur l'anneau, plus vite dans les
+## lignes droites ; à défaut, ses modèles les plus récents (deux voitures au plus). De temps en temps, un imprévu :
+## panne de moteur (la voiture se range au bord et fume, puis repart) ou tête-à-queue dans un virage (elle tourne
+## sur elle-même dans l'herbe, soulève de la poussière, puis reprend la piste). Plus la voiture est fiable, plus c'est
+## rare : un prototype, pas encore mis au point, casse plus souvent.
+func _rouler_essais(delta: float) -> void:
+	if ville.circuit.is_empty() or not Jeu.fondee() or Jeu.joueur == null:
+		if not _essais.is_empty():
+			_vider_essais()
+		return
+	if _incidents == null:
+		_incidents = preload("res://jeu/incidents_circuit.gd").new(ville)
+	var modeles := _modeles_essai()
+	var cle := "%s|%s" % [Jeu.teinte, ",".join(modeles.map(func(x): return x[0].name + str(x[1])))]
+	if cle != _essais_cle:
+		_vider_essais()
+		_essais_cle = cle
+		var places := [["piste", 0.95, -0.045, 0.0], ["piste", 0.8, 0.045, 0.5]]
+		var trace: PackedVector2Array = ville.circuit["piste"]
+		var cumul := PackedFloat32Array([0.0])
+		for i in trace.size():
+			cumul.append(cumul[-1] + trace[i].distance_to(trace[(i + 1) % trace.size()]))
+		for k in mini(modeles.size(), places.size()):
+			var m: T.Model = modeles[k][0]
+			var pl: Array = places[k]
+			var chemin := Jeu.sprite_voiture(Jeu.joueur, m.spec.body, m)
+			var sp := _sprite_vehicule(chemin)
+			sp.set_meta("marque", Jeu.couleur(Jeu.joueur))
+			var an := D.START_YEAR + int(m.launch_t / 4)
+			var fiche: String = ("Prototype de la %s en essais, sortie prévue en %d" % [m.name, an]) if modeles[k][1] \
+					else ("Essais au circuit : " + _fiche_voiture(Jeu.joueur, m))
+			sp.set_meta("fiche", fiche)
+			_peindre(sp, chemin, Jeu.couleur(Jeu.joueur))
+			ville.objets.add_child(sp)
+			var fiab: float = Moteur.scores(m.spec, Jeu.joueur, Jeu.world, m.q_mature)["fiab"]
+			var a := {"sp": sp, "trace": trace, "cumul": cumul, "longueur": cumul[-1], "s": cumul[-1] * pl[3],
+					"v": pl[1], "vc": pl[1], "decal0": pl[2], "decal": pl[2], "etat": "roule", "fiab": fiab,
+					"fiche": fiche, "nom": m.name, "spin": 0.0, "fumee": 0.0}
+			a["minuteur"] = _delai_incident(a)
+			_essais.append(a)
+	var courbe: Array = ville.circuit["courbe"]
+	var centre: Vector2 = Rect2(ville.circuit["rect"]).get_center()
+	var w: float = Ville.PISTE_LARGEUR
+	for a in _essais:
+		var sp: Sprite2D = a["sp"]
+		if not is_instance_valid(sp):
+			continue
+		var t: PackedVector2Array = a["trace"]
+		var cu: PackedFloat32Array = a["cumul"]
+		var n := t.size()
+		var k := clampi(cu.bsearch(a["s"]) - 1, 0, n - 1)
+		var d0 := (t[(k + 1) % n] - t[k]).normalized()
+		var normale := Vector2(-d0.y, d0.x)
+		var dehors: float = 1.0 if (t[k] - centre).dot(normale) > 0.0 else -1.0
+		var vise: float = a["v"] * (0.62 if courbe[k] else 1.0)
+		var decal_vise: float = a["decal0"]
+		var reac := 1.5
+		match String(a["etat"]):
+			"roule":
+				a["minuteur"] -= delta
+				if a["minuteur"] <= 0.0:
+					provoquer_incident(a, "tete" if courbe[k] and _rng.randf() < 0.6 else "panne")
+			"ralentit":
+				vise = 0.0
+				reac = 1.2
+				decal_vise = dehors * (w / 2.0 + 0.09)
+				if a["vc"] < 0.03:
+					a["etat"] = "arret"
+					a["vc"] = 0.0
+					a["minuteur"] = _rng.randf_range(9.0, 14.0)
+					sp.set_meta("fiche", "%s : panne de moteur, l'équipe du circuit s'en occupe" % a["nom"])
+			"tete":
+				vise = 0.0
+				reac = 2.4
+				decal_vise = dehors * (w / 2.0 + 0.15)
+				a["minuteur"] -= delta
+				a["spin"] += delta * TAU * 1.6 * clampf(a["vc"] / 0.4 + 0.3, 0.3, 1.3)
+				a["fumee"] -= delta
+				if a["fumee"] <= 0.0 and a["vc"] > 0.05:
+					a["fumee"] = 0.05
+					_incidents.emettre(sp.position + Vector2(_rng.randf_range(-14, 14), -4), Color(0.66, 0.58, 0.44, 0.75),
+							_rng.randf_range(8.0, 13.0), 1.4, Vector2(_rng.randf_range(-10, 10), -12))
+				if a["minuteur"] <= 0.0:
+					a["etat"] = "arret"
+					a["vc"] = 0.0
+					a["minuteur"] = _rng.randf_range(4.0, 6.0)
+			"arret":
+				vise = 0.0
+				a["vc"] = 0.0
+				decal_vise = a["decal"]
+				a["minuteur"] -= delta
+				a["fumee"] -= delta
+				if a.get("panne", false) and a["fumee"] <= 0.0 and a["minuteur"] > 1.5:
+					a["fumee"] = 0.08
+					var av := Ville.ecran(d0.x, d0.y).normalized()
+					_incidents.emettre(sp.position + av * 16.0 + Vector2(_rng.randf_range(-3, 3), -16), Color(0.22, 0.21, 0.2, 0.75),
+							_rng.randf_range(6.0, 9.0), 3.0, Vector2(10, -30))
+				if a["minuteur"] <= 0.0:
+					a["etat"] = "repart"
+			"repart":
+				vise = minf(vise, 0.45)
+				a["spin"] = lerpf(a["spin"], round(a["spin"] / TAU) * TAU, clampf(delta * 3.0, 0.0, 1.0))
+				if absf(a["decal"] - a["decal0"]) < 0.01:
+					a["etat"] = "roule"
+					a["spin"] = 0.0
+					a["panne"] = false
+					a["minuteur"] = _delai_incident(a)
+					sp.set_meta("fiche", a["fiche"])
+		a["vc"] = lerpf(a["vc"], vise, clampf(delta * reac, 0.0, 1.0))
+		a["decal"] = lerpf(a["decal"], decal_vise, clampf(delta * (1.6 if a["etat"] != "repart" else 0.9), 0.0, 1.0))
+		a["s"] = fposmod(a["s"] + delta * a["vc"], a["longueur"])
+		k = clampi(cu.bsearch(a["s"]) - 1, 0, n - 1)
+		var p0 := t[k]
+		var p1 := t[(k + 1) % n]
+		var l := maxf(cu[k + 1] - cu[k], 1e-4)
+		var dir := (p1 - p0).normalized()
+		var f: float = (float(a["s"]) - cu[k]) / l
+		var decal: float = a["decal"]
+		var p := p0.lerp(p1, f) + Vector2(-dir.y, dir.x) * decal
+		sp.position = Ville.ecran(p.x, p.y)
+		var cap: float = atan2(dir.y, dir.x) + float(a["spin"])
+		if sp.hframes > 1:
+			sp.frame = posmod(int(round(cap / (TAU / 16.0))), 16)
+		else:
+			sp.flip_h = Ville.ecran(cos(cap), sin(cap)).x > 0
+	_incidents.avancer(delta)
+
+
+## Secondes avant le prochain imprévu d'une voiture d'essai : de 30 s à peine (voiture fragile) à deux minutes.
+func _delai_incident(a: Dictionary) -> float:
+	return _rng.randf_range(0.6, 1.4) * (25.0 + 0.95 * clampf(float(a["fiab"]), 0.0, 100.0))
+
+
+## Déclenche un imprévu (« panne » ou « tete ») sur une voiture d'essai ; aussi pour les essais et les captures.
+func provoquer_incident(a: Dictionary, quoi: String) -> void:
+	var sp: Sprite2D = a["sp"]
+	if quoi == "panne":
+		a["etat"] = "ralentit"
+		a["panne"] = true
+		sp.set_meta("fiche", "%s : le moteur tousse, la voiture se range" % a["nom"])
+	else:
+		a["etat"] = "tete"
+		a["panne"] = false
+		a["minuteur"] = 1.5
+		sp.set_meta("fiche", "%s : tête-à-queue dans le virage, plus de peur que de mal" % a["nom"])
+
+
+## [modèle, prototype ?] : d'abord ceux en développement, puis les plus récents au catalogue.
+func _modeles_essai() -> Array:
+	var out := []
+	for m in Jeu.joueur.in_dev():
+		out.append([m, true])
+	var actifs: Array = Jeu.joueur.active_models()
+	actifs.sort_custom(func(x, y): return x.launch_t > y.launch_t)
+	for m in actifs:
+		out.append([m, false])
+	return out.slice(0, 2)
+
+
+func _vider_essais() -> void:
+	for a in _essais:
+		if is_instance_valid(a["sp"]):
+			a["sp"].queue_free()
+	_essais.clear()
+	_essais_cle = ""
+

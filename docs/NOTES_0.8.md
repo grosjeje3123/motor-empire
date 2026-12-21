@@ -1,6 +1,6 @@
 # Motor Empire 0.8 et 0.9 — notes pour la relecture et la session de test
 
-État au 20 décembre 2026, version 0.10-alpha11. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
+État au 21 décembre 2026, version 0.10-alpha12. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
 
 ## Ce que la 0.8 ajoute
 
@@ -18,6 +18,37 @@ partie de onze ans.
 | Transfert de technologie | ingénieur en chef | à partir de 1952, recherche en cours sans brevet | 150 % de ce qui reste à financer ; acquis tout de suite |
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
+
+## Ce que la 0.10a12 ajoute : le circuit d'essai, à la lisière de la ville
+
+Le circuit dessiné par GPT tenait sur un îlot : trop juste. Il prend maintenant six îlots (deux sur trois).
+
+- **Où** : sur une grande parcelle de campagne en lisière de la ville, au plus près de la zone industrielle, à l'écart
+  des routes, du rail et des chemins de ferme, et près d'une rue. La parcelle quitte la campagne : ni labours, ni
+  chantiers de la ville dessus. Sur la carte officielle, il est juste derrière les usines.
+- **Le terrain**, redessiné par le jeu (ville/sol.gd) : pelouse tondue en bandes, anneau de béton clair aux bordures
+  rouges et blanches dans les virages, joints de dilatation, damier de la ligne d'arrivée, allée du portail et chemin
+  d'accès jusqu'à la rue la plus proche. Rien au milieu de l'anneau : le routier sinueux essayé d'abord a été retiré.
+- **Les bâtiments** de la planche GPT (outils/batiments/circuit/decouper.py : détourés et redressés à l'angle de la
+  ville) : trois tribunes couvertes le long de la grande ligne droite, la tour de chronométrage sur la ligne
+  d'arrivée, le portail en fer forgé au coin avant ; grillage vert tout autour (ville/grillage.gd), une rangée
+  d'arbres au fond.
+- **Les voitures d'essai** : les prototypes du joueur (modèles en développement) tournent sur l'anneau, plus vite
+  dans les lignes droites ; à défaut, ses modèles les plus récents (deux voitures au plus).
+  Touchées de près, elles disent ce qu'elles sont (« Prototype de la Ville en essais, sortie prévue en 1951 »).
+- **Les imprévus** : de temps en temps, une voiture d'essai tombe en panne (le moteur tousse, elle se range au bord
+  de la piste et fume, l'équipe s'en occupe, elle repart) ou part en tête-à-queue dans un virage (elle tourne sur
+  elle-même dans l'herbe en soulevant de la poussière, puis reprend la piste). Plus la voiture est fiable, plus c'est
+  rare : un prototype pas encore mis au point casse plus souvent (entre une demi-minute et deux minutes par voiture).
+- **Les coups bas se voient en ville** (règles 0.9, rien de changé au moteur) : une usine sabotée ce trimestre ou le
+  précédent brûle encore (flammes, fumée noire, ouvriers qui regardent) ; un concurrent qui a réussi à espionner le
+  joueur a son homme en imperméable devant le grillage du circuit, qui photographie les prototypes (éclairs de
+  flash). Touché de près, il dit qui l'envoie.
+- **Le pilote** reçoit au circuit : toucher la tour, une tribune ou le portail ouvre sa fenêtre, et l'équipe a un
+  bouton « → Circuit d'essai, en ville ».
+
+Fichiers : ville/grillage.gd, jeu/incidents_circuit.gd, jeu/coups_ville.gd. Test : tests/test_interface_10a12.gd.
+Captures : outils/vues_circuit.gd.
 
 ## Ce que la 0.10a11 ajoute : équipements de quartier, chantiers de villas, travaux de voirie
 

@@ -2215,8 +2215,10 @@ func _annuaire() -> void:
 			if _lieu(id) != null or id == "pilote":
 				var cv := U.vbox(4)
 				cv.add_child(pv)
-				var bl := U.bouton("→ " + P.LIEUX[id] + (", en ville" if id != "pilote" else ""),
-						voir_lieu.bind(id) if id != "pilote" else interlocuteur.bind("pilote"), "", 14)
+				# 0.10a12 : le circuit d'essai est en ville (sinon, faute de place sur la carte, la fenêtre du pilote)
+				var en_ville := _lieu(id) != null
+				var bl := U.bouton("→ " + P.LIEUX[id] + (", en ville" if en_ville else ""),
+						voir_lieu.bind(id) if en_ville else interlocuteur.bind(id), "", 14)
 				bl.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 				cv.add_child(bl)
 				grille.add_child(cv)
