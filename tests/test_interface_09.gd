@@ -82,9 +82,9 @@ func _essai() -> void:
 		jeu.world.offres = jeu.world.offres.filter(func(x): return x["company"] != jeu.joueur.name)
 
 	print("Dossier d'un concurrent")
-	p.aller("reseau")
+	p.aller("concurrents")             # 0.10a18 : onglet « Concurrents et ville » de la fenêtre Concessions
 	await _attendre()
-	var reseau = p.ecrans["reseau"]
+	var reseau = p.ecrans["concurrents"]
 	var txt := _textes(reseau)
 	_verifier("Service de sécurité" in txt and _boutons(reseau, "Ouvrir son dossier").size() == 2, "fenêtre Concessions : service de sécurité et un dossier par concurrent")
 	_boutons(reseau, "Ouvrir son dossier")[0].pressed.emit()
@@ -120,7 +120,7 @@ func _essai() -> void:
 	_verifier(_boutons(ville.panneau, "Ouvrir le dossier").size() == 1, "toucher l'usine d'un concurrent propose son dossier")
 
 	print("Service de sécurité")
-	p.aller("reseau")
+	p.aller("concurrents")
 	await _attendre()
 	var cases: Array = reseau.find_children("*", "CheckBox", true, false).filter(func(x): return "sécurité" in x.text and x.is_visible_in_tree())
 	_verifier(cases.size() == 1 and not jeu.joueur.securite, "case « Engager un service de sécurité »")

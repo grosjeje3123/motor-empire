@@ -1,4 +1,5 @@
-# Fenêtre « Concessions » : la marque (notoriété, réputation, publicité), le réseau du joueur, celui des concurrents.
+# Fenêtre « Concessions », onglet « Vos concessions » : le réseau du joueur, quartier par quartier.
+# 0.10a18 : la publicité, l'image de la marque et les concurrents ont leurs onglets (publicite.gd, concurrents.gd).
 extends HBoxContainer
 
 const D = preload("res://moteur/D.gd")
@@ -14,14 +15,12 @@ const R = preload("res://moteur/reseau.gd")
 
 var gauche: VBoxContainer
 var centre: VBoxContainer
-var droite: VBoxContainer
 
 
 func _ready() -> void:
 	add_theme_constant_override("separation", 0)
-	gauche = _colonne(430, S.PAPIER)
+	gauche = _colonne(400, S.PAPIER)
 	centre = _colonne(0, S.PAPIER_CLAIR)
-	droite = _colonne(470, S.PAPIER)
 	Jeu.change.connect(rafraichir)
 	rafraichir()
 
@@ -44,9 +43,9 @@ func rafraichir() -> void:
 		return
 	_marque()
 	_reseau()
-	_concurrents()
 
 
+## Colonne de gauche : la marque en bref, et les raccourcis vers ce qui se règle ailleurs.
 func _marque() -> void:
 	U.vider(gauche)
 	var c := Jeu.joueur
@@ -54,139 +53,16 @@ func _marque() -> void:
 	h.add_child(Jeu.pastille(c, 44))
 	h.add_child(U.titre(c.name, 28, Jeu.encre(c)))
 	gauche.add_child(h)
+	gauche.add_child(V._note("Notoriété", c.awareness * 100, "Part des acheteurs qui connaissent votre marque. La publicité et les concessions la font monter."))
+	gauche.add_child(U.ligne("Publicité", ("%s par trimestre" % Fmt.money(c.ad_budget)) if c.ad_budget > 0 else "aucune", S.ENCRE if c.ad_budget > 0 else S.NEGATIF))
+	if not c.campagnes.is_empty():
+		gauche.add_child(U.ligne("Campagnes en cours", str(c.campagnes.size())))
+	gauche.add_child(U.bouton_fort("Régler la publicité  →", func(): get_tree().call_group("principal", "aller", "publicite"), S.VERT, 16))
+	gauche.add_child(U.separateur())
 	# 0.10a5 : tout ce qu'on possède en ville, sur une page
 	gauche.add_child(U.bouton("Registre des établissements…", func(): get_tree().call_group("principal", "registre"), "Usine, concessions, annexes, et les adresses de vos interlocuteurs : chacun se montre sur la carte.", 15))
-	gauche.add_child(V._note("Notoriété", c.awareness * 100, "Part des acheteurs qui connaissent votre marque. La publicité et les concessions la font monter."))
-	gauche.add_child(V._note("Réputation", c.reputation, "Elle suit la fiabilité des voitures vendues."))
-	var img := "populaire" if c.image < 0.85 else ("haut de gamme" if c.image > 1.25 else "milieu de gamme")
-	gauche.add_child(U.ligne("Image de marque", img))
-	# 0.10a9 : la personnalité de la marque, lue dans ce qu'elle a fait (un portrait, sans effet sur les ventes)
-	var traits: Array = Jeu.personnalite(c)
-	var forts := traits.duplicate()
-	forts.sort_custom(func(a, b): return a[1] > b[1])
-	gauche.add_child(U.texte("La marque passe pour [b]%s[/b] et [b]%s[/b]." % [String(forts[0][0]).to_lower(), String(forts[1][0]).to_lower()], 15))
-	for t in traits:
-		var ht := U.hbox(8)
-		var lt := U.label(t[0], 14, S.ENCRE_DOUCE)
-		lt.custom_minimum_size.x = 110
-		ht.add_child(lt)
-		ht.add_child(U.jauge(float(t[1]), Color("8a6a1f"), -1, 220, 10))
-		gauche.add_child(ht)
-	gauche.add_child(U.separateur())
-	gauche.add_child(U.titre("Publicité", 21))
-	gauche.add_child(U.texte("Budget par trimestre. Il entretient la notoriété : sans publicité, elle retombe peu à peu.", 15))
-	gauche.add_child(V._pas_a_pas(c.ad_budget, 5000, 0, 400000, func(v): Jeu.commande({"cmd": "set_ad_budget", "amount": v}, false)))
-	if Jeu.world.campagnes_actives():
-		_campagnes(c)
-	if Jeu.world.pot_de_vin_actif():
-		_maire(c)
-	if Jeu.world.coups_actifs():
-		gauche.add_child(U.separateur())
-		gauche.add_child(U.titre("Service de sécurité", 21))
-		gauche.add_child(U.texte("Gardiens, coffres, enquêtes à l'embauche : les coups bas de vos concurrents réussissent bien moins souvent (quatre fois sur dix de leurs chances) et sont deux fois plus souvent découverts. Ils visent surtout le constructeur le mieux valorisé : à engager quand vous prenez la tête. [b]%s par trimestre.[/b]" % Fmt.money(K.cout_securite(Jeu.world)), 15))
-		var cs := CheckBox.new()
-		cs.text = "Service engagé" if c.securite else "Engager un service de sécurité"
-		cs.focus_mode = Control.FOCUS_NONE
-		cs.button_pressed = c.securite
-		cs.add_theme_font_size_override("font_size", 17)
-		cs.toggled.connect(func(on): Jeu.commande({"cmd": "set_security", "on": on}))
-		gauche.add_child(cs)
-	gauche.add_child(U.separateur())
 	gauche.add_child(U.texte("[color=#6b5d4f]Les prix se règlent dans le [b]Catalogue[/b] : un prix vaut pour toutes vos concessions" + (", chacune pouvant accorder sa remise.[/color]" if Jeu.world.reseau_actif() else ".[/color]"), 15))
 	gauche.add_child(U.bouton("Ouvrir le catalogue", func(): get_tree().call_group("principal", "aller", "catalogue"), "", 16))
-
-
-## Règles 0.9g : l'enveloppe au maire.
-func _maire(c: T.Company) -> void:
-	var w := Jeu.world
-	var p := D.POT_DE_VIN
-	gauche.add_child(U.separateur())
-	gauche.add_child(U.titre("Le maire", 21))
-	if E.en_faveur(w, c):
-		gauche.add_child(U.texte("Jacques Morel vous est acquis jusqu'à la fin du %s : terrains de la commune [b]−%d %%[/b], loyers des concessions [b]−%d %%[/b]. Chaque trimestre, la presse peut l'apprendre (%d chances sur 100) : amende de %s, réputation en baisse, et la faveur s'arrête." % [
-				"T%d %d" % [c.faveur_t % 4 + 1, 1950 + c.faveur_t / 4], int(round(100 * float(p["remise_terrain"]))), int(round(100 * float(p["remise_frais"]))), int(round(100 * float(p["scandale"]))), Fmt.money(float(p["amende"]))], 15))
-		return
-	gauche.add_child(U.texte("Une enveloppe de [b]%s[/b], et la mairie vous facilite la vie pendant %d trimestres : terrains de la commune moins chers de %d %%, loyers des concessions allégés de %d %%. Chaque trimestre, %d chances sur 100 que la presse l'apprenne : amende de %s, réputation en baisse, fin de la faveur." % [
-			Fmt.money(float(p["cout"])), int(p["duree"]), int(round(100 * float(p["remise_terrain"]))), int(round(100 * float(p["remise_frais"]))), int(round(100 * float(p["scandale"]))), Fmt.money(float(p["amende"]))], 15))
-	var b := U.bouton("Glisser une enveloppe au maire — " + Fmt.money(float(p["cout"])), func():
-		if Jeu.commande({"cmd": "bribe"})["ok"]:
-			rafraichir(), "", 16)
-	b.disabled = w.t - c.enveloppe_t < int(p.get("delai", 4))
-	if b.disabled:
-		b.tooltip_text = "Le maire ne veut pas vous revoir avant un an."
-	gauche.add_child(b)
-
-
-## Règles 0.9g : les campagnes en cours, puis celles qu'on peut lancer (cible, durée, coût).
-func _campagnes(c: T.Company) -> void:
-	var w := Jeu.world
-	gauche.add_child(U.separateur())
-	gauche.add_child(U.titre("Campagnes", 21))
-	gauche.add_child(P.parole("publicitaire", "« Une affiche fait connaître la marque dans toute la ville ; le journal touche les quartiers aisés ; pour un nouveau modèle, rien ne vaut un lancement. Je vous dis ce que chaque campagne rapporterait avant que vous signiez. »", 14, 52))
-	if c.campagnes.is_empty():
-		gauche.add_child(U.texte("[color=#6b5d4f]Aucune campagne en cours. Une campagne s'ajoute au budget ci-dessus, pour un à quatre trimestres.[/color]", 14))
-	for i in c.campagnes.size():
-		var x: Dictionary = c.campagnes[i]
-		var p: Dictionary = D.CAMPAGNES[x["type"]]
-		var h := U.hbox(8)
-		var t := String(p["nom"])
-		if x["cible"] != "":
-			t += " — " + (D.DISTRICT[x["cible"]].name if D.DISTRICT.has(x["cible"]) else x["cible"])
-		var l := U.label("%s · encore %d trim. · %s" % [t, int(x["reste"]), Fmt.money(float(p["cout"]))], 15, S.ENCRE, 600)
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		h.add_child(l)
-		h.add_child(U.bouton("Arrêter", func(): Jeu.commande({"cmd": "campaign_stop", "index": i}); rafraichir(), "", 14))
-		gauche.add_child(h)
-	gauche.add_child(U.titre("Lancer une campagne", 17))
-	for type in D.CAMPAGNES:
-		var p: Dictionary = D.CAMPAGNES[type]
-		var boite := U.panneau(S.PAPIER_CLAIR, 8)
-		var v := U.vbox(4)
-		boite.add_child(v)
-		var hh := U.hbox(8)
-		var nom := U.label(String(p["nom"]), 16, S.ENCRE, 700)
-		nom.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		nom.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		hh.add_child(nom)
-		hh.add_child(U.label(Fmt.money(float(p["cout"])) + " / trim.", 15, S.ENCRE_DOUCE, 600))
-		v.add_child(hh)
-		v.add_child(U.texte("[color=#6b5d4f]%s[/color]" % p["texte"], 13))
-		if w.year() < int(p.get("annee", 0)):
-			v.add_child(U.label("Pas avant %d." % int(p["annee"]), 14, S.ENCRE_DOUCE))
-			gauche.add_child(boite)
-			continue
-		var h := U.hbox(6)
-		var cible := OptionButton.new()
-		cible.focus_mode = Control.FOCUS_NONE
-		match String(p["cible"]):
-			"modele":
-				for m in c.active_models():
-					cible.add_item(m.name)
-					cible.set_item_metadata(cible.item_count - 1, m.base_name)
-			"quartier":
-				for k in E.dealer_keys(c):
-					cible.add_item(D.DISTRICT[k].name)
-					cible.set_item_metadata(cible.item_count - 1, k)
-		if cible.item_count > 0:
-			h.add_child(cible)
-		var duree := OptionButton.new()
-		duree.focus_mode = Control.FOCUS_NONE
-		for n in range(1, int(p.get("duree_max", 4)) + 1):
-			duree.add_item("%d trim." % n)
-		duree.select(duree.item_count - 1)
-		h.add_child(duree)
-		h.add_child(U.etire())
-		var b := U.bouton("Lancer", func():
-			var o := {"cmd": "campaign_start", "type": type, "duree": duree.selected + 1}
-			if cible.item_count > 0:
-				o["cible"] = cible.get_item_metadata(cible.selected)
-			if Jeu.commande(o)["ok"]:
-				rafraichir(), "", 15)
-		b.disabled = String(p["cible"]) != "aucune" and cible.item_count == 0
-		h.add_child(b)
-		v.add_child(h)
-		gauche.add_child(boite)
 
 
 func _voir(selection: String) -> void:
@@ -283,25 +159,3 @@ func _reseau() -> void:
 			centre.add_child(h)
 
 
-func _concurrents() -> void:
-	U.vider(droite)
-	droite.add_child(U.titre("Vos concurrents", 24))
-	for r in Jeu.rivaux():
-		var h := U.hbox(8)
-		h.add_child(Jeu.pastille(r, 26))
-		h.add_child(U.titre(r.name, 20, Jeu.encre(r)))
-		droite.add_child(h)
-		if r.bankrupt:
-			droite.add_child(U.texte("[i]En faillite : ses terrains sont de nouveau à vendre.[/i]", 15))
-			droite.add_child(U.separateur())
-			continue
-		droite.add_child(U.texte("[color=#6b5d4f][i]%s[/i][/color]" % V.PROFILS.get(r.name, ""), 14))
-		droite.add_child(U.ligne("Notoriété", "%d %%" % int(round(r.awareness * 100))))
-		droite.add_child(U.texte("[b]Concessions :[/b] " + ", ".join(E.dealer_keys(r).map(func(k): return D.DISTRICT[k].name)), 15))
-		var noms := []
-		for m in r.active_models():
-			noms.append("%s (%s)" % [m.name, Fmt.money(m.price)])
-		droite.add_child(U.texte("[b]Gamme :[/b] " + (", ".join(noms) if not noms.is_empty() else "aucun modèle"), 15))
-		if Jeu.world.coups_actifs():
-			droite.add_child(U.bouton("Ouvrir son dossier…", func(): get_tree().call_group("principal", "_dossier", r), "Ce qu'on sait de lui, et ce qu'on peut tenter contre lui.", 15))
-		droite.add_child(U.separateur())

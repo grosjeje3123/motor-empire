@@ -1,6 +1,6 @@
 # Motor Empire 0.8 et 0.9 — notes pour la relecture et la session de test
 
-État au 21 décembre 2026, version 0.10-alpha18. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
+État au 21 décembre 2026, version 0.10-alpha19. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
 
 ## Ce que la 0.8 ajoute
 
@@ -18,6 +18,49 @@ partie de onze ans.
 | Transfert de technologie | ingénieur en chef | à partir de 1952, recherche en cours sans brevet | 150 % de ce qui reste à financer ; acquis tout de suite |
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
+
+## Ce que la 0.10a19 ajoute : chaque événement allégé, une cadence régulière, et les retours du test sur tablette
+
+**Fluidité, événement par événement** (mesuré sur PC, zoom moyen, là où l'événement se voit ; appels de dessin par
+image, avant → après) :
+- été en ville (guirlandes du 14 Juillet, fanions de la fête de 1950) : 5 880 → 1 270 ;
+- le défilé du 14 Juillet (la Patrouille et ses fumées tricolores) : plus de 2 000 traits par image, recalculés en
+  script, → 9 polygones ; un point de fumée tous les douze centièmes de seconde au lieu d'un par image ;
+- automne (les flaques le long des caniveaux, des milliers de ronds) : 6 220 → 1 270 ;
+- la plage (serviettes, parasols, nageurs, redessinés à chaque image) : 3 130 → 430 ; les nageurs flottent dans un
+  shader ;
+- la plage bondée de 1956 : 4 320 → 410 ; la course cycliste de 1960 : 4 680 → 570 ;
+- les champs labourés et moissonnés : 1 450 → une poignée (un maillage par champ, refait quand une bande finit).
+- Outil : `ville/dessin_fige.gd`, une base pour les décors vectoriels (formes rangées une fois dans un maillage) ;
+  `outils/profil_evenements.gd` mesure chaque événement.
+
+**Régularité**
+- Option « Images régulières : 30 par seconde », cochée d'office sur tablette : une cadence stable plutôt qu'une
+  cadence haute qui varie, et la tablette chauffe moins.
+- La sauvegarde automatique de chaque trimestre s'écrit en tâche de fond (deux fichiers, leur fiche et leur vignette :
+  50 ms de travail en moins à chaque fin de trimestre sur PC, le triple sur tablette).
+- Un mois qui passe ne refait plus toute l'interface, seulement la date (15 ms de moins toutes les 1,5 s en vitesse
+  rapide) ; la vignette de la ville n'est relue qu'une fois par an sur tablette.
+- La circulation répartit ses voitures entre images paires et impaires : chaque image coûte autant.
+
+**Retours du test**
+- Écran de démarrage : le logo de Wild Minerva Studio (la chouette et le nom, d'après le site du studio) remplace
+  celui de Godot.
+- Bureau d'études : la voiture ne tourne plus, vue fixe de trois quarts avant.
+- Recherche : un programme ne se montre qu'à deux ans de son année (en 1950, on ne voit plus ce qui viendra en 1959) ;
+  une ligne dit que d'autres viendront.
+- Fenêtre Concessions en trois onglets : « Vos concessions », « Publicité et image » (le budget de publicité en
+  premier, puis les campagnes, deux par rangée), « Concurrents et ville » (les concurrents côte à côte, le service de
+  sécurité, le maire). La colonne des concessions rappelle le budget et mène à la publicité d'un bouton.
+- Les onglets des fenêtres sont plus grands, celui qui est ouvert en foncé (« Dessiner une voiture / Recherche » ne se
+  voyaient pas).
+- Passants et voitures le long des façades : les bâtiments sont rangés en profondeur par le centre de leur emprise
+  au sol, et non plus par leur coin avant (un passant plus près d'un coin latéral que du coin avant passait derrière
+  la façade qu'il longeait).
+- Parkings : six voitures sur dix ont une couleur d'époque (noir, gris, beige, vert sombre, bordeaux…) ; au parking de
+  la gare, tout était bleu Montclair.
+- Commandes des administrations : chacune à son tour, un trimestre tous les trois ans (deux commandes d'EDF à quelques
+  trimestres d'écart, c'était trop).
 
 ## Ce que la 0.10a18 ajoute : la ville allégée pour les tablettes, des passants qui ne traversent plus les murs
 

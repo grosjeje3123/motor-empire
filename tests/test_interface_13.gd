@@ -165,8 +165,8 @@ func _essai() -> void:
 	txt = _textes(rech)
 	_verifier("SOUS-CATÉGORIES" in txt and "Conception" in txt and "Fabrication" in txt and "Équipements" in txt, "recherche : trois sous-catégories")
 	var par_cat := {}
-	for t in D.TECHS:
-		par_cat[t.kind] = par_cat.get(t.kind, []) + [t.name]
+	for t in D.TECHS:                  # 0.10a18 : seuls les programmes « en vue » (deux ans avant leur année) se montrent
+		par_cat[t.kind] = par_cat.get(t.kind, []) + ([t.name] if rech._en_vue(t, jeu.joueur, jeu.world) else [])
 	var cloisons := true
 	for cat in par_cat:
 		rech.categorie = cat
@@ -185,8 +185,19 @@ func _essai() -> void:
 	p.aller("reseau")
 	await _attendre()
 	txt = _textes(p.ecrans["reseau"])
-	_verifier(p.fenetre_ouverte == "reseau" and "Vos concessions" in txt and "Publicité" in txt and "Vos concurrents" in txt and "Quartiers sans concession" in txt,
-			"fenêtre des concessions : marque, publicité, réseau, concurrents")
+	_verifier(p.fenetre_ouverte == "reseau" and "Vos concessions" in txt and "Publicité" in txt and "Quartiers sans concession" in txt,
+			"fenêtre des concessions : réseau, et la publicité à un clic")
+	# 0.10a18 : trois onglets, la publicité et les concurrents à part
+	_verifier(p.onglets.get_child_count() == 3, "trois onglets : concessions, publicité, concurrents")
+	p.aller("publicite")
+	await _attendre()
+	var tp := _textes(p.ecrans["publicite"])
+	_verifier(p.fenetre_ouverte == "reseau" and "Budget de publicité, par trimestre" in tp and "Notoriété" in tp, "onglet Publicité : le budget en premier")
+	p.aller("concurrents")
+	await _attendre()
+	_verifier("Vos concurrents" in _textes(p.ecrans["concurrents"]), "onglet Concurrents")
+	p.aller("reseau")
+	await _attendre()
 	p.montrer_en_ville("lot:" + jeu.lot_de(jeu.joueur, "residentiel"))
 	await _attendre()
 	_verifier(p.fenetre_ouverte == "" and ville.fiche.visible and "Concession Minerva" in _textes(ville.panneau), "« Voir dans la ville » referme la fenêtre et ouvre la fiche de la concession")

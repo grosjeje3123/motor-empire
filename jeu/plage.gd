@@ -75,8 +75,8 @@ func regler(saison: String, hote: Node, bondee := false) -> void:
 		foule = bondee
 		sable.foule = bondee
 		debout.foule = bondee
-		sable.queue_redraw()
-		debout.queue_redraw()
+		sable.redessiner()
+		debout.redessiner()
 	var oui := saison == "ete"
 	if oui == ouverte or serviettes == 0:
 		return
@@ -93,23 +93,21 @@ func regler(saison: String, hote: Node, bondee := false) -> void:
 		_fondu.chain().tween_callback(func(): sable.visible = false; debout.visible = false)
 
 
-## Les nageurs bougent : on redessine, de près seulement.
-func avancer(delta: float, zoom: float) -> void:
+## De près seulement. 0.10a18 : les nageurs flottent dans le shader des parasols et nageurs (un seul maillage, tracé
+## d'un coup) ; avant, toute la plage était redessinée forme par forme à chaque image.
+func avancer(_delta: float, zoom: float) -> void:
 	if not debout.visible:
 		return
 	var voir := zoom >= ZOOM_MINI
 	sable.visible = voir
-	debout.set_meta("voir", voir)
-	if voir:
-		debout.t += delta
-		debout.queue_redraw()
+	debout.self_modulate.a = 1.0 if voir else 0.0
 
 
-class _Sable extends Node2D:
+class _Sable extends "res://ville/dessin_fige.gd":
 	var objets: Array = []
 	var foule := false
 
-	func _draw() -> void:
+	func _formes() -> void:
 		for o in objets:
 			if o.has("foule") and not foule:
 				continue
@@ -120,41 +118,55 @@ class _Sable extends Node2D:
 				demi = Vector2(0.024, 0.046)
 			else:
 				demi = Vector2(0.046, 0.024)
-			draw_rect(Rect2(p - demi, demi * 2.0), o["c"])
+			_d_rect(Rect2(p - demi, demi * 2.0), o["c"])
 			if o["raye"]:
 				for k in [-0.5, 0.0, 0.5]:
 					var m: Vector2 = p + axe * k * (0.046 * 1.3)
 					var bande := Vector2(demi.x, 0.006) if o["long"] else Vector2(0.006, demi.y)
-					draw_rect(Rect2(m - bande, bande * 2.0), Color(1, 1, 1, 0.7))
+					_d_rect(Rect2(m - bande, bande * 2.0), Color(1, 1, 1, 0.7))
 			if o["corps"]:
 				var peau: Color = o["peau"]
 				for k in 5:                                     # un corps allongé : cinq ronds, la tête au bout
-					draw_circle(p + axe * (k - 2.2) * 0.015, 0.0115 if k > 0 else 0.009, peau)
-				draw_circle(p + axe * 0.003, 0.0125, Color(o["c"]).lerp(Color("2b4f73"), 0.7))      # le maillot
+					_d_circle(p + axe * (k - 2.2) * 0.015, 0.0115 if k > 0 else 0.009, peau)
+				_d_circle(p + axe * 0.003, 0.0125, Color(o["c"]).lerp(Color("2b4f73"), 0.7))      # le maillot
 
 
-class _Debout extends Node2D:
+class _Debout extends "res://ville/dessin_fige.gd":
 	const HAUT := 685.0 * 0.6
+	const SHADER := """
+shader_type canvas_item;
+void vertex() {
+	if (UV.y > 0.5) {
+		VERTEX.y += sin(TIME * 1.6 + UV.x) * 1.6;     // les nageurs montent et descendent avec la houle
+	}
+}
+"""
 	var parasols: Array = []
 	var nageurs: Array = []
 	var t := 0.0
 	var foule := false
 
+	func _ready() -> void:
+		var m := ShaderMaterial.new()
+		m.shader = Shader.new()
+		m.shader.code = SHADER
+		material = m
+
 	static func _e(u: float, v: float) -> Vector2:
 		return Vector2((u - v) * 685.0 / 2.0, (u + v) * 685.0 * 0.63 / 2.0)
 
-	func _draw() -> void:
-		if not get_meta("voir", true):
-			return
+	func _formes() -> void:
 		for n in nageurs:
 			if n.has("foule") and not foule:
 				continue
-			var c: Vector2 = _e(n["p"].x, n["p"].y) + Vector2(0, sin(t * 1.6 + n["phase"]) * 1.6)
-			draw_arc(c + Vector2(0, 3), 9.0, 0.2, PI - 0.2, 10, Color(1, 1, 1, 0.45), 1.5, true)     # le remous
-			draw_circle(c + Vector2(0, 2.5), 5.2, n["peau"].darkened(0.12))                       # les épaules
-			draw_circle(c + Vector2(0, -3.0), 4.0, n["peau"])                                      # la tête
+			var c: Vector2 = _e(n["p"].x, n["p"].y)
+			uv_courant = Vector2(n["phase"], 1.0)                 # le shader le fait flotter
+			_d_arc(c + Vector2(0, 3), 9.0, 0.2, PI - 0.2, 10, Color(1, 1, 1, 0.45), 1.5, true)     # le remous
+			_d_circle(c + Vector2(0, 2.5), 5.2, n["peau"].darkened(0.12))                       # les épaules
+			_d_circle(c + Vector2(0, -3.0), 4.0, n["peau"])                                      # la tête
 			if n["bonnet"].a > 0.0:
-				draw_arc(c + Vector2(0, -3.6), 3.4, PI, TAU, 8, n["bonnet"], 2.6, true)
+				_d_arc(c + Vector2(0, -3.6), 3.4, PI, TAU, 8, n["bonnet"], 2.6, true)
+		uv_courant = Vector2.ZERO
 		for pa in parasols:
 			if pa.has("foule") and not foule:
 				continue
@@ -167,7 +179,7 @@ class _Debout extends Node2D:
 				var a := TAU * k / 16.0
 				ombre.append(_e(pa["p"].x + 0.03 + rayon * cos(a), pa["p"].y + 0.03 + rayon * sin(a)))
 				bord.append(haut + _e(rayon * cos(a), rayon * sin(a)) + Vector2(0, 0.022 * HAUT))
-			draw_colored_polygon(ombre, Color(0, 0, 0, 0.16))
-			draw_line(pied, haut, Color("5a4632"), 2.0, true)
+			_d_poly(ombre, Color(0, 0, 0, 0.16))
+			_d_line(pied, haut, Color("5a4632"), 2.0, true)
 			for k in 16:                                        # la toile : seize quartiers, un sur deux en blanc
-				draw_colored_polygon(PackedVector2Array([haut, bord[k], bord[(k + 1) % 16]]), pa["c"] if k % 2 == 0 else Color("f6f1e4"))
+				_d_poly(PackedVector2Array([haut, bord[k], bord[(k + 1) % 16]]), pa["c"] if k % 2 == 0 else Color("f6f1e4"))

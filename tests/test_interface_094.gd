@@ -263,6 +263,7 @@ func _essai() -> void:
 	await _attendre(3)
 
 	print("Sauvegarde automatique")
+	jeu.attendre_ecriture()            # 0.10a18 : écrite en tâche de fond
 	_verifier(FileAccess.file_exists(jeu.FICHIER_AUTO), "chaque trimestre joué est sauvegardé automatiquement")
 	var t_auto: int = jeu.world.t
 	jeu.charger()
@@ -326,7 +327,7 @@ func _essai() -> void:
 	await _attendre(3)
 	var pub = carte2._publicite
 	_verifier(r_c1["ok"] and r_c2["ok"] and pub.affiches != null and pub.affiches.visible and pub.nb_affiches > 20 and pub.fanions.has(jeu.joueur.dealers[0]), "affiches dans les rues (%d) et fanions devant la concession" % (pub.nb_affiches if pub.affiches else 0))
-	p.aller("reseau")
+	p.aller("publicite")               # 0.10a18 : onglet « Publicité et image »
 	await _attendre()
 	var tr := _textes(p)
 	_verifier("Lancer une campagne" in tr and "Affiches en ville" in tr and "encore 2 trim." in tr, "la fenêtre Concessions montre les campagnes en cours et à lancer")

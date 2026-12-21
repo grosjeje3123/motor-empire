@@ -375,6 +375,18 @@ static func _flotte(world: T.World, c: T.Company) -> Dictionary:
 
 ## Règles 0.10 : une institution lance un appel d'offres que la voiture de la marque peut tenir (une fois sur deux à peu
 ## près, quand c'est le cas). Le modèle qui livrerait (E.fleet_model) doit être conforme au cahier des charges.
+## 0.10a18 : une administration ne lance son appel d'offres qu'à son tour, un trimestre tous les trois ans (deux
+## commandes d'EDF à quelques trimestres d'écart, c'était trop) ; les tours sont répartis entre les administrations.
+static func _a_son_tour(world: T.World, client: String) -> bool:
+	var i := 0
+	for body in INSTITUTIONS:
+		for inst in INSTITUTIONS[body]:
+			if inst[0] == client:
+				return world.t % 12 == (i * 5) % 12
+			i += 1
+	return false
+
+
 static func _institution(world: T.World, c: T.Company, p: Dictionary) -> Dictionary:
 	var r := RandomNumberGenerator.new()
 	r.seed = hash([world.seed, world.t, c.name, "institution"])
@@ -386,7 +398,7 @@ static func _institution(world: T.World, c: T.Company, p: Dictionary) -> Diction
 		if m == null or m.q_on_sale < 2:
 			continue
 		for inst in INSTITUTIONS[body]:
-			if ecarts_cahier(world, c, m, inst[1]).is_empty():
+			if _a_son_tour(world, inst[0]) and ecarts_cahier(world, c, m, inst[1]).is_empty():
 				cands.append([m, inst])
 	if cands.is_empty():
 		return {}

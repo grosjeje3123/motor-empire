@@ -93,7 +93,7 @@ func rafraichir() -> void:
 		var acquis := 0
 		var possibles := 0
 		for t in D.TECHS:
-			if t.kind != cat[0]:
+			if t.kind != cat[0] or not _en_vue(t, c, w):
 				continue
 			total += 1
 			if c.techs.has(t.key):
@@ -112,7 +112,10 @@ func rafraichir() -> void:
 		bv.offset_top = 8
 		bv.offset_right = -10
 		bv.add_child(U.titre(cat[1], 20))
-		bv.add_child(U.label("%d maîtrisée%s sur %d" % [acquis, "s" if acquis > 1 else "", total] + (" · %d possible%s" % [possibles, "s" if possibles > 1 else ""] if possibles > 0 else ""), 15, S.POSITIF if possibles > 0 else S.ENCRE_DOUCE, 600))
+		if total == 0:
+			bv.add_child(U.label("Rien encore en vue", 15, S.ENCRE_DOUCE, 600))
+		else:
+			bv.add_child(U.label("%d maîtrisée%s sur %d" % [acquis, "s" if acquis > 1 else "", total] + (" · %d possible%s" % [possibles, "s" if possibles > 1 else ""] if possibles > 0 else ""), 15, S.POSITIF if possibles > 0 else S.ENCRE_DOUCE, 600))
 		var ch := U.label(cat[2], 14, S.ENCRE_DOUCE)
 		ch.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		bv.add_child(ch)
@@ -128,9 +131,15 @@ func rafraichir() -> void:
 		if cat[0] == categorie:
 			g.add_child(U.titre(cat[1], 22, S.BORDEAUX))
 			g.add_child(U.texte("[i]%s[/i]" % cat[2], 15))
+	var plus_tard := 0
 	for t in D.TECHS:
 		if t.kind == categorie:
-			g.add_child(_carte(t))
+			if _en_vue(t, c, w):
+				g.add_child(_carte(t))
+			else:
+				plus_tard += 1
+	if plus_tard > 0:
+		g.add_child(U.texte("[i][color=#6b5d4f]D'autres programmes apparaîtront au fil des années, à mesure que la technique avance.[/color][/i]", 15))
 	corps.add_child(g)
 
 	liste.add_child(U.separateur())
@@ -194,6 +203,16 @@ func _equipes(c: T.Company, w: T.World) -> void:
 		liste.add_child(p)
 	if c.labos.size() < int(D.EQUIPES_RD.get("max", 2)):
 		liste.add_child(U.bouton("Embaucher une équipe d'ingénieurs — %s par trimestre" % Fmt.money(salaire), func(): Jeu.commande({"cmd": "lab_hire"}); rafraichir(), "", 16))
+
+
+## 0.10a18 : un programme ne se montre qu'à l'approche de son année (au plus deux ans avant), ou s'il est déjà maîtrisé,
+## commencé ou breveté : en 1950, on ne voit pas encore ce que le bureau d'études pourra faire en 1959.
+const AVANCE_VUE := 2
+
+
+func _en_vue(t: D.Tech, c: T.Company, w: T.World) -> bool:
+	return t.year <= w.year() + AVANCE_VUE or c.techs.has(t.key) or c.research == t.key \
+			or c.rd_progress.get(t.key, 0.0) > 0.0 or w.patents.has(t.key)
 
 
 func _date(t: int) -> String:

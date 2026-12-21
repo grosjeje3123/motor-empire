@@ -582,10 +582,22 @@ func regler_detail(zoom: float) -> void:
 	sol_cuit.visible = not de_pres
 
 
+## « faces » (0.10a18) : largeurs à l'écran, en pixels de l'image, des faces gauche (selon u) et droite (selon v) d'un
+## bâtiment ; (-1, -1) : prises de part et d'autre de l'ancre. Le bâtiment est alors rangé en profondeur par le centre
+## de son emprise au sol, et non plus par son coin avant : un passant qui longe sa façade de devant passait derrière
+## lui (il semblait marcher dans le mur) dès qu'il était plus près du coin gauche ou droit que du coin avant.
 func _image(chemin: String, pos_profondeur: Vector2, pos_dessin: Vector2, ancre: Vector2, echelle := 1.0,
-		miroir := false) -> Sprite2D:
+		miroir := false, faces := Vector2.ZERO) -> Sprite2D:
 	var sp := Sprite2D.new()
 	sp.texture = load(chemin)
+	if faces != Vector2.ZERO:
+		if faces.x < 0.0:
+			faces = Vector2(ancre.x, sp.texture.get_width() - ancre.x)
+		if miroir:
+			faces = Vector2(faces.y, faces.x)
+		var w: float = faces.x * echelle * 2.0 / L        # emprise selon u, puis selon v
+		var h: float = faces.y * echelle * 2.0 / L
+		pos_profondeur += Vector2((h - w) * L / 2.0, -(w + h) * L * K / 2.0) / 2.0
 	sp.centered = false
 	sp.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	sp.scale = Vector2.ONE * echelle
@@ -631,7 +643,7 @@ func _poser_ilot(a: Dictionary) -> void:
 					_noter("3e variante %s (reprise de la 1re)" % fam)
 				elif variante == 2:
 					_noter("2e variante %s (1re retournée, lumière inversée)" % fam)
-				_image(ILOTS[fam]["tex"], pointe, pointe, ILOTS[fam]["bas"], 1.0, variante == 2)
+				_image(ILOTS[fam]["tex"], pointe, pointe, ILOTS[fam]["bas"], 1.0, variante == 2, Vector2(-1, -1))
 			elif a.get("lieu", "") == "mairie_place":
 				_mairie(x, y)
 			else:
@@ -748,7 +760,7 @@ func _poser_corons(rg: Dictionary, x: int, y: int, depart: Vector2, pas: Vector2
 		var w: float = d[1] * ECHELLE_CORONS * f * 2.0 / L
 		var pr: float = d[2] * ECHELLE_CORONS * f * 2.0 / L
 		var pied := ecran(bloc_u(x) + p.x + recul.x * pr, bloc_v(y) + p.y + recul.y * pr)
-		var sp := _image("res://assets/batiments/coron_%s.png" % n, pied, pied, d[0], ECHELLE_CORONS * f, miroir)
+		var sp := _image("res://assets/batiments/coron_%s.png" % n, pied, pied, d[0], ECHELLE_CORONS * f, miroir, Vector2(d[1], d[2]))
 		if miroir:
 			sp.modulate = Color(0.88, 0.88, 0.9)
 		pmax = maxf(pmax, pr)
@@ -772,7 +784,8 @@ func _ilot_ferme(r: RandomNumberGenerator, x: int, y: int) -> void:
 		ta = _equip_taille(equip)
 		_noter("équipements de quartier (0.10a11)")
 		var pied := ecran(bloc_u(x) + 1.0, bloc_v(y) + 1.0)
-		_image("res://assets/batiments/equip_%s.png" % equip, pied, pied, EQUIPEMENTS[equip][0], _echelle_equip(equip))
+		_image("res://assets/batiments/equip_%s.png" % equip, pied, pied, EQUIPEMENTS[equip][0], _echelle_equip(equip), false,
+				Vector2(EQUIPEMENTS[equip][1], EQUIPEMENTS[equip][2]))
 	elif angle != "":
 		ta = _monument_taille(angle, ECHELLE_CENTRE)
 		var sp := _monument(angle, x, y, Vector2(1, 1), ECHELLE_CENTRE)
@@ -866,7 +879,7 @@ func _poser_rangee(rg: Dictionary, x: int, y: int, depart: Vector2, pas: Vector2
 		var pr: float = d[2] * ECHELLE_CENTRE * f * 2.0 / L
 		var coin := p + recul * pr
 		var pied := ecran(bloc_u(x) + coin.x, bloc_v(y) + coin.y)
-		var sp := _image("res://assets/batiments/centre_%s.png" % n, pied, pied, d[0], ECHELLE_CENTRE * f, miroir)
+		var sp := _image("res://assets/batiments/centre_%s.png" % n, pied, pied, d[0], ECHELLE_CENTRE * f, miroir, Vector2(d[1], d[2]))
 		if miroir:
 			# le dessin est éclairé par la gauche : en miroir, la face éclairée passe à droite. On l'assombrit un
 			# peu pour que la façade tournée vers le bas à droite reste à l'ombre, comme les autres volumes.
@@ -989,7 +1002,7 @@ func _monument_taille(nom: String, echelle: float) -> Vector2:
 ## Pose un bâtiment de la planche 2 ; « coin » est son coin avant au sol, dans la case (x, y).
 func _monument(nom: String, x: int, y: int, coin: Vector2, echelle: float, miroir := false) -> Sprite2D:
 	var pied := ecran(bloc_u(x) + coin.x, bloc_v(y) + coin.y)
-	var sp := _image("res://assets/batiments/%s.png" % nom, pied, pied, MONUMENTS[nom][0], echelle, miroir)
+	var sp := _image("res://assets/batiments/%s.png" % nom, pied, pied, MONUMENTS[nom][0], echelle, miroir, Vector2(MONUMENTS[nom][1], MONUMENTS[nom][2]))
 	var t := _monument_taille(nom, echelle)
 	var emprise := Vector2(t.y, t.x) if miroir else t          # retourné : les deux faces échangent leur largeur
 	obstacles.append(Rect2(Vector2(bloc_u(x), bloc_v(y)) + coin - emprise, emprise))
@@ -1134,7 +1147,7 @@ func _lieu_taille(nom: String) -> Vector2:
 func _poser_lieu(nom: String, x: int, y: int) -> void:
 	_noter("bâtiments des interlocuteurs (0.10a3)")
 	var pied := ecran(bloc_u(x) + 1.0, bloc_v(y) + 1.0)
-	_marquer(_image("res://assets/batiments/interloc_%s.png" % nom, pied, pied, LIEUX[nom][0], _echelle_lieu(nom)), PERSO_LIEU[nom])
+	_marquer(_image("res://assets/batiments/interloc_%s.png" % nom, pied, pied, LIEUX[nom][0], _echelle_lieu(nom), false, Vector2(LIEUX[nom][1], LIEUX[nom][2])), PERSO_LIEU[nom])
 
 
 ## Un bâtiment où l'on rencontre un interlocuteur : on le touche, sa fenêtre s'ouvre (jeu/carte.gd).
@@ -1344,7 +1357,7 @@ func poser_concession(a: Dictionary, couleur: Color, nom: String, tex: Texture2D
 	var e: float = CONC["echelle"]
 	var avant := _courante
 	_courante = a["id"]
-	var sp := _image(CONC["tex"], pointe, centre, CONC["ancre"], e)
+	var sp := _image(CONC["tex"], centre, centre, CONC["ancre"], e)       # 0.10a18 : rangée par son centre (passants)
 	_courante = avant
 	if tex != null:
 		var v := Sprite2D.new()

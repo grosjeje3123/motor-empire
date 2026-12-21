@@ -125,7 +125,7 @@ func regler(saison: String) -> void:
 	for e in engins:
 		e.visible = false
 		e.moisson = travail == "moisson"
-	sol.queue_redraw()
+	sol.redessiner()
 
 
 func avancer(delta: float, zoom: float) -> void:
@@ -147,7 +147,7 @@ func avancer(delta: float, zoom: float) -> void:
 			if c["k"] >= c["passes"].size():
 				_nouveau_chantier(k)
 				c = chantiers[k]
-			sol.queue_redraw()
+			sol.champ_fini(k)
 			if c.is_empty() or c["passes"].is_empty():
 				continue
 			p = c["passes"][c["k"]]
@@ -168,39 +168,70 @@ func avancer(delta: float, zoom: float) -> void:
 
 ## Ce qui est fait, dessiné dans le plan de la ville : bandes de terre (ou de chaume) et bottes de paille.
 class _Sol extends Node2D:
+	## 0.10a18 : les bandes finies de chaque champ vont dans un maillage, un par chantier (refait seulement quand une
+	## de ses bandes se termine) ; seule la bande en cours, derrière chaque tracteur, est redessinée tous les quarts de
+	## seconde. Avant, tous les champs (et chaque botte de paille) étaient redessinés forme par forme : plus de mille
+	## appels de dessin en été.
 	var hote
+	var _champs := {}                  # chantier -> _Champ
 
-	func _bande(a: Vector2, b: Vector2, perp: Vector2, poly: PackedVector2Array, couleur: Color) -> void:
-		var d := perp * (PAS / 2.0 + 0.004)
-		for m in Geometry2D.intersect_polygons(PackedVector2Array([a - d, b - d, b + d, a + d]), poly):
-			draw_colored_polygon(m, couleur)
+	func redessiner() -> void:
+		for k in _champs:
+			_champs[k].redessiner()
+		if hote != null:
+			for k in hote.chantiers.size():
+				champ_fini(k)
+		queue_redraw()
+
+	func champ_fini(k: int) -> void:
+		if not _champs.has(k):
+			var ch := _Champ.new()
+			ch.hote = hote
+			ch.k = k
+			add_child(ch)
+			_champs[k] = ch
+		_champs[k].redessiner()
 
 	func _draw() -> void:
 		if hote == null or hote.travail == "":
 			return
 		var moisson: bool = hote.travail == "moisson"
 		for c in hote.chantiers:
-			if c.is_empty():
+			if c.is_empty() or c["passes"].is_empty() or c["k"] >= c["passes"].size():
 				continue
-			var ch: Dictionary = hote.champs[c["champ"]]
-			var morceaux: Array = c["fait"].duplicate()
-			if not c["passes"].is_empty() and c["k"] < c["passes"].size():      # la bande en cours, jusqu'au tracteur
-				var p: Array = c["passes"][c["k"]]
-				var l: float = p[0].distance_to(p[1])
-				morceaux.append([p[0], p[0].lerp(p[1], clampf(c["s"] / maxf(l, 0.001), 0.0, 1.0))])
-			for n in morceaux.size():
-				var m: Array = morceaux[n]
-				draw_line(m[0], m[1], CHAUME if moisson else TERRE, PAS + 0.006)       # les bouts sont déjà au bord du champ
-				if not moisson:
-					draw_line(m[0], m[1], SILLON, 0.012)
-				elif n % 3 == 1:
-					var l2: float = m[0].distance_to(m[1])
-					var s := 0.18
-					while s < l2 - 0.05:
-						var q: Vector2 = m[0].lerp(m[1], s / l2)
-						draw_circle(q, 0.022, PAILLE)
-						draw_arc(q, 0.022, 0.0, TAU, 8, Color(0.55, 0.43, 0.2, 0.8), 0.006)
-						s += 0.32
+			var p: Array = c["passes"][c["k"]]
+			var l: float = p[0].distance_to(p[1])
+			var b: Vector2 = p[0].lerp(p[1], clampf(c["s"] / maxf(l, 0.001), 0.0, 1.0))
+			draw_line(p[0], b, CHAUME if moisson else TERRE, PAS + 0.006)
+			if not moisson:
+				draw_line(p[0], b, SILLON, 0.012)
+
+
+class _Champ extends "res://ville/dessin_fige.gd":
+	var hote
+	var k := 0
+
+	func _formes() -> void:
+		if hote == null or hote.travail == "" or k >= hote.chantiers.size():
+			return
+		var c: Dictionary = hote.chantiers[k]
+		if c.is_empty():
+			return
+		var moisson: bool = hote.travail == "moisson"
+		var morceaux: Array = c["fait"]
+		for n in morceaux.size():
+			var m: Array = morceaux[n]
+			_d_line(m[0], m[1], CHAUME if moisson else TERRE, PAS + 0.006)       # les bouts sont déjà au bord du champ
+			if not moisson:
+				_d_line(m[0], m[1], SILLON, 0.012)
+			elif n % 3 == 1:
+				var l2: float = m[0].distance_to(m[1])
+				var s := 0.18
+				while s < l2 - 0.05:
+					var q: Vector2 = m[0].lerp(m[1], s / l2)
+					_d_circle(q, 0.022, PAILLE)
+					_d_arc(q, 0.022, 0.0, TAU, 8, Color(0.55, 0.43, 0.2, 0.8), 0.006)
+					s += 0.32
 
 
 ## Un tracteur des années 50, de profil (à l'écran), avec sa charrue ou sa moissonneuse-lieuse.

@@ -342,9 +342,18 @@ static func world_from_dict(doc) -> Array:
 
 
 static func save(world: T.World, path: String, extra: Dictionary = {}) -> String:
+	return ecrire(texte(world, extra), path)
+
+
+## Le texte d'une sauvegarde (0.10a18 : séparé de l'écriture, que la sauvegarde automatique fait en tâche de fond).
+static func texte(world: T.World, extra: Dictionary = {}) -> String:
+	return JSON.stringify(world_to_dict(world, extra), "", false, true)
+
+
+## Écrit un texte de sauvegarde. Ne touche pas au monde : peut tourner hors du fil principal.
+static func ecrire(texte: String, path: String) -> String:
 	# on écrit à côté, on relit, puis on remplace : une écriture interrompue ne détruit pas la partie précédente,
 	# qui reste de toute façon dans le fichier « .bak »
-	var texte := JSON.stringify(world_to_dict(world, extra), "", false, true)
 	var tmp := path + ".tmp"
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:

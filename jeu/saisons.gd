@@ -255,10 +255,14 @@ func _materiaux(oui: bool) -> void:
 
 ## Flaques le long des caniveaux : deux ou trois ronds qui se chevauchent, un reflet clair. Dans le plan de la ville
 ## (le nœud porte la même transformation que le sol), donc aplaties par la perspective comme le reste.
-class _Flaques extends Node2D:
+class _Flaques extends "res://ville/dessin_fige.gd":
+	## 0.10a18 : dessinées une fois dans un maillage (des milliers de ronds : l'automne faisait ramer les tablettes)
 	var ville: Ville
 
-	func _draw() -> void:
+	func _init() -> void:
+		cotes_cercle = 14
+
+	func _formes() -> void:
 		var r := RandomNumberGenerator.new()
 		r.seed = 1954
 		var bord := Color(0.1, 0.12, 0.16, 0.5)
@@ -287,7 +291,7 @@ class _Flaques extends Node2D:
 				for k in 3:
 					ronds.append([p + le_long * (k - 1) * taille * r.randf_range(0.7, 1.1), taille * r.randf_range(0.6, 1.0)])
 				for rond in ronds:                   # le bord mouillé, sombre
-					draw_circle(rond[0], rond[1], bord)
+					_d_circle(rond[0], rond[1], bord)
 				for rond in ronds:                   # l'eau, où le ciel se reflète
-					draw_circle(rond[0], rond[1] * 0.74, eau)
-				draw_circle(p + le_long * taille * 0.3, taille * 0.3, reflet)
+					_d_circle(rond[0], rond[1] * 0.74, eau)
+				_d_circle(p + le_long * taille * 0.3, taille * 0.3, reflet)

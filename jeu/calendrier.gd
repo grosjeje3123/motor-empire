@@ -249,7 +249,7 @@ func _poser_carnaval() -> void:
 
 # ----------------------------------------------------------------------------- dessins
 ## Une guirlande d'ampoules de couleur en travers de la rue (Noël).
-class _Ampoules extends Node2D:
+class _Ampoules extends "res://ville/dessin_fige.gd":
 	var a := Vector2.ZERO
 	var b := Vector2.ZERO
 	var teintes: Array = []
@@ -261,7 +261,10 @@ class _Ampoules extends Node2D:
 			if fposmod(_t, 0.8) < delta:
 				queue_redraw()
 
-	func _draw() -> void:
+	func _cle() -> Variant:                 # une variante par décalage des couleurs, gardée en mémoire
+		return int(_t / 0.8) % maxi(1, teintes.size())
+
+	func _formes() -> void:
 		var ha := a + Vector2(0, -100)
 		var hb := b + Vector2(0, -100)
 		var n := maxi(6, int(a.distance_to(b) / 14.0))
@@ -270,83 +273,83 @@ class _Ampoules extends Node2D:
 		for k in n + 1:
 			var f := float(k) / n
 			pts.append(ha.lerp(hb, f) + Vector2(0, 4.0 * f * (1.0 - f) * fleche))
-		draw_polyline(pts, Color(0.12, 0.11, 0.1, 0.8), 1.2, true)
+		_d_polyline(pts, Color(0.12, 0.11, 0.1, 0.8), 1.2, true)
 		var phase := int(_t / 0.8)
 		for k in range(1, n):
 			var c: Color = teintes[(k + phase) % teintes.size()]
-			draw_circle(pts[k] + Vector2(0, 3), 4.5, Color(c.r, c.g, c.b, 0.25))
-			draw_circle(pts[k] + Vector2(0, 3), 2.4, c)
+			_d_circle(pts[k] + Vector2(0, 3), 4.5, Color(c.r, c.g, c.b, 0.25))
+			_d_circle(pts[k] + Vector2(0, 3), 2.4, c)
 
 
 ## Le sapin de la place, décoré.
-class _Sapin extends Node2D:
-	func _draw() -> void:
-		draw_colored_polygon(PackedVector2Array([Vector2(-34, 0), Vector2(34, 0), Vector2(30, 10), Vector2(-30, 10)]), Color(0, 0, 0, 0.18))
-		draw_rect(Rect2(-6, -16, 12, 16), Color("5a4632"))
+class _Sapin extends "res://ville/dessin_fige.gd":
+	func _formes() -> void:
+		_d_poly(PackedVector2Array([Vector2(-34, 0), Vector2(34, 0), Vector2(30, 10), Vector2(-30, 10)]), Color(0, 0, 0, 0.18))
+		_d_rect(Rect2(-6, -16, 12, 16), Color("5a4632"))
 		var vert := Color("2f5d3a")
 		for k in 4:
 			var y := -16.0 - k * 26.0
 			var l := 46.0 - k * 9.0
-			draw_colored_polygon(PackedVector2Array([Vector2(-l, y), Vector2(l, y), Vector2(0, y - 46)]), vert.lightened(0.05 * k))
+			_d_poly(PackedVector2Array([Vector2(-l, y), Vector2(l, y), Vector2(0, y - 46)]), vert.lightened(0.05 * k))
 		var boules := [Color("b8322a"), Color("e2b23a"), Color("4c9fd8"), Color("f1ece0")]
 		var r := RandomNumberGenerator.new()
 		r.seed = 25
 		for k in 24:
 			var y := r.randf_range(-118.0, -22.0)
 			var l := (46.0 - (-16.0 - y) / 26.0 * 9.0) * (1.0 - fposmod(-16.0 - y, 26.0) / 46.0) * 0.8
-			draw_circle(Vector2(r.randf_range(-l, l), y), 2.6, boules[k % 4])
+			_d_circle(Vector2(r.randf_range(-l, l), y), 2.6, boules[k % 4])
 		var etoile := Vector2(0, -144)
 		var pts := PackedVector2Array()
 		for k in 10:
 			var a := -PI / 2 + k * PI / 5
 			pts.append(etoile + Vector2(cos(a), sin(a)) * (9.0 if k % 2 == 0 else 4.0))
-		draw_colored_polygon(pts, Color("f4d35e"))
+		_d_poly(pts, Color("f4d35e"))
 
 
 ## Le Père Noël sur la place : manteau rouge, barbe blanche, sa hotte.
-class _PereNoel extends Node2D:
-	func _draw() -> void:
-		draw_circle(Vector2(0, 0), 8.0, Color(0, 0, 0, 0.15))
-		draw_rect(Rect2(-7, -10, 5, 10), Color("2a2622"))
-		draw_rect(Rect2(2, -10, 5, 10), Color("2a2622"))
-		draw_colored_polygon(PackedVector2Array([Vector2(-11, -10), Vector2(11, -10), Vector2(8, -40), Vector2(-8, -40)]), Color("b8322a"))
-		draw_rect(Rect2(-11, -14, 22, 4), Color("f1ece0"))
-		draw_rect(Rect2(-9, -25, 18, 3), Color("2a2622"))
-		draw_circle(Vector2(0, -46), 7.0, Color("d2a27f"))
-		draw_colored_polygon(PackedVector2Array([Vector2(-7, -45), Vector2(7, -45), Vector2(0, -33)]), Color("f1ece0"))
-		draw_colored_polygon(PackedVector2Array([Vector2(-8, -50), Vector2(8, -50), Vector2(10, -60)]), Color("b8322a"))
-		draw_circle(Vector2(10, -60), 2.5, Color("f1ece0"))
-		draw_circle(Vector2(-15, -30), 9.0, Color("7a5a3a"))         # la hotte
+class _PereNoel extends "res://ville/dessin_fige.gd":
+	func _formes() -> void:
+		_d_circle(Vector2(0, 0), 8.0, Color(0, 0, 0, 0.15))
+		_d_rect(Rect2(-7, -10, 5, 10), Color("2a2622"))
+		_d_rect(Rect2(2, -10, 5, 10), Color("2a2622"))
+		_d_poly(PackedVector2Array([Vector2(-11, -10), Vector2(11, -10), Vector2(8, -40), Vector2(-8, -40)]), Color("b8322a"))
+		_d_rect(Rect2(-11, -14, 22, 4), Color("f1ece0"))
+		_d_rect(Rect2(-9, -25, 18, 3), Color("2a2622"))
+		_d_circle(Vector2(0, -46), 7.0, Color("d2a27f"))
+		_d_poly(PackedVector2Array([Vector2(-7, -45), Vector2(7, -45), Vector2(0, -33)]), Color("f1ece0"))
+		_d_poly(PackedVector2Array([Vector2(-8, -50), Vector2(8, -50), Vector2(10, -60)]), Color("b8322a"))
+		_d_circle(Vector2(10, -60), 2.5, Color("f1ece0"))
+		_d_circle(Vector2(-15, -30), 9.0, Color("7a5a3a"))         # la hotte
 
 
 ## Un étal de braderie : tréteaux, bâche rayée, marchandises.
-class _Etal extends Node2D:
+class _Etal extends "res://ville/dessin_fige.gd":
 	var teinte := Color("b8322a")
 	var marchandise := 0
 
-	func _draw() -> void:
-		draw_rect(Rect2(-18, -14, 36, 4), Color("8a6a46"))
-		draw_line(Vector2(-15, -10), Vector2(-15, 0), Color("5a4632"), 2.0)
-		draw_line(Vector2(15, -10), Vector2(15, 0), Color("5a4632"), 2.0)
+	func _formes() -> void:
+		_d_rect(Rect2(-18, -14, 36, 4), Color("8a6a46"))
+		_d_line(Vector2(-15, -10), Vector2(-15, 0), Color("5a4632"), 2.0)
+		_d_line(Vector2(15, -10), Vector2(15, 0), Color("5a4632"), 2.0)
 		for k in 6:
 			var base: Color = [Color("c9b994"), Color("6f7478"), Color("8b5a3c")][marchandise]
 			var c := base.lerp(Color(0.5, 0.45, 0.4), (k % 3) * 0.2)
-			draw_rect(Rect2(-16 + k * 5.5, -19, 4.5, 5), c)
-		draw_line(Vector2(-16, -14), Vector2(-16, -34), Color("5a4632"), 1.5)
-		draw_line(Vector2(16, -14), Vector2(16, -34), Color("5a4632"), 1.5)
+			_d_rect(Rect2(-16 + k * 5.5, -19, 4.5, 5), c)
+		_d_line(Vector2(-16, -14), Vector2(-16, -34), Color("5a4632"), 1.5)
+		_d_line(Vector2(16, -14), Vector2(16, -34), Color("5a4632"), 1.5)
 		for k in 5:
-			draw_colored_polygon(PackedVector2Array([Vector2(-20 + k * 8, -34), Vector2(-12 + k * 8, -34), Vector2(-12 + k * 8, -29), Vector2(-20 + k * 8, -29)]), teinte if k % 2 == 0 else Color("f1ece0"))
+			_d_poly(PackedVector2Array([Vector2(-20 + k * 8, -34), Vector2(-12 + k * 8, -34), Vector2(-12 + k * 8, -29), Vector2(-20 + k * 8, -29)]), teinte if k % 2 == 0 else Color("f1ece0"))
 
 
 ## Un panier de muguet sur un tabouret.
-class _Muguet extends Node2D:
-	func _draw() -> void:
-		draw_rect(Rect2(-7, -10, 14, 10), Color("8a6a46"))
-		draw_colored_polygon(PackedVector2Array([Vector2(-9, -10), Vector2(9, -10), Vector2(7, -18), Vector2(-7, -18)]), Color("b8955a"))
+class _Muguet extends "res://ville/dessin_fige.gd":
+	func _formes() -> void:
+		_d_rect(Rect2(-7, -10, 14, 10), Color("8a6a46"))
+		_d_poly(PackedVector2Array([Vector2(-9, -10), Vector2(9, -10), Vector2(7, -18), Vector2(-7, -18)]), Color("b8955a"))
 		for k in 7:
 			var x := -6.0 + k * 2.0
-			draw_line(Vector2(x, -18), Vector2(x + 0.5, -25), Color("3d8f6a"), 1.4)
-			draw_circle(Vector2(x + 1.0, -24), 1.3, Color("f6f3ea"))
+			_d_line(Vector2(x, -18), Vector2(x + 0.5, -25), Color("3d8f6a"), 1.4)
+			_d_circle(Vector2(x + 1.0, -24), 1.3, Color("f6f3ea"))
 
 
 ## Le défilé aérien du 14 Juillet : neuf avions en formation, toutes les 25 secondes, qui laissent derrière eux des
@@ -363,9 +366,17 @@ class _Defile extends Node2D:
 	var _pos := 0.0
 	var _traces: Array = []          # par avion : [points]
 
+	## 0.10a18 : un point de fumée tous les douze centièmes de seconde (au lieu d'un par image), et chaque fumée
+	## tracée d'un seul polygone qui s'élargit et pâlit : neuf appels de dessin au lieu de plus de deux mille, qui
+	## faisaient ramer les tablettes à chaque passage de la Patrouille.
+	const PAS_FUMEE := 0.12
+	var _horloge := 0.0
+	var _dernier := -1.0
+
 	func avancer(delta: float) -> void:
 		if not is_visible_in_tree():
 			return
+		_horloge += delta
 		if _attente > 0.0:
 			_attente -= delta
 			if _attente <= 0.0:
@@ -376,12 +387,12 @@ class _Defile extends Node2D:
 			queue_redraw()
 			return
 		_pos += delta / 9.0                        # neuf secondes pour traverser
+		if _horloge - _dernier >= PAS_FUMEE:
+			_dernier = _horloge
+			for k in _traces.size():
+				_traces[k].append([_avion(k), _horloge])
 		for k in _traces.size():
-			var p := _avion(k)
-			_traces[k].append([p, 0.0])
-			for q in _traces[k]:
-				q[1] += delta
-			while not _traces[k].is_empty() and _traces[k][0][1] > 4.0:
+			while not _traces[k].is_empty() and _horloge - _traces[k][0][1] > 4.0:
 				_traces[k].pop_front()
 		if _pos > 1.35:
 			_attente = 25.0
@@ -405,11 +416,32 @@ class _Defile extends Node2D:
 		for k in _traces.size():
 			var tr: Array = _traces[k]
 			var c: Color = couleurs[[0, 1, 2, 1, 2, 1, 2, 0, 0][k]]
-			for i in range(1, tr.size()):
-				var age: float = tr[i][1]
-				var a := clampf(0.75 - age * 0.18, 0.0, 0.75)
-				if a > 0.0:
-					draw_line(tr[i - 1][0], tr[i][0], Color(c.r, c.g, c.b, a), 16.0 + age * 14.0, true)
+			var pts: Array = tr.duplicate()
+			if _attente <= 0.0:
+				pts.append([_avion(k), _horloge])        # la fumée part de l'avion
+			if pts.size() < 2:
+				continue
+			var gauche := PackedVector2Array()
+			var droite := PackedVector2Array()
+			var cg := PackedColorArray()
+			var cd := PackedColorArray()
+			for i in pts.size():
+				var p: Vector2 = pts[i][0]
+				var age: float = _horloge - float(pts[i][1])
+				var d: Vector2 = (pts[mini(i + 1, pts.size() - 1)][0] - pts[maxi(i - 1, 0)][0]).normalized()
+				var n := Vector2(-d.y, d.x) * (8.0 + age * 7.0)          # demi-largeur : 16 px, et elle s'élargit
+				var col := Color(c.r, c.g, c.b, clampf(0.75 - age * 0.18, 0.0, 0.75))
+				gauche.append(p + n)
+				droite.append(p - n)
+				cg.append(col)
+				cd.append(col)
+			droite.reverse()
+			cd.reverse()
+			gauche.append_array(droite)
+			cg.append_array(cd)
+			if Geometry2D.triangulate_polygon(gauche).is_empty():
+				continue
+			draw_polygon(gauche, cg)
 		if _attente > 0.0:
 			return
 		var d := (Ville.ecran(u1, v1) - Ville.ecran(u0, v0)).normalized()
@@ -470,14 +502,14 @@ class _Bande extends Node2D:
 			sp.frame = (3 if sens > 0 else 7) * 8 + int(Time.get_ticks_msec() / 140.0 + m[3] * 3) % 8
 
 
-class _Parapluie extends Node2D:
+class _Parapluie extends "res://ville/dessin_fige.gd":
 	var couleur := Color("e4572e")
 
-	func _draw() -> void:
-		draw_line(Vector2(0, 0), Vector2(0, 26), Color("3a332c"), 1.4)
+	func _formes() -> void:
+		_d_line(Vector2(0, 0), Vector2(0, 26), Color("3a332c"), 1.4)
 		var pts := PackedVector2Array()
 		for k in 9:
 			var a := PI + PI * k / 8.0
 			pts.append(Vector2(cos(a) * 16, sin(a) * 8))
-		draw_colored_polygon(pts, couleur)
-		draw_polyline(pts, couleur.darkened(0.3), 1.0, true)
+		_d_poly(pts, couleur)
+		_d_polyline(pts, couleur.darkened(0.3), 1.0, true)

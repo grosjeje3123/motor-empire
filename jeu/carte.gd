@@ -420,6 +420,12 @@ func _garer() -> void:
 		_peindre(sp, chemin, marque)
 		if livree_g != null:
 			sp.material = Jeu.materiau_couleur(livree_g)
+		elif r.randf() < 0.6:
+			# 0.10a18 : sur les parkings, la plupart des voitures ont une couleur d'époque (noir, gris, beige…) : les
+			# couleurs des marques restent dans les rues et les vitrines (au parking de la gare, tout était bleu Montclair)
+			var m := _teinte_epoque(chemin, TEINTES_EPOQUE[r.randi_range(0, TEINTES_EPOQUE.size() - 1)])
+			if m != null:
+				sp.material = m
 		if sp.hframes > 1:
 			# garée en épi, nez vers l'allée : un des deux sens de la rangée, au hasard
 			var d := (0 if s["flip"] else 4) + (8 if r.randf() < 0.5 else 0)
@@ -887,6 +893,30 @@ func _peindre(sp: Sprite2D, chemin: String, marque) -> void:
 		sp.material = Jeu.materiau_peinture(chemin)
 	elif marque is Color and marque == Jeu.COULEUR_BELLANDI and chemin.get_file().begins_with("elegance_"):
 		sp.material = Jeu.materiau_couleur(marque)          # règles 0.10 : Bellandi, en rouge
+
+
+## Couleurs de carrosserie des années cinquante, pour les voitures garées.
+const TEINTES_EPOQUE := [Color("1e1f22"), Color("2a2c30"), Color("5d6166"), Color("8c8f91"), Color("c8bea5"), Color("e6dcc4"),
+		Color("2f4a3a"), Color("5b2a2a"), Color("23324f"), Color("7a6a4f"), Color("9fb3b9")]
+const SOURCES_PEINTURE := {"montclair": [0.6034, 0.486], "adler": [0.91, 0.404], "moderne": [0.4132, 0.31], "elegance": [0.4132, 0.31],
+		"minerva": [0.4132, 0.31]}
+var _mat_epoque := {}
+
+
+## Repeint une voiture (rendu 3D ou dessin) dans une couleur donnée, quelle que soit la teinte de sa planche.
+func _teinte_epoque(chemin: String, col: Color) -> Material:
+	var famille := chemin.get_file().get_slice("_", 0)
+	if not SOURCES_PEINTURE.has(famille):
+		return null
+	var cle := famille + col.to_html(false)
+	if not _mat_epoque.has(cle):
+		var m := ShaderMaterial.new()
+		m.shader = load("res://jeu/peinture.gdshader")
+		m.set_shader_parameter("teinte_source", SOURCES_PEINTURE[famille][0])
+		m.set_shader_parameter("valeur_source", SOURCES_PEINTURE[famille][1])
+		m.set_shader_parameter("cible", Vector3(col.r, col.g, col.b))
+		_mat_epoque[cle] = m
+	return _mat_epoque[cle]
 
 
 ## Sprite d'un véhicule : rendu 3D en 16 directions s'il existe (assets/voitures3d/), sinon le dessin vu de l'avant.

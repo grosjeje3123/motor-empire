@@ -268,17 +268,14 @@ func _centre(spec: T.Spec) -> void:
 	centre.add_child(h)
 	var chemin_3d := "res://assets/voitures3d/%s_%s.png" % [Jeu.serie_ligne(ligne), body]
 	if ResourceLoader.exists(chemin_3d):
-		# 0.10 : la voiture tourne sur elle-même ; on la fait pivoter du doigt (rendus 3D en 16 directions)
+		# 0.10 : rendu 3D de la carrosserie ; 0.10a18 : vue fixe de trois quarts avant (la rotation, à 16 positions,
+		# saccadait et n'était pas belle)
 		var tour := _Tourniquet.new()
 		tour.texture = load(chemin_3d)
 		tour.material = Jeu.materiau_peinture(chemin_3d.replace("voitures3d", "voitures"))
 		tour.custom_minimum_size = Vector2(0, 330)
 		tour.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tour.tooltip_text = "Faites-la tourner du doigt ou à la souris."
 		centre.add_child(tour)
-		var aide := U.label("Faites-la tourner du doigt", 13, S.ENCRE_DOUCE)
-		aide.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		centre.add_child(aide)
 	else:
 		var img := Jeu.image_voiture(Jeu.joueur, body, Vector2(0, 330), null, ligne)
 		img.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -473,44 +470,13 @@ func _lancer() -> void:
 		get_tree().call_group("principal", "debut_partie")
 
 
-## Plateau tournant : une des 16 vues de la planche 3D (4 × 4), qui tourne seule et qu'on fait pivoter en glissant.
+## Une des 16 vues de la planche 3D (4 × 4), fixe depuis la 0.10a18 (elle tournait seule et au doigt).
 class _Tourniquet extends Control:
 	var texture: Texture2D
 	var vue := 6                      # trois quarts avant, vers le bas à gauche, comme le catalogue
-	var _repos := 0.0                 # secondes avant de reprendre la rotation seule
-	var _t := 0.0
-	var _glisse := 0.0
 
 	func _ready() -> void:
-		mouse_filter = Control.MOUSE_FILTER_STOP
-
-	func _process(delta: float) -> void:
-		if not is_visible_in_tree():
-			return
-		_repos -= delta
-		if _repos > 0.0:
-			return
-		_t += delta
-		if _t >= 0.35:
-			_t = 0.0
-			vue = posmod(vue + 1, 16)
-			queue_redraw()
-
-	func _gui_input(ev: InputEvent) -> void:
-		var dx := 0.0
-		if ev is InputEventMouseMotion and (ev.button_mask & MOUSE_BUTTON_MASK_LEFT):
-			dx = ev.relative.x
-		elif ev is InputEventScreenDrag:
-			dx = ev.relative.x
-		if dx == 0.0:
-			return
-		_repos = 4.0
-		_glisse += dx
-		while absf(_glisse) >= 28.0:
-			vue = posmod(vue + (1 if _glisse < 0 else -1), 16)
-			_glisse -= 28.0 * signf(_glisse)
-		queue_redraw()
-		accept_event()
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	func _draw() -> void:
 		if texture == null:

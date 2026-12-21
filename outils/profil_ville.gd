@@ -155,6 +155,9 @@ func _essai() -> void:
 				cle += " (décor)"
 		else:
 			cle = c.get_class() + ("" if c.get_script() == null else " " + String(c.get_script().resource_path.get_file()))
+			if c.get_script() == null and c.get_child_count() > 0:
+				var enf = c.get_child(0)
+				cle += " [%d enfants : %s %s]" % [c.get_child_count(), enf.get_class(), "" if enf.get_script() == null else (String(enf.get_script().resource_path.get_file()) + ":" + str(enf.get_script().get_global_name()) + str(enf.get_script()))]
 		if not familles.has(cle):
 			familles[cle] = []
 		familles[cle].append(c)
@@ -186,7 +189,13 @@ func _essai() -> void:
 		c.visible = false
 		var sans := await _appels()
 		c.visible = v1
-		rangs.append([base - sans, "[ville] " + c.name + " " + c.get_class(), c.get_child_count()])
+		var sc = c.get_script()
+		for nom_ref in [["plage.sable", carte._plage.sable], ["plage.debout", carte._plage.debout], ["tracteurs.sol", carte._tracteurs.sol],
+				["croissance.sol", carte._croissance.sol], ["large.vagues", carte._large.vagues], ["calendrier.defile", carte._calendrier.defile], ["calendrier.bande", carte._calendrier.bande]]:
+			if nom_ref[1] == c:
+				sc = null
+				c.name = nom_ref[0]
+		rangs.append([base - sans, "[ville] " + c.name + " " + c.get_class() + ("" if sc == null else " " + str(sc.resource_path) + " " + str(sc)), c.get_child_count()])
 	rangs.sort_custom(func(a, b): return a[0] > b[0])
 	for r in rangs:
 		if r[0] >= 5:

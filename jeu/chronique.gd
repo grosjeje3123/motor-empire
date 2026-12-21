@@ -229,7 +229,7 @@ class _Groupe extends Node2D:
 
 
 ## Une guirlande de fanions tendue entre deux points, avec ou sans poteaux (au centre, elle tient aux façades).
-class _Guirlande extends Node2D:
+class _Guirlande extends "res://ville/dessin_fige.gd":
 	const HAUT := 104.0
 	var a := Vector2.ZERO
 	var b := Vector2.ZERO
@@ -237,40 +237,40 @@ class _Guirlande extends Node2D:
 	var poteaux := true
 	var decale := 0
 
-	func _draw() -> void:
+	func _formes() -> void:
 		var ha := a + Vector2(0, -HAUT)
 		var hb := b + Vector2(0, -HAUT)
 		if poteaux:
-			draw_line(a, ha, Color("4a4038"), 2.5, true)
-			draw_line(b, hb, Color("4a4038"), 2.5, true)
+			_d_line(a, ha, Color("4a4038"), 2.5, true)
+			_d_line(b, hb, Color("4a4038"), 2.5, true)
 		var n := maxi(5, int(a.distance_to(b) / 17.0))
 		var fleche := minf(26.0, a.distance_to(b) * 0.09)
 		var pts := PackedVector2Array()
 		for k in n + 1:
 			var f := float(k) / n
 			pts.append(ha.lerp(hb, f) + Vector2(0, 4.0 * f * (1.0 - f) * fleche))
-		draw_polyline(pts, Color(0.16, 0.14, 0.11, 0.85), 1.3, true)
+		_d_polyline(pts, Color(0.16, 0.14, 0.11, 0.85), 1.3, true)
 		for k in n:
 			var p0: Vector2 = pts[k]
 			var p1: Vector2 = pts[k + 1]
 			var c: Color = teintes[(k + decale) % teintes.size()]
-			draw_colored_polygon(PackedVector2Array([p0.lerp(p1, 0.1), p0.lerp(p1, 0.9), (p0 + p1) / 2.0 + Vector2(0, 13.0)]), c)
+			_d_poly(PackedVector2Array([p0.lerp(p1, 0.1), p0.lerp(p1, 0.9), (p0 + p1) / 2.0 + Vector2(0, 13.0)]), c)
 
 
 ## La banderole d'un piquet de grève : un calicot clair tendu entre deux hampes, sans texte lisible à cette taille.
-class _Banderole extends Node2D:
-	func _draw() -> void:
+class _Banderole extends "res://ville/dessin_fige.gd":
+	func _formes() -> void:
 		var e := Vector2(685.0 / 2.0, 685.0 * 0.63 / 2.0).normalized()      # le long du trottoir (+u à l'écran)
 		var g := -e * 34.0
 		var d := e * 34.0
-		draw_line(g, g + Vector2(0, -92), Color("5a4632"), 2.5, true)
-		draw_line(d, d + Vector2(0, -92), Color("5a4632"), 2.5, true)
+		_d_line(g, g + Vector2(0, -92), Color("5a4632"), 2.5, true)
+		_d_line(d, d + Vector2(0, -92), Color("5a4632"), 2.5, true)
 		var toile := PackedVector2Array([g + Vector2(0, -90), d + Vector2(0, -90), d + Vector2(0, -68), g + Vector2(0, -68)])
-		draw_colored_polygon(toile, Color("ece6d6"))
-		draw_polyline(PackedVector2Array([toile[0], toile[1], toile[2], toile[3], toile[0]]), Color(0.25, 0.22, 0.18, 0.7), 1.0, true)
+		_d_poly(toile, Color("ece6d6"))
+		_d_polyline(PackedVector2Array([toile[0], toile[1], toile[2], toile[3], toile[0]]), Color(0.25, 0.22, 0.18, 0.7), 1.0, true)
 		for k in 2:                                                       # deux lignes d'écriture, en rouge passé
 			var y := -84.0 + 8.0 * k
-			draw_line(g.lerp(d, 0.1) + Vector2(0, y), g.lerp(d, 0.9 - 0.25 * k) + Vector2(0, y), Color("9c3228"), 2.6, true)
+			_d_line(g.lerp(d, 0.1) + Vector2(0, y), g.lerp(d, 0.9 - 0.25 * k) + Vector2(0, y), Color("9c3228"), 2.6, true)
 
 
 ## Le peloton de la course cycliste : une échappée de trois, puis le gros de la troupe, qui remontent la promenade

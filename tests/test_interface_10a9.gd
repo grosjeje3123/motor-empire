@@ -79,10 +79,10 @@ func _essai() -> void:
 	# la personnalité de la marque
 	var traits: Array = jeu.personnalite(jeu.joueur)
 	_verifier(traits.size() == 7 and traits.all(func(t): return float(t[1]) >= 0.0 and float(t[1]) <= 100.0), "sept traits de 0 à 100 (%s)" % str(traits))
-	p.aller("reseau")
+	p.aller("publicite")               # 0.10a18 : onglet « Publicité et image »
 	await _attendre(3)
 	var txt := ""
-	for l in p.ecrans["reseau"].find_children("*", "RichTextLabel", true, false):
+	for l in p.ecrans["publicite"].find_children("*", "RichTextLabel", true, false):
 		txt += l.get_parsed_text() + "\n"
 	_verifier("La marque passe pour" in txt, "la fenêtre Concessions dit pour quoi passe la marque")
 	p.aller("ville")

@@ -32,6 +32,9 @@ var guide := true
 var saisons := true
 var economie := false            # mode économie : moins de passants et de voitures, effets de saison allégés
 var economie_proposee := false    # déjà proposé une fois, sur un appareil qui peinait
+# 0.10a18 : 30 images par seconde au plus. Une cadence régulière plutôt qu'une cadence haute qui varie (et la tablette
+# chauffe moins, donc ne ralentit pas d'elle-même au bout d'un quart d'heure). Par défaut sur tablette.
+var cadence_30 := OS.has_feature("mobile")
 var cote_ouvert := true             # colonne des conseils et des offres, à gauche de la ville (0.10 : repliable)
 var fps := false                 # affiche les images par seconde dans un coin (pour juger la fluidité sur tablette)
 
@@ -48,6 +51,8 @@ func _ready() -> void:
 		cote_ouvert = bool(cf.get_value("jeu", "cote_ouvert", true))
 		economie = bool(cf.get_value("jeu", "economie", false))
 		economie_proposee = bool(cf.get_value("jeu", "economie_proposee", false))
+		cadence_30 = bool(cf.get_value("jeu", "cadence_30", OS.has_feature("mobile")))
+	regler_cadence()
 	for nom in AMBIANCES:
 		var p := AudioStreamPlayer.new()
 		var s = _charger("ambiance_" + nom)
@@ -96,7 +101,12 @@ func enregistrer() -> void:
 	cf.set_value("jeu", "cote_ouvert", cote_ouvert)
 	cf.set_value("jeu", "economie", economie)
 	cf.set_value("jeu", "economie_proposee", economie_proposee)
+	cf.set_value("jeu", "cadence_30", cadence_30)
 	cf.save(REGLAGES)
+
+
+func regler_cadence() -> void:
+	Engine.max_fps = 30 if cadence_30 else 0
 
 
 ## Joue un effet court. « force » de 0 à 1.

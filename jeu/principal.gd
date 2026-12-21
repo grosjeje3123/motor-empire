@@ -21,14 +21,16 @@ const ECRANS := [
 	["production", "Production", "res://jeu/ecrans/production.gd"],
 	["recherche", "Recherche", "res://jeu/ecrans/recherche.gd"],
 	["finances", "Finances et études", "res://jeu/ecrans/finances.gd"],
-	["reseau", "Réseau et publicité", "res://jeu/ecrans/reseau.gd"],
+	["reseau", "Vos concessions", "res://jeu/ecrans/reseau.gd"],
+	["publicite", "Publicité et image", "res://jeu/ecrans/publicite.gd"],
+	["concurrents", "Concurrents et ville", "res://jeu/ecrans/concurrents.gd"],
 ]
 ## La ville reste à l'écran ; chaque bâtiment s'ouvre en fenêtre par-dessus, avec ses onglets.
 ## [clef, nom sur la barre, titre de la fenêtre, onglets (clefs d'ECRANS)]
 const FENETRES := [
 	["usine", "Usine", "Usine %s", ["production"]],
 	["etudes", "Bureau d'études", "Bureau d'études", ["conception", "recherche"]],
-	["reseau", "Concessions", "Concessions %s", ["reseau"]],
+	["reseau", "Concessions", "Concessions %s", ["reseau", "publicite", "concurrents"]],
 	["catalogue", "Catalogue", "Catalogue et musée", ["catalogue"]],
 	["finances", "Banque", "Banque et comptes", ["finances"]],
 ]
@@ -270,8 +272,8 @@ func _etapes_guide() -> Array:
 				["Entrer dans l'usine", "usine"], _guide_vu.has("usine")],
 		["ingenieur", "La recherche", "Sans recherche, vos concurrents déposeront les brevets avant vous. Au [b]bureau d'études[/b], onglet Recherche : [b]lancez un programme[/b] et donnez-lui un budget par trimestre.",
 				["Ouvrir la recherche", "recherche"], c.research != null and c.rd_budget > 0],
-		["directrice", "La publicité et le réseau", "On n'achète pas une marque qu'on ne connaît pas. Dans la fenêtre [b]Concessions[/b] : votre notoriété, le [b]budget de publicité[/b], vos points de vente et ceux de vos concurrents.",
-				["Ouvrir les concessions", "reseau"], _guide_vu.has("reseau")],
+		["directrice", "La publicité et le réseau", "On n'achète pas une marque qu'on ne connaît pas. Dans la fenêtre [b]Concessions[/b], onglet [b]Publicité et image[/b] : votre notoriété et le [b]budget de publicité[/b] ; les autres onglets : vos points de vente, vos concurrents.",
+				["Régler la publicité", "publicite"], _guide_vu.has("reseau") or _guide_vu.has("publicite")],
 		["maire", "Passer au trimestre suivant", "Tout est réglé. Lancez le temps avec [b]▶[/b], en haut à droite : les mois passent, et à la fin du trimestre le moteur calcule les ventes quartier par quartier, face à Montclair et Adler, puis vous donne le bilan. Pressé ? [b]Trimestre suivant[/b] termine le trimestre tout de suite.",
 				[], w.t >= 1],
 		["directrice", "Lire le bilan : le catalogue", "Premier bilan. Dans le [b]Catalogue[/b] : les ventes de chaque voiture, sa marge, son stock, et son [b]prix[/b], qui vaut pour toutes vos concessions. Trop cher, on n'achète pas ; trop bas, vous ne gagnez rien.",
@@ -389,7 +391,7 @@ func _guide_action(cible: String) -> void:
 			_dossier(_meilleur_rival())
 		"lecon:securite":
 			Jeu.lecons_vues["securite"] = true
-			aller("reseau")
+			aller("concurrents")
 		_:
 			if cible.begins_with("lecon:"):          # lecon:hall:<quartier>, lecon:atelier:<quartier>
 				var parts := cible.split(":")
@@ -726,10 +728,19 @@ func _entete_cadre() -> void:
 		noms[e[0]] = e[1]
 	onglets.visible = f[3].size() > 1 and etape == "jeu"
 	for k in f[3]:
-		var b := U.bouton(noms[k], aller.bind(k), "", 17)
+		# 0.10a18 : des onglets qu'on voit (« Dessiner une voiture / Recherche » passaient pour des boutons parmi
+		# d'autres) : plus grands, celui qui est ouvert en foncé, les autres en clair bordé
+		var ouvert: bool = k == courant
+		var b := U.bouton(noms[k], aller.bind(k), "", 19)
 		b.toggle_mode = true
-		b.set_pressed_no_signal(k == courant)
-		b.custom_minimum_size.y = 42
+		b.set_pressed_no_signal(ouvert)
+		b.custom_minimum_size = Vector2(210, 50)
+		var st := S.boite(S.BARRE if ouvert else S.PAPIER_CLAIR, S.BARRE, 2, 8, 12)
+		for etat in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
+			b.add_theme_stylebox_override(etat, st)
+		var encre: Color = S.PAPIER_CLAIR if ouvert else S.BARRE
+		for etat in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
+			b.add_theme_color_override(etat, encre)
 		onglets.add_child(b)
 	retour_ville.visible = etape != "fondation_voiture"
 
@@ -848,7 +859,22 @@ func _temps(delta: float) -> void:
 		_prendre_vignette()
 		Jeu.trimestre_suivant()
 		_en_continu = false
-	_maj()
+		_maj()
+	else:
+		_maj_mois()             # 0.10a18 : un mois ne change que la date (le reste de l'interface suit le trimestre)
+
+
+## La date et la saison seulement : ce qui change d'un mois à l'autre (refaire toute l'interface chaque mois donnait
+## un à-coup sensible sur tablette, toutes les 1,5 s en vitesse rapide).
+func _maj_mois() -> void:
+	Jeu.mois = mois
+	if not Jeu.en_cours() or Jeu.finie() or Jeu.en_faillite():
+		_maj()
+		return
+	var w := Jeu.world
+	stats["date"].text = _date_mois(w)
+	var sais: String = Carte.saison_de(w)
+	stats["reste"].text = ("%s · " % Carte.NOMS_SAISONS[sais] if sais != "" else "") + "trimestre %d sur %d" % [mini(w.t + 1, w.end_t), w.end_t]
 
 
 ## Joue jusqu'à quatre trimestres ; un rapport important arrête la série.
@@ -1155,6 +1181,14 @@ func _reglages(v: VBoxContainer) -> void:
 	ce.add_theme_font_size_override("font_size", 17)
 	ce.toggled.connect(func(on): Sons.economie = on; Sons.enregistrer())
 	v.add_child(ce)
+	var c30 := CheckBox.new()
+	c30.text = "Images régulières : 30 par seconde"
+	c30.tooltip_text = "Une cadence stable plutôt qu'une cadence haute qui varie ; la tablette chauffe moins. Conseillé sur tablette."
+	c30.focus_mode = Control.FOCUS_NONE
+	c30.button_pressed = Sons.cadence_30
+	c30.add_theme_font_size_override("font_size", 17)
+	c30.toggled.connect(func(on): Sons.cadence_30 = on; Sons.regler_cadence(); Sons.enregistrer())
+	v.add_child(c30)
 
 
 ## Fenêtre Options : en partie, sauvegarder et charger ; partout, le son, les saisons, le guide ; puis le menu
@@ -2411,7 +2445,7 @@ func actions_lieu(id: String) -> Array:
 			if Jeu.joueur.over_limit >= 1 or Jeu.joueur.debt > 0.8 * Jeu.joueur.credit_line():
 				out.append(["Réunion de crise…", _crise, "Ce qui peut encore ramener la dette sous la ligne de crédit, chiffré."])
 		"publicitaire":
-			out.append(["Campagnes et budget de réclame", _vers.bind("reseau"), "Affiches, journal, lancement d'un modèle : chaque campagne est chiffrée avant d'être signée."])
+			out.append(["Campagnes et budget de réclame", _vers.bind("publicite"), "Affiches, journal, lancement d'un modèle : chaque campagne est chiffrée avant d'être signée."])
 			out.append(["Lire le dernier numéro", journal.bind(-1), "Ce que la presse dit de la marque."])
 		"avocat":
 			out.append(["Brevets et recherche", _vers.bind("recherche"), "Brevets déposés, licences, programme en cours."])
@@ -2420,7 +2454,7 @@ func actions_lieu(id: String) -> Array:
 				for r in Jeu.rivaux():
 					if not r.bankrupt:
 						out.append(["Dossier %s…" % r.name, _dossier.bind(r), "Ce qu'on sait de lui, et ce qu'on peut tenter contre lui."])
-			out.append(["Service de sécurité", _vers.bind("reseau"), "Protéger l'usine et le bureau d'études de leurs coups."])
+			out.append(["Service de sécurité", _vers.bind("concurrents"), "Protéger l'usine et le bureau d'études de leurs coups."])
 		"journaliste":
 			out.append(["Lire le dernier numéro", journal.bind(-1), "L'Écho de l'Automobile, et ses anciens numéros."])
 			out.append(["Commander un essai comparatif", _vers.bind("catalogue"), "Un match de presse face à la plus vendue des concurrentes (fenêtre Catalogue)."])
@@ -3581,6 +3615,10 @@ func _film_fini(rendre := true) -> void:
 func _prendre_vignette() -> void:
 	if etape != "jeu" or calque_fenetres.get_child_count() > 0 or fenetre_ouverte != "" or DisplayServer.get_name() == "headless":
 		return
+	# 0.10a18 : sur tablette, relire l'image de l'écran fige la carte graphique un instant : une vignette par an suffit
+	# (les sauvegardes d'un trimestre à l'autre gardent celle de l'année)
+	if OS.has_feature("mobile") and Jeu.vignette != null and Jeu.world.t % 4 != 3:
+		return
 	var img := get_viewport().get_texture().get_image()
 	if img == null or img.is_empty():
 		return
@@ -3590,6 +3628,7 @@ func _prendre_vignette() -> void:
 
 ## Gestionnaire de sauvegardes : trois emplacements, puis les automatiques de la partie en cours et des autres parties.
 func _sauvegardes() -> void:
+	Jeu.attendre_ecriture()
 	var en_partie := etape == "jeu" and Jeu.en_cours() and Jeu.fondee()
 	fermer_fenetres()
 	var v := U.vbox(12)

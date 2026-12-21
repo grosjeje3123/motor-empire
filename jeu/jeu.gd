@@ -531,7 +531,7 @@ func trimestre_suivant() -> void:
 		journaux = journaux.slice(-120)
 	change.emit()
 	trimestre_joue.emit(dernier_rapport)
-	sauver_auto()
+	sauver_auto(true)          # 0.10a18 : écrite en tâche de fond (c'était un à-coup de plus à chaque trimestre)
 	if finie():
 		partie_finie.emit()
 
@@ -672,12 +672,18 @@ func _rapport(date: String, nouvelles: Array, en_vente: Array) -> Dictionary:
 
 # ----------------------------------------------------------------------------- sauvegarde
 func _sauver_dans(chemin: String) -> String:
-	return SV.save(world, chemin, {"joueur": world.companies.find(joueur), "historique": historique,
+	attendre_ecriture()
+	return SV.save(world, chemin, _extra())
+
+
+## Ce que l'interface ajoute au monde dans une sauvegarde.
+func _extra() -> Dictionary:
+	return {"joueur": world.companies.find(joueur), "historique": historique,
 			"etude": etude, "etude_date": etude_date, "parc": parc, "rapports_importants": rapports_importants, "difficulte": difficulte, "voix": voix,
 			"teinte": teinte, "embleme": embleme, "lignes": lignes, "bilans": bilans, "guide_etape": guide_etape,
 			"lecons": lecons, "lecons_vues": lecons_vues,
 			"chantiers": {"debuts": chantiers_debuts, "besoin": croissance_besoin, "cap": cap_vue}, "journaux": journaux,
-			"temps_jeu": temps_jeu, "livraisons": livraisons, "salons": salons, "fer": fer})
+			"temps_jeu": temps_jeu, "livraisons": livraisons, "salons": salons, "fer": fer}
 
 
 # ----------------------------------------------------------------------------- gestionnaire de sauvegardes (0.10)
@@ -711,6 +717,7 @@ func _fiche() -> Dictionary:
 
 ## Sauvegarde avec sa fiche et sa vignette. Rend "" ou le message d'erreur.
 func _sauver_fiche(chemin: String) -> String:
+	attendre_ecriture()
 	DirAccess.make_dir_recursive_absolute(chemin.get_base_dir())
 	var err := _sauver_dans(chemin)
 	if err != "":
@@ -749,6 +756,7 @@ static func fiche_de(chemin: String) -> Dictionary:
 ## 0.10a5 : copie une sauvegarde (avec sa fiche et sa vignette) dans le premier emplacement libre ; rend son numéro, 0 si
 ## tout est pris.
 func copier_sauvegarde(chemin: String) -> int:
+	attendre_ecriture()
 	for k in range(1, EMPLACEMENTS + 1):
 		var dst := fichier_emplacement(k)
 		if FileAccess.file_exists(dst) or FileAccess.file_exists(dst + ".bak"):
@@ -816,24 +824,73 @@ func sauver() -> bool:
 
 ## Sauvegarde automatique, sans rien dire : à chaque trimestre joué, et quand l'appli passe en arrière-plan ou que la
 ## tablette demande « retour ». Dans un fichier à part : « Sauver » et « Charger » gardent la sauvegarde du joueur.
-func sauver_auto() -> bool:
+## 0.10a18 : « en_fond » (le trimestre joué) : le texte est préparé une seule fois, ici, puis les fichiers sont
+## écrits par une tâche de fond ; tout ce qui lit ou écrit une sauvegarde attend d'abord qu'elle ait fini.
+func sauver_auto(en_fond := false) -> bool:
 	if world == null or joueur == null or not fondee():
 		return false
+	attendre_ecriture()
 	Profil.noter(self)   # 0.10a8 : le musée automobile, commun à toutes les parties
 	if finie():          # faillite ou fin de période : jamais par-dessus le dernier état encore jouable
 		return _sauver_fiche(dossier_partie() + "/fin.json") == ""
 	# les quatre derniers trimestres de cette partie, et le début de chaque décennie (gardé pour toujours)
+	var chemins := []
 	if not fer:
-		_sauver_fiche(dossier_partie() + "/trimestre_%d.json" % (world.t % 4))
+		chemins.append(dossier_partie() + "/trimestre_%d.json" % (world.t % 4))
 	# 0.10a4 : la première automatique de chaque décennie (la partie commence avant la première, au premier trimestre)
 	var decennie := D.START_YEAR + (world.t / 40) * 10
 	if not fer and not FileAccess.file_exists(dossier_partie() + "/decennie_%d.json" % decennie):
-		_sauver_fiche(dossier_partie() + "/decennie_%d.json" % decennie)
-	return _sauver_fiche(FICHIER_AUTO) == ""
+		chemins.append(dossier_partie() + "/decennie_%d.json" % decennie)
+	chemins.append(FICHIER_AUTO)
+	var texte := SV.texte(world, _extra())
+	var fiche := JSON.stringify(_fiche())
+	var png := vignette.save_png_to_buffer() if vignette != null else PackedByteArray()
+	if en_fond:
+		_ecriture = WorkerThreadPool.add_task(_ecrire_fiches.bind(texte, fiche, png, chemins), false, "sauvegarde automatique")
+		return true
+	return _ecrire_fiches(texte, fiche, png, chemins) == ""
+
+
+var _ecriture := -1                  # tâche d'écriture de sauvegarde en cours (WorkerThreadPool), -1 sinon
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_PREDELETE or what == NOTIFICATION_APPLICATION_PAUSED \
+			or what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		attendre_ecriture()           # la sauvegarde du dernier trimestre est sur le disque avant qu'on parte
+
+
+## Attend la fin d'une sauvegarde automatique écrite en tâche de fond.
+func attendre_ecriture() -> void:
+	if _ecriture >= 0:
+		WorkerThreadPool.wait_for_task_completion(_ecriture)
+		_ecriture = -1
+
+
+## Écrit une sauvegarde, sa fiche et sa vignette dans chaque fichier. Ne touche ni au monde ni à la scène.
+func _ecrire_fiches(texte: String, fiche: String, png: PackedByteArray, chemins: Array) -> String:
+	var err := ""
+	for chemin: String in chemins:
+		DirAccess.make_dir_recursive_absolute(chemin.get_base_dir())
+		var e := SV.ecrire(texte, chemin)
+		if e != "":
+			err = e
+			continue
+		var f := FileAccess.open(chemin + ".fiche.json", FileAccess.WRITE)
+		if f != null:
+			f.store_string(fiche)
+			f.close()
+		if not png.is_empty():
+			var fp := FileAccess.open(chemin + ".png", FileAccess.WRITE)
+			if fp != null:
+				fp.store_buffer(png)
+				fp.close()
+	return err
 
 
 ## La sauvegarde la plus récente, celle du joueur ou l'automatique (à égalité, celle du joueur).
 func fichier_recent() -> String:
+	attendre_ecriture()
 	var meilleur := FICHIER
 	var tm := FileAccess.get_modified_time(FICHIER) if FileAccess.file_exists(FICHIER) else -1
 	for k in range(2, EMPLACEMENTS + 1):
@@ -848,6 +905,7 @@ func fichier_recent() -> String:
 
 ## Vrai aussi quand seule la copie de secours reste : charger() sait la reprendre (0.8a13).
 func sauvegarde_existe() -> bool:
+	attendre_ecriture()
 	return FileAccess.file_exists(FICHIER) or FileAccess.file_exists(FICHIER + ".bak") or FileAccess.file_exists(FICHIER_AUTO)
 
 
@@ -856,6 +914,7 @@ func sauvegarde_manuelle_existe() -> bool:
 
 
 func charger(chemin: String = FICHIER) -> bool:
+	attendre_ecriture()
 	var r := SV.load(chemin)
 	if r[0] == null:
 		message.emit(r[1], false)

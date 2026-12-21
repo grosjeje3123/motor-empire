@@ -347,33 +347,48 @@ func _voisines(a: Dictionary) -> Array:
 	return out
 
 
-## 0.10a18 : avec « vu » (le rectangle visible, en pixels de la ville), le pas complet (priorités, distances, fins de
-## trajet) ne tourne qu'une image sur deux, sur le temps écoulé depuis le précédent ; l'image d'entre-deux avance
-## seulement les voitures à l'écran, à leur vitesse du moment, sans toucher à l'état de la circulation.
+## 0.10a18 : avec « vu » (le rectangle visible, en pixels de la ville), chaque voiture ne fait son pas complet
+## (priorités, distances, fins de trajet) qu'une image sur deux, sur le temps écoulé depuis le précédent : une moitié
+## des voitures aux images paires, l'autre aux impaires, pour que chaque image coûte autant (0.10a18b : avant, toutes
+## à la même image, et les images alternaient lourdes et légères). Entre deux pas, une voiture à l'écran avance
+## seulement à sa vitesse du moment, sans toucher à l'état de la circulation.
 var _tour := 0
-var _cumul := 0.0
+var _horloge := 0.0
+var _moitie := 0                  # pour répartir les voitures entre images paires et impaires
 
 
 func avancer(delta: float, vu := Rect2()) -> void:
-	_cumul += delta
+	_horloge += delta
 	_tour += 1
-	if vu.size == Vector2.ZERO or _tour % 2 == 0:
-		_pas(_cumul)
-		_cumul = 0.0
+	if vu.size == Vector2.ZERO:
+		_pas(delta, -1)
 		return
+	var parite := _tour % 2
+	_pas(0.0, parite)
 	for a in autos:
-		if a.has("finie") or a.has("fondu"):
+		if int(a.get("moitie", 0)) == parite or a.has("finie") or a.has("fondu"):
 			continue
 		var sp: Sprite2D = a["sp"]
 		if vu.has_point(sp.position):
 			var cum: PackedFloat32Array = a["cum"]
-			_placer(a, minf(float(a["s"]) + float(a["v"]) * _cumul, cum[-1]))
+			_placer(a, minf(float(a["s"]) + float(a["v"]) * (_horloge - float(a.get("maj", _horloge))), cum[-1]))
 
 
-func _pas(delta: float) -> void:
+## Un pas pour les voitures de cette moitié (-1 : toutes, avec ce delta) ; sinon chacune sur son propre temps écoulé.
+func _pas(delta_tous: float, parite: int) -> void:
 	_ranger()
 	for i in range(autos.size() - 1, -1, -1):
 		var a: Dictionary = autos[i]
+		if not a.has("moitie"):
+			a["moitie"] = _moitie
+			_moitie = 1 - _moitie
+			a["maj"] = _horloge - delta_tous
+		var delta: float = delta_tous
+		if parite >= 0:
+			if int(a["moitie"]) != parite:
+				continue
+			delta = _horloge - float(a["maj"])
+		a["maj"] = _horloge
 		var cum: PackedFloat32Array = a["cum"]
 		var total: float = cum[-1]
 		var s: float = a["s"]
