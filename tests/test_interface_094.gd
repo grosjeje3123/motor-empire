@@ -178,7 +178,7 @@ func _essai() -> void:
 		p.fermer_fenetres()
 		await _attendre(3)
 		vues[jeu.world.t % 4] = [carte.saison, carte.meteo.genre, carte._mobilier.allumes, p.stats["reste"].text, carte._sol_saison.enneige, carte._sol_saison.mouille,
-				carte.ville.sol.material != null, carte._pietons.abrites, carte._sol_saison.feuillage, carte._plage.ouverte]
+				carte.ville.sol.enneige, carte._pietons.abrites, carte._sol_saison.feuillage, carte._plage.ouverte]
 	_verifier(vues[0][0] == "hiver" and vues[1][0] == "printemps" and vues[2][0] == "ete" and vues[3][0] == "automne", "un trimestre, une saison : hiver, printemps, été, automne")
 	_verifier(vues[0][1] == "neige" and vues[3][1] == "pluie" and vues[1][1] == "" and vues[2][1] == "", "neige en hiver, pluie en automne, rien au printemps ni en été")
 	_verifier(vues[0][2] and vues[3][2] and not vues[1][2] and not vues[2][2] and carte._mobilier.reverberes.size() > 300, "les réverbères s'allument en automne et en hiver (%d réverbères)" % carte._mobilier.reverberes.size())

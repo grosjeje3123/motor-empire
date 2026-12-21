@@ -116,7 +116,7 @@ func _ready() -> void:
 			lieux.append(Rect2(Ville.bloc_u(cc.x) + 0.05, Ville.bloc_v(cc.y) + 0.05, 0.9, 0.65))
 	for d in ville.digues:
 		lieux.append(d)
-	_pietons = preload("res://jeu/pietons.gd").new(_rues, ville.objets, lieux)
+	_pietons = preload("res://jeu/pietons.gd").new(_rues, ville.objets, lieux, ville.obstacles)
 	_mobilier = preload("res://jeu/mobilier.gd").new(ville)
 	_mobilier.regler(zoom)
 	_sol_saison = preload("res://jeu/saisons.gd").new(ville)
@@ -224,6 +224,8 @@ func _preparer() -> void:
 			if voisin.is_empty() or voisin["quartier"] != q:
 				_bords[q].append([cote[1], cote[2]])
 	for v in ville.voies:
+		if ville.interne(v):              # sous un bâtiment de plusieurs cases : ni passants ni voitures (0.10a18)
+			continue
 		for n in [v["a"], v["b"]]:
 			var l: Array = _voies_par_noeud.get(n, [])
 			l.append(v)
@@ -690,10 +692,11 @@ func _process(delta: float) -> void:
 	_regler_saison()
 	if not Jeu.en_cours() or not montrer_circulation or not is_visible_in_tree():
 		return
-	_circulation.avancer(delta)
+	var vu := Rect2(-monde.position / zoom, size / zoom).grow(160.0)     # ce qui est à l'écran, en pixels de la ville
+	_circulation.avancer(delta, vu)
 	if zoom < SEUIL_POINTS:
 		calque.queue_redraw()          # vue d'ensemble : les points de couleur suivent les voitures
-	_pietons.avancer(delta, zoom)
+	_pietons.avancer(delta, zoom, vu)
 	_large.avancer(delta, zoom)
 	_plage.avancer(delta, zoom)
 	_chronique.avancer(delta, zoom)

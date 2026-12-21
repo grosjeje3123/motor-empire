@@ -27,17 +27,19 @@ uniform float froid = 0.0;
 void fragment() {
 	vec4 c = COLOR;
 	if (c.a > 0.05 && neige > 0.0) {
-		float d = 1.0;
-		for (int i = 1; i <= 5; i++) {
-			float y = UV.y - epaisseur * (1.0 + 0.9 * froid) * float(i) / 5.0 * TEXTURE_PIXEL_SIZE.y;
-			float a = y < 0.0 ? 0.0 : texture(TEXTURE, vec2(UV.x, y)).a;
-			if (a < 0.5) {
-				d = float(i - 1) / 5.0;
-				break;
+		// 0.10a18 : deux lectures de la texture au lieu de cinq (la neige des toits coûtait cher aux tablettes).
+		// Vide à 0,6 de l'épaisseur au-dessus : couche franche ; vide seulement à 1 : bord adouci.
+		float ep = epaisseur * (1.0 + 0.9 * froid) * TEXTURE_PIXEL_SIZE.y;
+		float y1 = UV.y - ep * 0.6;
+		float k = 0.0;
+		if (y1 < 0.0 || texture(TEXTURE, vec2(UV.x, y1)).a < 0.5) {
+			k = 0.93;
+		} else {
+			float y2 = UV.y - ep;
+			if (y2 < 0.0 || texture(TEXTURE, vec2(UV.x, y2)).a < 0.5) {
+				k = 0.5;
 			}
 		}
-		// une couche franche, au bord adouci : d = 0 tout en haut, 0,8 au bas de la bande
-		float k = d < 0.5 ? 0.93 : (d < 0.7 ? 0.72 : (d < 0.9 ? 0.34 : 0.0));
 		COLOR.rgb = mix(c.rgb, vec3(0.95, 0.97, 1.0), k * neige);
 	}
 }
@@ -78,16 +80,17 @@ void fragment() {
 	vec3 vq = mix(tex.rgb, min(cq * lum, vec3(1.0)), force_q);
 	vec3 c = mix(tex.rgb, mix(vq, vp, t), feuille) * lumiere;
 	if (tex.a > 0.05 && neige > 0.0) {
-		float d = 1.0;
-		for (int i = 1; i <= 5; i++) {
-			float y = UV.y - epaisseur * float(i) / 5.0 * TEXTURE_PIXEL_SIZE.y;
-			float a = y < 0.0 ? 0.0 : texture(TEXTURE, vec2(UV.x, y)).a;
-			if (a < 0.5) {
-				d = float(i - 1) / 5.0;
-				break;
+		float ep = epaisseur * TEXTURE_PIXEL_SIZE.y;      // deux lectures au lieu de cinq (0.10a18), comme SHADER_DECOR
+		float y1 = UV.y - ep * 0.6;
+		float k = 0.0;
+		if (y1 < 0.0 || texture(TEXTURE, vec2(UV.x, y1)).a < 0.5) {
+			k = 0.93;
+		} else {
+			float y2 = UV.y - ep;
+			if (y2 < 0.0 || texture(TEXTURE, vec2(UV.x, y2)).a < 0.5) {
+				k = 0.5;
 			}
 		}
-		float k = d < 0.5 ? 0.93 : (d < 0.7 ? 0.72 : (d < 0.9 ? 0.34 : 0.0));
 		c = mix(c, vec3(0.95, 0.97, 1.0), k * neige);
 	}
 	COLOR = vec4(c, tex.a * v.a);
@@ -209,6 +212,7 @@ func _poser_froid(x: float) -> void:
 	froid = x
 	_mat_sol.set_shader_parameter("froid", x)
 	_mat_decor.set_shader_parameter("froid", x)
+	_ville.sol.regler_neige(neige, froid)
 
 
 func _poser_neige(x: float) -> void:
@@ -216,6 +220,7 @@ func _poser_neige(x: float) -> void:
 	_mat_arbre.set_shader_parameter("neige", x)
 	_mat_sol.set_shader_parameter("neige", x)
 	_mat_decor.set_shader_parameter("neige", x)
+	_ville.sol.regler_neige(neige, froid)
 
 
 ## Mode économie : les arbres perdent leur shader de saison, les toits leur neige (le sol garde la sienne).
@@ -236,7 +241,7 @@ func economiser(oui: bool) -> void:
 
 ## Pose ou retire les shaders de neige : le sol (net et cuit), et chaque dessin fixe qui n'a pas déjà le sien.
 func _materiaux(oui: bool) -> void:
-	_ville.sol.material = _mat_sol if oui else null
+	_ville.sol.enneige = oui                 # le sol de la ville porte sa neige dans son propre shader (0.10a18)
 	_ville.sol_cuit.material = _mat_sol if oui else null
 	for sp in _ville.objets.get_children():
 		if sp is Sprite2D and sp.has_meta("decor"):

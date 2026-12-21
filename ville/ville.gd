@@ -192,6 +192,8 @@ var _courante := ""               # parcelle en cours de pose (pour retrouver la
 var _par_id := {}                 # id -> parcelle
 var amenagements: Array = []       # [type, Rect2 dans le repère du plan, détail] : allées, pelouses, parterres, parkings…
 var digues: Array = []            # tronçons de digue bordés par la ville (pour les promeneurs)
+var obstacles: Array = []         # 0.10a18 : emprises au sol (Rect2 du plan) des bâtiments de la planche 2 et des arbres
+                                  # des places : les flâneurs les contournent
 var stationnements: Array = []     # places de parking : {"p": point du plan, "flip": voiture selon u ?, "q": quartier}
 var potagers := {}                # case -> [Rect2 des jardins dans la case, rangées selon u ?]
 var case_mine := Vector2i(-1, -1)      # fosse de mine et terril (pour les captures)
@@ -470,6 +472,7 @@ func _construire() -> void:
 	amenagements.clear()
 	stationnements.clear()
 	digues.clear()
+	obstacles.clear()
 	for n in get_children():
 		remove_child(n)
 		n.queue_free()
@@ -552,6 +555,7 @@ func _cuire_sol() -> void:
 	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	var copie: Node2D = preload("res://ville/sol.gd").new()
 	copie.ville = self
+	copie.source = sol                     # même maillage, enregistré au premier dessin (la ville est alors complète)
 	copie.transform = Transform2D(Vector2(r, 0), Vector2(0, r), -origine * r)
 	vp.add_child(copie)
 	add_child(vp)
@@ -986,6 +990,9 @@ func _monument_taille(nom: String, echelle: float) -> Vector2:
 func _monument(nom: String, x: int, y: int, coin: Vector2, echelle: float, miroir := false) -> Sprite2D:
 	var pied := ecran(bloc_u(x) + coin.x, bloc_v(y) + coin.y)
 	var sp := _image("res://assets/batiments/%s.png" % nom, pied, pied, MONUMENTS[nom][0], echelle, miroir)
+	var t := _monument_taille(nom, echelle)
+	var emprise := Vector2(t.y, t.x) if miroir else t          # retourné : les deux faces échangent leur largeur
+	obstacles.append(Rect2(Vector2(bloc_u(x), bloc_v(y)) + coin - emprise, emprise))
 	if miroir:
 		sp.modulate = Color(0.88, 0.88, 0.9)
 	return sp
@@ -1198,6 +1205,9 @@ func _poser_decor(decor: String, x: int, y: int) -> void:
 			_noter("place du marché : halle et monument aux morts (planche 2)")
 			for coin in [Vector2(0.10, 0.10), Vector2(0.90, 0.10), Vector2(0.10, 0.90), Vector2(0.5, 0.08), Vector2(0.08, 0.5)]:
 				_arbre(Vector2(bloc_u(x), bloc_v(y)) + coin, r.randi_range(1, 6), 0.75)
+				obstacles.append(Rect2(Vector2(bloc_u(x), bloc_v(y)) + coin - Vector2(0.035, 0.035), Vector2(0.07, 0.07)))
+			# la colonne d'affichage que jeu/mobilier.gd pose sur la place
+			obstacles.append(Rect2(Vector2(bloc_u(x), bloc_v(y)) + Vector2(0.86, 0.62) - Vector2(0.03, 0.03), Vector2(0.06, 0.06)))
 			var t := _monument_taille("halle", 1.1)
 			_monument("halle", x, y, Vector2(0.42 + t.x / 2, 0.38 + t.y / 2), 1.1)
 			_monument("monument", x, y, Vector2(0.95, 0.95), 0.5)
@@ -1491,6 +1501,23 @@ func _types(compte: Dictionary, n: int, est_u: bool) -> Array:
 
 
 ## Vrai si la voie longe au moins une parcelle de ville.
+## 0.10a18 : rue qui passe à l'intérieur d'une parcelle de plusieurs cases (sous l'usine Adler, de deux cases sur
+## deux) : dessinée sous le bâtiment, mais ni les passants ni les voitures ne l'empruntent.
+func interne(v: Dictionary) -> bool:
+	var a: Vector2i = v["a"]
+	var b: Vector2i = v["b"]
+	var c0: Vector2i
+	var c1: Vector2i
+	if a.x == b.x:
+		c0 = Vector2i(a.x - 1, mini(a.y, b.y))
+		c1 = Vector2i(a.x, mini(a.y, b.y))
+	else:
+		c0 = Vector2i(mini(a.x, b.x), a.y - 1)
+		c1 = Vector2i(mini(a.x, b.x), a.y)
+	var p0: Dictionary = urbain.get(c0, {})
+	return not p0.is_empty() and int(p0.get("l", 1)) * int(p0.get("h", 1)) > 1 and p0 == urbain.get(c1, {})
+
+
 func bordee(v: Dictionary) -> bool:
 	var a: Vector2i = v["a"]
 	var b: Vector2i = v["b"]

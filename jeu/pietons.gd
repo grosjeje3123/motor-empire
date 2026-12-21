@@ -24,7 +24,7 @@ var visibles := true
 var economie := false               # un passant sur deux seulement
 
 
-func _init(rues_par_quartier: Dictionary, objets_ville: Node2D, lieux: Array = []) -> void:
+func _init(rues_par_quartier: Dictionary, objets_ville: Node2D, lieux: Array = [], obstacles: Array = []) -> void:
 	rues = rues_par_quartier
 	objets = objets_ville
 	rng.seed = 1952
@@ -43,9 +43,11 @@ func _init(rues_par_quartier: Dictionary, objets_ville: Node2D, lieux: Array = [
 		for k in NOMBRE[q]:
 			_creer(q)
 	# flâneurs : place du marché, parvis, digue (marche d'un point à l'autre à l'intérieur du lieu)
+	# 0.10a18 : ils contournent ce qui est bâti dans le lieu (la halle de la place du marché, ses arbres, la colonne)
 	for r in lieux:
+		var obs: Array = obstacles.filter(func(o: Rect2): return o.grow(0.03).intersects(r)).map(func(o: Rect2): return o.grow(0.03))
 		for k in int(clampf(r.get_area() * 14.0, 2, 22)):
-			_creer_flaneur(r)
+			_creer_flaneur(r, obs)
 
 
 ## Décalage du trottoir pour une rue (a → b) : côté +1 ou -1 de l'axe de la rue.
@@ -53,6 +55,10 @@ static func trottoir(a: Vector2i, b: Vector2i, cote: int) -> Vector2:
 	var selon_u := a.y == b.y
 	var vo := Ville.voie(selon_u, a.y if selon_u else a.x)
 	var d: float = vo["decalage"] + cote * (vo["ecart"] / 2.0 + 0.022)
+	if cote * float(vo["decalage"]) > 0.0:
+		# 0.10a18 : promenade du bord de mer, côté ville : la chaussée y est décalée, pas le trottoir des îlots
+		# (avant, ces passants marchaient à un tiers d'îlot dans les hôtels du front de mer)
+		d = cote * (vo["ecart"] / 2.0 + 0.022)
 	return Vector2(0, d) if selon_u else Vector2(d, 0)
 
 
@@ -98,13 +104,45 @@ func _sprite() -> Sprite2D:
 	return sp
 
 
-func _point(r: Rect2) -> Vector2:
-	return r.position + Vector2(rng.randf() * r.size.x, rng.randf() * r.size.y)
+## Un point du lieu, hors des obstacles ; avec « depuis », joignable en ligne droite sans en traverser (sinon depuis).
+func _point(r: Rect2, obs: Array = [], depuis = null) -> Vector2:
+	for essai in 16:
+		var p := r.position + Vector2(rng.randf() * r.size.x, rng.randf() * r.size.y)
+		var bon := true
+		for o: Rect2 in obs:
+			if o.has_point(p) or (depuis != null and coupe(depuis, p, o)):
+				bon = false
+				break
+		if bon:
+			return p
+	return depuis if depuis != null else r.position
 
 
-func _creer_flaneur(r: Rect2) -> void:
-	var p := _point(r)
-	gens.append({"sp": _sprite(), "zone": r, "p": p, "cible": _point(r), "vitesse": VITESSE * rng.randf_range(0.6, 1.0),
+## Le segment a → b traverse-t-il le rectangle r ? (Liang-Barsky)
+static func coupe(a: Vector2, b: Vector2, r: Rect2) -> bool:
+	var t0 := 0.0
+	var t1 := 1.0
+	var d := b - a
+	for k in 4:
+		var pk: float = [-d.x, d.x, -d.y, d.y][k]
+		var qk: float = [a.x - r.position.x, r.end.x - a.x, a.y - r.position.y, r.end.y - a.y][k]
+		if absf(pk) < 1e-9:
+			if qk < 0.0:
+				return false
+		else:
+			var t := qk / pk
+			if pk < 0.0:
+				t0 = maxf(t0, t)
+			else:
+				t1 = minf(t1, t)
+			if t0 > t1:
+				return false
+	return true
+
+
+func _creer_flaneur(r: Rect2, obs: Array = []) -> void:
+	var p := _point(r, obs)
+	gens.append({"sp": _sprite(), "zone": r, "obs": obs, "p": p, "cible": _point(r, obs, p), "vitesse": VITESSE * rng.randf_range(0.6, 1.0),
 			"pas": rng.randf() * 10.0, "pause": rng.randf_range(0.0, 3.0)})
 	_poser(gens[-1], Vector2(1, 0))
 
@@ -165,7 +203,14 @@ func _montrer() -> void:
 		gens[i]["sp"].visible = visibles and not (economie and i % 2 == 1)
 
 
-func avancer(delta: float, zoom: float) -> void:
+## 0.10a18 : avec « vu » (le rectangle visible, en pixels de la ville), un passant hors de l'écran n'avance qu'une
+## image sur huit, du temps écoulé depuis sa dernière mise à jour ; à l'écran, à chaque image.
+var _horloge := 0.0
+var _tour := 0
+var _hors := PackedByteArray()
+
+
+func avancer(delta: float, zoom: float, vu := Rect2()) -> void:
 	if not _a_basculer.is_empty():                 # la pluie arrive ou s'en va : les parapluies suivent en cinq secondes
 		for k in mini(maxi(1, int(ceil(parapluies.size() * delta / 5.0))), _a_basculer.size()):
 			_a_basculer.pop_back().visible = abrites
@@ -175,26 +220,38 @@ func avancer(delta: float, zoom: float) -> void:
 		_montrer()
 	if not voir:
 		return
+	_horloge += delta
+	_tour += 1
+	if _hors.size() != gens.size():
+		_hors.resize(gens.size())
+		_hors.fill(0)
+	var tout := vu.size == Vector2.ZERO
 	for i in gens.size():
 		if economie and i % 2 == 1:
 			continue
+		if _hors[i] == 1 and (i + _tour) % 8 != 0:
+			continue
 		var g: Dictionary = gens[i]
+		if not tout:
+			_hors[i] = 0 if vu.has_point((g["sp"] as Sprite2D).position) else 1
+		var dt: float = _horloge - float(g.get("maj", _horloge - delta))
+		g["maj"] = _horloge
 		if g["pause"] > 0.0:
-			g["pause"] -= delta
+			g["pause"] -= dt
 			var sp: Sprite2D = g["sp"]
 			sp.frame = (sp.frame / 8) * 8         # immobile : image de repos
 			continue
 		var but: Vector2 = g["coin"] if g.has("coin") else g["cible"]
 		var p: Vector2 = g["p"]
 		var dv := but - p
-		var pas: float = g["vitesse"] * delta
+		var pas: float = g["vitesse"] * dt
 		if dv.length() <= pas:
 			p = but
 			if g.has("coin"):
 				g.erase("coin")
 			elif g.has("zone"):
-				g["cible"] = _point(g["zone"])
-				if rng.randf() < 0.5:
+				g["cible"] = _point(g["zone"], g["obs"], p)
+				if rng.randf() < 0.5 or g["cible"] == p:
 					g["pause"] = rng.randf_range(1.0, 6.0)
 			else:
 				_suite(g)

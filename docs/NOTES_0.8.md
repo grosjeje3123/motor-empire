@@ -1,6 +1,6 @@
 # Motor Empire 0.8 et 0.9 — notes pour la relecture et la session de test
 
-État au 21 décembre 2026, version 0.10-alpha17. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
+État au 21 décembre 2026, version 0.10-alpha18. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
 
 ## Ce que la 0.8 ajoute
 
@@ -18,6 +18,35 @@ partie de onze ans.
 | Transfert de technologie | ingénieur en chef | à partir de 1952, recherche en cours sans brevet | 150 % de ce qui reste à financer ; acquis tout de suite |
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
+
+## Ce que la 0.10a18 ajoute : la ville allégée pour les tablettes, des passants qui ne traversent plus les murs
+
+Mesures sur PC (même partie, zoom moyen sur le centre, en hiver) : de 5 540 à 1 100 appels de dessin par image en
+mode complet, 870 en mode économie ; le travail des scripts de la carte passe de 8,1 à 5,3 ms par image (3,5 ms en
+mode économie). Rien ne change dans la partie : le moteur n'est pas touché.
+
+- **Le sol de la ville en un seul maillage** : il était redessiné forme par forme, près de 4 000 appels de dessin à
+  chaque image, ce qui étranglait le pilote graphique des tablettes. Ses formes sont maintenant rangées une fois, au
+  chargement (50 000 sommets, une quarantaine de millisecondes), dans un maillage que la carte graphique trace d'un
+  coup ; le grain et la neige sont dans son shader. Le rendu est identique à l'œil (moins de 0,3 % de pixels différents,
+  comparé à quatre zooms et sous la neige).
+- **Neige et pluie calculées par la carte graphique** : les 460 flocons (920 pendant le grand froid de 1954) et les
+  330 gouttes étaient recalculés et redessinés un par un à chaque image, autant d'appels de dessin. Ils forment un
+  seul MultiMesh que la carte graphique fait tomber, osciller et reboucler : un appel, aucun calcul côté script.
+- **Neige sur les toits et les arbres** : deux lectures de texture par pixel au lieu de cinq.
+- **Lueurs des réverbères** : les flaques de lumière au pied des réverbères passent sur une couche du sol, tracées
+  d'un coup (chacune coûtait un appel de dessin).
+- **Passants et voitures** : un passant hors de l'écran n'avance qu'une image sur huit ; la circulation fait son
+  calcul complet (priorités, distances) une image sur deux et, entre les deux, avance seulement les voitures visibles.
+- **Passants dans les bâtiments**, trois causes corrigées :
+  - sur la place du marché, les flâneurs traversaient la halle (et la colonne d'affichage, les arbres) : ils les
+    contournent ;
+  - le long de la promenade du bord de mer, les passants côté ville marchaient à un tiers d'îlot dans les hôtels
+    (le décalage de la chaussée s'appliquait aussi au trottoir) ;
+  - sous l'usine Adler (deux cases sur deux), les rues intérieures restaient ouvertes aux passants et aux voitures,
+    qui traversaient l'usine ; elles sont fermées (et n'ont plus de réverbères).
+- Outils : `outils/profil_ville.gd` (temps par morceau de la carte, appels de dessin par famille de dessins),
+  `outils/vues_sol.gd` (le sol seul, pour comparer deux rendus), `outils/diag_flaneurs.gd` (passants dans les murs).
 
 ## Ce que la 0.10a17 ajoute : Bellandi, le nouveau venu, et le rachat d'un concurrent (règles 0.10)
 

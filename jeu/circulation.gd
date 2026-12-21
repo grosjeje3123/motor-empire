@@ -347,7 +347,30 @@ func _voisines(a: Dictionary) -> Array:
 	return out
 
 
-func avancer(delta: float) -> void:
+## 0.10a18 : avec « vu » (le rectangle visible, en pixels de la ville), le pas complet (priorités, distances, fins de
+## trajet) ne tourne qu'une image sur deux, sur le temps écoulé depuis le précédent ; l'image d'entre-deux avance
+## seulement les voitures à l'écran, à leur vitesse du moment, sans toucher à l'état de la circulation.
+var _tour := 0
+var _cumul := 0.0
+
+
+func avancer(delta: float, vu := Rect2()) -> void:
+	_cumul += delta
+	_tour += 1
+	if vu.size == Vector2.ZERO or _tour % 2 == 0:
+		_pas(_cumul)
+		_cumul = 0.0
+		return
+	for a in autos:
+		if a.has("finie") or a.has("fondu"):
+			continue
+		var sp: Sprite2D = a["sp"]
+		if vu.has_point(sp.position):
+			var cum: PackedFloat32Array = a["cum"]
+			_placer(a, minf(float(a["s"]) + float(a["v"]) * _cumul, cum[-1]))
+
+
+func _pas(delta: float) -> void:
 	_ranger()
 	for i in range(autos.size() - 1, -1, -1):
 		var a: Dictionary = autos[i]
@@ -450,37 +473,41 @@ func _sur_trajet(a: Dictionary, s: float) -> Array:
 	return [pts[k - 1].lerp(pts[k], t), d if d != Vector2.ZERO else a["dir"]]
 
 
-func _placer(a: Dictionary) -> void:
+## Pose la voiture à l'abscisse de son trajet. « affiche » >= 0 : seulement le dessin, à cette abscisse (image
+## d'entre-deux), sans changer sa position pour la circulation.
+func _placer(a: Dictionary, affiche := -1.0) -> void:
 	var pts: PackedVector2Array = a["pts"]
 	var cum: PackedFloat32Array = a["cum"]
-	var s: float = a["s"]
+	var plein := affiche < 0.0
+	var s: float = a["s"] if plein else affiche
 	var k := cum.bsearch(s)
 	k = clampi(k, 1, pts.size() - 1)
 	var l := cum[k] - cum[k - 1]
 	var t := 0.0 if l <= 0.0 else (s - cum[k - 1]) / l
 	var p := pts[k - 1].lerp(pts[k], t)
 	var d := (pts[k] - pts[k - 1]).normalized()
-	a["p"] = p
-	if d != Vector2.ZERO:
-		a["dir"] = d
+	var dir: Vector2 = d if d != Vector2.ZERO else a["dir"]
+	if plein:
+		a["p"] = p
+		a["dir"] = dir
 	var sp: Sprite2D = a["sp"]
 	var vu := p
 	if a.has("decal"):                 # voiture arrivée par la route : son écart de départ se résorbe en roulant
 		var f: float = 1.0 - s / 0.6
 		if f > 0.0:
 			vu += a["decal"] * f
-		else:
+		elif plein:
 			a.erase("decal")
 	sp.position = Ville.ecran(vu.x, vu.y)
 	if a["omni"]:
-		sp.frame = posmod(int(round(atan2(a["dir"].y, a["dir"].x) / (TAU / 16.0))), 16)
+		sp.frame = posmod(int(round(atan2(dir.y, dir.x) / (TAU / 16.0))), 16)
 	else:
-		sp.flip_h = absf(a["dir"].x) > absf(a["dir"].y)
+		sp.flip_h = absf(dir.x) > absf(dir.y)
 	var total: float = cum[-1]
 	# apparition en fondu au départ ; disparition seulement pour une voiture qui s'en va (impasse, surnombre)
 	a["age"] = a.get("age", 0.0)
 	var entree := clampf(s / 0.2, 0.0, 1.0) if a.get("debut", true) else 1.0
-	if s > 0.2:
+	if s > 0.2 and plein:
 		a["debut"] = false
 	var sortie := clampf((total - s) / 0.25, 0.0, 1.0) if a.get("partir", false) else 1.0
 	sp.modulate.a = minf(minf(entree, sortie), a.get("fondu", 1.0))

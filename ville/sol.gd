@@ -1,5 +1,9 @@
 extends Node2D
 ## Sol de la ville, dessiné dans le repère du plan (unité = côté d'îlot) ; le nœud porte la projection.
+## 0.10a18 : les formes ne sont plus dessinées une à une (près de 4 000 appels de dessin à chaque image, ce qui
+## étranglait les tablettes) : elles sont rangées une fois, dans l'ordre, dans un seul maillage que la carte graphique
+## trace d'un coup. Le grain et la neige sont dans son shader. Les formes reprennent la géométrie du moteur
+## (traits épais en quadrilatères, polylignes jointes sur la bissectrice, cercles à 64 côtés).
 
 const V := preload("res://ville/ville.gd")
 
@@ -41,14 +45,181 @@ const RAIL := Color("4a4644")
 const TRAVERSE := Color("6b5a48")
 const CHEMIN := Color("b7a37e")
 
+const SHADER := """
+shader_type canvas_item;
+uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
+uniform float neige = 0.0;
+uniform float froid = 0.0;
+void fragment() {
+	vec4 c = COLOR;
+	if (UV.x > -500.0) {
+		c.rgb *= texture(grain, UV).rgb;          // le grain des surfaces ; les traits n'en ont pas
+	}
+	if (neige > 0.0 || froid > 0.0) {             // la neige d'hiver (jeu/saisons.gd, SHADER_SOL)
+		float lum = dot(c.rgb, vec3(0.3, 0.59, 0.11));
+		float k = min(0.94, neige * (0.42 + 0.5 * smoothstep(0.3, 0.6, lum)) + froid * 0.17);
+		k *= 1.0 - smoothstep(0.03, 0.12, c.b - max(c.r, c.g));
+		c.rgb = mix(c.rgb, vec3(0.93, 0.95, 0.99), k);
+	}
+	COLOR = c;
+}
+"""
+const SANS_GRAIN := Vector2(-1000.0, -1000.0)
+const COTES_CERCLE := 64
+
 var ville: Node2D
 var _grain: ImageTexture
+var enneige := false                 # la neige est posée (jeu/saisons.gd)
+var _maillage: ArrayMesh
+var source: Node2D                   # la copie cuite en texture prend le maillage du sol de la ville
+var _sv := PackedVector2Array()      # pendant l'enregistrement : sommets, couleurs, UV du grain, triangles
+var _sc := PackedColorArray()
+var _su := PackedVector2Array()
+var _si := PackedInt32Array()
 
 
 func _ready() -> void:
-	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
-	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_grain = _texture_grain()
+	var m := ShaderMaterial.new()
+	m.shader = Shader.new()
+	m.shader.code = SHADER
+	m.set_shader_parameter("grain", _grain)
+	material = m
+
+
+## La neige au sol, de 0 à 1 (et le grand froid de 1954, qui fait disparaître les rues).
+func regler_neige(neige: float, froid: float) -> void:
+	material.set_shader_parameter("neige", neige)
+	material.set_shader_parameter("froid", froid)
+
+
+## Le maillage du sol, enregistré à la première demande (la copie cuite en texture prend celui de la ville).
+func maillage() -> ArrayMesh:
+	if source != null:
+		return source.maillage()
+	if _maillage == null:
+		_enregistrer()
+	return _maillage
+
+
+## Refait le maillage au prochain dessin (si le plan de la ville a changé).
+func refaire() -> void:
+	_maillage = null
+	queue_redraw()
+
+
+func _enregistrer() -> void:
+	var debut := Time.get_ticks_usec()
+	_sv = PackedVector2Array()
+	_sc = PackedColorArray()
+	_su = PackedVector2Array()
+	_si = PackedInt32Array()
+	if ville != null and not ville.carte.is_empty():
+		_formes()
+	_maillage = ArrayMesh.new()
+	if not _si.is_empty():
+		var tableaux := []
+		tableaux.resize(Mesh.ARRAY_MAX)
+		tableaux[Mesh.ARRAY_VERTEX] = _sv
+		tableaux[Mesh.ARRAY_COLOR] = _sc
+		tableaux[Mesh.ARRAY_TEX_UV] = _su
+		tableaux[Mesh.ARRAY_INDEX] = _si
+		_maillage.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, tableaux)
+	_maillage.set_meta("sommets", _sv.size())
+	_maillage.set_meta("ms", (Time.get_ticks_usec() - debut) / 1000.0)
+	_sv = PackedVector2Array()
+	_sc = PackedColorArray()
+	_su = PackedVector2Array()
+	_si = PackedInt32Array()
+
+
+# ----------------------------------------------------------------------------- formes rangées dans le maillage
+func _sommets(points: PackedVector2Array, couleur: Color, uv: PackedVector2Array) -> int:
+	var base := _sv.size()
+	_sv.append_array(points)
+	var n := points.size()
+	var cols := PackedColorArray()
+	cols.resize(n)
+	cols.fill(couleur)
+	_sc.append_array(cols)
+	if uv.is_empty():
+		var u := PackedVector2Array()
+		u.resize(n)
+		u.fill(SANS_GRAIN)
+		_su.append_array(u)
+	else:
+		_su.append_array(uv)
+	return base
+
+
+func _d_poly(points: PackedVector2Array, couleur: Color, uv := PackedVector2Array(), texture: Texture2D = null) -> void:
+	if points.size() < 3:
+		return
+	var idx := Geometry2D.triangulate_polygon(points)
+	if idx.is_empty():
+		return
+	var base := _sommets(points, couleur, uv if texture != null else PackedVector2Array())
+	for k in idx:
+		_si.append(base + k)
+
+
+func _quad(a: Vector2, b: Vector2, c: Vector2, d: Vector2, couleur: Color) -> void:
+	var base := _sommets(PackedVector2Array([a, b, c, d]), couleur, PackedVector2Array())
+	_si.append_array(PackedInt32Array([base, base + 1, base + 2, base, base + 2, base + 3]))
+
+
+func _d_line(a: Vector2, b: Vector2, couleur: Color, w := 1.0) -> void:
+	var t := (b - a).orthogonal().normalized() * w * 0.5
+	_quad(a + t, b + t, b - t, a - t, couleur)
+
+
+func _d_polyline(points: PackedVector2Array, couleur: Color, w := 1.0) -> void:
+	var n := points.size()
+	if n < 2:
+		return
+	var bords := PackedVector2Array()
+	bords.resize(n * 2)
+	var prec := Vector2.ZERO
+	for i in n:
+		var t: Vector2
+		if i == n - 1:
+			t = prec
+		else:
+			t = (points[i + 1] - points[i]).normalized().orthogonal()
+			if i == 0:
+				prec = t
+		var tg := (t + prec).normalized() * w * 0.5
+		bords[i * 2] = points[i] + tg
+		bords[i * 2 + 1] = points[i] - tg
+		prec = t
+	var base := _sommets(bords, couleur, PackedVector2Array())
+	for i in n - 1:
+		var k := base + i * 2
+		_si.append_array(PackedInt32Array([k, k + 2, k + 3, k, k + 3, k + 1]))
+
+
+func _d_rect(r: Rect2, couleur: Color, plein := true, w := -1.0) -> void:
+	if not plein and w >= 0.0 and (w >= r.size.x or w >= r.size.y):
+		r = r.grow(0.5 * w)
+		plein = true
+	if plein:
+		_quad(r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y), couleur)
+		return
+	var o := 0.5 * w
+	for b in [Rect2(r.position + Vector2(-o, -o), Vector2(r.size.x + w, w)), Rect2(r.position + Vector2(r.size.x - o, o), Vector2(w, r.size.y - w)),
+			Rect2(r.position + Vector2(-o, r.size.y - o), Vector2(r.size.x + w, w)), Rect2(r.position + Vector2(-o, o), Vector2(w, r.size.y - w))]:
+		_quad(b.position, Vector2(b.end.x, b.position.y), b.end, Vector2(b.position.x, b.end.y), couleur)
+
+
+func _d_circle(c: Vector2, rayon: float, couleur: Color) -> void:
+	var pts := PackedVector2Array()
+	pts.resize(COTES_CERCLE)
+	for k in COTES_CERCLE:
+		var a := TAU * k / COTES_CERCLE
+		pts[k] = c + Vector2(cos(a), sin(a)) * rayon
+	var base := _sommets(pts, couleur, PackedVector2Array())
+	for k in range(1, COTES_CERCLE - 1):
+		_si.append_array(PackedInt32Array([base, base + k, base + k + 1]))
 
 
 ## Texture de grain raccordable : nuances larges et grain fin, autour de 0,86.
@@ -79,7 +250,7 @@ func _poly(points: PackedVector2Array, couleur: Color, maille := 3.0) -> void:
 	var uv := PackedVector2Array()
 	for p in points:
 		uv.append(p / maille)
-	draw_colored_polygon(points, couleur, uv, _grain)
+	_d_poly(points, couleur, uv, _grain)
 
 
 func _rect(r: Rect2, couleur: Color, maille := 3.0) -> void:
@@ -114,6 +285,10 @@ func _trace_lisse(trace: Array, pas := 6) -> PackedVector2Array:
 func _draw() -> void:
 	if ville == null or ville.carte.is_empty():
 		return
+	draw_mesh(maillage(), null)
+
+
+func _formes() -> void:
 	var m := 0.6
 	var tout := Rect2(-m, -m, V.axe_u(ville.gw) + 2.0 * m, V.axe_v(ville.gh) + 2.0 * m)
 	_rect(tout, HERBE, 5.0)
@@ -177,13 +352,13 @@ func _campagne() -> void:
 						var t := lerpf(t0, t1, (s + 0.5) / n)
 						var ligne := PackedVector2Array([centre + perp * t - dir * rayon, centre + perp * t + dir * rayon])
 						for morceau in Geometry2D.clip_polyline_with_polygon(ligne, poly):
-							draw_polyline(morceau, c[1], 0.028)
+							_d_polyline(morceau, c[1], 0.028)
 			_:
 				pass      # pré : l'herbe du fond
 		# haie sur le pourtour
 		var ferme := poly.duplicate()
 		ferme.append(poly[0])
-		draw_polyline(ferme, HAIE, 0.045)
+		_d_polyline(ferme, HAIE, 0.045)
 
 
 # ----------------------------------------------------------------------------- circuit d'essai (0.10a12)
@@ -235,10 +410,10 @@ func _circuit() -> void:
 	for i in n + 1:
 		bords_e.append(p[i % n] + nor[i % n] * w / 2.0)
 		bords_i.append(p[i % n] - nor[i % n] * w / 2.0)
-	draw_polyline(bords_e, JOINT_PISTE, 0.01)
-	draw_polyline(bords_i, JOINT_PISTE, 0.01)
+	_d_polyline(bords_e, JOINT_PISTE, 0.01)
+	_d_polyline(bords_i, JOINT_PISTE, 0.01)
 	for i in range(0, n, 3):
-		draw_line(p[i] + nor[i] * w / 2.0, p[i] - nor[i] * w / 2.0, JOINT_PISTE, 0.005)
+		_d_line(p[i] + nor[i] * w / 2.0, p[i] - nor[i] * w / 2.0, JOINT_PISTE, 0.005)
 	# bordures dans les virages, des deux côtés
 	var courbe: Array = c["courbe"]
 	var kb := 0.04
@@ -264,7 +439,7 @@ func _circuit() -> void:
 		for ci in cases:
 			var q0 := o + nr * (-w / 2.0 + ci * cote) + tg * (ri - 1) * cote
 			var q := PackedVector2Array([q0, q0 + nr * cote, q0 + nr * cote + tg * cote, q0 + tg * cote])
-			draw_colored_polygon(q, Color("2e2c2a") if (ri + ci) % 2 == 0 else Color("f0ece4"))
+			_d_poly(q, Color("2e2c2a") if (ri + ci) % 2 == 0 else Color("f0ece4"))
 
 
 ## Une bande de largeur w le long d'un tracé (fermé ou non), en quadrilatères grainés.
@@ -293,8 +468,8 @@ func _chemins() -> void:
 		for k in 21:
 			var t := k / 20.0
 			pts.append(c[0].lerp(c[1], t).lerp(c[1].lerp(c[2], t), t))
-		draw_polyline(pts, CHEMIN, 0.08)
-		draw_polyline(pts, HERBE.lerp(CHEMIN, 0.5), 0.02)
+		_d_polyline(pts, CHEMIN, 0.08)
+		_d_polyline(pts, HERBE.lerp(CHEMIN, 0.5), 0.02)
 
 
 # ----------------------------------------------------------------------------- eau
@@ -320,14 +495,14 @@ func _eau(tout: Rect2) -> void:
 				var ligne := PackedVector2Array()
 				for p in cote:
 					ligne.append(p + Vector2(0.05 + 0.09 * k + 0.02 * sin(p.y * 9.0 + k * 2.0), 0))
-				draw_polyline(ligne, Color(ECUME, 0.8 - 0.22 * k), 0.016)
+				_d_polyline(ligne, Color(ECUME, 0.8 - 0.22 * k), 0.016)
 		else:
-			draw_polyline(pts, BERGE, 0.72)
-			draw_polyline(pts, RIVIERE, 0.56)
+			_d_polyline(pts, BERGE, 0.72)
+			_d_polyline(pts, RIVIERE, 0.56)
 			var reflet := PackedVector2Array()
 			for p in pts:
 				reflet.append(p + Vector2(0, -0.12))
-			draw_polyline(reflet, Color(ECUME, 0.25), 0.02)
+			_d_polyline(reflet, Color(ECUME, 0.25), 0.02)
 
 
 # ----------------------------------------------------------------------------- îlots et terrains
@@ -338,13 +513,13 @@ func _parcelles() -> void:
 		var pas := 0.07
 		var x := t.position.x + pas
 		while x < t.end.x:
-			draw_line(Vector2(x, t.position.y), Vector2(x, t.end.y), JOINT, 0.006)
+			_d_line(Vector2(x, t.position.y), Vector2(x, t.end.y), JOINT, 0.006)
 			x += pas
 		var y := t.position.y + pas
 		while y < t.end.y:
-			draw_line(Vector2(t.position.x, y), Vector2(t.end.x, y), JOINT, 0.006)
+			_d_line(Vector2(t.position.x, y), Vector2(t.end.x, y), JOINT, 0.006)
 			y += pas
-		draw_rect(t.grow(-0.008), BORDURE, false, 0.016)
+		_d_rect(t.grow(-0.008), BORDURE, false, 0.016)
 		var r := _terrain(a)
 		var usage: String = a.get("usage", "")
 		var fam: String = a.get("famille", "")
@@ -355,14 +530,14 @@ func _parcelles() -> void:
 		elif fam == "parc":
 			_rect(r, PELOUSE, 2.0)
 			var c := r.get_center()
-			draw_line(Vector2(r.position.x, c.y), Vector2(r.end.x, c.y), ALLEE, 0.07)
-			draw_line(Vector2(c.x, r.position.y), Vector2(c.x, r.end.y), ALLEE, 0.07)
-			draw_rect(r.grow(-0.06), ALLEE, false, 0.05)
-			draw_circle(c, 0.22, ALLEE)
-			draw_circle(c, 0.15, RIVIERE)
+			_d_line(Vector2(r.position.x, c.y), Vector2(r.end.x, c.y), ALLEE, 0.07)
+			_d_line(Vector2(c.x, r.position.y), Vector2(c.x, r.end.y), ALLEE, 0.07)
+			_d_rect(r.grow(-0.06), ALLEE, false, 0.05)
+			_d_circle(c, 0.22, ALLEE)
+			_d_circle(c, 0.15, RIVIERE)
 		elif fam in ["bourgeois", "touristique"]:
 			_rect(r, JARDIN_PRIVE, 2.0)
-			draw_rect(r.grow(-0.02), HAIE, false, 0.035)
+			_d_rect(r.grow(-0.02), HAIE, false, 0.035)
 		elif fam == "centre":
 			_rect(r, COUR, 1.5)
 		elif fam == "gare":
@@ -388,11 +563,11 @@ func _pave(r: Rect2, fond: Color, joint: Color, pas: float) -> void:
 	_rect(r, fond, 1.0)
 	var k := r.position.x + pas
 	while k < r.end.x:
-		draw_line(Vector2(k, r.position.y), Vector2(k, r.end.y), joint, 0.006)
+		_d_line(Vector2(k, r.position.y), Vector2(k, r.end.y), joint, 0.006)
 		k += pas
 	k = r.position.y + pas
 	while k < r.end.y:
-		draw_line(Vector2(r.position.x, k), Vector2(r.end.x, k), joint, 0.006)
+		_d_line(Vector2(r.position.x, k), Vector2(r.end.x, k), joint, 0.006)
 		k += pas
 
 
@@ -400,20 +575,20 @@ func _decor(d: String, r: Rect2) -> void:
 	match d:
 		"place":
 			_pave(r, PLACE, PLACE.darkened(0.12), 0.05)
-			draw_rect(r.grow(-0.06), PLACE.darkened(0.2), false, 0.02)
-			draw_circle(r.get_center() + Vector2(-0.22, -0.22), 0.07, PLACE.darkened(0.25))
+			_d_rect(r.grow(-0.06), PLACE.darkened(0.2), false, 0.02)
+			_d_circle(r.get_center() + Vector2(-0.22, -0.22), 0.07, PLACE.darkened(0.25))
 		"eglise":
 			_rect(r, PELOUSE, 1.5)
 		"square", "jardin":
 			_rect(r, PELOUSE, 2.0)
 			var c := r.get_center()
-			draw_line(r.position + Vector2(0.05, 0.05), r.end - Vector2(0.05, 0.05), ALLEE, 0.05)
-			draw_line(Vector2(r.end.x - 0.05, r.position.y + 0.05), Vector2(r.position.x + 0.05, r.end.y - 0.05), ALLEE, 0.05)
-			draw_circle(c, 0.12, ALLEE)
+			_d_line(r.position + Vector2(0.05, 0.05), r.end - Vector2(0.05, 0.05), ALLEE, 0.05)
+			_d_line(Vector2(r.end.x - 0.05, r.position.y + 0.05), Vector2(r.position.x + 0.05, r.end.y - 0.05), ALLEE, 0.05)
+			_d_circle(c, 0.12, ALLEE)
 			if d == "jardin":
 				for k in 4:
-					draw_circle(c + Vector2(cos(k * PI / 2), sin(k * PI / 2)) * 0.25, 0.06, Color("c06a5a"))
-			draw_rect(r.grow(-0.015), HAIE, false, 0.03)
+					_d_circle(c + Vector2(cos(k * PI / 2), sin(k * PI / 2)) * 0.25, 0.06, Color("c06a5a"))
+			_d_rect(r.grow(-0.015), HAIE, false, 0.03)
 		"jardins":
 			_rect(r, TERRE, 1.5)
 			var couleurs := [Color("7c9a5a"), Color("8a6f52"), Color("98ad6a"), Color("6f8c52")]
@@ -423,12 +598,12 @@ func _decor(d: String, r: Rect2) -> void:
 				_rect(bande, couleurs[k % 4], 1.0)
 				for s in 4:
 					var yy := bande.position.y + (s + 0.5) * bande.size.y / 4
-					draw_line(Vector2(bande.position.x + 0.02, yy), Vector2(bande.end.x - 0.02, yy), couleurs[k % 4].darkened(0.15), 0.01)
+					_d_line(Vector2(bande.position.x + 0.02, yy), Vector2(bande.end.x - 0.02, yy), couleurs[k % 4].darkened(0.15), 0.01)
 		"terrain_vague":
 			_rect(r, TERRE.lerp(HERBE, 0.35), 1.5)
 			for k in 7:
 				var p := r.position + Vector2(fmod(k * 0.37, 0.9) + 0.05, fmod(k * 0.53, 0.9) + 0.05)
-				draw_circle(p, 0.05 + 0.02 * (k % 3), HERBE.darkened(0.1))
+				_d_circle(p, 0.05 + 0.02 * (k % 3), HERBE.darkened(0.1))
 
 
 # ----------------------------------------------------------------------------- voies
@@ -510,7 +685,7 @@ func _voies() -> void:
 			var b: Vector2 = s[1]
 			var d := Vector2(0, vo["decalage"]) if s[2] else Vector2(vo["decalage"], 0)
 			for k in range(1, 6):
-				draw_line(a.lerp(b, (k + 0.2) / 7.0) + d, a.lerp(b, (k + 0.65) / 7.0) + d, LIGNE, 0.012)
+				_d_line(a.lerp(b, (k + 0.2) / 7.0) + d, a.lerp(b, (k + 0.65) / 7.0) + d, LIGNE, 0.012)
 		if vo["type"] == "promenade":
 			var r := _bande(s, 0.035, vo["ecart"] / 2.0 - 0.018)
 			_rect(r, DIGUE.darkened(0.25), 1.0)
@@ -518,11 +693,11 @@ func _voies() -> void:
 
 func _routes_courbes() -> void:
 	for rr in ville.routes_rurales:
-		draw_polyline(rr, BAS_COTE, 0.28)
-		draw_polyline(rr, CHAUSSEE_ROUTE, 0.17)
+		_d_polyline(rr, BAS_COTE, 0.28)
+		_d_polyline(rr, CHAUSSEE_ROUTE, 0.17)
 		var n: int = rr.size()
 		for k in range(1, n - 1, 2):
-			draw_line(rr[k].lerp(rr[k + 1], 0.2), rr[k].lerp(rr[k + 1], 0.75), LIGNE, 0.012)
+			_d_line(rr[k].lerp(rr[k + 1], 0.2), rr[k].lerp(rr[k + 1], 0.75), LIGNE, 0.012)
 
 
 func _voie_ferree() -> void:
@@ -530,7 +705,7 @@ func _voie_ferree() -> void:
 	for t in traces:
 		if t.size() < 2:
 			continue
-		draw_polyline(t, BALLAST, 0.15)
+		_d_polyline(t, BALLAST, 0.15)
 	for t in traces:
 		if t.size() < 2:
 			continue
@@ -544,7 +719,7 @@ func _voie_ferree() -> void:
 			var s := 0.0
 			while s < l:
 				var p := a + dir * s
-				draw_line(p - n * 0.06, p + n * 0.06, TRAVERSE, 0.018)
+				_d_line(p - n * 0.06, p + n * 0.06, TRAVERSE, 0.018)
 				s += 0.055
 		for cote in [-0.032, 0.032]:
 			var rails := PackedVector2Array()
@@ -553,7 +728,7 @@ func _voie_ferree() -> void:
 				var b: Vector2 = t[mini(k + 1, t.size() - 1)]
 				var dir := (b - a).normalized()
 				rails.append(t[k] + Vector2(-dir.y, dir.x) * cote)
-			draw_polyline(rails, RAIL, 0.012)
+			_d_polyline(rails, RAIL, 0.012)
 
 
 ## Jardins des corons : une bande de terre par maison, perpendiculaire aux rangées, avec planches de légumes,
@@ -578,11 +753,11 @@ func _potagers(info: Array, case: Rect2, graine: int) -> void:
 		for s in 5:
 			if selon_u:
 				var yy := m.position.y + (s + 0.5) * m.size.y / 5
-				draw_line(Vector2(m.position.x + 0.01, yy), Vector2(m.end.x - 0.01, yy), c.darkened(0.18), 0.008)
+				_d_line(Vector2(m.position.x + 0.01, yy), Vector2(m.end.x - 0.01, yy), c.darkened(0.18), 0.008)
 			else:
 				var xx := m.position.x + (s + 0.5) * m.size.x / 5
-				draw_line(Vector2(xx, m.position.y + 0.01), Vector2(xx, m.end.y - 0.01), c.darkened(0.18), 0.008)
-		draw_rect(b, HAIE.darkened(0.2), false, 0.006)
+				_d_line(Vector2(xx, m.position.y + 0.01), Vector2(xx, m.end.y - 0.01), c.darkened(0.18), 0.008)
+		_d_rect(b, HAIE.darkened(0.2), false, 0.006)
 
 
 ## Paysagisme et parkings : allées gravillonnées, pelouses tondues en bandes, parterres bordés de buis et
@@ -600,34 +775,34 @@ func _amenagement(type: String, r: Rect2, detail) -> void:
 				k += 0.05
 		"allee":
 			_rect(r, ALLEE, 1.0)
-			draw_rect(r, ALLEE.darkened(0.12), false, 0.006)
+			_d_rect(r, ALLEE.darkened(0.12), false, 0.006)
 		"parvis":
 			_pave(r, PLACE, PLACE.darkened(0.10), 0.04)
-			draw_rect(r, BORDURE, false, 0.01)
+			_d_rect(r, BORDURE, false, 0.01)
 		"parterre":
 			_rect(r, PELOUSE.darkened(0.04), 1.0)
-			draw_rect(r.grow(-0.012), HAIE.darkened(0.15), false, 0.022)
+			_d_rect(r.grow(-0.012), HAIE.darkened(0.15), false, 0.022)
 			var fleurs := [Color("b8463c"), Color("e8dcc0"), Color("d8a840"), Color("8a5a9a")]
 			var c := r.get_center()
 			var f := r.grow(-0.05)
 			if f.size.x > 0.04 and f.size.y > 0.04:
 				# broderie de buis : croix d'allées fines, rosace fleurie au centre, massifs aux angles
-				draw_line(Vector2(f.position.x, c.y), Vector2(f.end.x, c.y), ALLEE, 0.012)
-				draw_line(Vector2(c.x, f.position.y), Vector2(c.x, f.end.y), ALLEE, 0.012)
+				_d_line(Vector2(f.position.x, c.y), Vector2(f.end.x, c.y), ALLEE, 0.012)
+				_d_line(Vector2(c.x, f.position.y), Vector2(c.x, f.end.y), ALLEE, 0.012)
 				var m := minf(f.size.x, f.size.y)
-				draw_circle(c, m * 0.16, HAIE.darkened(0.15))
-				draw_circle(c, m * 0.12, fleurs[0])
-				draw_circle(c, m * 0.06, fleurs[1])
+				_d_circle(c, m * 0.16, HAIE.darkened(0.15))
+				_d_circle(c, m * 0.12, fleurs[0])
+				_d_circle(c, m * 0.06, fleurs[1])
 				for k in 4:
 					var q := Vector2(f.position.x if k % 2 == 0 else f.end.x, f.position.y if k < 2 else f.end.y)
 					var b := Rect2(q.lerp(c, 0.35) - Vector2(m, m) * 0.07, Vector2(m, m) * 0.14)
 					_rect(b, fleurs[2 + k % 2].darkened(0.1), 1.0)
 		"haie":
 			_rect(r, HAIE.darkened(0.12), 1.0)
-			draw_rect(r, HAIE.lightened(0.10), false, 0.004)
+			_d_rect(r, HAIE.lightened(0.10), false, 0.004)
 		"parking":
 			_rect(r, CHAUSSEE.lightened(0.10), 1.0)
-			draw_rect(r, BORDURE, false, 0.012)
+			_d_rect(r, BORDURE, false, 0.012)
 			var selon_u: bool = detail["selon_u"]
 			var l: float = detail["largeur"]
 			var p: float = detail["profondeur"]
@@ -637,6 +812,6 @@ func _amenagement(type: String, r: Rect2, detail) -> void:
 				for k in n + 1:
 					var t := 0.01 + k * l
 					if selon_u:
-						draw_line(r.position + Vector2(d0, t), r.position + Vector2(d0 + p, t), LIGNE, 0.007)
+						_d_line(r.position + Vector2(d0, t), r.position + Vector2(d0 + p, t), LIGNE, 0.007)
 					else:
-						draw_line(r.position + Vector2(t, d0), r.position + Vector2(t, d0 + p), LIGNE, 0.007)
+						_d_line(r.position + Vector2(t, d0), r.position + Vector2(t, d0 + p), LIGNE, 0.007)

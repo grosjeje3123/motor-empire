@@ -92,6 +92,13 @@ func allumer(oui: bool) -> void:
 		tex.height = 96
 		var mat := CanvasItemMaterial.new()
 		mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		# 0.10a18 : les flaques de lumière au pied des réverbères vont sur une couche du sol, sous les objets : mêmes
+		# texture et matériau, à la suite, la carte graphique les trace d'un coup (rangées en profondeur, chacune coûtait
+		# un appel de dessin). Les lueurs des lanternes restent rangées avec leur réverbère, qu'un immeuble devant cache.
+		var couche := Node2D.new()
+		couche.name = "LueursAuSol"
+		_ville.add_child(couche)
+		_ville.move_child(couche, _ville.objets.get_index())
 		for sp in reverberes:
 			# la lanterne est à 113 unités au-dessus du pied ; la flaque de lumière, au pied, aplatie par la perspective
 			for forme in [[Vector2(0.5, -113.5), Vector2(0.95, 0.95), 1.0], [Vector2(0.0, -4.0), Vector2(2.6, 1.3), 0.32]]:
@@ -103,7 +110,10 @@ func allumer(oui: bool) -> void:
 				h.offset = (forme[0] - Vector2(0, 0.1)) / forme[1]
 				h.modulate = Color(1, 1, 1, forme[2])
 				h.visible = false
-				sp.get_parent().add_child(h)
+				if forme[2] < 1.0:
+					couche.add_child(h)
+				else:
+					sp.get_parent().add_child(h)
 				halos.append(h)
 		_etat.resize(reverberes.size())
 		_etat.fill(false)
@@ -143,7 +153,7 @@ func _banc(p: Vector2, selon_v: bool, de_dos: bool) -> void:
 ## Un réverbère par pâté de maisons et par trottoir, en quinconce d'un côté à l'autre de la rue.
 func _reverberes() -> void:
 	for v in _ville.voies:
-		if not _ville.bordee(v):
+		if not _ville.bordee(v) or _ville.interne(v):       # pas de réverbère sous l'usine Adler (0.10a18)
 			continue
 		var a: Vector2i = v["a"]
 		var b: Vector2i = v["b"]
