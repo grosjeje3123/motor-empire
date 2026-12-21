@@ -212,6 +212,7 @@ func _barre() -> PanelContainer:
 
 func _maj() -> void:
 	Jeu.mois = mois
+	_interface_titre()
 	_maj_cote()
 	if not Jeu.en_cours():
 		return
@@ -475,6 +476,8 @@ func _process(delta: float) -> void:
 		Jeu.temps_jeu += delta
 	_compteur_fps(delta)
 	_sonde_fps(delta)
+	_interface_titre()
+	_promenade(delta)
 	_temps(delta)
 	if Jeu.guide_etape < 0 and not Jeu.lecons and not bandeau_guide.visible:
 		return
@@ -526,7 +529,7 @@ func _maj_cote() -> void:
 	if cote_defile == null:
 		return
 	var en_jeu := etape == "jeu" and not contemplation
-	cote_defile.visible = (Sons.cote_ouvert or etape != "jeu") and not contemplation
+	cote_defile.visible = (Sons.cote_ouvert or etape != "jeu") and not contemplation and etape != "titre"
 	cote_replie.visible = en_jeu and not Sons.cote_ouvert
 	if not cote_replie.visible:
 		return
@@ -1035,7 +1038,78 @@ func _ecran_titre() -> void:
 	v.add_child(U.bouton("Options : son, saisons sur la ville", _options, "", 19))
 	v.add_child(U.bouton("Guide du joueur : ce qu'on peut faire, et ce que la démonstration ne fait pas", _guide, "", 18))
 	v.add_child(U.bouton("Quitter", func(): get_tree().quit(), "", 19))
-	fenetre(v, 620, false, Vector2(0.5, 0.42))
+	# 0.10a13 : sur grand écran, le menu à gauche, la ville qui vit à droite
+	fenetre(v, 620, false, Vector2(0.27, 0.5) if size.x >= 1500.0 else Vector2(0.5, 0.42))
+
+
+# ----------------------------------------------------------------------------- écran d'accueil animé (0.10a13)
+## Au menu principal, l'interface du jeu s'efface et la caméra se promène lentement dans la ville : le centre, la gare,
+## le front de mer, les usines, le circuit d'essai… Elle s'éloigne un peu entre deux haltes, comme vue d'avion.
+var _ui_titre := false
+var _promenade_pts: Array = []
+var _promenade_t := 0.0
+const PROMENADE_ETAPE := 15.0       # secondes d'une halte à la suivante
+
+
+func _interface_titre() -> void:
+	var titre := etape == "titre"
+	if (titre == _ui_titre and not titre) or barre == null:
+		return
+	_ui_titre = titre
+	var montrer := not titre and not contemplation
+	barre.visible = montrer
+	barre_bas.visible = montrer
+	var v = ecrans.get("ville")
+	if v != null:
+		for n in [v.nouvelles, v.legende]:
+			if n != null:
+				n.visible = montrer
+		if v.carte != null and v.carte.calque != null:
+			v.carte.calque.visible = not titre            # ni noms de quartiers ni étiquettes d'usines au menu
+	if not titre:
+		_promenade_pts.clear()
+
+
+func _promenade(delta: float) -> void:
+	if etape != "titre" or not ecrans.has("ville"):
+		return
+	var carte = ecrans["ville"].carte
+	if carte == null or carte.ville == null or carte.ville.carte.is_empty():
+		return
+	if _promenade_pts.is_empty():
+		_promenade_pts = points_promenade(carte.ville)
+		_promenade_t = 0.0
+		if _promenade_pts.is_empty():
+			return
+	_promenade_t += delta
+	var n := _promenade_pts.size()
+	var k := int(_promenade_t / PROMENADE_ETAPE) % n
+	var f := fmod(_promenade_t, PROMENADE_ETAPE) / PROMENADE_ETAPE
+	var s := smoothstep(0.0, 1.0, clampf((f - 0.25) / 0.75, 0.0, 1.0))     # un quart du temps à l'arrêt, puis le vol
+	var a: Array = _promenade_pts[k]
+	var b: Array = _promenade_pts[(k + 1) % n]
+	var p: Vector2 = Vector2(a[0]).lerp(b[0], s) + Vector2(sin(_promenade_t * 0.11), cos(_promenade_t * 0.09)) * 18.0
+	var z: float = lerpf(a[1], b[1], s) * (1.0 - 0.35 * sin(PI * s))
+	carte.viser(p, z * clampf(carte.size.x / 1920.0, 0.6, 1.4))
+
+
+## Les haltes de la promenade : [point de la ville, zoom].
+func points_promenade(ville) -> Array:
+	var out := []
+	for q in ["centre", "touristique", "bourgeois", "residentiel", "ouvrier"]:
+		var c: Vector2 = ville.centre_quartier(q)
+		if c != Vector2.ZERO:
+			out.append([c, 0.42])
+	for a in ville.parcelles:
+		if a.get("famille", "") == "gare":
+			out.insert(1, [ville.centre_parcelle(a), 0.48])
+			break
+	if ville.usines.has("usine_rival") and not ville.usines["usine_rival"].is_empty():
+		out.insert(mini(3, out.size()), [ville.usines["usine_rival"][0][0].position + Vector2(0, -80), 0.4])
+	if not ville.circuit.is_empty():
+		var r: Rect2 = ville.circuit["rect"]
+		out.insert(mini(4, out.size()), [ville.ecran(r.get_center().x, r.get_center().y), 0.36])
+	return out
 
 
 ## Son et saisons, gardés d'une partie à l'autre (fenêtre Options).
@@ -2368,6 +2442,8 @@ func _agenda() -> void:
 			h.add_child(U.bouton("Étudier l'offre", func(): _fenetre_offre(o), "", 15))
 		elif it[2] == "crise":
 			h.add_child(U.bouton_fort("Réunion de crise…", _crise, S.BORDEAUX, 15))
+		elif it[2] == "salon":
+			h.add_child(U.bouton_fort("Visiter le Salon", salon, S.BORDEAUX, 15))
 		elif it[2] != "":
 			var e: String = it[2]
 			h.add_child(U.bouton("→ " + _nom_ecran(e), func(): _vers(e), "", 15))
@@ -2376,6 +2452,153 @@ func _agenda() -> void:
 	b.size_flags_horizontal = Control.SIZE_SHRINK_END
 	v.add_child(b)
 	fenetre(v, 820)
+
+
+# ----------------------------------------------------------------------------- Salon de l'automobile (0.10a13)
+## Le Salon, en octobre au Grand Palais : un stand par marque, ses voitures les plus récentes, le prototype du joueur
+## s'il a pris un grand stand (offre « Salon » acceptée), et ce qu'en dit la presse. Les rivaux exposent chaque année.
+const SALON_IMAGE := "res://assets/salon/salon.png"
+const QUALITES := {"perf": "la plus vive", "prestige": "la plus élégante", "confort": "la plus confortable",
+		"eco": "la plus sobre", "utilite": "la plus pratique", "fiab": "la plus robuste"}
+
+
+## Ce qu'une marque expose : [modèle, prototype ?], le prototype d'abord (joueur seulement), puis les plus récents.
+func exposes(c: T.Company) -> Array:
+	var out := []
+	if c == Jeu.joueur:
+		if not Jeu.a_un_stand():
+			return out
+		for m in c.in_dev():
+			out.append([m, true])
+	var actifs: Array = c.active_models()
+	actifs.sort_custom(func(x, y): return x.launch_t > y.launch_t)
+	for m in actifs:
+		out.append([m, false])
+	return out.slice(0, 3)
+
+
+## « la Familiale », « l'Adler Coupé 1 » : le nom complet (marque comprise une seule fois), avec son article.
+static func _la_voiture(c: T.Company, m: T.Model, majuscule := false) -> String:
+	var nom: String = m.name if m.name.begins_with(c.name) else "%s %s" % [c.name, m.name]
+	if "aeiouyéèêâh".contains(nom.left(1).to_lower()):
+		return ("L'" if majuscule else "l'") + nom
+	return ("La " if majuscule else "la ") + nom
+
+
+## La qualité qui ressort d'un modèle : [clé, note] (la meilleure de ses notes).
+func _qualite(c: T.Company, m: T.Model) -> Array:
+	var sc := E.scores(m.spec, c, Jeu.world, m.q_mature)
+	var best := "perf"
+	for k in QUALITES:
+		if float(sc[k]) > float(sc[best]):
+			best = k
+	return [best, float(sc[best]), sc]
+
+
+## Ce que dit la presse du Salon : la vedette (la meilleure note de toutes les voitures exposées), puis un mot par stand.
+func echos_salon() -> Array:
+	var lignes := []
+	var vedette := []
+	var note_max := -1.0
+	for c in Jeu.world.active():
+		for e in exposes(c):
+			var q := _qualite(c, e[0])
+			var total: float = 0.0
+			for k in QUALITES:
+				total += float(q[2][k])
+			if total > note_max:
+				note_max = total
+				vedette = [c, e[0], e[1]]
+	if not vedette.is_empty():
+		var nom: String = ("le prototype de " + _la_voiture(vedette[0], vedette[1])) if vedette[2] else _la_voiture(vedette[0], vedette[1])
+		lignes.append("[b]La vedette du Salon :[/b] %s, devant laquelle la foule se presse." % nom)
+	for c in Jeu.world.active():
+		var ex := exposes(c)
+		if ex.is_empty():
+			if c == Jeu.joueur:
+				lignes.append("[i]Pas de stand %s cette année : la directrice commerciale le proposera au printemps.[/i]" % Jeu.de(c.name))
+			continue
+		var e: Array = ex[0]
+		var q := _qualite(c, e[0])
+		var quoi: String = ("le prototype de " + _la_voiture(c, e[0])) if e[1] else _la_voiture(c, e[0])
+		lignes.append("[b]%s[/b] — %s, %s du stand, selon %s." % [c.name, quoi, QUALITES[q[0]],
+				["les connaisseurs", "L'Écho de l'Automobile", "les visiteurs"][absi(hash(c.name + e[0].name)) % 3]])
+	return lignes
+
+
+func salon() -> void:
+	if not Jeu.en_cours() or not Jeu.fondee():
+		return
+	var w := Jeu.world
+	var v := U.vbox(12)
+	var tete := U.hbox(14)
+	var tt := U.titre("Le Salon de l'automobile", 30, S.BORDEAUX)
+	tt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tete.add_child(tt)
+	tete.add_child(U.label("Grand Palais, octobre %d" % (D.START_YEAR + int(w.t / 4)), 18, S.ENCRE_DOUCE))
+	v.add_child(tete)
+	var stands := U.hbox(16)
+	stands.alignment = BoxContainer.ALIGNMENT_CENTER
+	var ordre: Array = [Jeu.joueur]
+	for c in w.active():
+		if c != Jeu.joueur:
+			ordre.append(c)
+	for c in ordre:
+		var col := U.vbox(8)
+		col.custom_minimum_size.x = 330
+		var h := U.hbox(8)
+		h.add_child(Jeu.pastille(c, 30))
+		h.add_child(U.titre(c.name, 22, Jeu.couleur(c)))
+		col.add_child(h)
+		var ex := exposes(c)
+		if ex.is_empty():
+			col.add_child(U.texte("[i]Pas de stand cette année.[/i]" if c == Jeu.joueur else "[i]Rien de neuf à montrer.[/i]", 16))
+		for e in ex:
+			var m: T.Model = e[0]
+			col.add_child(_photo_presse(c, m.spec.body, m, Vector2(300, 150)))
+			col.add_child(U.texte(("[b]Prototype[/b] — %s, sortie prévue en %d" % [_la_voiture(c, m), D.START_YEAR + int(m.launch_t / 4)]) if e[1]
+					else "%s (%s, %s)" % [_la_voiture(c, m, true), D.BODIES[m.spec.body].name.to_lower(), Fmt.money(m.price)], 15))
+		stands.add_child(col)
+	var defile := ScrollContainer.new()
+	defile.custom_minimum_size = Vector2(1060, minf(size.y - 380.0, 560.0))
+	defile.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	defile.add_child(stands)
+	v.add_child(defile)
+	v.add_child(U.separateur())
+	v.add_child(U.titre("Ce qu'en dit la presse", 20))
+	for l in echos_salon():
+		v.add_child(U.texte(l, 16))
+	var b := U.bouton_fort("Fermer", fermer_fenetres, S.VERT, 17)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_END
+	v.add_child(b)
+	fenetre(v, 1120)
+
+
+## 0.10a13 : le bureau évolue avec l'entreprise : les débuts (petite entreprise qui démarre), la prospérité (le dessin
+## d'origine), les années 1960 (rénové). Une variante absente des fichiers retombe sur le dessin d'origine.
+const BUREAUX := {"debuts": "res://assets/bureau/bureau_debuts.png", "prosperite": "res://assets/bureau/bureau.png",
+		"annees_60": "res://assets/bureau/bureau_1960.png"}
+## Zones propres à une variante, si GPT y a déplacé des objets (sinon, celles de ZONES_BUREAU).
+const ZONES_VARIANTES := {}
+
+
+## L'étape du bureau : les débuts tant que l'entreprise a vendu peu de voitures et vaut peu ; les années 1960 pour
+## une marque installée ; la prospérité entre les deux.
+static func etape_bureau(c: T.Company, w: T.World) -> String:
+	var annee: int = D.START_YEAR + int(w.t / 4)
+	var vendues := 0
+	for m in c.models:
+		vendues += m.sold_total
+	if annee >= 1960 and vendues >= 4000:
+		return "annees_60"
+	if vendues < 2500 and c.value() < 5000000.0:
+		return "debuts"
+	return "prosperite"
+
+
+func image_bureau() -> String:
+	var ch: String = BUREAUX[etape_bureau(Jeu.joueur, Jeu.world)]
+	return ch if ResourceLoader.exists(ch) else BUREAUX["prosperite"]
 
 
 ## Le bureau du président (0.10a3) : l'illustration de GPT et ses objets (zones de GPT, outils/batiments/interlocuteurs/
@@ -2408,7 +2631,8 @@ func bureau() -> void:
 	tete.add_child(tt)
 	tete.add_child(U.label("%s · %s" % [c.name, _date_mois(Jeu.world)], 17, S.ENCRE_DOUCE))
 	v.add_child(tete)
-	var tex: Texture2D = load("res://assets/bureau/bureau.png")
+	var chemin_bureau := image_bureau()
+	var tex: Texture2D = load(chemin_bureau)
 	var largeur := minf(size.x - 120.0, 1480.0)
 	var hauteur := minf(size.y - 230.0, largeur * tex.get_height() / tex.get_width())
 	var f := hauteur / tex.get_height()
@@ -2431,7 +2655,7 @@ func bureau() -> void:
 	lumiere.border_color = Color("e2c178")
 	lumiere.set_border_width_all(3)
 	lumiere.set_corner_radius_all(6)
-	for z in ZONES_BUREAU:
+	for z in ZONES_VARIANTES.get(chemin_bureau, ZONES_BUREAU):
 		var bt := Button.new()
 		bt.flat = true
 		bt.focus_mode = Control.FOCUS_NONE

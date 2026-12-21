@@ -76,6 +76,7 @@ func nouvelle_partie(nom: String, graine: int = -1) -> void:
 	journaux = []
 	temps_jeu = 0.0
 	livraisons = {}
+	salons = {}
 	bilans = {}
 	voix = {}
 	lignes = {}
@@ -173,6 +174,7 @@ var lecons := false               # après la première année : une explication
 var lecons_vues := {}             # leçons déjà données
 ## La ville grandit avec l'emploi (0.9a9, jeu/croissance.gd) : un fond de quelques îlots par an, plus un îlot pour
 ## 80 places d'usine ouvertes (commandées) dans la ville ; une usine qui ferme freine la suite.
+var salons := {}                      # 0.10a13 : année -> {"t", "nouveaute"} : le joueur a tenu un grand stand au Salon
 var livraisons := {}                  # 0.10a9 : voitures livrées aux flottes du joueur, qui roulent en ville à la livrée du client
 var temps_jeu := 0.0                  # 0.10a5 : secondes passées dans la partie (fiche de sauvegarde)
 var journaux: Array = []              # L'Écho de l'Automobile (jeu/journal.gd) : un numéro par trimestre, le plus récent à la fin
@@ -453,7 +455,10 @@ func commande(ordre: Dictionary, annoncer: bool = true) -> Dictionary:
 		var fin := {"ok": false, "message": "La partie est terminée : les comptes sont arrêtés."}
 		message.emit(fin["message"], false)
 		return fin
+	var offre_avant := O.trouver(world, joueur, ordre["offer"]) if ordre.get("cmd", "") == "offer_accept" and world != null and joueur != null else {}
 	var r := C.execute(world, joueur, ordre)
+	if r["ok"] and offre_avant.get("type", "") == "salon":
+		salons[str(D.START_YEAR + int(world.t / 4))] = {"t": world.t, "nouveaute": String(offre_avant.get("nouveaute", ""))}
 	if annoncer or not r["ok"]:
 		message.emit(r["message"], r["ok"])
 	# sons : par le nœud, pas par son nom global (ce script est aussi chargé seul par des tests, sans les autoloads)
@@ -647,7 +652,7 @@ func _sauver_dans(chemin: String) -> String:
 			"teinte": teinte, "embleme": embleme, "lignes": lignes, "bilans": bilans, "guide_etape": guide_etape,
 			"lecons": lecons, "lecons_vues": lecons_vues,
 			"chantiers": {"debuts": chantiers_debuts, "besoin": croissance_besoin, "cap": cap_vue}, "journaux": journaux,
-			"temps_jeu": temps_jeu, "livraisons": livraisons})
+			"temps_jeu": temps_jeu, "livraisons": livraisons, "salons": salons})
 
 
 # ----------------------------------------------------------------------------- gestionnaire de sauvegardes (0.10)
@@ -849,6 +854,7 @@ func charger(chemin: String = FICHIER) -> bool:
 	journaux = extra.get("journaux", []) if extra.get("journaux", []) is Array else []
 	temps_jeu = float(extra.get("temps_jeu", 0.0))
 	livraisons = extra.get("livraisons", {}) if extra.get("livraisons", {}) is Dictionary else {}
+	salons = extra.get("salons", {}) if extra.get("salons", {}) is Dictionary else {}
 	var ch = extra.get("chantiers")
 	croissance_emplois = ch is Dictionary
 	chantiers_debuts = []
@@ -911,6 +917,9 @@ func echeances() -> Array:
 	if c.over_limit >= 1 and not c.bankrupt:
 		out.append(["[b][color=#a33a2a]Dette au-delà de la ligne de crédit[/color][/b] depuis %d trimestre%s : la faillite tombe au quatrième." % [c.over_limit,
 				"s" if c.over_limit > 1 else ""], -1, "crise"])
+	if salon_ouvert():
+		out.append(["[b]Salon de l'automobile[/b] — octobre, au Grand Palais : %s" % ("votre stand vous attend." if a_un_stand() else
+				"Montclair et Adler y exposent leurs nouveautés ; vous n'avez pas de stand cette année."), -1, "salon"])
 	for o in offres():
 		var reste := O.tours_restants(world, o)
 		out.append(["[b]Offre[/b] — %s %s" % [O._maj(O.resume(o)), "[color=#a33a2a]Dernier trimestre pour répondre.[/color]" if reste <= 1 else "Deux trimestres pour répondre."], int(o["id"]), ""])
@@ -1142,3 +1151,15 @@ func prevision_concession(q: String, id: String = "") -> Dictionary:
 			return {}
 		id = libres[0]
 	return E.dealer_forecast(world, c, q, id)
+
+
+# ----------------------------------------------------------------------------- Salon de l'automobile (0.10a13)
+## Le Salon ouvre en octobre : on le visite pendant le dernier trimestre de l'année.
+func salon_ouvert() -> bool:
+	return world != null and fondee() and not finie() and world.t % 4 == 3
+
+
+## Le joueur a-t-il pris un grand stand cette année (offre « Salon » acceptée) ?
+func a_un_stand() -> bool:
+	return world != null and salons.has(str(D.START_YEAR + int(world.t / 4)))
+

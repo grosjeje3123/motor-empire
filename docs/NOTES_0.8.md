@@ -1,6 +1,6 @@
 # Motor Empire 0.8 et 0.9 — notes pour la relecture et la session de test
 
-État au 21 décembre 2026, version 0.10-alpha12. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
+État au 21 décembre 2026, version 0.10-alpha13. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
 
 ## Ce que la 0.8 ajoute
 
@@ -18,6 +18,26 @@ partie de onze ans.
 | Transfert de technologie | ingénieur en chef | à partir de 1952, recherche en cours sans brevet | 150 % de ce qui reste à financer ; acquis tout de suite |
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
+
+## Ce que la 0.10a13 ajoute : l'écran d'accueil animé, le Salon de l'automobile, le bureau qui évolue
+
+- **Écran d'accueil animé** : au menu principal, l'interface du jeu s'efface (barres, conseils, nouvelles, légende,
+  noms des quartiers) et la caméra se promène lentement dans la ville : le centre, la gare, le front de mer, l'usine
+  Montclair, le circuit d'essai, les quartiers d'habitation. Une halte de quelques secondes, puis elle s'élève un peu
+  et file vers la suivante. Sur grand écran, le menu passe à gauche pour laisser voir la ville. En partie, tout revient.
+- **Le Salon de l'automobile** (octobre, Grand Palais) : pendant le dernier trimestre de l'année, le calendrier
+  propose « Visiter le Salon ». Un stand par marque avec ses voitures les plus récentes ; les concurrents exposent
+  chaque année, le joueur seulement s'il a pris le grand stand proposé par la directrice commerciale (offre
+  « Salon »), et alors son prototype en développement trône au premier rang. La presse désigne la vedette du Salon
+  (la voiture la mieux notée de toutes) et dit un mot de chaque stand (la plus vive, la plus élégante, la plus
+  sobre…). Les stands pris sont gardés dans la sauvegarde. En attendant l'illustration du Grand Palais (prompt GPT
+  envoyé), les stands sont présentés en colonnes, avec les photos de presse des voitures.
+- **Le bureau du président évolue** : les débuts (moins de 2 500 voitures vendues et une entreprise qui vaut encore
+  peu), la prospérité (le dessin actuel), les années 1960 (marque installée, à partir de 1960). Les deux nouvelles
+  images sont demandées à GPT (prompts envoyés) ; tant qu'elles manquent, le dessin actuel reste.
+
+Fichiers : jeu/principal.gd (accueil, Salon, bureau), jeu/jeu.gd (stands du Salon, échéance). Test :
+tests/test_interface_10a13.gd. Captures : outils/vues_accueil.gd, outils/vues_salon.gd.
 
 ## Ce que la 0.10a12 ajoute : le circuit d'essai, à la lisière de la ville
 
