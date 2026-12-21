@@ -10,8 +10,14 @@ const SHADER_SOL := """
 shader_type canvas_item;
 uniform float neige = 0.0;
 uniform float froid = 0.0;
+uniform sampler2D masque : hint_default_black, filter_linear_mipmap;
+uniform vec3 r1 = vec3(1.0);
+uniform vec3 r2 = vec3(1.0);
+uniform vec3 r3 = vec3(1.0);
 void fragment() {
 	vec4 c = COLOR;
+	float g = texture(masque, UV).r * 3.0;                        // 0.10a22 : les cultures de la saison
+	c.rgb *= g < 1.0 ? mix(vec3(1.0), r1, g) : (g < 2.0 ? mix(r1, r2, g - 1.0) : mix(r2, r3, g - 2.0));
 	float lum = dot(c.rgb, vec3(0.3, 0.59, 0.11));
 	float k = min(0.94, neige * (0.42 + 0.5 * smoothstep(0.3, 0.6, lum)) + froid * 0.17);
 	k *= 1.0 - smoothstep(0.03, 0.12, c.b - max(c.r, c.g));      // pas sur l'eau : la mer ne gèle pas
@@ -111,6 +117,7 @@ var economie := false                # mode économie : ni teinte des arbres ni 
 var _palette: Array = [[Color(0.3, 0.45, 0.25), Color(0.3, 0.45, 0.25), Color(0.3, 0.45, 0.25), Color(0.3, 0.45, 0.25)], 0.0]
 var _fondu_arbres: Tween
 var feuillage := ""                  # saison des feuillages montrée
+var _cultures := "?"                 # saison des champs montrée
 var _ville: Ville
 var _mat_sol: ShaderMaterial
 var _mat_decor: ShaderMaterial
@@ -126,10 +133,14 @@ var mouille := false
 
 func _init(ville: Ville) -> void:
 	_ville = ville
+	ville.sol_pret.connect(func(): _mat_sol.set_shader_parameter("masque", _ville.masque_champs))
 	var s1 := Shader.new()
 	s1.code = SHADER_SOL
 	_mat_sol = ShaderMaterial.new()
 	_mat_sol.shader = s1
+	ville.sol_cuit.material = _mat_sol
+	if ville.masque_champs != null:
+		_mat_sol.set_shader_parameter("masque", ville.masque_champs)
 	var s2 := Shader.new()
 	s2.code = SHADER_DECOR
 	_mat_decor = ShaderMaterial.new()
@@ -160,6 +171,12 @@ func _init(ville: Ville) -> void:
 ## Met la ville à la saison : "hiver" pose la neige, "automne" les flaques, le reste les retire. En fondu.
 func regler(saison: String, hote: Node, grand_froid := false) -> void:
 	_feuillages(saison, hote)
+	if saison != _cultures:
+		_cultures = saison
+		_ville.sol.regler_saison(saison)
+		var r: Array = _ville.sol.rapports(saison)
+		for k in 3:
+			_mat_sol.set_shader_parameter("r%d" % (k + 1), r[k])
 	var veut_froid := grand_froid and saison == "hiver"
 	if veut_froid != gele:               # hiver 1954 : la couche s'épaissit sur les toits, les rues disparaissent
 		gele = veut_froid
@@ -242,7 +259,6 @@ func economiser(oui: bool) -> void:
 ## Pose ou retire les shaders de neige : le sol (net et cuit), et chaque dessin fixe qui n'a pas déjà le sien.
 func _materiaux(oui: bool) -> void:
 	_ville.sol.enneige = oui                 # le sol de la ville porte sa neige dans son propre shader (0.10a18)
-	_ville.sol_cuit.material = _mat_sol if oui else null
 	for sp in _ville.objets.get_children():
 		if sp is Sprite2D and sp.has_meta("decor"):
 			if oui and sp.material == null and not economie:

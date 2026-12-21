@@ -1,6 +1,6 @@
 # Motor Empire 0.8 et 0.9 — notes pour la relecture et la session de test
 
-État au 21 décembre 2026, version 0.10-alpha21. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
+État au 21 décembre 2026, version 0.10-alpha22. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
 
 ## Ce que la 0.8 ajoute
 
@@ -18,6 +18,33 @@ partie de onze ans.
 | Transfert de technologie | ingénieur en chef | à partir de 1952, recherche en cours sans brevet | 150 % de ce qui reste à financer ; acquis tout de suite |
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
+
+## Ce que la 0.10a22 ajoute : le bureau d'études pour le doigt
+
+Suite de l'audit 0.10a20 (« Toucher et navigation », P1). `jeu/ecrans/conception.gd` passe de trois colonnes
+défilantes à deux zones :
+
+- **À gauche, rien ne défile** : nom, voiture, prix, six notes des acheteurs, conséquences chiffrées, alertes et
+  bouton de lancement. La voiture prend la hauteur que les chiffres lui laissent.
+- **À droite, un seul panneau défile** : carrosserie, ligne, moteur, finition, options, puis fiche technique,
+  rivaux et étude. Six raccourcis en haut mènent à chaque section.
+- **Lignes entières à toucher**, 66 unités de haut (25 auparavant) ; puissance, fiabilité et coût du moteur sont
+  écrits, sans infobulle. Glisser le doigt sur une ligne fait défiler sans choisir ; la position est gardée après
+  un choix. Boutons de prix de 60 unités, clavier numérique, et le prix tapé compte sans valider.
+- Les moteurs inadaptés à la carrosserie ne sont plus listés, ni ceux à plus de deux ans.
+- La voiture est montrée entière (coupé et berline étaient rognés).
+
+**Champs en images.** Les quatre textures de GPT (labour, blé de printemps, blé mûr, chaume) remplacent les aplats
+et les traits de `ville/sol.gd`. `outils/champs/preparer.py` les réduit à 512 px et rapproche leurs teintes de la
+ville. Chaque lanière a sa culture, qui change avec la saison (`CULTURES`) : vert et labours au printemps, blé doré
+l'été, chaumes et labours l'automne, sous la neige l'hiver. Les rangs suivent le sens du champ. Tout reste dans le
+maillage unique du sol (aucun appel de dessin de plus) ; de loin, un masque des cultures reteinte l'image cuite sans
+la recuire. Les tracteurs posent les mêmes textures, coupées net au bord des haies ; ils
+travaillaient depuis la 0.9a8 à l'extérieur de leur champ (découpe inversée), c'est corrigé. Captures :
+`outils/vues_champs.gd`.
+
+Test : `tests/test_interface_10a22.gd` (événements tactiles simulés ; captures avec un dossier en argument).
+Aucun changement du moteur de jeu.
 
 ## Ce que la 0.10a21 ajoute : l'usine a des limites, et le temps attend le joueur
 

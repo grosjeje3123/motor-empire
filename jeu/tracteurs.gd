@@ -6,13 +6,13 @@
 extends RefCounted
 
 const Ville = preload("res://ville/ville.gd")
+const Sol = preload("res://ville/sol.gd")
 const NB := 6                        # tracteurs en même temps
 const PAS := 0.075                   # largeur d'un passage (côtés d'îlot)
 const VITESSE := 0.16                # côtés d'îlot par seconde
 const ZOOM_MINI := 0.1
-const TERRE := Color(0.43, 0.31, 0.22, 0.82)
-const SILLON := Color("553b28")
-const CHAUME := Color(0.80, 0.72, 0.47, 0.78)
+const TERRE := 4                     # genres de texture de ville/sol.gd (0.10a22) : labour, chaume
+const CHAUME := 7
 const PAILLE := Color("c9a95a")
 
 var travail := ""                    # "labour", "moisson" ou "" (hiver, ou saisons coupées)
@@ -59,6 +59,7 @@ func _init(ville: Ville) -> void:
 	sol = _Sol.new()
 	sol.transform = ville.sol.transform
 	sol.hote = self
+	sol.material = ville.sol.material          # les textures des champs, celles du sol
 	ville.add_child(sol)
 	ville.move_child(sol, ville.objets.get_index())
 	for k in mini(NB, champs.size()):
@@ -69,6 +70,23 @@ func _init(ville: Ville) -> void:
 		chantiers.append({})
 
 
+## Une bande travaillée, coupée au bord du champ (elle débordait en dents de scie sur les haies) : [[points, UV]].
+func bande(ch: Dictionary, a: Vector2, b: Vector2) -> Array:
+	if not ch.has("interieur"):
+		var dedans := Geometry2D.offset_polygon(ch["poly"], -0.02)
+		ch["interieur"] = dedans[0] if not dedans.is_empty() else ch["poly"]
+	var t: Vector2 = ch["perp"] * (PAS + 0.006) * 0.5
+	var bout: Vector2 = (b - a).normalized() * 0.12          # les bouts en biais vont jusqu'à la haie
+	var genre := CHAUME if travail == "moisson" else TERRE
+	var out := []
+	for pts in Geometry2D.intersect_polygons(PackedVector2Array([a - bout + t, b + t, b - t, a - bout - t]), ch["interieur"]):
+		var uv := PackedVector2Array()
+		for p in pts:
+			uv.append(Sol.uv_champ(p, ch["centre"], ch["dir"], genre))
+		out.append([pts, uv])
+	return out
+
+
 ## Les passages d'un champ, en allers-retours : [[début, fin]] dans le plan, découpés par le contour du champ.
 func _passes(ch: Dictionary) -> Array:
 	var out := []
@@ -76,7 +94,7 @@ func _passes(ch: Dictionary) -> Array:
 	var aller := true
 	while t < ch["rayon"]:
 		var ligne := PackedVector2Array([ch["centre"] + ch["perp"] * t - ch["dir"] * ch["rayon"], ch["centre"] + ch["perp"] * t + ch["dir"] * ch["rayon"]])
-		for m in Geometry2D.clip_polyline_with_polygon(ligne, ch["poly"]):
+		for m in Geometry2D.intersect_polyline_with_polygon(ligne, ch["poly"]):
 			if m.size() >= 2 and m[0].distance_to(m[m.size() - 1]) > 0.08:
 				out.append([m[0], m[m.size() - 1]] if aller else [m[m.size() - 1], m[0]])
 		aller = not aller
@@ -189,6 +207,8 @@ class _Sol extends Node2D:
 			var ch := _Champ.new()
 			ch.hote = hote
 			ch.k = k
+			ch.use_parent_material = true
+			ch.uv_courant = Sol.SANS_GRAIN
 			add_child(ch)
 			_champs[k] = ch
 		_champs[k].redessiner()
@@ -196,16 +216,15 @@ class _Sol extends Node2D:
 	func _draw() -> void:
 		if hote == null or hote.travail == "":
 			return
-		var moisson: bool = hote.travail == "moisson"
 		for c in hote.chantiers:
 			if c.is_empty() or c["passes"].is_empty() or c["k"] >= c["passes"].size():
 				continue
 			var p: Array = c["passes"][c["k"]]
 			var l: float = p[0].distance_to(p[1])
 			var b: Vector2 = p[0].lerp(p[1], clampf(c["s"] / maxf(l, 0.001), 0.0, 1.0))
-			draw_line(p[0], b, CHAUME if moisson else TERRE, PAS + 0.006)
-			if not moisson:
-				draw_line(p[0], b, SILLON, 0.012)
+			if p[0].distance_to(b) > 0.004:
+				for q in hote.bande(hote.champs[c["champ"]], p[0], b):
+					draw_colored_polygon(q[0], Color.WHITE, q[1])
 
 
 class _Champ extends "res://ville/dessin_fige.gd":
@@ -222,10 +241,12 @@ class _Champ extends "res://ville/dessin_fige.gd":
 		var morceaux: Array = c["fait"]
 		for n in morceaux.size():
 			var m: Array = morceaux[n]
-			_d_line(m[0], m[1], CHAUME if moisson else TERRE, PAS + 0.006)       # les bouts sont déjà au bord du champ
-			if not moisson:
-				_d_line(m[0], m[1], SILLON, 0.012)
-			elif n % 3 == 1:
+			for b in hote.bande(hote.champs[c["champ"]], m[0], m[1] + (m[1] - m[0]).normalized() * 0.12):
+				var avant := _su.size()
+				_d_poly(b[0], Color.WHITE)
+				for u in _su.size() - avant:
+					_su[avant + u] = b[1][u]
+			if moisson and n % 3 == 1:
 				var l2: float = m[0].distance_to(m[1])
 				var s := 0.18
 				while s < l2 - 0.05:

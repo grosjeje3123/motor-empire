@@ -8,7 +8,6 @@ extends Node2D
 const V := preload("res://ville/ville.gd")
 
 const HERBE := Color("8a9d6c")
-const CHAMPS := [[Color("bcae7c"), Color("a99a68")], [Color("93a468"), Color("82945a")], [Color("aa9a7a"), Color("978766")]]
 const SOUS_BOIS := Color("6f8558")
 const HAIE := Color("5f7650")
 const COUR_FERME := Color("b3a27e")
@@ -50,9 +49,20 @@ shader_type canvas_item;
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
 uniform float neige = 0.0;
 uniform float froid = 0.0;
+uniform sampler2DArray champs : repeat_enable, filter_linear_mipmap;
+uniform ivec3 cultures = ivec3(2, 1, 2);
+uniform bool masque = false;                      // cuisson du masque : l'emplacement des cultures, sans dessin
 void fragment() {
 	vec4 c = COLOR;
-	if (UV.x > -500.0) {
+	float genre = floor((UV.x + 500.0) / 1000.0); // 0 : grain ; 1 à 3 : cultures ; 4 à 7 : travaux ; -1 : trait
+	if (masque) {
+		c = vec4(vec3(genre > 0.5 && genre < 3.5 ? genre / 3.0 : 0.0), 1.0);
+	} else if (genre > 0.5) {                     // 0.10a22 : textures de champs, selon la saison
+		vec2 uv = vec2(UV.x - genre * 1000.0, UV.y);
+		int g = int(genre + 0.5);
+		int couche = g == 1 ? cultures.x : (g == 2 ? cultures.y : (g == 3 ? cultures.z : g - 4));
+		c.rgb *= texture(champs, vec3(uv, float(couche))).rgb * (0.35 + 0.75 * texture(grain, uv * 0.31).r);
+	} else if (genre > -0.5) {
 		c.rgb *= texture(grain, UV).rgb;          // le grain des surfaces ; les traits n'en ont pas
 	}
 	if (neige > 0.0 || froid > 0.0) {             // la neige d'hiver (jeu/saisons.gd, SHADER_SOL)
@@ -64,6 +74,14 @@ void fragment() {
 	COLOR = c;
 }
 """
+## 0.10a22 : les champs. Trois cultures (une par lanière) changent de texture avec la saison ; les travaux des
+## tracteurs prennent une couche fixe. Le genre est rangé dans les milliers de l'UV.
+const COUCHES := ["labour", "ble_printemps", "ble_ete", "chaume"]
+const CULTURES := {"printemps": [1, 1, 0], "ete": [2, 1, 2], "automne": [3, 0, 1], "hiver": [0, 1, 3]}
+const TEINTES_CULTURES := [Color(1, 1, 1), Color(0.93, 0.98, 0.9), Color(0.97, 0.94, 0.88)]
+static var _champs: Texture2DArray
+static var _moyennes: Array = []
+
 const SANS_GRAIN := Vector2(-1000.0, -1000.0)
 const COTES_CERCLE := 64
 
@@ -84,7 +102,56 @@ func _ready() -> void:
 	m.shader = Shader.new()
 	m.shader.code = SHADER
 	m.set_shader_parameter("grain", _grain)
+	m.set_shader_parameter("champs", textures_champs())
 	material = m
+
+
+static func textures_champs() -> Texture2DArray:
+	if _champs == null:
+		var images: Array[Image] = []
+		for n in COUCHES:
+			var im: Image = load("res://assets/champs/%s.png" % n).get_image()
+			if im == null or im.is_empty():          # sans affichage (tests), les images n'existent pas
+				im = Image.create(512, 512, false, Image.FORMAT_RGB8)
+				im.fill(Color("a99a68"))
+			if im.is_compressed():
+				im.decompress()
+			im.convert(Image.FORMAT_RGB8)
+			var petit: Image = im.duplicate()
+			petit.resize(1, 1, Image.INTERPOLATE_TRILINEAR)
+			_moyennes.append(petit.get_pixel(0, 0))
+			im.generate_mipmaps()
+			images.append(im)
+		_champs = Texture2DArray.new()
+		_champs.create_from_images(images)
+	return _champs
+
+
+static func cultures(saison: String) -> Array:
+	return CULTURES.get(saison, CULTURES["ete"])
+
+
+func regler_saison(saison: String) -> void:
+	var c := cultures(saison)
+	material.set_shader_parameter("cultures", Vector3i(c[0], c[1], c[2]))
+
+
+## De loin, le sol est une image cuite en été : ce par quoi multiplier chaque culture pour la saison montrée.
+static func rapports(saison: String) -> Array:
+	textures_champs()
+	var out := []
+	for k in 3:
+		var a: Color = _moyennes[cultures(saison)[k]]
+		var b: Color = _moyennes[CULTURES["ete"][k]]
+		out.append(Vector3(a.r / b.r, a.g / b.g, a.b / b.b))
+	return out
+
+
+## UV d'un point de champ : les rangs de la texture (à 45°) sont couchés dans le sens des cultures.
+static func uv_champ(p: Vector2, centre: Vector2, dir: Vector2, genre: int) -> Vector2:
+	var a := (p - centre).dot(dir) * 0.70711
+	var b := (p - centre).dot(Vector2(-dir.y, dir.x)) * 0.70711
+	return Vector2(a + b + 1000.0 * genre, b - a)
 
 
 ## La neige au sol, de 0 à 1 (et le grand froid de 1954, qui fait disparaître les rues).
@@ -340,19 +407,16 @@ func _campagne() -> void:
 					rayon = maxf(rayon, p.distance_to(centre))
 				var bandes: int = 3 + (hach >> 4) % 4
 				for k in bandes:
-					var c: Array = CHAMPS[(var_ + k + (hach >> 7) % 2) % 3]
+					var culture: int = (var_ + k + (hach >> 7) % 2) % 3
 					var t0 := -rayon + 2.0 * rayon * k / bandes
 					var t1 := -rayon + 2.0 * rayon * (k + 1) / bandes
 					var bande := PackedVector2Array([centre + perp * t0 - dir * rayon, centre + perp * t1 - dir * rayon,
 							centre + perp * t1 + dir * rayon, centre + perp * t0 + dir * rayon])
 					for morceau in Geometry2D.intersect_polygons(poly, bande):
-						_poly(morceau, c[0], 2.0)
-					var n := 3
-					for s in n:
-						var t := lerpf(t0, t1, (s + 0.5) / n)
-						var ligne := PackedVector2Array([centre + perp * t - dir * rayon, centre + perp * t + dir * rayon])
-						for morceau in Geometry2D.clip_polyline_with_polygon(ligne, poly):
-							_d_polyline(morceau, c[1], 0.028)
+						var uv := PackedVector2Array()
+						for p in morceau:
+							uv.append(uv_champ(p, centre, dir, 1 + culture))
+						_d_poly(morceau, TEINTES_CULTURES[culture], uv, _grain)
 			_:
 				pass      # pré : l'herbe du fond
 		# haie sur le pourtour

@@ -180,6 +180,7 @@ var circuit := {}                 # 0.10a12 : le circuit d'essai (parcelle, rect
 var lieux := {}                   # 0.10a3 : personnage -> son bâtiment (Sprite2D) ; le maire, la mairie ; le banquier, la banque
 var manques := {}                 # relevé des dessins manquants : libellé -> nombre
 var sol: Node2D                  # sol vectoriel, net de près
+var masque_champs: ImageTexture    # vue de loin : où sont les cultures (un genre par niveau de gris)
 var sol_cuit: Sprite2D            # le même sol cuit en texture, lisse de loin
 signal sol_pret
 var objets: Node2D
@@ -559,6 +560,18 @@ func _cuire_sol() -> void:
 	copie.transform = Transform2D(Vector2(r, 0), Vector2(0, r), -origine * r)
 	vp.add_child(copie)
 	add_child(vp)
+	# le même plan en demi-taille, avec le genre de culture seulement : la saison se pose dessus sans rien recuire
+	var vm := SubViewport.new()
+	vm.size = vp.size / 2
+	vm.disable_3d = true
+	vm.render_target_update_mode = SubViewport.UPDATE_ONCE
+	var plan_champs: Node2D = preload("res://ville/sol.gd").new()
+	plan_champs.ville = self
+	plan_champs.source = sol
+	plan_champs.transform = Transform2D(Vector2(r / 2.0, 0), Vector2(0, r / 2.0), -origine * r / 2.0)
+	vm.add_child(plan_champs)
+	add_child(vm)
+	plan_champs.material.set_shader_parameter("masque", true)
 	await RenderingServer.frame_post_draw
 	await RenderingServer.frame_post_draw
 	var img := vp.get_texture().get_image()
@@ -568,7 +581,12 @@ func _cuire_sol() -> void:
 	sol_cuit.transform = Transform2D(Vector2(L / 2.0, L * K / 2.0) / r, Vector2(-L / 2.0, L * K / 2.0) / r,
 			ecran(origine.x, origine.y))
 	sol_cuit.set_meta("resolution", r)
+	var im := vm.get_texture().get_image()
+	im.convert(Image.FORMAT_R8)
+	im.generate_mipmaps()
+	masque_champs = ImageTexture.create_from_image(im)
 	vp.queue_free()
+	vm.queue_free()
 	sol_pret.emit()
 
 

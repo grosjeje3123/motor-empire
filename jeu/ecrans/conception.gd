@@ -24,30 +24,126 @@ var premiere := false
 var ligne := "a"                 # ligne de carrosserie (Jeu.LIGNES) : habillage, sans effet sur les notes
 var _nom_touche := false
 
-var gauche: VBoxContainer
-var centre: VBoxContainer
-var droite: VBoxContainer
+## 0.10a22 (audit 0.10a20) : deux zones. À gauche, fixes : la voiture, son prix, les conséquences et le lancement.
+## À droite, un seul panneau défile : les choix (lignes entières à toucher), puis la fiche et l'étude.
+const LARGEUR_FIXE := 940.0
+const SECTIONS := [["carrosserie", "Carrosserie"], ["ligne", "Ligne"], ["moteur", "Moteur"], ["finition", "Finition"], ["options", "Options"], ["fiche", "Fiche et étude"]]
+
+var choix: VBoxContainer          # à droite : ce qui défile
+var defile: ScrollContainer
+var voiture: VBoxContainer        # à gauche : l'image
+var consequences: VBoxContainer
+var pied: VBoxContainer           # le bouton de lancement, toujours visible
 var champ_nom: LineEdit
 var champ_prix: LineEdit
+var etiquette: Label
+var reperes := {}                 # section -> son titre, pour y aller d'un geste
+var _saisie: Timer
 
 
 func _ready() -> void:
 	add_theme_constant_override("separation", 0)
-	var pg := _colonne(440, S.PAPIER_FONCE)
-	gauche = U.vbox(8)
-	pg.add_child(U.defilant(gauche))
-	add_child(pg)
-	var pc := _colonne(0, S.PAPIER_CLAIR)
-	pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	centre = U.vbox(8)
-	pc.add_child(U.defilant(centre))
-	add_child(pc)
-	var pd := _colonne(430, S.PAPIER)
-	droite = U.vbox(8)
-	pd.add_child(U.defilant(droite))
+	var pf := _colonne(LARGEUR_FIXE, S.PAPIER_CLAIR)
+	var v := U.vbox(9)
+	pf.add_child(v)
+	add_child(pf)
+	var h := U.hbox(12)
+	champ_nom = LineEdit.new()
+	champ_nom.add_theme_font_override("font", S.police("Bitter", 700))
+	champ_nom.add_theme_font_size_override("font_size", 26)
+	champ_nom.custom_minimum_size = Vector2(380, 56)
+	champ_nom.max_length = 28
+	champ_nom.text_changed.connect(func(t): nom = t; _nom_touche = true; _pause())
+	h.add_child(champ_nom)
+	etiquette = U.label("", 17, S.ENCRE_DOUCE)
+	etiquette.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	etiquette.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	h.add_child(etiquette)
+	v.add_child(h)
+	voiture = U.vbox(0)
+	voiture.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(voiture)
+	v.add_child(_rang_prix())
+	consequences = U.vbox(7)
+	v.add_child(consequences)
+	pied = U.vbox(6)
+	v.add_child(pied)
+
+	var pd := _colonne(0, S.PAPIER_FONCE)
+	pd.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var vd := U.vbox(10)
+	pd.add_child(vd)
+	var hs := U.hbox(6)
+	for x in SECTIONS:
+		var bs := U.bouton(x[1], aller_a.bind(x[0]), "", 16)
+		bs.custom_minimum_size.y = 56
+		bs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		hs.add_child(bs)
+	vd.add_child(hs)
+	choix = U.vbox(8)
+	var mc := MarginContainer.new()       # la barre de défilement ne touche pas les lignes
+	mc.add_theme_constant_override("margin_right", 14)
+	choix.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mc.add_child(choix)
+	defile = U.defilant(mc)
+	defile.scroll_deadzone = 14          # un doigt qui tremble touche ; un doigt qui glisse fait défiler
+	vd.add_child(defile)
 	add_child(pd)
+	_saisie = Timer.new()                # prix tapé au clavier : les prévisions suivent dès qu'on s'arrête d'écrire
+	_saisie.one_shot = true
+	_saisie.wait_time = 0.5
+	_saisie.timeout.connect(func(): _pause(); _consequences(_spec()))
+	add_child(_saisie)
 	Jeu.change.connect(func(): if visible: rafraichir())
 	nom = NOMS[body]
+
+
+func _rang_prix() -> Control:
+	var h := U.hbox(6)
+	h.add_child(U.titre("Prix", 20))
+	for d in [-500, -100]:
+		h.add_child(_bouton_prix(d))
+	champ_prix = LineEdit.new()
+	champ_prix.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	champ_prix.custom_minimum_size = Vector2(130, 60)
+	champ_prix.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
+	champ_prix.add_theme_font_size_override("font_size", 24)
+	champ_prix.text_changed.connect(func(t):
+		var x := _lire_prix(t)
+		if x >= 100:
+			prix = x
+			_saisie.start())
+	champ_prix.text_submitted.connect(func(_t): champ_prix.release_focus(); _modifie())
+	h.add_child(champ_prix)
+	for d in [100, 500]:
+		h.add_child(_bouton_prix(d))
+	var bm := U.bouton("Prix le plus rentable", func(): prix = _meilleur_prix(_spec()); _modifie(),
+			"Cherche le prix qui maximise la marge totale du trimestre, d'après le modèle de marché.", 17)
+	bm.custom_minimum_size.y = 60
+	bm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(bm)
+	return h
+
+
+func _bouton_prix(d: int) -> Button:
+	var b := U.bouton(("+%d" if d > 0 else "%d") % d, func(): prix = clampf(prix + d, 100, 1000000); _modifie(), "", 18)
+	b.custom_minimum_size = Vector2(82, 60)
+	return b
+
+
+static func _lire_prix(t: String) -> float:
+	var chiffres := ""
+	for ch in t:
+		if ch >= "0" and ch <= "9":
+			chiffres += ch
+	return minf(1000000.0, chiffres.to_float())
+
+
+## Amène une section du panneau de droite en haut de la vue.
+func aller_a(cle: String) -> void:
+	var n: Control = reperes.get(cle)
+	if n != null and is_instance_valid(n):
+		create_tween().tween_property(defile, "scroll_vertical", int(n.position.y), 0.2)
 
 
 func _colonne(largeur: float, fond: Color) -> PanelContainer:
@@ -81,20 +177,40 @@ func _appliquer_etude(r: Dictionary) -> void:
 
 ## 0.10a21 (audit 0.10a20) : un réglage du brouillon met le temps en pause (le joueur reprend quand il veut).
 func _modifie() -> void:
+	_pause()
+	rafraichir()
+
+
+func _pause() -> void:
 	var p := get_tree().get_first_node_in_group("principal") if is_inside_tree() else null
 	if p != null and p.has_method("pause_reglage"):
 		p.pause_reglage()
-	rafraichir()
 
 
 func rafraichir() -> void:
 	if not Jeu.en_cours() or not is_inside_tree():
 		return
+	_saisie.stop()
 	_valider_choix()
 	var spec := _spec()
-	_gauche()
-	_centre(spec)
-	_droite(spec)
+	if champ_nom.text != nom:
+		champ_nom.text = nom
+	champ_prix.text = Fmt.entier(prix)
+	etiquette.text = spec.label()
+	_voiture()
+	_consequences(spec)
+	var y := defile.scroll_vertical
+	_choix(spec)
+	_garder_defilement(y)
+
+
+## Le contenu vient d'être refait : la position de lecture reste la même.
+func _garder_defilement(y: int) -> void:
+	for i in 2:
+		await get_tree().process_frame
+		if not is_inside_tree():
+			return
+		defile.scroll_vertical = y
 
 
 func _spec() -> T.Spec:
@@ -130,125 +246,152 @@ func _valider_choix() -> void:
 	options = options.filter(func(o): return dispo.has(o))
 
 
-# ----------------------------------------------------------------------------- colonne de gauche : les choix
-func _gauche() -> void:
-	U.vider(gauche)
+# ----------------------------------------------------------------------------- à droite : les choix
+func _section(cle: String, texte: String) -> void:
+	if choix.get_child_count() > 0:
+		choix.add_child(U.espace(6))
+	var t := U.titre(texte, 20, S.BORDEAUX)
+	choix.add_child(t)
+	reperes[cle] = t
+
+
+## Une carte ou une ligne entière à toucher. PASS : le doigt qui glisse dessus fait défiler le panneau.
+func _touche(taille: Vector2, actif: bool, action: Callable) -> Button:
+	var b := Button.new()
+	b.toggle_mode = true
+	b.button_pressed = actif
+	b.focus_mode = Control.FOCUS_NONE
+	b.mouse_filter = Control.MOUSE_FILTER_PASS
+	b.custom_minimum_size = taille
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.pressed.connect(action)
+	return b
+
+
+func _rang(texte: String, detail: String, valeur: String, actif: bool, action: Callable, plusieurs := false) -> Button:
+	var b := _touche(Vector2(0, 66), actif, action)
+	var m := MarginContainer.new()
+	m.set_anchors_preset(Control.PRESET_FULL_RECT)
+	for k in ["margin_left", "margin_right"]:
+		m.add_theme_constant_override(k, 16)
+	var h := U.hbox(14)
+	m.add_child(h)
+	var rep := _Repere.new()
+	rep.actif = actif
+	rep.carre = plusieurs
+	rep.custom_minimum_size = Vector2(26, 26)
+	rep.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(rep)
+	var v := U.vbox(0)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_child(U.label(texte, 18, S.ENCRE, 600))
+	if detail != "":
+		var d := U.label(detail, 15, S.ENCRE_DOUCE)
+		d.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		v.add_child(d)
+	h.add_child(v)
+	h.add_child(U.label(valeur, 18, S.ENCRE, 600))
+	b.add_child(m)
+	_transparent(m)
+	return b
+
+
+## Le contenu d'un bouton laisse passer le toucher.
+static func _transparent(n: Control) -> void:
+	n.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for ch in n.get_children():
+		if ch is Control:
+			_transparent(ch)
+
+
+func _choix(spec: T.Spec) -> void:
+	U.vider(choix)
+	reperes.clear()
 	var w := Jeu.world
-	gauche.add_child(U.titre("Votre première voiture" if premiere else "Nouveau modèle", 24, S.BORDEAUX))
 	if premiere:
-		gauche.add_child(U.texte("Elle sort [b]dès ce trimestre[/b], sans délai d'étude. Le réglage proposé vient de l'étude de marché offerte à la fondation.", 15))
-	gauche.add_child(U.titre("Carrosserie", 18))
-	var g := U.grille(3)
-	g.add_theme_constant_override("h_separation", 6)
-	g.add_theme_constant_override("v_separation", 6)
+		choix.add_child(U.texte("Votre première voiture sort [b]dès ce trimestre[/b], sans délai d'étude. Le réglage proposé vient de l'étude de marché offerte à la fondation.", 16))
+	_section("carrosserie", "Carrosserie")
+	var g := U.hbox(6)
 	for k in D.BODIES:
-		var bt := Button.new()
-		bt.toggle_mode = true
-		bt.button_pressed = k == body
-		bt.focus_mode = Control.FOCUS_NONE
-		bt.custom_minimum_size = Vector2(128, 96)
-		bt.tooltip_text = _resume_carrosserie(k)
-		var v := U.vbox(0)
-		v.set_anchors_preset(Control.PRESET_FULL_RECT)
-		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var img := U.image("res://assets/catalogue/%s.png" % k, Vector2(120, 64))
-		img.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		v.add_child(img)
-		var l := U.label(D.BODIES[k].name, 15, S.ENCRE, 600)
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		v.add_child(l)
-		bt.add_child(v)
-		bt.pressed.connect(func():
+		var bt := _touche(Vector2(0, 116), k == body, func():
 			body = k
 			if not _nom_touche:
 				nom = NOMS[k]
 			_modifie())
+		var v := U.vbox(2)
+		v.set_anchors_preset(Control.PRESET_FULL_RECT)
+		v.alignment = BoxContainer.ALIGNMENT_CENTER
+		v.add_child(U.image("res://assets/catalogue/%s.png" % k, Vector2(120, 70)))
+		var l := U.label(D.BODIES[k].name, 16, S.ENCRE, 600)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(l)
+		bt.add_child(v)
+		_transparent(v)
 		g.add_child(bt)
-	gauche.add_child(g)
+	choix.add_child(g)
+	choix.add_child(U.texte("[color=#6b5d4f]%s[/color]" % _resume_carrosserie(body), 15))
 
 	# deux lignes par type de voiture : la silhouette qu'on verra dans les rues, à la couleur de la marque
-	gauche.add_child(U.titre("Ligne", 18))
-	if Jeu.world.lignes_actives():
-		gauche.add_child(P.parole("styliste", "« La ligne Moderne est logeable et pratique : les familles et les artisans l'aiment. La ligne Élégance, deux tons et pavillon ivoire, flatte la clientèle aisée mais demande un peu plus de main-d'œuvre. »", 14, 52))
+	_section("ligne", "Ligne")
+	var compte: bool = w.lignes_actives()
+	if compte:
+		choix.add_child(P.parole("styliste", "« La ligne Moderne est logeable et pratique : les familles et les artisans l'aiment. La ligne Élégance, deux tons et pavillon ivoire, flatte la clientèle aisée mais demande un peu plus de main-d'œuvre. »", 15, 56))
 	var hl := U.hbox(6)
 	for l in Jeu.LIGNES:
-		var bl := Button.new()
-		bl.toggle_mode = true
-		bl.button_pressed = l[0] == ligne
-		bl.focus_mode = Control.FOCUS_NONE
-		bl.custom_minimum_size = Vector2(195, 172 if Jeu.world.lignes_actives() else 128)
-		var compte: bool = Jeu.world.lignes_actives()
-		bl.tooltip_text = l[2] + (" " + effets_ligne(l[0]) + "." if compte else " Affaire de goût : les notes de la voiture ne changent pas.")
+		var bl := _touche(Vector2(0, 176 if compte else 150), l[0] == ligne, func(): ligne = l[0]; _modifie())
 		var vl := U.vbox(0)
 		vl.set_anchors_preset(Control.PRESET_FULL_RECT)
-		vl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var il := Jeu.image_voiture(Jeu.joueur, body, Vector2(180, 98), null, l[0])
-		il.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		vl.add_child(il)
-		var ll := U.label(l[1], 15, S.ENCRE, 600)
+		vl.alignment = BoxContainer.ALIGNMENT_CENTER
+		vl.add_child(Jeu.image_voiture(Jeu.joueur, body, Vector2(200, 108), null, l[0]))
+		var ll := U.label(l[1], 17, S.ENCRE, 600)
 		ll.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		ll.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		vl.add_child(ll)
 		if compte:
-			var el := U.label(effets_ligne(l[0]), 12, S.ENCRE_DOUCE, 500)
+			var el := U.label(effets_ligne(l[0]), 14, S.ENCRE_DOUCE, 500)
 			el.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			el.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			el.custom_minimum_size.x = 185
-			el.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			vl.add_child(el)
 		bl.add_child(vl)
-		bl.pressed.connect(func(): ligne = l[0]; _modifie())
+		_transparent(vl)
 		hl.add_child(bl)
-	gauche.add_child(hl)
+	choix.add_child(hl)
 
-	gauche.add_child(U.titre("Moteur", 18))
+	_section("moteur", "Moteur")
+	var ecartes := false
 	for k in D.ENGINES:
 		var e: D.EngineDef = D.ENGINES[k]
-		var cb := CheckBox.new()
-		cb.focus_mode = Control.FOCUS_NONE
-		cb.text = "%s — %d ch" % [e.name, int(round(e.power * 1.36))]
-		cb.button_pressed = k == engine
-		var tient: bool = D.BODIES[body].engines.has(k)
-		var dispo := e.year <= w.year()
-		cb.disabled = not (tient and dispo)
-		if not tient:
-			cb.tooltip_text = "Ne tient pas sous le capot de cette carrosserie."
-			cb.text += "  (trop gros)" if e.power > 40 else "  (inadapté)"
-		elif not dispo:
-			cb.text += "  (en %d)" % e.year
-		else:
-			cb.tooltip_text = "Fiabilité %d, coût %s" % [int(e.fiab), Fmt.money(e.cost)]
-		cb.pressed.connect(func(): engine = k; _modifie())
-		gauche.add_child(cb)
+		if not D.BODIES[body].engines.has(k):
+			ecartes = ecartes or e.year <= w.year()
+			continue
+		if e.year > w.year() + 2:          # pas d'annonce des années à l'avance
+			continue
+		var r := _rang(e.name, "%d ch · fiabilité %d" % [int(round(e.power * 1.36)), int(e.fiab)], Fmt.money(e.cost) if e.year <= w.year() else "en %d" % e.year,
+				k == engine, func(): engine = k; _modifie())
+		if e.year > w.year():
+			r.disabled = true
+			r.get_child(0).modulate.a = 0.5
+		choix.add_child(r)
+	if ecartes:
+		choix.add_child(U.texte("[color=#6b5d4f]Les autres moteurs ne conviennent pas à cette carrosserie.[/color]", 15))
 
-	gauche.add_child(U.titre("Finition", 18))
+	_section("finition", "Finition")
 	for k in D.FINISHES:
 		var f: D.Finish = D.FINISHES[k]
-		var cb := CheckBox.new()
-		cb.focus_mode = Control.FOCUS_NONE
-		cb.text = "%s — %s" % [f.name, Fmt.money(f.cost)]
-		cb.button_pressed = k == finish
-		cb.pressed.connect(func(): finish = k; _modifie())
-		gauche.add_child(cb)
+		choix.add_child(_rang(f.name, "", Fmt.money(f.cost), k == finish, func(): finish = k; _modifie()))
 
-	gauche.add_child(U.titre("Options", 18))
+	_section("options", "Options")
 	var dispo_opt := Jeu.joueur.options_available()
 	if dispo_opt.is_empty():
-		gauche.add_child(U.texte("[i]Aucune option maîtrisée. La recherche ouvre la suspension indépendante, les freins à disque, l'injection et la sécurité passive.[/i]", 15))
+		choix.add_child(U.texte("[i]Aucune option maîtrisée : c'est la recherche qui en ouvre.[/i]", 16))
 	for o in dispo_opt:
-		var cb := CheckBox.new()
-		cb.focus_mode = Control.FOCUS_NONE
-		cb.text = "%s (+%s)" % [D.TECH[o].name, Fmt.money(D.OPTION_COST[o])]
-		cb.button_pressed = options.has(o)
-		cb.tooltip_text = Fmt.local(D.TECH[o].desc)
-		cb.toggled.connect(func(on):
-			if on and not options.has(o):
-				options.append(o)
-			elif not on:
+		choix.add_child(_rang(D.TECH[o].name, Fmt.local(D.TECH[o].desc), "+" + Fmt.money(D.OPTION_COST[o]), options.has(o), func():
+			if options.has(o):
 				options.erase(o)
-			_modifie())
-		gauche.add_child(cb)
+			else:
+				options.append(o)
+			_modifie(), true))
+	_fiche(spec)
 
 
 func _resume_carrosserie(k: String) -> String:
@@ -259,79 +402,28 @@ func _resume_carrosserie(k: String) -> String:
 	return "%s : %d kg à vide, confort %d, utilité %d, prestige %d.\nLes acheteurs attendent : %s." % [b.name, int(b.mass), int(b.confort), int(b.utilite), int(b.prestige), ", ".join(exig)]
 
 
-# ----------------------------------------------------------------------------- centre : la voiture et sa fiche
-func _centre(spec: T.Spec) -> void:
-	U.vider(centre)
+# ----------------------------------------------------------------------------- à droite, en bas : fiche, rivaux, étude
+func _fiche(spec: T.Spec) -> void:
 	var w := Jeu.world
-	var h := U.hbox(10)
-	champ_nom = LineEdit.new()
-	champ_nom.text = nom
-	champ_nom.add_theme_font_override("font", S.police("Bitter", 700))
-	champ_nom.add_theme_font_size_override("font_size", 26)
-	champ_nom.custom_minimum_size.x = 380
-	champ_nom.max_length = 28
-	champ_nom.text_changed.connect(func(s): nom = s; _nom_touche = true)
-	h.add_child(champ_nom)
-	h.add_child(U.label(spec.label(), 16, S.ENCRE_DOUCE))
-	centre.add_child(h)
-	var chemin_3d := "res://assets/voitures3d/%s_%s.png" % [Jeu.serie_ligne(ligne), body]
-	if ResourceLoader.exists(chemin_3d):
-		# 0.10 : rendu 3D de la carrosserie ; 0.10a18 : vue fixe de trois quarts avant (la rotation, à 16 positions,
-		# saccadait et n'était pas belle)
-		var tour := _Tourniquet.new()
-		tour.texture = load(chemin_3d)
-		tour.material = Jeu.materiau_peinture(chemin_3d.replace("voitures3d", "voitures"))
-		tour.custom_minimum_size = Vector2(0, 330)
-		tour.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		centre.add_child(tour)
-	else:
-		var img := Jeu.image_voiture(Jeu.joueur, body, Vector2(0, 330), null, ligne)
-		img.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		centre.add_child(img)
-
-	var fiche := U.hbox(30)
+	var c := Jeu.joueur
+	_section("fiche", "Fiche technique et étude")
+	var h := U.hbox(30)
 	var a := U.vbox(4)
-	a.custom_minimum_size.x = 300
-	a.add_child(U.titre("Fiche technique", 18))
+	a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	a.add_child(U.ligne("Puissance", "%d ch" % int(round(spec.power * 1.36))))
 	a.add_child(U.ligne("Masse", "%d kg" % int(round(spec.mass))))
 	a.add_child(U.ligne("Vitesse maximale", "%d km/h" % int(round(spec.vmax))))
 	a.add_child(U.ligne("0 à 100 km/h", ("%d s" % int(round(spec.t0100))) if is_finite(spec.t0100) else "n'y arrive pas"))
 	a.add_child(U.ligne("Consommation", "%s L/100 km" % Fmt.fr(spec.conso, 1)))
-	fiche.add_child(a)
-	var b := U.vbox(5)
+	h.add_child(a)
+	var b := U.vbox(4)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	b.add_child(U.titre("Ce qu'en penseront les acheteurs", 18))
-	var sc := E.scores(spec, Jeu.joueur, w, 8)
-	var exig: Dictionary = D.SEGMENT_EXPECT[body]
-	for n in NOTES:
-		var hh := U.hbox(8)
-		var l := U.label(n[1], 16, S.ENCRE_DOUCE)
-		l.custom_minimum_size.x = 112
-		hh.add_child(l)
-		var rep := -1.0
-		if exig.has(n[0]):
-			rep = E.segment_expected(body, n[0], w.t)
-		elif n[0] == "confort" or n[0] == "perf":
-			rep = E.expected(n[0], w.t)
-		if rep < 1.0:
-			rep = -1.0
-		var v: float = sc[n[0]]
-		var col := S.VERT if (rep < 0 or v >= rep) else S.NEGATIF
-		hh.add_child(U.jauge(v, col, rep, 260, 12))
-		hh.add_child(U.label(str(int(round(v))), 16, S.ENCRE, 600))
-		b.add_child(hh)
-	var gaps := E.segment_gaps(spec, Jeu.joueur, w)
-	if gaps.is_empty():
-		b.add_child(U.texte("[color=#2f6b3a]Elle répond aux exigences de sa catégorie.[/color]", 15))
-	else:
-		var t := []
-		for gp in gaps:
-			t.append("%s %d au lieu de %d" % [D.ATTR_LABEL[gp[0]].to_lower(), int(gp[1]), int(ceil(gp[2]))])
-		b.add_child(U.texte("[color=#a33a2a]En dessous des attentes de la catégorie : %s. Les ventes en pâtiront.[/color]" % ", ".join(t), 15))
-	b.add_child(U.texte("[i]Le trait rouge marque ce que les acheteurs attendent cette année.[/i]", 14))
-	fiche.add_child(b)
-	centre.add_child(fiche)
+	b.add_child(U.ligne("Coût de revient", Fmt.money(E.unit_cost(spec, c, w))))
+	b.add_child(U.ligne("Frais de vente et garantie", Fmt.money(prix * D.SALES_RATE + E.warranty_cost(spec, c))))
+	b.add_child(U.ligne("Coût de développement", Fmt.money(spec.dev_cost(w.t))))
+	b.add_child(U.ligne("Délai", "immédiat" if premiere else "%d trimestres" % D.DEV_QUARTERS))
+	h.add_child(b)
+	choix.add_child(h)
 
 	var en_face := false
 	for r in Jeu.rivaux():
@@ -341,128 +433,170 @@ func _centre(spec: T.Spec) -> void:
 		if leur:
 			en_face = true
 			var sr := E.scores(leur.spec, r, w, leur.q_mature)
-			centre.add_child(U.texte(("[b]Face à elle : %s[/b] %s, %s — %d ch, %d km/h, %s L/100 km, confort %d, fiabilité %d.")
+			choix.add_child(U.texte(("[b]Face à elle : %s[/b] %s, %s — %d ch, %d km/h, %s L/100 km, confort %d, fiabilité %d.")
 					% [leur.name, Jeu.de(r.name), Fmt.money(leur.price), int(round(leur.spec.power * 1.36)), int(round(leur.spec.vmax)),
 					Fmt.fr(leur.spec.conso, 1), int(sr["confort"]), int(sr["fiab"])], 16))
 	if not en_face:
-		centre.add_child(U.texte("[b]Aucun concurrent n'a de %s au catalogue.[/b] Le segment est libre." % D.BODIES[body].name.to_lower(), 16))
+		choix.add_child(U.texte("[b]Aucun concurrent n'a de %s au catalogue.[/b] Le segment est libre." % D.BODIES[body].name.to_lower(), 16))
+
+	var e := _ligne_etude()
+	if not e.is_empty():
+		var local: bool = e.get("reseau", "local") == "local"
+		var gain_etude = e["gain_here"] if local else e.get("gain_everywhere")
+		choix.add_child(U.texte("[b]L'étude de marché (%s)[/b] conseille pour ce segment, %s : %s, %s, %s%s." % [Jeu.etude_date,
+				"avec vos concessions d'alors" if local else "pour des concessions dans tous les quartiers",
+				D.ENGINES[e["engine"]].name, D.FINISHES[e["finish"]].name.to_lower(), Fmt.money(e["price"]),
+				(" (marge du modèle une fois rodé : %s par trimestre, avant les frais fixes de l'entreprise)" % Fmt.money(gain_etude)) if gain_etude != null else ""], 16))
+		if e.has("concessions") and e["concessions"] != E.dealer_keys(c):
+			choix.add_child(U.texte("[color=#a33a2a]Vos concessions ont changé depuis cette étude : ses chiffres ne sont plus à jour. Les prévisions à gauche, elles, le sont.[/color]", 15))
+		var ba := U.bouton("Appliquer ce réglage", func(): _appliquer_etude(e); _modifie())
+		ba.custom_minimum_size.y = 60
+		ba.mouse_filter = Control.MOUSE_FILTER_PASS
+		choix.add_child(ba)
+	choix.add_child(U.texte("[i]Prévisions au prix indiqué, face aux gammes actuelles de vos concurrents ; la marge supplémentaire est celle d'une voiture rodée. Elles ne tiennent pas compte de la taille de l'usine.[/i]", 14))
+	choix.add_child(U.espace(10))
 
 
-# ----------------------------------------------------------------------------- droite : le projet et ses chiffres
-func _droite(spec: T.Spec) -> void:
-	U.vider(droite)
+# ----------------------------------------------------------------------------- à gauche : la voiture et ses conséquences
+func _voiture() -> void:
+	U.vider(voiture)
+	var chemin_3d := "res://assets/voitures3d/%s_%s.png" % [Jeu.serie_ligne(ligne), body]
+	var img: Control
+	if ResourceLoader.exists(chemin_3d):
+		# 0.10 : rendu 3D de la carrosserie ; 0.10a18 : vue fixe de trois quarts avant (la rotation, à 16 positions,
+		# saccadait et n'était pas belle)
+		var tour := _Tourniquet.new()
+		tour.texture = load(chemin_3d)
+		tour.material = Jeu.materiau_peinture(chemin_3d.replace("voitures3d", "voitures"))
+		img = tour
+	else:
+		img = Jeu.image_voiture(Jeu.joueur, body, Vector2(0, 110), null, ligne)
+	img.custom_minimum_size = Vector2(0, 110)      # elle prend toute la hauteur que les chiffres lui laissent
+	img.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	img.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	voiture.add_child(img)
+
+
+func _alerte(texte: String, couleur := "a33a2a") -> void:
+	consequences.add_child(U.texte("[color=#%s]%s[/color]" % [couleur, texte], 15))
+
+
+func _consequences(spec: T.Spec) -> void:
+	U.vider(consequences)
+	U.vider(pied)
 	var w := Jeu.world
 	var c := Jeu.joueur
-	droite.add_child(U.titre("Le projet", 24, S.BORDEAUX))
-	droite.add_child(U.titre("Prix de vente", 18))
-	var h := U.hbox(4)
-	for d in [-500, -100]:
-		h.add_child(U.bouton(("%d" % d), func(): prix = maxf(100, prix + d); _modifie()))
-	champ_prix = LineEdit.new()
-	champ_prix.text = Fmt.entier(prix)
-	champ_prix.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	champ_prix.custom_minimum_size.x = 110
-	champ_prix.add_theme_font_size_override("font_size", 20)
-	champ_prix.text_submitted.connect(func(s):
-		var v: float = String(s).replace(" ", "").replace("€", "").replace(Fmt.symbole, "").to_float()
-		if v >= 100:
-			prix = v
-		_modifie())
-	h.add_child(champ_prix)
-	for d in [100, 500]:
-		h.add_child(U.bouton(("+%d" % d), func(): prix = minf(1000000, prix + d); _modifie()))
-	droite.add_child(h)
-	droite.add_child(U.bouton("Proposer le prix le plus rentable", func(): prix = _meilleur_prix(spec); _modifie(),
-			"Cherche le prix qui maximise la marge totale du trimestre, d'après le modèle de marché."))
+	# ce qu'en penseront les acheteurs : six notes, sur trois colonnes
+	consequences.add_child(U.separateur())
+	var g := U.grille(3)
+	g.add_theme_constant_override("h_separation", 26)
+	g.add_theme_constant_override("v_separation", 4)
+	var sc := E.scores(spec, c, w, 8)
+	var exig: Dictionary = D.SEGMENT_EXPECT[body]
+	for n in NOTES:
+		var rep := -1.0
+		if exig.has(n[0]):
+			rep = E.segment_expected(body, n[0], w.t)
+		elif n[0] == "confort" or n[0] == "perf":
+			rep = E.expected(n[0], w.t)
+		if rep < 1.0:
+			rep = -1.0
+		var v: float = sc[n[0]]
+		var hh := U.hbox(8)
+		hh.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var l := U.label(n[1], 16, S.ENCRE_DOUCE)
+		l.custom_minimum_size.x = 104
+		hh.add_child(l)
+		var j := U.jauge(v, S.VERT if (rep < 0 or v >= rep) else S.NEGATIF, rep, 110, 12)
+		j.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		j.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		hh.add_child(j)
+		var ln := U.label(str(int(round(v))), 16, S.ENCRE, 600)
+		ln.custom_minimum_size.x = 24
+		hh.add_child(ln)
+		g.add_child(hh)
+	consequences.add_child(g)
+	var gaps := E.segment_gaps(spec, c, w)
+	if gaps.is_empty():
+		_alerte("Elle répond aux exigences de sa catégorie (trait rouge : ce que les acheteurs attendent).", "2f6b3a")
+	else:
+		var t := []
+		for gp in gaps:
+			t.append("%s %d au lieu de %d" % [D.ATTR_LABEL[gp[0]].to_lower(), int(gp[1]), int(ceil(gp[2]))])
+		_alerte("En dessous des attentes de la catégorie : %s. Les ventes en pâtiront." % ", ".join(t))
+	consequences.add_child(U.separateur())
 
-	var cout := E.unit_cost(spec, c, w)
-	var garantie := E.warranty_cost(spec, c)
-	var marge := prix * (1 - D.SALES_RATE) - cout - garantie
+	var marge := prix * (1 - D.SALES_RATE) - E.unit_cost(spec, c, w) - E.warranty_cost(spec, c)
 	var remplace = E.replaced_by(c, body)
 	var exclude := [remplace] if remplace != null else []
 	var base: Array = E.forecast(w, c)
 	var avec: Array = E.forecast(w, c, null, null, [[spec, prix]], exclude)
+	var debut: float = E.forecast(w, c, null, null, [[spec, prix]], exclude, 0)[0].get("x0", 0.0)
 	var unites: float = avec[0].get("x0", 0.0)
 	var gain: float = avec[1] - base[1]
 	var dev := spec.dev_cost(w.t)
-	droite.add_child(U.separateur())
-	droite.add_child(U.ligne("Coût de revient", Fmt.money(cout)))
-	droite.add_child(U.ligne("Frais de vente et garantie", Fmt.money(prix * D.SALES_RATE + garantie)))
-	droite.add_child(U.ligne("Marge par voiture", Fmt.money(marge), S.POSITIF if marge > 0 else S.NEGATIF))
-	var debut: Array = E.forecast(w, c, null, null, [[spec, prix]], exclude, 0)
-	droite.add_child(U.ligne("Ventes prévues, une fois rodée", "%d par trimestre" % int(round(unites))))
-	droite.add_child(U.ligne("Au premier trimestre (défauts de jeunesse)", "%d" % int(round(debut[0].get("x0", 0.0))), S.ENCRE_DOUCE))
+	var h := U.hbox(30)
+	var a := U.vbox(3)
+	a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var b := U.vbox(3)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(a)
+	h.add_child(b)
+	consequences.add_child(h)
+	a.add_child(U.ligne("Marge par voiture", Fmt.money(marge), S.POSITIF if marge > 0 else S.NEGATIF))
+	if premiere:
+		# 0.10a21 (audit 0.10a20) : la marge d'une voiture n'est pas le résultat de l'entreprise
+		var ventes1: float = minf(debut, float(c.capacity))
+		var fixes: float = E.fixed_charges(w, c) + minf(dev, dev / D.DEV_AMORT_Q)
+		var net1: float = ventes1 * marge - fixes
+		a.add_child(U.ligne("Ventes au lancement / usine", "%d / %d" % [int(round(ventes1)), c.capacity]))
+		a.add_child(U.ligne("Ventes prévues, une fois rodée", "%d par trimestre" % int(round(unites))))
+		b.add_child(U.ligne("Frais fixes de l'entreprise", "%s / trim." % Fmt.money(fixes)))
+		b.add_child(U.ligne("Résultat de l'entreprise au 1er trimestre", "≈ %s" % Fmt.money(net1), S.POSITIF if net1 >= 0 else S.NEGATIF))
+		b.add_child(U.ligne("Trésorerie après lancement", Fmt.money(c.cash - dev)))
+		if net1 < 0 and marge > 0:
+			_alerte("Les frais fixes dépassent la marge des premières ventes : il faut environ [b]%d voitures par trimestre[/b] pour équilibrer les comptes." % int(ceil(fixes / marge)), "6b5d4f")
+	else:
+		a.add_child(U.ligne("Ventes prévues, une fois rodée", "%d par trimestre" % int(round(unites))))
+		a.add_child(U.ligne("Au premier trimestre", "%d" % int(round(debut))))
+		b.add_child(U.ligne("Marge supplémentaire", "%s / trim." % Fmt.money(gain), S.POSITIF if gain > 0 else S.NEGATIF))
+		b.add_child(U.ligne("Développement remboursé en", ("%d trimestres" % int(ceil(dev / gain))) if gain > 0 else "jamais", S.ENCRE if gain > 0 else S.NEGATIF))
+		b.add_child(U.ligne("Trésorerie actuelle", Fmt.money(c.cash)))
 	var top := []
 	var parts: Dictionary = avec[2].get("x0", {})
 	var ds := D.DISTRICTS.duplicate()
-	ds.sort_custom(func(a, b): return parts.get(a.key, 0.0) * a.buyers(w.t) > parts.get(b.key, 0.0) * b.buyers(w.t))
+	ds.sort_custom(func(x, y): return parts.get(x.key, 0.0) * x.buyers(w.t) > parts.get(y.key, 0.0) * y.buyers(w.t))
 	for d in ds.slice(0, 3):
-		if parts.get(d.key, 0.0) > 0:
-			top.append("%s (%d)" % [d.name, int(round(parts[d.key] * d.buyers(w.t) * w.demand))])
+		var nd := int(round(parts.get(d.key, 0.0) * d.buyers(w.t) * w.demand))
+		if nd > 0:
+			top.append("%s (%d)" % [d.name, nd])
 	if not top.is_empty():
-		droite.add_child(U.texte("[color=#6b5d4f]Surtout dans les quartiers :[/color] " + ", ".join(top), 15))
+		_alerte("Surtout dans les quartiers : " + ", ".join(top), "6b5d4f")
 	if unites > 0 and c.capacity > 0:
 		var deja := 0.0
 		for m in c.active_models():
 			if m != remplace:
 				deja += base[0].get(m, 0.0)
 		if (deja + unites) * 1.1 > c.capacity:
-			droite.add_child(U.texte("[color=#a33a2a]Votre usine (%d par trimestre) sera trop petite pour toute la gamme.[/color]" % c.capacity, 15))
-	droite.add_child(U.separateur())
-	droite.add_child(U.ligne("Coût de développement", Fmt.money(dev)))
-	droite.add_child(U.ligne("Délai", "immédiat" if premiere else "%d trimestres" % D.DEV_QUARTERS))
-	if premiere:
-		# 0.10a21 (audit 0.10a20) : la marge d'une voiture n'est pas le résultat de l'entreprise ; trois lignes fixes
-		# pour le premier trimestre, au prix indiqué et dans la limite de l'usine
-		var ventes1: float = minf(debut[0].get("x0", 0.0), float(c.capacity))
-		var fixes: float = E.fixed_charges(w, c) + minf(dev, dev / D.DEV_AMORT_Q)
-		var net1: float = ventes1 * marge - fixes
-		droite.add_child(U.ligne("Ventes au lancement / usine", "%d / %d" % [int(round(ventes1)), c.capacity]))
-		droite.add_child(U.ligne("Frais fixes de l'entreprise", "%s / trim." % Fmt.money(fixes), S.ENCRE_DOUCE))
-		droite.add_child(U.ligne("Résultat de l'entreprise au 1er trimestre", "environ %s" % Fmt.money(net1), S.POSITIF if net1 >= 0 else S.NEGATIF))
-		droite.add_child(U.ligne("Trésorerie après lancement", Fmt.money(c.cash - dev)))
-		if net1 < 0 and marge > 0:
-			droite.add_child(U.texte("[color=#6b5d4f]Les frais fixes (usine, bureaux, concessions, publicité, recherche) dépassent la marge des premières ventes : il faut environ [b]%d voitures par trimestre[/b] pour équilibrer les comptes.[/color]" % int(ceil(fixes / marge)), 14))
-	if not premiere:
-		droite.add_child(U.ligne("Marge supplémentaire", "%s / trim." % Fmt.money(gain), S.POSITIF if gain > 0 else S.NEGATIF))
-		if gain > 0:
-			droite.add_child(U.ligne("Développement remboursé en", "%d trimestres" % int(ceil(dev / gain))))
+			_alerte("Votre usine (%d par trimestre) sera trop petite pour toute la gamme." % c.capacity)
 	if remplace != null:
-		droite.add_child(U.texte("[color=#8c2f2f]Remplacera la [b]%s[/b] à son lancement[/color] (une voiture par carrosserie, %d au plus)." % [remplace.name, D.MAX_MODELS], 15))
+		_alerte("Remplacera la [b]%s[/b] à son lancement (une voiture par carrosserie, %d au plus)." % [remplace.name, D.MAX_MODELS], "8c2f2f")
 		# une commande de flotte en cours sur cette carrosserie sera reprise par la nouvelle voiture, au prix convenu
 		for k in c.contrats:
 			if k["body"] == body and int(k["fin_t"]) >= w.t + D.DEV_QUARTERS:
-				var cout_n: float = E.unit_cost(spec, c, w, 0)
-				droite.add_child(U.texte("[color=#a33a2a]Commande de flotte en cours pour %s : cette voiture en livrera la fin au prix convenu de %s pièce, pour un coût de revient d'environ %s.[/color]" % [
-						k["client"], Fmt.money(k["prix"]), Fmt.money(cout_n)], 15))
-	droite.add_child(U.texte("[i]Prévisions au prix indiqué, face aux gammes actuelles de vos concurrents ; la marge supplémentaire est celle d'une voiture rodée. Elles ne tiennent pas compte de la taille de l'usine.[/i]", 14))
+				_alerte("Commande de flotte en cours pour %s : cette voiture en livrera la fin au prix convenu de %s pièce, pour un coût de revient d'environ %s." % [
+						k["client"], Fmt.money(k["prix"]), Fmt.money(E.unit_cost(spec, c, w, 0))])
 
-	var etude := _ligne_etude()
-	if not etude.is_empty():
-		droite.add_child(U.separateur())
-		var e: Dictionary = etude
-		var reseau := "avec vos concessions d'alors" if e.get("reseau", "local") == "local" else "pour des concessions dans tous les quartiers"
-		var gain_etude = e["gain_here"] if e.get("reseau", "local") == "local" else e.get("gain_everywhere")
-		droite.add_child(U.texte("[b]L'étude de marché (%s)[/b] conseille pour ce segment, %s : %s, %s, %s%s." % [Jeu.etude_date, reseau,
-				D.ENGINES[e["engine"]].name, D.FINISHES[e["finish"]].name.to_lower(), Fmt.money(e["price"]),
-				(" (marge du modèle une fois rodé : %s par trimestre, avant les frais fixes de l'entreprise)" % Fmt.money(gain_etude)) if gain_etude != null else ""], 15))
-		if e.has("concessions") and e["concessions"] != E.dealer_keys(c):
-			droite.add_child(U.texte("[color=#a33a2a]Vos concessions ont changé depuis cette étude : ses chiffres ne sont plus à jour. Les prévisions ci-dessus, elles, le sont.[/color]", 14))
-		droite.add_child(U.bouton("Appliquer ce réglage", func(): _appliquer_etude(e); _modifie()))
-
-	droite.add_child(U.espace(8))
 	var financement := C.financing(c)
-	var en_cours := not c.in_dev().is_empty()
-	var txt := ("Lancer la production — %s" if premiere else "Lancer l'étude — %s") % Fmt.money(dev)
-	var bt := U.bouton_fort(txt, _lancer, S.VERT, 19)
-	bt.custom_minimum_size.y = 52
-	if en_cours and not premiere:
+	var bt := U.bouton_fort(("Lancer la production — %s" % Fmt.money(dev)) if premiere else ("Lancer l'étude — %s, prête dans %d trimestres" % [Fmt.money(dev), D.DEV_QUARTERS]), _lancer, S.VERT, 21)
+	bt.custom_minimum_size.y = 66
+	if not c.in_dev().is_empty() and not premiere:
 		bt.disabled = true
-		droite.add_child(U.texte("[color=#a33a2a]Un modèle est déjà à l'étude : un seul à la fois.[/color]", 15))
+		bt.text = "Un modèle est déjà à l'étude : un seul à la fois"
 	elif dev > financement:
 		bt.disabled = true
-		droite.add_child(U.texte("[color=#a33a2a]Financement insuffisant (trésorerie et crédit : %s).[/color]" % Fmt.money(financement), 15))
-	droite.add_child(bt)
+		bt.text = "Financement insuffisant : il faut %s, vous disposez de %s" % [Fmt.money(dev), Fmt.money(financement)]
+	pied.add_child(bt)
 
 
 func _ligne_etude() -> Dictionary:
@@ -490,6 +624,23 @@ func _lancer() -> void:
 		get_tree().call_group("principal", "debut_partie")
 
 
+## Repère de choix : rond (un seul choix) ou carré (plusieurs), plein quand il est retenu.
+class _Repere extends Control:
+	var actif := false
+	var carre := false
+
+	func _draw() -> void:
+		var r := size.x / 2.0
+		if carre:
+			draw_rect(Rect2(Vector2.ONE, size - Vector2(2, 2)), S.ENCRE_DOUCE, false, 2.0)
+			if actif:
+				draw_rect(Rect2(Vector2(6, 6), size - Vector2(12, 12)), S.VERT)
+		else:
+			draw_arc(size / 2, r - 1.5, 0, TAU, 32, S.ENCRE_DOUCE, 2.0, true)
+			if actif:
+				draw_circle(size / 2, r - 6.0, S.VERT)
+
+
 ## Une des 16 vues de la planche 3D (4 × 4), fixe depuis la 0.10a18 (elle tournait seule et au doigt).
 class _Tourniquet extends Control:
 	var texture: Texture2D
@@ -502,8 +653,8 @@ class _Tourniquet extends Control:
 		if texture == null:
 			return
 		var cote := texture.get_width() / 4.0
-		var marge := cote * 0.22                       # la voiture occupe le milieu de chaque case
-		var src := Rect2((vue % 4) * cote + marge, (vue / 4) * cote + marge, cote - 2 * marge, cote - 2 * marge)
-		var h := size.y
-		var dst := Rect2((size.x - h) / 2.0, 0, h, h)
+		# la voiture entière, au plus large (coupé et berline étaient rognés) : elles tiennent entre 0,16 et 0,84
+		var src := Rect2(((vue % 4) + 0.13) * cote, ((vue / 4) + 0.28) * cote, cote * 0.74, cote * 0.42)
+		var k := minf(size.x / src.size.x, size.y / src.size.y)
+		var dst := Rect2((size - src.size * k) / 2.0, src.size * k)
 		draw_texture_rect_region(texture, dst, src)

@@ -177,7 +177,7 @@ Six personnes suffisent pour une première recherche de problèmes, sans préten
 | P0 | Entrée de Bellandi | 0.10a21 : parc réconcilié, test d'interface. |
 | P0 | Pauses et premier bilan | 0.10a21 : pause pendant un réglage, « Reprendre », premier bilan assuré. |
 | P1 | Étude et premier résultat | 0.10a21 : trois lignes fixes au bureau d'études, bilan de Madeleine. Reste : « prévu et réalisé » côte à côte. |
-| P1 | Toucher et navigation | À faire : bureau d'études en deux zones, lignes tactiles de 60 unités. |
+| P1 | Toucher et navigation | 0.10a22 : bureau d'études en deux zones, lignes de 66 unités. Reste : les autres écrans, et l'essai sur tablette. |
 | P1 | Premier choix et rythme | À faire : deux projets de départ, bandeau de routine, alerte récurrente. |
 | P2 | Salon, rival et musée | À faire. |
 | — | Fondation, troisième quartier | 0.10a21 : « Quel terrain remplacer ? ». |
