@@ -2537,12 +2537,15 @@ func salon() -> void:
 	tete.add_child(tt)
 	tete.add_child(U.label("Grand Palais, octobre %d" % (D.START_YEAR + int(w.t / 4)), 18, S.ENCRE_DOUCE))
 	v.add_child(tete)
-	var stands := U.hbox(16)
-	stands.alignment = BoxContainer.ALIGNMENT_CENTER
 	var ordre: Array = [Jeu.joueur]
 	for c in w.active():
 		if c != Jeu.joueur:
 			ordre.append(c)
+	if ResourceLoader.exists(SALON_IMAGE):
+		_salon_illustre(v, ordre)
+		return
+	var stands := U.hbox(16)
+	stands.alignment = BoxContainer.ALIGNMENT_CENTER
 	for c in ordre:
 		var col := U.vbox(8)
 		col.custom_minimum_size.x = 330
@@ -2572,6 +2575,52 @@ func salon() -> void:
 	b.size_flags_horizontal = Control.SIZE_SHRINK_END
 	v.add_child(b)
 	fenetre(v, 1120)
+
+
+## Le Grand Palais illustré à gauche, les stands et la presse à droite.
+func _salon_illustre(v: VBoxContainer, ordre: Array) -> void:
+	var liste := []
+	for c in ordre:
+		var ex := exposes(c)
+		if ex.is_empty():
+			liste.append({})
+			continue
+		var m: T.Model = ex[0][0]
+		var chemin := Jeu.sprite_voiture(c, m.spec.body, m)
+		liste.append({"nom": c.name, "couleur": Jeu.couleur(c), "chemin": chemin,
+				"materiau": Jeu.materiau_peinture(chemin) if c == Jeu.joueur else null,
+				"fiche": ("Prototype de " if ex[0][1] else "") + _la_voiture(c, m) + (", sortie prévue en %d" % (D.START_YEAR + int(m.launch_t / 4)) if ex[0][1] else "")})
+	var h := U.hbox(20)
+	var vue = preload("res://jeu/salon_vue.gd").new(liste, clampf(size.y - 260.0, 420.0, 800.0))
+	h.add_child(vue)
+	var droite := U.vbox(10)
+	droite.custom_minimum_size.x = 400
+	for c in ordre:
+		var ex := exposes(c)
+		var t := U.hbox(8)
+		t.add_child(Jeu.pastille(c, 26))
+		t.add_child(U.titre(c.name, 20, Jeu.couleur(c)))
+		droite.add_child(t)
+		if ex.is_empty():
+			droite.add_child(U.texte("[i]Pas de stand cette année.[/i]" if c == Jeu.joueur else "[i]Rien de neuf à montrer.[/i]", 15))
+		for e in ex:
+			var m: T.Model = e[0]
+			droite.add_child(U.texte(("[b]Prototype[/b] — %s, sortie prévue en %d" % [_la_voiture(c, m), D.START_YEAR + int(m.launch_t / 4)]) if e[1]
+					else "%s (%s, %s)" % [_la_voiture(c, m, true), D.BODIES[m.spec.body].name.to_lower(), Fmt.money(m.price)], 15))
+	droite.add_child(U.separateur())
+	droite.add_child(U.titre("Ce qu'en dit la presse", 19))
+	for l in echos_salon():
+		droite.add_child(U.texte(l, 15))
+	var defile := ScrollContainer.new()
+	defile.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	defile.custom_minimum_size = Vector2(410, vue.custom_minimum_size.y)
+	defile.add_child(droite)
+	h.add_child(defile)
+	v.add_child(h)
+	var b := U.bouton_fort("Fermer", fermer_fenetres, S.VERT, 17)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_END
+	v.add_child(b)
+	fenetre(v, vue.custom_minimum_size.x + 470.0)
 
 
 ## 0.10a13 : le bureau évolue avec l'entreprise : les débuts (petite entreprise qui démarre), la prospérité (le dessin

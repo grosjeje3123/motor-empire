@@ -1,0 +1,10 @@
+{
+  "note":"Estimations en pixels depuis le haut gauche de l’image native. Estrade = [centre_x,centre_y,largeur,hauteur] du dessus. Panneau = coins intérieurs depuis le haut gauche dans le sens horaire. Les positions des objets du bureau sont leurs centres approximatifs.",
+  "salon_1955.png":{"taille":[1402,1122],"stands":[
+    {"panneau":[[185,600],[421,517],[421,589],[185,678]],"principale":[379,726,212,103],"gauche":[229,761,77,38],"droite":[538,728,62,30]},
+    {"panneau":[[611,400],[819,331],[819,395],[611,469]],"principale":[786,512,191,86],"gauche":[652,541,69,32],"droite":[933,516,57,26]},
+    {"panneau":[[1026,230],[1197,174],[1197,229],[1026,289]],"principale":[1174,329,163,71],"gauche":[1061,355,60,26],"droite":[1299,333,51,22]}
+  ]},
+  "bureau_1950.png":{"taille":[1674,940],"telephone":[452,536],"journal":[490,641],"livre":[868,574],"calendrier":[1253,539],"cendrier":[1303,635],"voitures":[[700,702],[900,702],[1117,702]],"vitrine":[672,255],"carte":[1098,196],"dossiers":[1536,272]},
+  "bureau_1960.png":{"taille":[1674,940],"telephone":[436,529],"journal":[482,630],"livre":[866,567],"calendrier":[1250,537],"cendrier":[1305,633],"voitures":[[685,699],[912,699],[1143,699]],"vitrine":[662,242],"carte":[1128,196],"dossiers":[1555,290]}
+}

@@ -1,6 +1,6 @@
 # Motor Empire 0.8 et 0.9 — notes pour la relecture et la session de test
 
-État au 21 décembre 2026, version 0.10-alpha13. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
+État au 21 décembre 2026, version 0.10-alpha14. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
 
 ## Ce que la 0.8 ajoute
 
@@ -18,6 +18,20 @@ partie de onze ans.
 | Transfert de technologie | ingénieur en chef | à partir de 1952, recherche en cours sans brevet | 150 % de ce qui reste à financer ; acquis tout de suite |
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
+
+## Ce que la 0.10a14 ajoute : le Grand Palais illustré, les bureaux de GPT
+
+- **Le Salon illustré** (planche GPT, assets/salon/salon.png ; repères dans outils/batiments/salon/reperes_gpt.json) :
+  sous la verrière du Grand Palais, trois stands. Sur la grande estrade de chacun, la voiture vedette de la marque
+  tourne lentement sur elle-même (rendus 3D en 16 directions, à la couleur de la marque) ; le nom de la marque est
+  peint sur le panneau du fond, au-dessus d'un bandeau à sa couleur. Le stand de devant est celui du joueur (son
+  prototype s'il en a un), vide s'il n'a pas pris le grand stand ; puis Montclair et Adler. À droite, ce que chaque
+  marque expose et ce qu'en dit la presse. Au survol d'une voiture, son nom.
+- **Les bureaux de GPT** : « les débuts » (murs défraîchis, vitrine presque vide, un petit atelier par la fenêtre) et
+  « les années 1960 » (teck, interphone, vitrine pleine, grande usine et parking de voitures neuves par la fenêtre).
+  Les objets sont restés à leur place : les mêmes zones se touchent dans les trois bureaux.
+- **Plus léger** : les grandes illustrations (bureaux, Salon) sont compressées avec pertes à l'import (qualité 0,85) :
+  le bureau d'origine passe de 2,8 Mo à 0,5 Mo dans le jeu.
 
 ## Ce que la 0.10a13 ajoute : l'écran d'accueil animé, le Salon de l'automobile, le bureau qui évolue
 
