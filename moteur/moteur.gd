@@ -135,12 +135,14 @@ static func learning(cum: int) -> float:
 
 static func unit_cost(spec: T.Spec, comp: T.Company, world: T.World, cum: int = 0) -> float:
 	var labor: float = spec.labor * (0.85 if comp.techs.has("chaine") else 1.0) * wage(world.t)
-	return (spec.mass * D.MAT_COST_KG * world.steel * chronique(world, "steel") + spec.cost_parts + labor) * learning(cum) * comp.cost_mult * comp.outillage_eff()
+	return (spec.mass * D.MAT_COST_KG * world.steel * chronique(world, "steel") + spec.cost_parts + labor) * learning(cum) * comp.cost_mult * comp.outillage_eff() \
+			* (atelier_cout(comp) if not comp.ateliers.is_empty() else 1.0)
 
 
 static func effective_fiab(spec: T.Spec, comp: T.Company, q_on_sale: int) -> float:
 	var youth: float = 8 * maxf(0.0, 1 - q_on_sale / 4.0)          # défauts de jeunesse
-	return D.clampx(spec.fiab + (5 if comp.techs.has("qualite") else 0) - youth)
+	return D.clampx(spec.fiab + (5 if comp.techs.has("qualite") else 0) - youth
+			+ (atelier_note(comp, "fiab") if not comp.ateliers.is_empty() else 0.0))
 
 
 ## Notes sur 100 telles que les acheteurs les perçoivent ce trimestre.
@@ -150,7 +152,8 @@ static func scores(spec: T.Spec, comp: T.Company, world: T.World, q_on_sale: int
 		"fiab": effective_fiab(spec, comp, q_on_sale),
 		"confort": spec.confort,
 		"perf": spec.perf,
-		"prestige": D.clampx(spec.prestige + D.clampx(40 * (comp.image - 1), -20, 20)),
+		"prestige": D.clampx(spec.prestige + D.clampx(40 * (comp.image - 1), -20, 20)
+				+ (atelier_note(comp, "prestige") if not comp.ateliers.is_empty() else 0.0)),
 		"utilite": spec.utilite,
 	}
 
@@ -1156,6 +1159,14 @@ static func deliver_fleets(world: T.World, comp: T.Company) -> void:
 				if not comp.is_ai:
 					world.news.append("Commande de flotte échue : %d voitures sur %d livrées ; pénalité de %s. Marge sur les voitures livrées : %s." % [
 							int(k["livre"]), int(k["qte"]), Fmt.money(p), Fmt.money(k.get("marge", 0.0))])
+			elif k.has("exigences") and world.regles_010():
+				# règles 0.10 : une commande d'institution honorée, la réputation de la marque y gagne
+				comp.reputation = D.clampx(comp.reputation + float(D.REGLES_010["institutions"]["reputation"]))
+				var cl: String = k["client"]
+				var pl := cl.begins_with("les ")
+				var fem := cl.begins_with("la ") or cl.begins_with("Électricité") or cl.begins_with("une ")
+				world.news.append("%s %s satisfait%s des %s %s : la réputation de la marque y gagne." % [cl.left(1).to_upper() + cl.substr(1),
+						"sont" if pl else "est", "s" if pl else ("e" if fem else ""), D.BODIES[k["body"]].name.to_lower() + "s", comp.name])
 			elif not comp.is_ai:
 				world.news.append("Commande de flotte honorée : %d %s livrés à %s. Marge réalisée : %s." % [int(k["qte"]),
 						D.BODIES[k["body"]].name.to_lower() + "s", k["client"], Fmt.money(k.get("marge", 0.0))])
@@ -1666,4 +1677,35 @@ static func sauvetage_possible(world: T.World, comp: T.Company) -> bool:
 
 static func montant_sauvetage(comp: T.Company) -> float:
 	return ceil((comp.debt - comp.credit_line()) * float(D.REGLES_010["sauvetage"]["marge"]) / 1000.0) * 1000.0
+
+
+## Règles 0.10 : les ateliers de l'usine (une seule fois chacun). Seules les entreprises qui en ont bâti en tirent
+## quelque chose ; les ateliers n'existent qu'en règles 0.10 (la commande les refuse ailleurs).
+static func atelier_cout(comp: T.Company) -> float:
+	var f := 1.0
+	for k in comp.ateliers:
+		f *= 1.0 - float(D.REGLES_010["ateliers"][k].get("cout", 0.0))
+	return f
+
+
+static func atelier_note(comp: T.Company, note: String) -> float:
+	var n := 0.0
+	for k in comp.ateliers:
+		n += float(D.REGLES_010["ateliers"][k].get(note, 0.0))
+	return n
+
+
+static func prix_atelier(world: T.World, k: String) -> float:
+	return round(float(D.REGLES_010["ateliers"][k]["prix"]) * wage(world.t) / 1000.0) * 1000.0
+
+
+## Bâtit un atelier (sans contrôle : la commande et les concurrents vérifient avant).
+static func batir_atelier(world: T.World, comp: T.Company, kind: String) -> void:
+	var prix := prix_atelier(world, kind)
+	comp.cash -= prix
+	comp.factory_book += prix
+	book(comp, "capex", prix)
+	comp.ateliers.append(kind)
+	if comp.is_ai:
+		world.news.append("%s équipe son usine : %s." % [comp.name, String(D.REGLES_010["ateliers"][kind]["nom"]).to_lower()])
 

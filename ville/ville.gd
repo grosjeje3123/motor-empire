@@ -187,6 +187,7 @@ var objets: Node2D
 ## lui-même concessions et circulation d'après la partie.
 var demo := true
 var usines := {}                  # "usine_joueur" / "usine_rival" / "usine_rival_2" -> [[Sprite2D, stade], ...]
+var ateliers_usine := {}          # règles 0.10 : usage -> {atelier: Sprite2D}
 var _courante := ""               # parcelle en cours de pose (pour retrouver la parcelle d'un dessin)
 var _par_id := {}                 # id -> parcelle
 var amenagements: Array = []       # [type, Rect2 dans le repère du plan, détail] : allées, pelouses, parterres, parkings…
@@ -2086,7 +2087,22 @@ func _poser_usine(a: Dictionary) -> void:
 	morceaux.append([_monument("parc_voitures", i, j, Vector2(1.55, lv - 0.03), 1.0), [3]])
 	morceaux.append([_monument("pont_roulant", i, j, Vector2(lu - 0.05, vf + 0.42), 0.55), [3]])
 	usines[a["usage"]] = morceaux
+	# règles 0.10 : les ateliers qu'on ajoute à l'usine, cachés tant qu'ils ne sont pas bâtis (regler_ateliers) ; la cour
+	# n'a de place que pour la cantine, à l'angle de la rue ; les autres se lisent sur l'étiquette de l'usine
+	var at := {}
+	var pied_c := ecran(bloc_u(i) + 0.30, bloc_v(j) + lv - 0.05)
+	at["cantine"] = _image("res://assets/batiments/coron_a4.png", pied_c, pied_c, CORONS["coron_a4"][0], ECHELLE_CORONS * 0.9)
+	for k in at:
+		at[k].visible = false
+	ateliers_usine[a["usage"]] = at
 	regler_usine(a["usage"], 1.0, true)
+
+
+## Règles 0.10 : montre les ateliers bâtis de l'usine.
+func regler_ateliers(usage: String, liste: Array) -> void:
+	var at: Dictionary = ateliers_usine.get(usage, {})
+	for k in at:
+		at[k].visible = liste.has(k)
 
 
 ## Stade de l'usine selon sa capacité (f = 0,8, 0,9 ou 1 côté carte) ; sans usine, le 1er stade en transparence.

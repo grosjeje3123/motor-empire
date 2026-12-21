@@ -25,7 +25,8 @@ func _ready() -> void:
 const SECTIONS := [["produire", "Produire", "Ce que fabrique chaque modèle, en automatique ou à la main."],
 		["moderniser", "Moderniser", "L'outillage : coût de revient plus bas, contre un chantier."],
 		["agrandir", "Agrandir", "La capacité de l'usine : extension au trimestre suivant, ou vente de places."],
-		["personnel", "Personnel", "Salaires, grèves, ce que dit le délégué."]]
+		["personnel", "Personnel", "Salaires, grèves, ce que dit le délégué."],
+		["ateliers", "Ateliers", "Presses, peinture, piste d'essai, cantine, embranchement ferroviaire."]]
 var section := "produire"
 
 
@@ -45,6 +46,8 @@ func rafraichir() -> void:
 	# les quatre boutons
 	var sel := U.hbox(10)
 	for x in SECTIONS:
+		if x[0] == "ateliers" and not w.regles_010():
+			continue
 		var b := U.bouton_fort(x[1], func(): section = x[0]; rafraichir(), S.VERT if section == x[0] else S.BARRE, 19)
 		b.tooltip_text = x[2]
 		b.custom_minimum_size = Vector2(200, 52)
@@ -58,6 +61,8 @@ func rafraichir() -> void:
 			_section_agrandir(c, w, prevu)
 		"personnel":
 			_section_personnel(c, w)
+		"ateliers":
+			_section_ateliers(c, w)
 		_:
 			_section_produire(c, w, units)
 
@@ -175,6 +180,35 @@ func _section_moderniser(c: T.Company, w: T.World) -> void:
 		else:
 			liste.add_child(U.texte("Outillage modernisé %d fois sur %d des %d places : coût de revient −%s %% (ce serait −%s %% avec toute l'usine équipée)." % [
 					c.outillage_n, couvert, c.capacity, Fmt.fr(100.0 * (1.0 - c.outillage_eff()), 1), Fmt.fr(100.0 * (1.0 - c.outillage), 1)], 15))
+
+
+## Règles 0.10 : les ateliers de l'usine, bâtis une fois chacun.
+func _section_ateliers(c: T.Company, w: T.World) -> void:
+	liste.add_child(P.parole("directeur_usine", "« Chaque atelier se paie une fois et sert pour toujours : à vous de choisir ce qui manque le plus à la maison. »", 15, 64))
+	var grille := GridContainer.new()
+	grille.columns = 2
+	grille.add_theme_constant_override("h_separation", 16)
+	grille.add_theme_constant_override("v_separation", 12)
+	for k in D.REGLES_010["ateliers"]:
+		if String(k).begins_with("doc"):
+			continue
+		var a: Dictionary = D.REGLES_010["ateliers"][k]
+		var pn := U.panneau(S.PAPIER_CLAIR, 12)
+		var v := U.vbox(6)
+		pn.add_child(v)
+		pn.custom_minimum_size.x = 470
+		v.add_child(U.titre(a["nom"], 19))
+		v.add_child(U.texte(a["effet"], 15))
+		if c.ateliers.has(k):
+			v.add_child(U.texte("[color=#2f6b3a][b]Bâti.[/b][/color]", 15))
+		else:
+			var prix := E.prix_atelier(w, k)
+			var b := U.bouton_fort("Bâtir (%s)" % Fmt.money(prix), func(): Jeu.commande({"cmd": "build_workshop", "kind": k}), S.VERT, 16)
+			b.disabled = prix > c.cash + maxf(0.0, c.credit_line() - c.debt) or c.capacity <= 0
+			b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+			v.add_child(b)
+		grille.add_child(pn)
+	liste.add_child(grille)
 
 
 func _section_personnel(c: T.Company, w: T.World) -> void:

@@ -26,6 +26,35 @@ const CLIENTS := {
 }
 
 
+## Règles 0.10 : les commandes des institutions, sur cahier des charges (notes minimales de la voiture, au même barème
+## que les acheteurs). Mieux payées, plus grandes, et la réputation y gagne quand elles sont honorées.
+const INSTITUTIONS := {
+	"utilitaire": [["les PTT", {"fiab": 80, "eco": 50}]],
+	"berline": [["la gendarmerie", {"perf": 55, "fiab": 75}], ["la préfecture", {"confort": 70, "prestige": 60}],
+			["les taxis de la ville", {"confort": 50, "eco": 55}]],
+	"break": [["Électricité de France", {"fiab": 78, "utilite": 75}]],
+}
+const NOTES := {"fiab": "fiabilité", "eco": "économie", "confort": "confort", "perf": "performances", "prestige": "prestige", "utilite": "utilité"}
+
+
+## Ce qui manque à un modèle pour tenir un cahier des charges : [[note, exigée, la sienne], ...] (vide : conforme).
+static func ecarts_cahier(world: T.World, c: T.Company, m: T.Model, exigences: Dictionary) -> Array:
+	var s := E.scores(m.spec, c, world, m.q_mature)
+	var out := []
+	for k in exigences:
+		if float(s[k]) < float(exigences[k]):
+			out.append([k, int(exigences[k]), int(s[k])])
+	return out
+
+
+## « fiabilité 80, économie 50 »
+static func texte_cahier(exigences: Dictionary) -> String:
+	var l := []
+	for k in exigences:
+		l.append("%s %d" % [NOTES.get(k, k), int(exigences[k])])
+	return ", ".join(l)
+
+
 static func pendantes(world: T.World, comp: T.Company) -> Array:
 	return world.offres.filter(func(o): return o["company"] == comp.name)
 
@@ -277,6 +306,10 @@ static func _flotte(world: T.World, c: T.Company) -> Dictionary:
 	var p: Dictionary = D.OFFRES["flotte"]
 	if world.t + int(p["delai"]) >= world.end_t:
 		return {}          # même acceptée au second trimestre, la commande doit pouvoir être livrée avant la fin
+	if world.regles_010():
+		var inst := _institution(world, c, p)
+		if not inst.is_empty():
+			return inst
 	var best: T.Model = null
 	for m in c.active_models():
 		if CLIENTS.has(m.spec.body) and m.q_on_sale >= 2 and int(m.last.get("sold", 0)) >= 15:
@@ -293,6 +326,34 @@ static func _flotte(world: T.World, c: T.Company) -> Dictionary:
 	var prix: float = D.rnd10(best.price * (1 - D.SALES_RATE) * remise)
 	return {"type": "flotte", "qui": "maire" if client == "la commune" else "directrice", "client": client,
 			"body": best.spec.body, "qte": qte, "prix": prix, "prix_ref": prix, "delai": int(p["delai"]), "remise": remise}
+
+
+## Règles 0.10 : une institution lance un appel d'offres que la voiture de la marque peut tenir (une fois sur deux à peu
+## près, quand c'est le cas). Le modèle qui livrerait (E.fleet_model) doit être conforme au cahier des charges.
+static func _institution(world: T.World, c: T.Company, p: Dictionary) -> Dictionary:
+	var r := RandomNumberGenerator.new()
+	r.seed = hash([world.seed, world.t, c.name, "institution"])
+	if r.randf() >= float(D.REGLES_010["institutions"]["chance"]):
+		return {}
+	var cands := []
+	for body in INSTITUTIONS:
+		var m = E.fleet_model(c, body)
+		if m == null or m.q_on_sale < 2:
+			continue
+		for inst in INSTITUTIONS[body]:
+			if ecarts_cahier(world, c, m, inst[1]).is_empty():
+				cands.append([m, inst])
+	if cands.is_empty():
+		return {}
+	var choix: Array = cands[r.randi() % cands.size()]
+	var m: T.Model = choix[0]
+	var pi: Dictionary = D.REGLES_010["institutions"]
+	var ventes: int = maxi(int(m.last.get("sold", 0)), 20)
+	var qte: int = clampi(int(round(float(pi["part"]) * ventes * p["delai"] / 5.0)) * 5, int(pi["mini"]), int(pi["maxi"]))
+	var remise: float = r.randf_range(float(pi["prix_min"]), float(pi["prix_max"]))
+	var prix: float = D.rnd10(m.price * (1 - D.SALES_RATE) * remise)
+	return {"type": "flotte", "qui": "directrice", "client": choix[1][0], "body": m.spec.body, "qte": qte, "prix": prix,
+			"prix_ref": prix, "delai": int(p["delai"]), "remise": remise, "exigences": choix[1][1].duplicate()}
 
 
 ## Agrandissement financé : l'usine est pleine, des clients repartent sans voiture, et la trésorerie ne suffit pas
@@ -535,6 +596,12 @@ static func _revendication(world: T.World, c: T.Company) -> Dictionary:
 		return {}
 	if c.last.get("util", 0.0) < float(p["util"]) or c.profit_hist.size() < 4 or D.psum_last(c.profit_hist, 4) <= 0.0:
 		return {}
+	if c.ateliers.has("cantine"):
+		# règles 0.10 : la cantine et les vestiaires apaisent l'atelier : une revendication sur deux n'a pas lieu
+		var rc := RandomNumberGenerator.new()
+		rc.seed = hash([world.seed, world.t, c.name, "cantine"])
+		if rc.randf() < float(D.REGLES_010["ateliers"]["cantine"].get("apaise", 0.5)):
+			return {}
 	var prime: float = maxf(float(p["mini"]), round(c.capacity * float(p["prime_place"]) * E.wage(world.t) / 5000.0) * 5000.0)
 	return {"type": "revendication", "qui": "delegue", "prime": prime}
 
@@ -560,9 +627,10 @@ static func _greve(world: T.World, c: T.Company, o: Dictionary) -> bool:
 static func resume(o: Dictionary) -> String:
 	match o["type"]:
 		"flotte":
-			return "%s %s %d %s à %s pièce, livrables en %d trimestres." % [_maj(o["client"]),
+			return "%s %s %d %s à %s pièce, livrables en %d trimestres%s." % [_maj(o["client"]),
 					"commandent" if String(o["client"]).begins_with("les ") else "commande",
-					int(o["qte"]), D.BODIES[o["body"]].name.to_lower() + "s", Fmt.money(o["prix"]), int(o["delai"])]
+					int(o["qte"]), D.BODIES[o["body"]].name.to_lower() + "s", Fmt.money(o["prix"]), int(o["delai"]),
+					(", sur cahier des charges (%s)" % texte_cahier(o["exigences"])) if o.has("exigences") else ""]
 		"pret":
 			return "la banque propose de financer %d places d'usine (%s) à %s %% par trimestre sur %d trimestres." % [int(o["places"]),
 					Fmt.money(o["montant"]), String.num(100.0 * o["taux"], 1).replace(".", ","), int(o["echeances"])]
@@ -770,6 +838,8 @@ static func chiffres(world: T.World, c: T.Company, o: Dictionary) -> Dictionary:
 			var m = E.fleet_model(c, o["body"])
 			if m == null:
 				return {"possible": false}
+			if o.has("exigences") and not ecarts_cahier(world, c, m, o["exigences"]).is_empty():
+				return {"possible": false, "modele": m.name, "ecarts": ecarts_cahier(world, c, m, o["exigences"])}
 			var cout: float = E.unit_cost(m.spec, c, world, m.cum_prod)
 			var garantie: float = (100 - E.effective_fiab(m.spec, c, m.q_mature)) * D.WARRANTY
 			var marge: float = o["prix"] - cout - garantie
@@ -892,6 +962,10 @@ static func impossible(world: T.World, c: T.Company, o: Dictionary) -> String:
 		"rallye":
 			return "Ce modèle n'est plus en vente." if _modele(c, o["modele"]) == null else "Trésorerie et crédit insuffisants pour l'engagement."
 		"flotte":
+			var mc = E.fleet_model(c, o["body"])
+			if mc != null and o.has("exigences"):
+				var ec := ecarts_cahier(world, c, mc, o["exigences"])
+				return "La %s ne tient pas le cahier des charges : %s." % [mc.name, ", ".join(ec.map(func(x): return "%s %d au lieu de %d" % [NOTES.get(x[0], x[0]), x[2], x[1]]))]
 			var nom: String = D.BODIES[o["body"]].name.to_lower()
 			return "Vous n'avez plus %s en vente." % (("d'" if "aeiouyéèêh".contains(nom.left(1)) else "de ") + nom)
 		"pret":
@@ -961,6 +1035,8 @@ static func accepter(world: T.World, c: T.Company, id) -> String:
 			var mf = E.fleet_model(c, o["body"])
 			c.contrats.append({"id": o["id"], "qui": o["qui"], "client": o["client"], "body": o["body"], "qte": o["qte"],
 					"livre": 0, "prix": o["prix"], "fin_t": world.t + int(o["delai"]) - 1, "modele": mf.name, "marge": 0.0})
+			if o.has("exigences"):
+				c.contrats[-1]["exigences"] = o["exigences"].duplicate()
 			var j = _joueur(world)
 			if c.is_ai and (o["client"] == "la commune" or (j != null and (o.get("de", []) as Array).has(j.name))):
 				world.news.append("%s confie à %s sa commande de %d %s." % [_maj(o["client"]), c.name, int(o["qte"]),

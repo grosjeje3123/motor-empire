@@ -402,6 +402,16 @@ static func _decisions_permanentes(world: T.World, c: T.Company) -> void:
 		if not oe.is_empty() and float(oe.get("proba", 0.0)) >= 0.65 and c.cash >= float(oe.get("cout", 0.0)) + 300000.0:
 			if _decider(world, c, oe):
 				return
+	# règles 0.10 : un atelier de plus à l'usine, une fois par an au plus, quand la trésorerie le permet largement ;
+	# la marque de prestige commence par la peinture, les autres par les presses
+	if world.regles_010() and world.t % 4 == 1:
+		var ordre: Array = ["peinture", "piste", "emboutissage", "cantine", "rail"] if float(c.bias.get("bourgeois", 1.0)) > 1.2 \
+				else ["emboutissage", "rail", "cantine", "piste", "peinture"]
+		for k in ordre:
+			if not c.ateliers.has(k):
+				if c.cash >= 2.0 * E.prix_atelier(world, k) + 600000.0:
+					E.batir_atelier(world, c, k)
+				return
 
 
 ## Pose une décision permanente et l'accepte sur-le-champ (comme la commande « decide » du joueur).

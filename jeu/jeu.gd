@@ -244,6 +244,11 @@ const LIVREES := {
 	"une coopérative agricole": ["4a5d2e", ["industriel", "ouvrier"], "Voiture de la coopérative agricole"],
 	"une entreprise de la région": ["6b2a22", ["industriel", "centre"], "Voiture d'une entreprise de la région"],
 	"un réseau de représentants de commerce": ["8a7a5c", ["centre", "ouvrier", "residentiel", "industriel", "bourgeois", "touristique"], "Voiture de représentant de commerce"],
+	# règles 0.10 : les institutions, sur cahier des charges
+	"les PTT": ["3b4a3a", ["centre", "ouvrier", "residentiel", "industriel", "bourgeois", "touristique"], "Voiture des PTT"],
+	"la gendarmerie": ["1e2840", ["centre", "industriel", "touristique", "ouvrier"], "Voiture de la gendarmerie"],
+	"la préfecture": ["121212", ["centre", "bourgeois"], "Voiture de la préfecture"],
+	"Électricité de France": ["4d5a66", ["industriel", "ouvrier", "residentiel"], "Voiture d'Électricité de France"],
 }
 
 

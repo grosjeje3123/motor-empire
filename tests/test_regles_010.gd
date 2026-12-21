@@ -124,19 +124,99 @@ func _initialize() -> void:
 		C.advance(w9)
 	_verifier(w9.companies[0].bankrupt, "règles 0.9g : quatre trimestres, quoi qu'il arrive")
 
+	print("Commandes des institutions")
+	w = _monde(13)
+	p = w.companies[0]
+	var fam: T.Model = p.models[0]
+	fam.q_on_sale = 4
+	fam.q_mature = 8
+	fam.last["sold"] = 60
+	var trouve := {}
+	for t in range(2, 40):
+		w.t = t
+		var oi := O._flotte(w, p)
+		if not oi.is_empty() and oi.has("exigences"):
+			trouve = oi
+			break
+	_verifier(not trouve.is_empty() and trouve["client"] == "Électricité de France", "un appel d'offres d'institution pour le break (%s)" % trouve.get("client", "aucun"))
+	if not trouve.is_empty():
+		_verifier(O.ecarts_cahier(w, p, fam, trouve["exigences"]).is_empty(), "la Familiale tient le cahier des charges (%s)" % O.texte_cahier(trouve["exigences"]))
+		_verifier(float(trouve["remise"]) >= 0.94 and "cahier des charges" in O.resume(trouve), "mieux payée, cahier annoncé : %s" % O.resume(trouve))
+		w.offre_seq += 1
+		trouve["id"] = w.offre_seq
+		trouve["company"] = p.name
+		trouve["t"] = w.t
+		trouve["expire"] = w.t + 1
+		w.offres.append(trouve)
+		fam.q_mature = 0
+		var ch := O.chiffres(w, p, trouve)
+		_verifier(not ch["possible"] and "ne tient pas le cahier des charges" in O.impossible(w, p, trouve), "une voiture pas encore mise au point ne passe pas : %s" % O.impossible(w, p, trouve))
+		fam.q_mature = 8
+		var rep0 := p.reputation
+		var acc := C.execute(w, p, {"cmd": "offer_accept", "offer": trouve["id"]})
+		_verifier(acc["ok"] and p.contrats.size() == 1 and p.contrats[0].has("exigences"), "acceptée : %s" % acc["message"])
+		p.contrats[0]["livre"] = p.contrats[0]["qte"]
+		p.contrats[0]["fin_t"] = w.t
+		w.news.clear()
+		E.deliver_fleets(w, p)
+		_verifier(p.contrats.is_empty() and p.reputation > rep0 and w.news.any(func(x): return "satisfait" in x), "honorée : la réputation y gagne (%s)" % (w.news[-1] if not w.news.is_empty() else "?"))
+	w9 = _monde(13, "0.9g")
+	var n_inst := 0
+	for t in range(2, 40):
+		w9.t = t
+		w9.companies[0].models[0].last["sold"] = 60
+		w9.companies[0].models[0].q_on_sale = 4
+		var o9 := O._flotte(w9, w9.companies[0])
+		if o9.has("exigences"):
+			n_inst += 1
+	_verifier(n_inst == 0, "aucune institution en règles 0.9g")
+
+	print("Ateliers de l'usine")
+	w = _monde(14)
+	p = w.companies[0]
+	var mo: T.Model = p.models[0]
+	var cout0 := E.unit_cost(mo.spec, p, w, mo.cum_prod)
+	var sc0 := E.scores(mo.spec, p, w, 8)
+	p.cash = 5000000.0
+	r = C.execute(w, p, {"cmd": "build_workshop", "kind": "emboutissage"})
+	_verifier(r["ok"] and p.ateliers == ["emboutissage"], "presses bâties : %s" % r["message"])
+	_verifier(absf(E.unit_cost(mo.spec, p, w, mo.cum_prod) / cout0 - 0.97) < 1e-6, "coût de revient −3 %")
+	C.execute(w, p, {"cmd": "build_workshop", "kind": "piste"})
+	C.execute(w, p, {"cmd": "build_workshop", "kind": "peinture"})
+	var sc1 := E.scores(mo.spec, p, w, 8)
+	_verifier(int(sc1["fiab"]) == mini(100, int(sc0["fiab"]) + 4) and int(sc1["prestige"]) == mini(100, int(sc0["prestige"]) + 4), "fiabilité +4, prestige +4")
+	r = C.execute(w, p, {"cmd": "build_workshop", "kind": "piste"})
+	_verifier(not r["ok"], "un atelier une seule fois")
+	_verifier(not C.execute(w, p, {"cmd": "build_workshop", "kind": "doc"})["ok"], "pas d'atelier « doc »")
+	w9 = _monde(14, "0.9g")
+	w9.companies[0].cash = 5000000.0
+	_verifier(not C.execute(w9, w9.companies[0], {"cmd": "build_workshop", "kind": "rail"})["ok"], "aucun atelier en règles 0.9g")
+	# les concurrents s'équipent aussi, en règles 0.10
+	var IA = load("res://moteur/ia.gd")
+	var wi = IA.new_world(21, false, null, true, 1960, true, "0.10")
+	for k in 40:
+		C.advance(wi)
+	var equipes := 0
+	for c in wi.companies:
+		if c.is_ai and not c.ateliers.is_empty():
+			equipes += 1
+	_verifier(equipes >= 1, "%d concurrent(s) ont bâti des ateliers en dix ans" % equipes)
+
 	print("Sauvegarde")
 	w = _monde(11)
 	p = w.companies[0]
 	p.models[0].serie_t = 3
 	p.delai_faillite = 8
 	p.sauvetage_t = 2
+	p.ateliers = ["cantine", "rail"]
 	var d := SV.world_to_dict(w)
 	var lu: Array = SV.world_from_dict(JSON.parse_string(JSON.stringify(d)))
 	var w2: T.World = lu[0] if lu.size() > 0 and lu[0] is T.World else null
-	_verifier(w2 != null and w2.companies[0].models[0].serie_t == 3 and w2.companies[0].delai_faillite == 8 and w2.companies[0].sauvetage_t == 2,
-			"série, délai et sauvetage gardés")
+	_verifier(w2 != null and w2.companies[0].models[0].serie_t == 3 and w2.companies[0].delai_faillite == 8 and w2.companies[0].sauvetage_t == 2
+			and w2.companies[0].ateliers == ["cantine", "rail"], "série, délai, sauvetage et ateliers gardés")
 	var w3 := _monde(12, "0.9g")
 	var d3 := JSON.stringify(SV.world_to_dict(w3))
-	_verifier(not ("serie_t" in d3 or "delai_faillite" in d3 or "sauvetage_t" in d3), "les sauvegardes 0.9g n'ont aucun champ de plus")
+	var c3: Dictionary = SV.world_to_dict(w3)["monde"]["companies"][0]
+	_verifier(not ("serie_t" in d3 or "delai_faillite" in d3 or "sauvetage_t" in d3) and not c3.has("ateliers"), "les sauvegardes 0.9g n'ont aucun champ de plus")
 	print("TOUT BON" if echecs == 0 else "%d ÉCHEC(S)" % echecs)
 	quit(echecs)

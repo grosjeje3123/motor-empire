@@ -104,6 +104,30 @@ func _essai() -> void:
 		await _attendre(3)
 		_verifier(jeu.joueur.in_dev().is_empty(), "abandonné")
 
+	print("Ateliers de l'usine")
+	p.aller("production")
+	await _attendre(3)
+	var ba_sec: Array = _boutons(p, "Ateliers")
+	_verifier(ba_sec.size() == 1, "la section Ateliers de l'usine")
+	ba_sec[0].pressed.emit()
+	await _attendre(3)
+	var bb: Array = _boutons(p, "Bâtir (")
+	_verifier(bb.size() == 5, "cinq ateliers à bâtir (%d)" % bb.size())
+	jeu.joueur.cash += 2000000.0
+	p.ecrans["production"].rafraichir()
+	await _attendre(3)
+	bb = _boutons(p, "Bâtir (")
+	var cout_avant: float = E.unit_cost(jeu.joueur.models[0].spec, jeu.joueur, jeu.world, 0)
+	bb[0].pressed.emit()
+	await _attendre(3)
+	_verifier(jeu.joueur.ateliers.size() == 1 and "Bâti." in _textes(p), "un atelier bâti (%s)" % ", ".join(jeu.joueur.ateliers))
+	_verifier(E.unit_cost(jeu.joueur.models[0].spec, jeu.joueur, jeu.world, 0) < cout_avant or jeu.joueur.ateliers[0] != "emboutissage", "son effet compte")
+	jeu.commande({"cmd": "build_workshop", "kind": "cantine"})
+	p.aller("ville")
+	await _attendre(5)
+	var cantine = p.ecrans["ville"].carte.ville.ateliers_usine.get("usine_joueur", {}).get("cantine")
+	_verifier(cantine != null and cantine.visible, "la cantine se voit dans la cour de l'usine")
+
 	print("Crise et sauvetage")
 	var c = jeu.joueur
 	c.debt = c.credit_line() + 1500000.0

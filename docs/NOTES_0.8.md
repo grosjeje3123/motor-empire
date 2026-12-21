@@ -1,6 +1,6 @@
 # Motor Empire 0.8 et 0.9 — notes pour la relecture et la session de test
 
-État au 21 décembre 2026, version 0.10-alpha15. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
+État au 21 décembre 2026, version 0.10-alpha16. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
 
 ## Ce que la 0.8 ajoute
 
@@ -18,6 +18,23 @@ partie de onze ans.
 | Transfert de technologie | ingénieur en chef | à partir de 1952, recherche en cours sans brevet | 150 % de ce qui reste à financer ; acquis tout de suite |
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
+
+## Ce que la 0.10a16 ajoute : commandes des institutions, ateliers de l'usine (règles 0.10)
+
+- **Commandes des institutions, sur cahier des charges** : les PTT (utilitaire : fiabilité 80, économie 50), la
+  gendarmerie (berline : performances 55, fiabilité 75), la préfecture (berline : confort 70, prestige 60), les taxis
+  de la ville (berline : confort 50, économie 55), Électricité de France (break : fiabilité 78, utilité 75). Une
+  commande sur deux à peu près vient d'une institution quand la voiture qui livrerait tient le cahier des charges :
+  plus grande (45 % des ventes sur le délai, 30 à 220 voitures), mieux payée (94 à 100 % du prix net), et la
+  réputation gagne deux points quand elle est honorée. Une voiture pas encore mise au point (défauts de jeunesse) ne
+  passe pas : la fenêtre dit quelles notes manquent. Les voitures livrées roulent en ville aux couleurs de
+  l'institution (vert des PTT, bleu nuit de la gendarmerie, noir de la préfecture, gris bleu d'EDF).
+- **Ateliers de l'usine** (Usine → Ateliers) : presses d'emboutissage (coût de revient −3 %), atelier de peinture au
+  four (prestige +4), piste d'essai de l'usine (fiabilité +4), cantine et vestiaires (une revendication sur deux n'a
+  pas lieu), embranchement ferroviaire (coût de revient −2 %). Une fois chacun, prix indexés, immobilisés avec
+  l'usine. La cantine se voit dans la cour de l'usine ; l'étiquette de l'usine compte ses ateliers. Les concurrents
+  s'équipent aussi, un atelier par an au plus quand leur trésorerie le permet (Adler commence par la peinture,
+  Montclair par les presses).
 
 ## Ce que la 0.10a15 ajoute : les règles 0.10 (prototypes, séries anniversaire, faillite selon la difficulté)
 

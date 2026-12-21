@@ -114,6 +114,7 @@ class Company:
 	var securite: bool = false       # service de sécurité (coût par trimestre) : protège des coups des concurrents
 	var sabotage_t: int = -1         # trimestre où l'usine est sabotée (-1 : jamais)
 	var delai_faillite: int = 4      # règles 0.10 : trimestres de suite au-delà de la ligne de crédit avant la faillite
+	var ateliers: Array = []         # règles 0.10 : ateliers ajoutés à l'usine (clés de D.REGLES_010["ateliers"])
 	var sauvetage_t: int = -1        # règles 0.10 : trimestre du prêt de sauvetage (-1 : jamais ; un seul par partie)
 	var sabotage_part: float = 0.0   # part de la capacité perdue ce trimestre-là
 	var espions: Dictionary = {}     # nom du concurrent -> dernier trimestre où l'on voit ses modèles à l'étude

@@ -298,6 +298,7 @@ func rafraichir() -> void:
 		var cap: int = c.capacity if c and not c.bankrupt else 0
 		var f := 0.80 if cap <= 150 else (0.90 if cap <= 300 else 1.0)
 		ville.regler_usine(usage, f, cap > 0)
+		ville.regler_ateliers(usage, c.ateliers if c and not c.bankrupt and cap > 0 else [])
 	_chantiers.noter_concessions(_concessions)
 	_garer()
 	calque.queue_redraw()
@@ -1054,6 +1055,8 @@ class _Calque:
 			var p: Vector2 = carte.vers_ecran(carte.ville.centre_parcelle(a) + Vector2(0, Ville.L * 0.45))
 			var nom: String = ("USINE %s" % c.name.to_upper()) if c.capacity > 0 else "TERRAIN INDUSTRIEL"
 			var l2 := ("%d voitures par trimestre" % c.capacity) if c.capacity > 0 else "usine à construire"
+			if c.capacity > 0 and not c.ateliers.is_empty():         # règles 0.10 : les ateliers de l'usine
+				l2 += " · %d atelier%s" % [c.ateliers.size(), "s" if c.ateliers.size() > 1 else ""]
 			# étiquette pleine, à la couleur de la marque
 			var col_u: Color = Jeu.couleur(c)
 			poses.append(_etiquette(p, nom, l2, f, f2, int(15 * lisible), int(13 * lisible),

@@ -23,6 +23,7 @@ const SIGNATURES := {
 	"anniversary": [["model"], []],         # règles 0.10 : série anniversaire d'un modèle
 	"abandon_dev": [["model"], []],         # règles 0.10 : abandon d'un prototype (index dans comp.models)
 	"rescue_loan": [[], []],                # règles 0.10 : prêt de sauvetage
+	"build_workshop": [["kind"], []],       # règles 0.10 : un atelier de plus à l'usine
 	"set_price": [["model", "price"], []],
 	"set_production": [["model"], ["auto", "target"]],
 	"dealer_open": [["district"], ["lot"]],
@@ -96,6 +97,7 @@ static func _execute(world: T.World, comp: T.Company, order: Dictionary) -> Dict
 		"anniversary": return anniversary(world, comp, a["model"])
 		"abandon_dev": return abandon_dev(world, comp, a["model"])
 		"rescue_loan": return rescue_loan(world, comp)
+		"build_workshop": return build_workshop(world, comp, a["kind"])
 		"set_price": return set_price(world, comp, a["model"], a["price"])
 		"set_production": return set_production(world, comp, a["model"], a.get("auto", true), a.get("target", 0))
 		"dealer_open": return dealer_open(world, comp, a["district"], a.get("lot"))
@@ -385,6 +387,24 @@ static func rescue_loan(world: T.World, comp: T.Company) -> Dictionary:
 	comp.reputation = maxf(0.0, comp.reputation - float(p["reputation"]))
 	world.news.append("La banque sauve %s : %s de dette transformés en prêt à long terme." % [comp.name, Fmt.money(montant)])
 	return ok("Prêt de sauvetage : %s de dette deviennent un prêt de %d trimestres. Le compteur de la faillite repart de zéro." % [Fmt.money(montant), int(p["echeances"])])
+
+
+## Règles 0.10 : un atelier de plus à l'usine (immobilisé avec elle).
+static func build_workshop(world: T.World, comp: T.Company, kind) -> Dictionary:
+	if not world.regles_010():
+		return no("Les ateliers n'existent pas dans cette partie.")
+	if typeof(kind) != TYPE_STRING or kind == "doc" or not D.REGLES_010["ateliers"].has(kind):
+		return no("Atelier inconnu.")
+	if comp.ateliers.has(kind):
+		return no("L'usine a déjà cet atelier.")
+	if comp.capacity <= 0:
+		return no("Il faut d'abord une usine.")
+	var a: Dictionary = D.REGLES_010["ateliers"][kind]
+	var prix := E.prix_atelier(world, kind)
+	if prix > comp.cash + maxf(0.0, comp.credit_line() - comp.debt):
+		return no("Trésorerie et crédit insuffisants (%s)." % Fmt.money(prix))
+	E.batir_atelier(world, comp, kind)
+	return ok("%s : c'est fait (%s). %s" % [a["nom"], Fmt.money(prix), a["effet"]])
 
 
 static func set_price(world: T.World, comp: T.Company, model, price) -> Dictionary:
