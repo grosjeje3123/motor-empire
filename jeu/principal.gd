@@ -780,7 +780,8 @@ func _conseil() -> void:
 		if c.rd_budget == 0 and w.t >= 2:
 			lignes.append(["Aucune recherche en cours : vos concurrents finiront par déposer les brevets avant vous.", "recherche"])
 		if c.debt > c.credit_line():
-			lignes.append(["[color=#a33a2a][b]Dette au-delà de votre ligne de crédit[/b][/color] : quatre trimestres ainsi et c'est la faillite.", "finances"])
+			var delai_l: int = c.delai_faillite if w.regles_010() else 4
+			lignes.append(["[color=#a33a2a][b]Dette au-delà de votre ligne de crédit[/b][/color] : %s trimestre%s ainsi et c'est la faillite." % [{1: "un", 2: "deux", 3: "trois", 4: "quatre", 6: "six", 8: "huit"}.get(delai_l, str(delai_l)), "s" if delai_l > 1 else ""], "finances"])
 		for m in c.active_models():
 			if m.q_style >= 24 and not m.pending and m.generation < D.MAX_GENERATIONS:
 				lignes.append(["La [b]%s[/b] a six ans : un restylage la remettrait au goût du jour." % m.name, "catalogue"])
@@ -1282,7 +1283,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 
 ## Guide du joueur : ce que chaque espace permet, et ce que la démonstration ne fait pas (encore).
 const GUIDE := [
-	["Le principe", "Vous dirigez un constructeur automobile de 1950 à 1960, dans une ville de six quartiers, face à [b]Montclair[/b] (bleu, populaire) et [b]Adler[/b] (prune, prestige). Le jeu avance [b]trimestre par trimestre[/b] : vous réglez ce que vous voulez, puis « Trimestre suivant ». « Un an » joue quatre trimestres ; « Décision » avance jusqu'à ce que quelque chose demande votre attention. À la fin de 1960, on compare la [b]valeur des entreprises[/b]. Une trésorerie à sec ne suffit pas à vous couler : le découvert devient une dette ; c'est [b]quatre trimestres de suite au-delà de votre ligne de crédit[/b] qui mènent à la faillite."],
+	["Le principe", "Vous dirigez un constructeur automobile de 1950 à 1960, dans une ville de six quartiers, face à [b]Montclair[/b] (bleu, populaire) et [b]Adler[/b] (prune, prestige). Le jeu avance [b]trimestre par trimestre[/b] : vous réglez ce que vous voulez, puis « Trimestre suivant ». « Un an » joue quatre trimestres ; « Décision » avance jusqu'à ce que quelque chose demande votre attention. À la fin de 1960, on compare la [b]valeur des entreprises[/b]. Une trésorerie à sec ne suffit pas à vous couler : le découvert devient une dette ; c'est [b]plusieurs trimestres de suite au-delà de votre ligne de crédit[/b] qui mènent à la faillite : quatre en normal, huit en facile, deux en difficile."],
 	["La ville et la barre des bâtiments", "La ville reste toujours à l'écran. En bas, la [b]barre des bâtiments[/b] : Usine, Bureau d'études, Concessions, Catalogue, Banque, Équipe. Chaque bâtiment s'ouvre en fenêtre par-dessus la ville ; « Retour à la ville », ou toucher la ville autour de la fenêtre, la referme. À gauche, ce que votre équipe a à vous dire et les offres [b]à décider[/b] ; « Replier » range cette colonne dans un bouton qui compte les offres. En haut, « Journal » ouvre [b]L'Écho de l'Automobile[/b] (une une par trimestre, anciens numéros compris) et « Contempler » masque toute l'interface pour regarder la ville vivre."],
 	["Dans la ville", "· Toucher un [b]quartier[/b] : ses acheteurs, ce qu'ils attendent d'une voiture, qui leur en vend.\n· Toucher un [b]terrain à vendre[/b] : son adresse, sa portée (les quartiers d'où l'on vient jusqu'à lui), son prix, la prévision de ventes ; vous y ouvrez une concession. Une seule concession par quartier et par marque.\n· Toucher une [b]concession[/b] (la vôtre ou celle d'un concurrent) : ce qu'elle expose, ce qu'elle a vendu au dernier trimestre, ce qu'elle coûte ; vous pouvez fermer la vôtre. Une concession qui vient d'ouvrir donne son premier bilan au trimestre suivant.\n· Toucher votre [b]usine[/b] : on y entre, ou on monte au bureau d'études.\n· Les voitures qui roulent sont celles qui ont été vendues, à la couleur de leur marque : la rue montre qui gagne le quartier."],
 	["Votre marque", "À la fondation, vous choisissez un [b]nom[/b], une [b]couleur[/b] parmi huit teintes d'époque et un [b]emblème[/b]. La couleur est celle de vos voitures, de vos concessions et des drapeaux de votre usine ; elle ne change plus en cours de partie."],
@@ -1460,10 +1461,10 @@ func _fondation_usine() -> void:
 		bd.button_pressed = k == Jeu.difficulte
 		bd.pressed.connect(func():
 			Jeu.regler_difficulte(k)
-			aide.text = "[i]%s[/i]" % dd.get("desc", ""))
+			aide.text = "[i]%s[/i]" % _desc_difficulte(k))
 		hd.add_child(bd)
 	v.add_child(hd)
-	aide.text = "[i]%s[/i]" % D.DIFFICULTES.get(Jeu.difficulte, {}).get("desc", "")
+	aide.text = "[i]%s[/i]" % _desc_difficulte(Jeu.difficulte)
 	v.add_child(aide)
 	var cg := CheckBox.new()
 	cg.text = "Première année guidée : on m'explique quoi regarder, étape par étape"
@@ -1472,6 +1473,14 @@ func _fondation_usine() -> void:
 	cg.add_theme_font_size_override("font_size", 17)
 	cg.toggled.connect(func(on): Sons.guide = on; Sons.enregistrer())
 	v.add_child(cg)
+	# 0.10a15 : carrière de fer
+	var cf := CheckBox.new()
+	cf.text = "Carrière de fer : une seule sauvegarde, automatique ; pas de retour en arrière après une erreur ou une faillite"
+	cf.focus_mode = Control.FOCUS_NONE
+	cf.button_pressed = Jeu.fer
+	cf.add_theme_font_size_override("font_size", 17)
+	cf.toggled.connect(func(on): Jeu.fer = on)
+	v.add_child(cf)
 	var suite := U.bouton_fort("Continuer : choisir deux quartiers", func():
 		if _nom_marque == "" or _nom_marque.to_lower() in ["montclair", "adler"]:
 			_message("Choisissez un autre nom de marque.", false)
@@ -2786,12 +2795,13 @@ func _crise() -> void:
 	v.add_child(tete)
 	var corps := U.vbox(12)
 	var ch := chiffres_crise()
-	var reste := 4 - c.over_limit
+	var delai: int = c.delai_faillite if w.regles_010() else 4
+	var reste := delai - c.over_limit
 	var t := "Votre dette ([b]%s[/b]) %s votre ligne de crédit ([b]%s[/b])" % [Fmt.money(c.debt),
 			"dépasse de [b]%s[/b]" % Fmt.money(ch["exces"]) if ch["exces"] > 0 else "reste sous", Fmt.money(ch["plafond"])]
 	if c.over_limit >= 1:
 		t += ". [color=#a33a2a]C'est le %s trimestre de suite au-delà : %s.[/color]" % ["premier" if c.over_limit == 1 else "%de" % c.over_limit,
-				"si la dette dépasse encore au prochain bilan, c'est la faillite" if reste <= 1 else "la faillite tombe au quatrième"]
+				"si la dette dépasse encore au prochain bilan, c'est la faillite" if reste <= 1 else "la faillite tombe au %s" % _ordinal(delai)]
 	else:
 		t += "."
 	t += " Au rythme du dernier trimestre (résultat %s), la ligne serait d'environ %s au prochain bilan" % [Fmt.money(ch["resultat"]), Fmt.money(ch["plafond_suivant"])]
@@ -2824,7 +2834,8 @@ func _crise() -> void:
 		hb.add_child(b)
 		cv.add_child(hb)
 		corps.add_child(pc)
-	corps.add_child(_parole("avocat", "« Le tribunal ne regarde que la clôture des comptes : une dette au-delà de la ligne quatre trimestres de suite, et la maison est liquidée. Une seule clôture sous le plafond remet le compteur à zéro. »", 15, 56, 0))
+	corps.add_child(_parole("avocat", "« Le tribunal ne regarde que la clôture des comptes : une dette au-delà de la ligne %s trimestre%s de suite, et la maison est liquidée. Une seule clôture sous le plafond remet le compteur à zéro. »" % [
+			{1: "un", 2: "deux", 3: "trois", 4: "quatre", 6: "six", 8: "huit"}.get(delai, str(delai)), "s" if delai > 1 else ""], 15, 56, 0))
 	v.add_child(_defilant(corps, size.y - 300))
 	var bf := U.bouton_fort("Fermer", fermer_fenetres, S.VERT, 17)
 	bf.custom_minimum_size.x = 200
@@ -2888,7 +2899,29 @@ func remedes_crise() -> Array:
 	if c.ad_budget > 0:
 		out.append({"qui": "publicitaire" if P.present("publicitaire", w) else "directrice", "texte": "Couper le budget de réclame économise [b]%s[/b] par trimestre ; la notoriété de la marque s'érodera lentement." % Fmt.money(c.ad_budget),
 				"bouton": "Couper la réclame (−%s par trim.)" % Fmt.money(c.ad_budget), "ordre": {"cmd": "set_ad_budget", "amount": 0}})
+	if E.sauvetage_possible(w, c):
+		# règles 0.10 : le prêt de sauvetage, une fois par partie
+		var ps: Dictionary = D.REGLES_010["sauvetage"]
+		var montant := E.montant_sauvetage(c)
+		out.append({"qui": "banquier", "texte": "En dernier recours, la banque peut transformer le dépassement en [b]prêt de sauvetage[/b] : %s sur %d trimestres, à %s %% par trimestre. Le compteur de la faillite repart de zéro, mais la presse en parlera (réputation −%d) et la banque ne le fera qu'une fois." % [
+				Fmt.money(montant), int(ps["echeances"]), Fmt.fr(100.0 * float(ps["taux"]), 1), int(ps["reputation"])],
+				"bouton": "Prêt de sauvetage (%s)" % Fmt.money(montant), "ordre": {"cmd": "rescue_loan"}})
 	return out
+
+
+## Ce que change la difficulté : le coût de revient, et (règles 0.10) le délai avant la faillite.
+static func _desc_difficulte(k: String) -> String:
+	var dd: Dictionary = D.DIFFICULTES.get(k, {})
+	var t: String = dd.get("desc", "")
+	if dd.has("delai_faillite"):
+		var n := int(dd["delai_faillite"])
+		t += " Faillite après %d trimestre%s de suite au-delà de la ligne de crédit." % [n, "s" if n > 1 else ""]
+	return t
+
+
+## « deuxième », « quatrième », « huitième »…
+static func _ordinal(n: int) -> String:
+	return {1: "premier", 2: "deuxième", 3: "troisième", 4: "quatrième", 5: "cinquième", 6: "sixième", 7: "septième", 8: "huitième"}.get(n, "%de" % n)
 
 
 ## La faillite (0.10a4) : la une de L'Écho de l'Automobile, le bilan de carrière, et de quoi reprendre au dernier état
@@ -2957,7 +2990,9 @@ func _faillite() -> void:
 	if plus_haut > 0:
 		bilan.add_child(U.ligne("Valeur la plus haute", Fmt.money(plus_haut)))
 	bilan.add_child(U.ligne("Brevets déposés", str(brevets)))
-	bilan.add_child(U.texte("[color=#a33a2a]Cause : une dette de %s, au-delà de la ligne de crédit (%s) quatre trimestres de suite.[/color]" % [Fmt.money(c.debt), Fmt.money(c.credit_line())], 15))
+	var delai_f: int = c.delai_faillite if w.regles_010() else 4
+	bilan.add_child(U.texte("[color=#a33a2a]Cause : une dette de %s, au-delà de la ligne de crédit (%s) %s trimestre%s de suite.[/color]" % [Fmt.money(c.debt), Fmt.money(c.credit_line()),
+			{1: "un", 2: "deux", 3: "trois", 4: "quatre", 6: "six", 8: "huit"}.get(delai_f, str(delai_f)), "s" if delai_f > 1 else ""], 15))
 	milieu.add_child(bilan)
 	v.add_child(milieu)
 	v.add_child(_filet(1))
@@ -2966,6 +3001,9 @@ func _faillite() -> void:
 	h.add_theme_constant_override("h_separation", 10)
 	h.add_theme_constant_override("v_separation", 8)
 	var autos := Jeu.automatiques(Jeu.dossier_partie()).filter(func(f): return f.get_file().begins_with("trimestre_"))
+	if Jeu.fer:
+		autos = []                     # 0.10a15 : carrière de fer, pas de retour en arrière
+		v.add_child(U.texte("[center][i]Carrière de fer : pas de retour en arrière. La marque entre au musée telle qu'elle a fini.[/i][/center]", 16))
 	if not autos.is_empty():
 		var dernier: String = autos[0]
 		h.add_child(U.bouton_fort("Reprendre au trimestre précédent", func(): _charger_fichier(dernier), S.BORDEAUX, 17))
@@ -2973,7 +3011,7 @@ func _faillite() -> void:
 			var ancien: String = autos[-1]
 			h.add_child(U.bouton("Reprendre un an plus tôt", func(): _charger_fichier(ancien), "", 17))
 	var decennie := Jeu.dossier_partie() + "/decennie_%d.json" % D.START_YEAR
-	if FileAccess.file_exists(decennie):
+	if FileAccess.file_exists(decennie) and not Jeu.fer:
 		h.add_child(U.bouton("Reprendre en %s" % String(Jeu.fiche_de(decennie).get("date", str(D.START_YEAR))), func(): _charger_fichier(decennie),
 				"Le début de la partie : la première sauvegarde automatique de la décennie.", 17))
 	h.add_child(U.bouton("Voir la ville", fermer_fenetres, "", 17))
@@ -3213,7 +3251,8 @@ func _fin() -> void:
 	var phrase_rivaux := " ; ".join(autres)
 	if c.bankrupt:
 		v.add_child(U.titre("Faillite au %s" % Jeu.dernier_rapport.get("date", Jeu.world.date()), 32, S.BORDEAUX))
-		v.add_child(U.texte(("Votre dette est restée quatre trimestres de suite au-delà de votre ligne de crédit : les banques ont fermé les comptes de [b]%s[/b]. " +
+		var delai_fin: int = c.delai_faillite if Jeu.world.regles_010() else 4
+		v.add_child(U.texte(("Votre dette est restée " + {1: "un", 2: "deux", 3: "trois", 4: "quatre", 6: "six", 8: "huit"}.get(delai_fin, str(delai_fin)) + (" trimestres" if delai_fin > 1 else " trimestre") + " de suite au-delà de votre ligne de crédit : les banques ont fermé les comptes de [b]%s[/b]. " +
 				"%s.\n\nLa prochaine fois, surveillez le conseiller et la ligne de crédit (Finances), et réduisez les frais fixes avant que la trésorerie ne s'épuise.")
 				% [c.name, phrase_rivaux], 18))
 	else:

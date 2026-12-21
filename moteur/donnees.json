@@ -1347,18 +1347,27 @@
     "facile": {
       "nom": "Facile",
       "cout_joueur": 0.88,
+      "delai_faillite": 8,
       "desc": "Votre usine neuve produit 12 % moins cher que celles des concurrents."
     },
     "normal": {
       "nom": "Normal",
       "cout_joueur": 0.93,
+      "delai_faillite": 4,
       "desc": "Votre usine neuve produit 7 % moins cher que celles des concurrents."
     },
     "difficile": {
       "nom": "Difficile",
       "cout_joueur": 1.0,
+      "delai_faillite": 2,
       "desc": "Mêmes coûts que les concurrents : ni avantage ni handicap."
     }
+  },
+  "regles_010": {
+    "doc": "Règles 0.10. « delai_faillite » des difficultés : trimestres de suite au-delà de la ligne de crédit avant la faillite du joueur (les concurrents : 4). Série anniversaire (« serie ») : pour un modèle d'au moins « anciennete » trimestres de carrière et « ventes » voitures vendues, une fois par modèle, « cout » (indexé sur les salaires) ; pendant « duree » trimestres, son attrait gagne « attrait » (≈ +20 % d'acheteurs à prix égal) et la notoriété de la marque « notoriete ». Abandon d'un prototype (« abandon ») : le bureau d'études rend « part » du coût de développement, au prorata des trimestres qui restaient. Prototype au Salon : un modèle en développement compte comme une nouveauté pour le grand stand. Prêt de sauvetage (« sauvetage ») : une fois par partie, quand la dette dépasse la ligne de crédit, la banque transforme le dépassement (× « marge ») en prêt de « echeances » trimestres à « taux » par trimestre ; la presse en parle (réputation − « reputation »).",
+    "serie": {"anciennete": 12, "ventes": 1500, "cout": 40000, "duree": 4, "attrait": 0.18, "notoriete": 0.02},
+    "abandon": {"part": 0.5},
+    "sauvetage": {"marge": 1.15, "echeances": 16, "taux": 0.025, "reputation": 4}
   },
   "reseau": {"doc": "règles 0.9b : concessions gérées une par une. Chaque quartier est servi par la concession qui y porte le mieux. Le hall d'une concession expose « places » modèles (« places_vitrine » sur un terrain en vue : face à la mairie ou à la mer), jusqu'à « places_max » après agrandissements (« agrandir » : prix de la 3e, 4e, 5e place, indexé sur les salaires, immobilisé avec la concession). Un modèle non exposé se vend sur catalogue : son attrait est multiplié par « catalogue ». Par défaut le hall est tenu automatiquement (les modèles les plus demandés dans les quartiers servis). Remise locale : l'un des taux de « remises », sur tous les modèles vendus par la concession ; la recette baisse d'autant, mais une remise se sait moins qu'un prix affiché : pour l'acheteur elle ne pèse que « visible » fois une baisse de prix équivalente. Les concurrents tiennent leurs halls en automatique, agrandissent quand le gain prévu sur « retour » trimestres couvre le prix, et règlent une fois par an la remise de chaque concession au taux que la prévision annonce le plus rentable.",
     "places": 2, "places_vitrine": 3, "places_max": 5, "agrandir": [60000, 110000, 180000], "catalogue": 0.45,

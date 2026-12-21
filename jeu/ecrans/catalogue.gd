@@ -121,6 +121,15 @@ func _carte_modele(i: int, m: T.Model) -> Control:
 			etat += " [color=#b08a3e][b]%s en cours[/b][/color] : nouvelle version dans %d trimestre(s)." % [
 					"Restylage" if m.pending["restyle"] else "Changement de moteur", m.pending["left"]]
 	info.add_child(U.texte(etat, 16))
+	if w.regles_010() and m.dev_left == 0 and m.serie_t >= 0 and w.t - m.serie_t < int(D.REGLES_010["serie"]["duree"]):
+		info.add_child(U.texte("[color=#8a6a1f][b]Série anniversaire[/b][/color] : encore %d trimestre(s) d'attrait en plus." % (int(D.REGLES_010["serie"]["duree"]) - (w.t - m.serie_t)), 15))
+	if w.regles_010() and m.dev_left > 0 and not m.retired:
+		# règles 0.10 : un prototype s'abandonne (le modèle qu'il devait remplacer reste)
+		var ha := U.hbox(8)
+		var ba := U.bouton("Abandonner le prototype…", _abandonner.bind(i))
+		ba.tooltip_text = "Le bureau d'études rend %s." % Fmt.money(E.remboursement_abandon(m))
+		ha.add_child(ba)
+		info.add_child(ha)
 	# 0.10a8 : ce que l'histoire retient du modèle
 	var ets: Array = Jeu.etiquettes_modele(c, m)
 	if not ets.is_empty():
@@ -176,6 +185,13 @@ func _carte_modele(i: int, m: T.Model) -> Control:
 		mod.disabled = m.pending != null
 		act.add_child(mod)
 		act.add_child(U.bouton("Retirer…", _retirer.bind(i)))
+		if w.regles_010() and m.serie_t < 0:
+			# règles 0.10 : série anniversaire d'un modèle qui a fait carrière
+			var bs := U.bouton("Série anniversaire…", _serie.bind(i))
+			var refus := E.serie_impossible(w, c, m)
+			bs.disabled = refus != ""
+			bs.tooltip_text = refus if refus != "" else "Une édition numérotée : %s, un an d'attrait en plus." % Fmt.money(E.cout_serie(w))
+			act.add_child(bs)
 		if w.offres_actives():
 			# décision permanente : faire essayer la voiture par la presse (ou l'invitation de la journaliste, gratuite)
 			var occ: Dictionary = Jeu.occasion("essai", m.name)
@@ -237,6 +253,46 @@ func _retirer(i: int) -> void:
 		Jeu.commande({"cmd": "retire", "model": i}), S.BORDEAUX))
 	v.add_child(h)
 	_principal().fenetre(v, 560)
+
+
+## Règles 0.10 : série anniversaire.
+func _serie(i: int) -> void:
+	var m: T.Model = Jeu.joueur.models[i]
+	var p: Dictionary = D.REGLES_010["serie"]
+	var v := U.vbox(12)
+	v.add_child(U.titre("Une série anniversaire pour la %s ?" % m.name, 24, S.BORDEAUX))
+	v.add_child(_principal()._parole("publicitaire" if P.present("publicitaire", Jeu.world) else "directrice",
+			"« %d ans de carrière et %s voitures vendues : la %s mérite son édition numérotée. Une teinte à part, une sellerie, une plaque au tableau de bord, et de la réclame pour le dire. Les clients fidèles en redemandent. »" % [
+			m.q_on_sale / 4, Fmt.entier(m.sold_total), m.name], 16, 84, 520))
+	v.add_child(U.texte("Coût : [b]%s[/b], une seule fois pour ce modèle. Pendant [b]%d trimestres[/b], la %s attire environ %d %% d'acheteurs de plus à prix égal, et la notoriété de la marque gagne %d points." % [
+			Fmt.money(E.cout_serie(Jeu.world)), int(p["duree"]), m.name, int(round((exp(float(p["attrait"])) - 1.0) * 100.0)), int(round(float(p["notoriete"]) * 100.0))], 16))
+	var h := U.hbox(10)
+	h.add_child(U.bouton("Pas maintenant", func(): _principal().fermer_fenetres()))
+	h.add_child(U.bouton_fort("Lancer la série anniversaire", func():
+		_principal().fermer_fenetres()
+		Jeu.commande({"cmd": "anniversary", "model": i}), S.VERT))
+	v.add_child(h)
+	_principal().fenetre(v, 600)
+
+
+## Règles 0.10 : abandonner un prototype.
+func _abandonner(i: int) -> void:
+	var m: T.Model = Jeu.joueur.models[i]
+	var v := U.vbox(12)
+	v.add_child(U.titre("Abandonner le prototype de la %s ?" % m.name, 24, S.BORDEAUX))
+	var rendu := E.remboursement_abandon(m)
+	var t := "Le développement a coûté %s. Le bureau d'études en rend [b]%s[/b] (la moitié de ce qui restait à faire) ; le reste est perdu." % [Fmt.money(m.dev_cost), Fmt.money(rendu)]
+	if m.replaces != null and not m.replaces.retired:
+		t += " La [b]%s[/b], qu'il devait remplacer, reste au catalogue." % m.replaces.name
+	v.add_child(_principal()._parole("ingenieur", "« Si la presse ou le marché n'en veulent pas, mieux vaut s'arrêter maintenant que lancer un échec. »", 16, 84, 520))
+	v.add_child(U.texte(t, 16))
+	var h := U.hbox(10)
+	h.add_child(U.bouton("Continuer le développement", func(): _principal().fermer_fenetres()))
+	h.add_child(U.bouton_fort("Abandonner le prototype", func():
+		_principal().fermer_fenetres()
+		Jeu.commande({"cmd": "abandon_dev", "model": i}), S.BORDEAUX))
+	v.add_child(h)
+	_principal().fenetre(v, 600)
 
 
 ## Essai de presse demandé par la marque (0.8a15) : même match que celui que propose parfois la journaliste, mais on

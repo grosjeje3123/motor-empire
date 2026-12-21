@@ -90,6 +90,7 @@ static var SEGMENT_EXPECT: Dictionary = {}   # carrosserie -> {attribut: [début
 static var HISTORY: Array = []         # [début, fin, effets, message]
 static var CAMPAGNES: Dictionary = {}  # règles 0.9g : campagnes de publicité
 static var POT_DE_VIN: Dictionary = {}  # règles 0.9g : enveloppe au maire
+static var REGLES_010: Dictionary = {}  # règles 0.10 : séries anniversaire, abandon de prototype, prêt de sauvetage
 static var EQUIPES_RD: Dictionary = {}  # règles 0.9g : équipes d'ingénieurs en plus (salaire, max)
 static var LIGNES: Dictionary = {}     # règles 0.9g : effets des deux lignes de carrosserie ("a", "b")
 static var CHRONIQUE: Array = []       # règles 0.9e : [début, fin, effets, message, clé, décor, fin du décor, titre]
@@ -311,6 +312,7 @@ static func charger() -> void:
 				h["effets"].duplicate(), h["message"]])
 	EQUIPES_RD = RAW.get("equipes_rd", {"salaire": 12000, "max": 2}).duplicate()
 	POT_DE_VIN = RAW.get("pot_de_vin", {}).duplicate()
+	REGLES_010 = RAW.get("regles_010", {}).duplicate(true)
 	CAMPAGNES = {}
 	for k in RAW.get("campagnes", {}):
 		if RAW["campagnes"][k] is Dictionary:

@@ -31,6 +31,8 @@ static func _model_to_dict(comp: T.Company, m: T.Model) -> Dictionary:
 		d[k] = m.get(k)
 	d["spec"] = m.spec.recipe()
 	d["replaces"] = comp.models.find(m.replaces) if m.replaces != null else null
+	if m.serie_t >= 0:
+		d["serie_t"] = m.serie_t
 	if m.pending:
 		var p: Dictionary = m.pending.duplicate()
 		p["spec"] = m.pending["spec"].recipe()
@@ -73,6 +75,10 @@ static func world_to_dict(world: T.World, extra: Dictionary = {}) -> Dictionary:
 		d["securite"] = c.securite
 		d["sabotage_t"] = c.sabotage_t
 		d["sabotage_part"] = c.sabotage_part
+		if c.delai_faillite != 4:
+			d["delai_faillite"] = c.delai_faillite
+		if c.sauvetage_t >= 0:
+			d["sauvetage_t"] = c.sauvetage_t
 		d["espions"] = c.espions.duplicate(true)
 		d["halls"] = c.halls.duplicate(true)
 		d["parc"] = c.parc.duplicate()
@@ -258,6 +264,8 @@ static func world_from_dict(doc) -> Array:
 		c.securite = bool(cd.get("securite", false))
 		c.sabotage_t = int(cd.get("sabotage_t", -1))
 		c.sabotage_part = float(cd.get("sabotage_part", 0.0))
+		c.delai_faillite = clampi(int(cd.get("delai_faillite", 4)), 1, 12)
+		c.sauvetage_t = int(cd.get("sauvetage_t", -1))
 		c.espions = cd.get("espions", {}).duplicate(true) if cd.get("espions", {}) is Dictionary else {}
 		c.halls = {}
 		if cd.get("halls", {}) is Dictionary:
@@ -284,6 +292,7 @@ static func world_from_dict(doc) -> Array:
 		for md in cd["models"]:
 			var m := T.Model.new(md["name"], E.spec_from(md["spec"]), md["price"], int(md["launch_t"]))
 			_set_fields(m, md, MODEL_FIELDS)
+			m.serie_t = int(md.get("serie_t", -1))
 			if md["pending"] != null:
 				var p: Dictionary = md["pending"].duplicate(true)
 				p["spec"] = E.spec_from(md["pending"]["spec"])

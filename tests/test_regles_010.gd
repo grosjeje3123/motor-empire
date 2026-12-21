@@ -1,0 +1,142 @@
+# Règles 0.10, sans affichage : série anniversaire (conditions, coût, attrait pendant quatre trimestres, une seule
+# fois), abandon d'un prototype (remboursement, le modèle remplacé reste), prototype au Salon (nouveauté du grand
+# stand), délai de faillite selon la difficulté, prêt de sauvetage (une fois, compteur remis à zéro), sauvegarde ;
+# rien de tout cela en règles 0.9g. Code de sortie : 0 si tout est bon.
+extends SceneTree
+
+const D = preload("res://moteur/D.gd")
+const T = preload("res://moteur/types.gd")
+const E = preload("res://moteur/moteur.gd")
+const C = preload("res://moteur/commandes.gd")
+const O = preload("res://moteur/offres.gd")
+const SV = preload("res://moteur/sauvegarde.gd")
+
+var echecs := 0
+
+
+func _verifier(cond: bool, quoi: String) -> void:
+	print(("  ok      " if cond else "  ÉCHEC   ") + quoi)
+	if not cond:
+		echecs += 1
+
+
+func _monde(graine: int, regles := "0.10") -> T.World:
+	var w := T.World.new(graine, true, 1960)
+	w.regles = regles
+	for nom in ["Minerva", "Rival"]:
+		var c := T.Company.new(nom, false)
+		w.companies.append(c)
+		C.execute(w, c, {"cmd": "found", "capacity": 200, "dealers": ["residentiel", "bourgeois"]})
+		C.execute(w, c, {"cmd": "design_model", "name": "Familiale", "body": "break", "engine": "4s", "finish": "eco",
+				"price": 6040 if nom == "Minerva" else 5540, "immediate": true})
+	C.advance(w)
+	w.offres.clear()
+	w.news.clear()
+	return w
+
+
+func _initialize() -> void:
+	D.charger()
+	print("Série anniversaire")
+	var w := _monde(7)
+	var p: T.Company = w.companies[0]
+	var m: T.Model = p.models[0]
+	var r := C.execute(w, p, {"cmd": "anniversary", "model": 0})
+	_verifier(not r["ok"] and "ans de carrière" in r["message"], "trop jeune : refusée (%s)" % r["message"])
+	m.q_on_sale = 12
+	m.sold_total = 500
+	r = C.execute(w, p, {"cmd": "anniversary", "model": 0})
+	_verifier(not r["ok"] and "voitures vendues" in r["message"], "trop peu vendue : refusée")
+	m.sold_total = 2000
+	var cash0 := p.cash
+	var aw0 := p.awareness
+	r = C.execute(w, p, {"cmd": "anniversary", "model": 0})
+	_verifier(r["ok"] and m.serie_t == w.t, "acceptée : %s" % r["message"])
+	_verifier(absf(p.cash - (cash0 - E.cout_serie(w))) < 1.0 and p.awareness > aw0, "payée (%s), notoriété en hausse" % E.cout_serie(w))
+	_verifier(E.attrait_serie(w, m) > 0.0, "attrait en plus ce trimestre")
+	w.t += 4
+	_verifier(E.attrait_serie(w, m) == 0.0, "quatre trimestres plus tard, c'est fini")
+	r = C.execute(w, p, {"cmd": "anniversary", "model": 0})
+	_verifier(not r["ok"] and "déjà" in r["message"], "une seule fois par modèle")
+	var w9 := _monde(7, "0.9g")
+	w9.companies[0].models[0].q_on_sale = 12
+	w9.companies[0].models[0].sold_total = 2000
+	_verifier(not C.execute(w9, w9.companies[0], {"cmd": "anniversary", "model": 0})["ok"], "rien en règles 0.9g")
+	w9.companies[0].models[0].serie_t = 0
+	_verifier(E.attrait_serie(w9, w9.companies[0].models[0]) == 0.0, "aucun attrait en règles 0.9g")
+
+	print("Prototype abandonné")
+	w = _monde(8)
+	p = w.companies[0]
+	C.execute(w, p, {"cmd": "design_model", "name": "Nouvelle", "body": "berline", "engine": "4s", "finish": "std", "price": 6900})
+	var proto: T.Model = p.models[1]
+	_verifier(proto.dev_left > 0 and p.in_dev().size() == 1, "un prototype en développement")
+	# au Salon, le prototype compte comme une nouveauté
+	w.t = 1
+	var o := O._salon(w, p)
+	_verifier(not o.is_empty() and o["nouveaute"] == "Nouvelle", "le prototype est la nouveauté du grand stand")
+	w.t = 0
+	cash0 = p.cash
+	var attendu := E.remboursement_abandon(proto)
+	r = C.execute(w, p, {"cmd": "abandon_dev", "model": 1})
+	_verifier(r["ok"] and proto.retired and proto.dev_left == 0 and p.in_dev().is_empty(), "abandonné : %s" % r["message"])
+	_verifier(attendu > 0 and absf(p.cash - cash0 - attendu) < 1.0, "le bureau d'études rend %s" % attendu)
+	_verifier(p.active_models().size() == 1 and not p.models[0].retired, "la Familiale reste au catalogue")
+	r = C.execute(w, p, {"cmd": "abandon_dev", "model": 0})
+	_verifier(not r["ok"], "un modèle en vente ne s'abandonne pas")
+	C.advance(w)
+	_verifier(not proto.active() and p.active_models().size() == 1, "le prototype ne sort jamais")
+
+	print("Faillite et sauvetage")
+	w = _monde(9)
+	p = w.companies[0]
+	p.delai_faillite = 2
+	p.debt = p.credit_line() + 2000000.0
+	p.cash = 0.0
+	C.advance(w)
+	_verifier(p.over_limit == 1 and not p.bankrupt, "premier trimestre au-delà")
+	_verifier(E.sauvetage_possible(w, p), "la banque propose le sauvetage")
+	var dette0 := p.debt
+	r = C.execute(w, p, {"cmd": "rescue_loan"})
+	_verifier(r["ok"] and p.over_limit == 0 and p.debt < p.credit_line() and p.prets.size() == 1, "sauvé : %s" % r["message"])
+	_verifier(absf((dette0 - p.debt) - float(p.prets[0]["capital"])) < 1.0, "la dette passe dans le prêt, rien ne se perd")
+	r = C.execute(w, p, {"cmd": "rescue_loan"})
+	_verifier(not r["ok"], "une seule fois par partie")
+	# délai de faillite : 2 trimestres en difficile
+	w = _monde(10)
+	p = w.companies[0]
+	p.delai_faillite = 2
+	p.debt = p.credit_line() + 5000000.0
+	C.advance(w)
+	C.advance(w)
+	_verifier(p.bankrupt, "difficile : faillite au deuxième trimestre")
+	w = _monde(10)
+	p = w.companies[0]
+	p.delai_faillite = 8
+	p.debt = p.credit_line() + 5000000.0
+	for k in 4:
+		C.advance(w)
+	_verifier(not p.bankrupt and p.over_limit == 4, "facile : toujours debout après quatre")
+	w9 = _monde(10, "0.9g")
+	w9.companies[0].delai_faillite = 8
+	w9.companies[0].debt = w9.companies[0].credit_line() + 5000000.0
+	for k in 4:
+		C.advance(w9)
+	_verifier(w9.companies[0].bankrupt, "règles 0.9g : quatre trimestres, quoi qu'il arrive")
+
+	print("Sauvegarde")
+	w = _monde(11)
+	p = w.companies[0]
+	p.models[0].serie_t = 3
+	p.delai_faillite = 8
+	p.sauvetage_t = 2
+	var d := SV.world_to_dict(w)
+	var lu: Array = SV.world_from_dict(JSON.parse_string(JSON.stringify(d)))
+	var w2: T.World = lu[0] if lu.size() > 0 and lu[0] is T.World else null
+	_verifier(w2 != null and w2.companies[0].models[0].serie_t == 3 and w2.companies[0].delai_faillite == 8 and w2.companies[0].sauvetage_t == 2,
+			"série, délai et sauvetage gardés")
+	var w3 := _monde(12, "0.9g")
+	var d3 := JSON.stringify(SV.world_to_dict(w3))
+	_verifier(not ("serie_t" in d3 or "delai_faillite" in d3 or "sauvetage_t" in d3), "les sauvegardes 0.9g n'ont aucun champ de plus")
+	print("TOUT BON" if echecs == 0 else "%d ÉCHEC(S)" % echecs)
+	quit(echecs)

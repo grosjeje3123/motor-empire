@@ -640,7 +640,8 @@ static func district_shares(world: T.World, d: D.District, focus = null, prices 
 			if rem > 0:
 				p *= 1.0 - rem * visible          # une remise se sait moins qu'un prix affiché
 			var w := exp(utility_base(m.spec, c, d, world, m.q_mature, m.q_style) - d.beta * p / budget
-					+ (attrait_campagnes(c, m.base_name, d.key) if not c.campagnes.is_empty() else 0.0))
+					+ (attrait_campagnes(c, m.base_name, d.key) if not c.campagnes.is_empty() else 0.0)
+					+ (attrait_serie(world, m) if m.serie_t >= 0 else 0.0))
 			if hall and not expose(c, k, m.base_name):
 				w *= catalogue
 			if bonus > 0:
@@ -1536,7 +1537,7 @@ static func run_quarter(world: T.World) -> void:
 			if not c.is_ai:
 				world.news.append("Votre découvert a été converti en dette.")
 		c.over_limit = c.over_limit + 1 if c.debt > c.credit_line() else 0
-		if c.over_limit >= 4:
+		if c.over_limit >= (c.delai_faillite if world.regles_010() else 4):
 			c.bankrupt = true
 			world.news.append("FAILLITE : %s ne peut plus honorer ses dettes." % c.name)
 	world.t += 1
@@ -1619,3 +1620,50 @@ static func update_events(world: T.World) -> void:
 		world.news.append("Les acheteurs exigent désormais la sécurité passive : les modèles qui en sont dépourvus sont pénalisés.")
 	if world.year() == 1953 and world.t % 4 == 0:
 		world.news.append("Le moteur V8 3,5 L est disponible pour les nouveaux modèles.")
+
+
+# ----------------------------------------------------------------------------- règles 0.10
+## Série anniversaire : pendant ses trimestres, le modèle attire davantage (édition numérotée, teinte et sellerie à
+## part, réclame de la marque). Rien hors des règles 0.10.
+static func attrait_serie(world: T.World, m: T.Model) -> float:
+	if not world.regles_010() or m.serie_t < 0:
+		return 0.0
+	var p: Dictionary = D.REGLES_010["serie"]
+	var age := world.t - m.serie_t
+	return float(p["attrait"]) if age >= 0 and age < int(p["duree"]) else 0.0
+
+
+## Le modèle peut-il recevoir sa série anniversaire ? "" si oui, sinon la raison.
+static func serie_impossible(world: T.World, comp: T.Company, m: T.Model) -> String:
+	var p: Dictionary = D.REGLES_010["serie"]
+	if not world.regles_010():
+		return "Les séries anniversaire n'existent pas dans cette partie."
+	if m.serie_t >= 0:
+		return "La %s a déjà eu sa série anniversaire." % m.name
+	if m.q_on_sale < int(p["anciennete"]):
+		return "Il faut %d ans de carrière à la %s." % [int(p["anciennete"]) / 4, m.name]
+	if m.sold_total < int(p["ventes"]):
+		return "Il faut %s voitures vendues (la %s en est à %s)." % [Fmt.entier(int(p["ventes"])), m.name, Fmt.entier(m.sold_total)]
+	if comp.cash + maxf(0.0, comp.credit_line() - comp.debt) < cout_serie(world):
+		return "Trésorerie et crédit insuffisants."
+	return ""
+
+
+static func cout_serie(world: T.World) -> float:
+	return round(float(D.REGLES_010["serie"]["cout"]) * wage(world.t) / 1000.0) * 1000.0
+
+
+## Prototype abandonné : ce que le bureau d'études rend (une part du coût, au prorata du développement qui restait).
+static func remboursement_abandon(m: T.Model) -> float:
+	return round(float(D.REGLES_010["abandon"]["part"]) * m.dev_cost * float(m.dev_left) / D.DEV_QUARTERS / 1000.0) * 1000.0
+
+
+## Prêt de sauvetage : la dette au-delà de la ligne devient un prêt à long terme, plus cher ; une seule fois par partie.
+static func sauvetage_possible(world: T.World, comp: T.Company) -> bool:
+	return world.regles_010() and comp.sauvetage_t < 0 and comp.over_limit >= 1 and not comp.bankrupt \
+			and comp.debt > comp.credit_line()
+
+
+static func montant_sauvetage(comp: T.Company) -> float:
+	return ceil((comp.debt - comp.credit_line()) * float(D.REGLES_010["sauvetage"]["marge"]) / 1000.0) * 1000.0
+

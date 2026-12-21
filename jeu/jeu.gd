@@ -21,7 +21,7 @@ const FICHIER := "user://motor_empire_sauvegarde.json"
 const FICHIER_FIN := "user://motor_empire_fin.json"     # état final (faillite, fin de période) : l'automatique garde le dernier état jouable
 const FICHIER_AUTO := "user://motor_empire_auto.json"   # sauvegarde automatique : chaque trimestre, et quand l'appli passe en arrière-plan
 const FIN := 1960
-const REGLES := "0.9g"            # règles des parties neuves et reprises : offres, coups bas, concessions une par une
+const REGLES := "0.10"            # règles des parties neuves et reprises : offres, coups bas, concessions une par une, 0.10
 const CARTE := "res://ville/cartes/officielle.json"   # ville gelée (docs/CARTE_OFFICIELLE.md)
 
 signal change                     # l'état a changé : les écrans se redessinent
@@ -91,6 +91,8 @@ func regler_difficulte(k: String) -> void:
 	difficulte = k
 	if joueur != null and world != null and world.regles != "0.6":
 		joueur.cost_mult = float(D.DIFFICULTES[k]["cout_joueur"])
+	if joueur != null and world != null and world.regles_010():
+		joueur.delai_faillite = int(D.DIFFICULTES[k].get("delai_faillite", 4))
 
 
 func en_cours() -> bool:
@@ -174,6 +176,7 @@ var lecons := false               # après la première année : une explication
 var lecons_vues := {}             # leçons déjà données
 ## La ville grandit avec l'emploi (0.9a9, jeu/croissance.gd) : un fond de quelques îlots par an, plus un îlot pour
 ## 80 places d'usine ouvertes (commandées) dans la ville ; une usine qui ferme freine la suite.
+var fer := false                      # 0.10a15 : carrière de fer : une seule sauvegarde, automatique ; pas de retour en arrière
 var salons := {}                      # 0.10a13 : année -> {"t", "nouveaute"} : le joueur a tenu un grand stand au Salon
 var livraisons := {}                  # 0.10a9 : voitures livrées aux flottes du joueur, qui roulent en ville à la livrée du client
 var temps_jeu := 0.0                  # 0.10a5 : secondes passées dans la partie (fiche de sauvegarde)
@@ -652,7 +655,7 @@ func _sauver_dans(chemin: String) -> String:
 			"teinte": teinte, "embleme": embleme, "lignes": lignes, "bilans": bilans, "guide_etape": guide_etape,
 			"lecons": lecons, "lecons_vues": lecons_vues,
 			"chantiers": {"debuts": chantiers_debuts, "besoin": croissance_besoin, "cap": cap_vue}, "journaux": journaux,
-			"temps_jeu": temps_jeu, "livraisons": livraisons, "salons": salons})
+			"temps_jeu": temps_jeu, "livraisons": livraisons, "salons": salons, "fer": fer})
 
 
 # ----------------------------------------------------------------------------- gestionnaire de sauvegardes (0.10)
@@ -700,6 +703,9 @@ func _sauver_fiche(chemin: String) -> String:
 
 
 func sauver_emplacement(k: int) -> bool:
+	if fer:
+		message.emit("Carrière de fer : la partie n'a qu'une sauvegarde, automatique, à chaque trimestre.", false)
+		return false
 	var err := _sauver_fiche(fichier_emplacement(k))
 	if err != "":
 		message.emit(err, false)
@@ -775,6 +781,9 @@ static func _dernier(dossier: String) -> int:
 
 
 func sauver() -> bool:
+	if fer:
+		message.emit("Carrière de fer : la partie n'a qu'une sauvegarde, automatique, à chaque trimestre.", false)
+		return false
 	var err := _sauver_dans(FICHIER)
 	if err != "":
 		message.emit(err, false)
@@ -792,10 +801,11 @@ func sauver_auto() -> bool:
 	if finie():          # faillite ou fin de période : jamais par-dessus le dernier état encore jouable
 		return _sauver_fiche(dossier_partie() + "/fin.json") == ""
 	# les quatre derniers trimestres de cette partie, et le début de chaque décennie (gardé pour toujours)
-	_sauver_fiche(dossier_partie() + "/trimestre_%d.json" % (world.t % 4))
+	if not fer:
+		_sauver_fiche(dossier_partie() + "/trimestre_%d.json" % (world.t % 4))
 	# 0.10a4 : la première automatique de chaque décennie (la partie commence avant la première, au premier trimestre)
 	var decennie := D.START_YEAR + (world.t / 40) * 10
-	if not FileAccess.file_exists(dossier_partie() + "/decennie_%d.json" % decennie):
+	if not fer and not FileAccess.file_exists(dossier_partie() + "/decennie_%d.json" % decennie):
 		_sauver_fiche(dossier_partie() + "/decennie_%d.json" % decennie)
 	return _sauver_fiche(FICHIER_AUTO) == ""
 
@@ -855,6 +865,7 @@ func charger(chemin: String = FICHIER) -> bool:
 	temps_jeu = float(extra.get("temps_jeu", 0.0))
 	livraisons = extra.get("livraisons", {}) if extra.get("livraisons", {}) is Dictionary else {}
 	salons = extra.get("salons", {}) if extra.get("salons", {}) is Dictionary else {}
+	fer = bool(extra.get("fer", false))
 	var ch = extra.get("chantiers")
 	croissance_emplois = ch is Dictionary
 	chantiers_debuts = []
@@ -875,6 +886,8 @@ func charger(chemin: String = FICHIER) -> bool:
 	for c in world.active():
 		R.regler(world, c)
 	difficulte = extra.get("difficulte", "difficile" if is_equal_approx(joueur.cost_mult, 1.0) else "normal")
+	if world.regles_010() and D.DIFFICULTES.has(difficulte):          # règles 0.10 : délai de faillite selon la difficulté
+		joueur.delai_faillite = int(D.DIFFICULTES[difficulte].get("delai_faillite", 4))
 	dernier_rapport = {}
 	message.emit("Partie reprise : %s." % world.date(), true)
 	change.emit()
@@ -915,8 +928,9 @@ func echeances() -> Array:
 		return out
 	var c := joueur
 	if c.over_limit >= 1 and not c.bankrupt:
-		out.append(["[b][color=#a33a2a]Dette au-delà de la ligne de crédit[/color][/b] depuis %d trimestre%s : la faillite tombe au quatrième." % [c.over_limit,
-				"s" if c.over_limit > 1 else ""], -1, "crise"])
+		var delai: int = c.delai_faillite if world.regles_010() else 4
+		out.append(["[b][color=#a33a2a]Dette au-delà de la ligne de crédit[/color][/b] depuis %d trimestre%s : la faillite tombe au %s." % [c.over_limit,
+				"s" if c.over_limit > 1 else "", {1: "premier", 2: "deuxième", 3: "troisième", 4: "quatrième", 8: "huitième"}.get(delai, "%de" % delai)], -1, "crise"])
 	if salon_ouvert():
 		out.append(["[b]Salon de l'automobile[/b] — octobre, au Grand Palais : %s" % ("votre stand vous attend." if a_un_stand() else
 				"Montclair et Adler y exposent leurs nouveautés ; vous n'avez pas de stand cette année."), -1, "salon"])

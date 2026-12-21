@@ -179,15 +179,15 @@ static func paroles(r: Dictionary, jeu) -> Array:
 		cands.append(_diagnostic_manque(c))
 	if c.over_limit > 0 and not c.bankrupt:
 		var exces: float = c.debt - c.credit_line()
-		var reste: int = 4 - c.over_limit
+		var delai: int = c.delai_faillite if w.regles_010() else 4      # règles 0.10 : le délai suit la difficulté
+		var reste: int = delai - c.over_limit
 		var txt: String
-		match c.over_limit:
-			1:
-				txt = "Alerte : votre dette (%s) dépasse votre ligne de crédit de %s. La banque vous suit encore, mais si la dette reste au-dessus de la ligne quatre trimestres de suite, c'est la faillite : il vous en reste %d pour la ramener dessous." % [Fmt.money(c.debt), Fmt.money(exces), reste]
-			2:
-				txt = "Deuxième trimestre au-dessus de votre ligne de crédit (%s de trop). Je dois vous mettre sous surveillance : réduisez les frais, vendez du stock, fermez ce qui perd de l'argent. Encore %d trimestres." % [Fmt.money(exces), reste]
-			_:
-				txt = "[color=#a33a2a]Dernier trimestre avant la faillite.[/color] Il faut faire rentrer %s, ou réduire d'autant la dette, avant la clôture : vendre une concession ou de la capacité, arrêter un projet, baisser la production et les frais. Après, je ne pourrai plus rien pour vous." % Fmt.money(exces)
+		if c.over_limit == 1 and reste > 1:
+			txt = "Alerte : votre dette (%s) dépasse votre ligne de crédit de %s. La banque vous suit encore, mais si la dette reste au-dessus de la ligne %s trimestres de suite, c'est la faillite : il vous en reste %d pour la ramener dessous." % [Fmt.money(c.debt), Fmt.money(exces), {1: "un", 2: "deux", 3: "trois", 4: "quatre", 6: "six", 8: "huit"}.get(delai, str(delai)), reste]
+		elif reste > 1:
+			txt = "%s trimestre au-dessus de votre ligne de crédit (%s de trop). Je dois vous mettre sous surveillance : réduisez les frais, vendez du stock, fermez ce qui perd de l'argent. Encore %d trimestres." % [{2: "Deuxième", 3: "Troisième", 4: "Quatrième", 5: "Cinquième", 6: "Sixième", 7: "Septième"}.get(c.over_limit, "Encore un"), Fmt.money(exces), reste]
+		else:
+			txt = "[color=#a33a2a]Dernier trimestre avant la faillite.[/color] Il faut faire rentrer %s, ou réduire d'autant la dette, avant la clôture : vendre une concession ou de la capacité, arrêter un projet, baisser la production et les frais. Après, je ne pourrai plus rien pour vous." % Fmt.money(exces)
 		cands.append([98, "banquier", txt, "alerte:%d" % w.t, c.debt, false])
 	var hist: Array = c.profit_hist
 	if hist.size() >= 2 and hist[-1] < 0 and hist[-2] < 0 and not c.bankrupt:
@@ -329,8 +329,10 @@ static func etat(id: String, jeu) -> String:
 			var t := "Trésorerie [b]%s[/b], dette %s sur une ligne de crédit de %s. Dernier résultat : %s." % [Fmt.money(c.cash),
 					Fmt.money(c.debt), Fmt.money(c.credit_line()), Fmt.money(c.last.get("profit", 0.0))]
 			if c.debt > c.credit_line():
-				t += " [color=#a33a2a]La dette dépasse la ligne%s : quatre trimestres de suite et c'est la faillite.[/color]" % (
-						" depuis %d trimestre%s" % [c.over_limit, "s" if c.over_limit > 1 else ""] if c.over_limit > 0 else "")
+				var delai_b: int = c.delai_faillite if w.regles_010() else 4
+				t += " [color=#a33a2a]La dette dépasse la ligne%s : %s trimestre%s de suite et c'est la faillite.[/color]" % [
+						" depuis %d trimestre%s" % [c.over_limit, "s" if c.over_limit > 1 else ""] if c.over_limit > 0 else "",
+						{1: "un", 2: "deux", 3: "trois", 4: "quatre", 6: "six", 8: "huit"}.get(delai_b, str(delai_b)), "s" if delai_b > 1 else ""]
 			return t
 		"directrice":
 			var tot := 0.0

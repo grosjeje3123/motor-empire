@@ -227,6 +227,9 @@ static func _salon(world: T.World, c: T.Company) -> Dictionary:
 	for m in c.active_models():
 		if m.q_on_sale <= 4 and m.generation == 1:
 			nouveaute = m.name
+	if world.regles_010():                          # règles 0.10 : un prototype exposé fait aussi l'événement
+		for m in c.in_dev():
+			nouveaute = m.name
 	if nouveaute != "":
 		bonus += float(p["nouveaute"])
 	return {"type": "salon", "qui": "directrice", "cout": round(float(p["stand"]) * E.wage(world.t) / 1000.0) * 1000.0,

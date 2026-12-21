@@ -75,6 +75,7 @@ class Model:
 	var revenue_total: float = 0.0
 	var cost_total: float = 0.0
 	var replaces = null              # Model remplacé, ou null
+	var serie_t: int = -1            # règles 0.10 : trimestre où commence sa série anniversaire (-1 : jamais)
 	var last: Dictionary = {}
 
 	func _init(n: String = "", s: Spec = null, p: float = 0.0, t: int = 0) -> void:
@@ -112,6 +113,8 @@ class Company:
 	var coups_mem: Dictionary = {}   # "type|cible" -> trimestre du dernier coup ; "_" : dernier coup, tous types
 	var securite: bool = false       # service de sécurité (coût par trimestre) : protège des coups des concurrents
 	var sabotage_t: int = -1         # trimestre où l'usine est sabotée (-1 : jamais)
+	var delai_faillite: int = 4      # règles 0.10 : trimestres de suite au-delà de la ligne de crédit avant la faillite
+	var sauvetage_t: int = -1        # règles 0.10 : trimestre du prêt de sauvetage (-1 : jamais ; un seul par partie)
 	var sabotage_part: float = 0.0   # part de la capacité perdue ce trimestre-là
 	var espions: Dictionary = {}     # nom du concurrent -> dernier trimestre où l'on voit ses modèles à l'étude
 	# règles 0.9b : concessions gérées une par une
@@ -314,3 +317,8 @@ class World:
 	## Règles 0.9g : l'enveloppe au maire.
 	func pot_de_vin_actif() -> bool:
 		return annexes_actives()
+
+	## Règles 0.10 : prototypes (abandon, buzz au Salon), séries anniversaire, délai de faillite selon la difficulté,
+	## prêt de sauvetage.
+	func regles_010() -> bool:
+		return annexes_actives() and regles != "0.9g"

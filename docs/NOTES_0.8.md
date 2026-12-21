@@ -1,6 +1,6 @@
 # Motor Empire 0.8 et 0.9 — notes pour la relecture et la session de test
 
-État au 21 décembre 2026, version 0.10-alpha14. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
+État au 21 décembre 2026, version 0.10-alpha15. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
 
 ## Ce que la 0.8 ajoute
 
@@ -18,6 +18,31 @@ partie de onze ans.
 | Transfert de technologie | ingénieur en chef | à partir de 1952, recherche en cours sans brevet | 150 % de ce qui reste à financer ; acquis tout de suite |
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
+
+## Ce que la 0.10a15 ajoute : les règles 0.10 (prototypes, séries anniversaire, faillite selon la difficulté)
+
+Premières idées retenues avec GPT qui touchent au moteur. Elles forment les **règles 0.10** (`world.regles_010()`) :
+les parties neuves et reprises les reçoivent ; les scénarios de référence des règles précédentes restent identiques
+(vérificateur : tout conforme) et les sauvegardes des anciennes règles n'ont aucun champ de plus.
+
+- **Prototypes** : un modèle en développement s'abandonne au catalogue (« Abandonner le prototype… ») : le bureau
+  d'études rend la moitié de ce qui restait du coût de développement, et le modèle qu'il devait remplacer reste au
+  catalogue. Au Salon, un prototype compte comme une nouveauté pour le grand stand (notoriété en plus).
+- **Séries anniversaire** : un modèle d'au moins trois ans de carrière et 1 500 voitures vendues peut recevoir une
+  fois son édition numérotée (40 000 F, indexés) : pendant quatre trimestres, il attire environ 20 % d'acheteurs de
+  plus à prix égal ; la notoriété de la marque gagne deux points. Le catalogue rappelle les trimestres qui restent.
+- **Faillite selon la difficulté** : huit trimestres de suite au-delà de la ligne de crédit en facile, quatre en
+  normal, deux en difficile (les concurrents : quatre). Le banquier, la réunion de crise, l'avocat, le calendrier et
+  la page de faillite disent le bon délai ; le choix de la difficulté l'annonce.
+- **Prêt de sauvetage** : une fois par partie, quand la dette dépasse la ligne, la réunion de crise propose de
+  transformer le dépassement (× 1,15) en prêt de seize trimestres à 2,5 % par trimestre ; le compteur de la faillite
+  repart de zéro, la réputation perd quatre points.
+- **Carrière de fer** (option à la fondation) : une seule sauvegarde, automatique ; ni sauvegarde à la main, ni
+  trimestres tournants, ni début de décennie ; après une faillite, pas de « Reprendre ».
+
+Fichiers : moteur (types, moteur, commandes, offres, sauvegarde, D, donnees.json : « regles_010 »), jeu/jeu.gd,
+jeu/principal.gd, jeu/personnages.gd, jeu/ecrans/catalogue.gd. Tests : tests/test_regles_010.gd,
+tests/test_interface_10a15.gd.
 
 ## Ce que la 0.10a14 ajoute : le Grand Palais illustré, les bureaux de GPT
 

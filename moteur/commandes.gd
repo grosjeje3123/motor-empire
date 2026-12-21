@@ -20,6 +20,9 @@ const SIGNATURES := {
 	"design_model": [["name", "body", "engine", "finish", "price"], ["options", "immediate", "ligne"]],
 	"modernize_model": [["model"], ["restyle", "engine", "finish", "options", "price"]],
 	"retire": [["model"], []],
+	"anniversary": [["model"], []],         # règles 0.10 : série anniversaire d'un modèle
+	"abandon_dev": [["model"], []],         # règles 0.10 : abandon d'un prototype (index dans comp.models)
+	"rescue_loan": [[], []],                # règles 0.10 : prêt de sauvetage
 	"set_price": [["model", "price"], []],
 	"set_production": [["model"], ["auto", "target"]],
 	"dealer_open": [["district"], ["lot"]],
@@ -90,6 +93,9 @@ static func _execute(world: T.World, comp: T.Company, order: Dictionary) -> Dict
 		"modernize_model": return modernize_model(world, comp, a["model"], a.get("restyle", false), a.get("engine"),
 				a.get("finish"), a.get("options"), a.get("price"))
 		"retire": return retire(world, comp, a["model"])
+		"anniversary": return anniversary(world, comp, a["model"])
+		"abandon_dev": return abandon_dev(world, comp, a["model"])
+		"rescue_loan": return rescue_loan(world, comp)
 		"set_price": return set_price(world, comp, a["model"], a["price"])
 		"set_production": return set_production(world, comp, a["model"], a.get("auto", true), a.get("target", 0))
 		"dealer_open": return dealer_open(world, comp, a["district"], a.get("lot"))
@@ -324,6 +330,61 @@ static func retire(world: T.World, comp: T.Company, model) -> Dictionary:
 		return no("Modèle inconnu ou indisponible.")
 	E.retire_model(world, comp, m)
 	return ok("%s est retiré du catalogue." % m.name)
+
+
+## Règles 0.10 : série anniversaire (édition numérotée) d'un modèle qui a fait carrière.
+static func anniversary(world: T.World, comp: T.Company, model) -> Dictionary:
+	var m = get_model(comp, model)
+	if m == null:
+		return no("Modèle inconnu ou indisponible.")
+	var refus := E.serie_impossible(world, comp, m)
+	if refus != "":
+		return no(refus)
+	var cout := E.cout_serie(world)
+	comp.cash -= cout
+	E.book(comp, "promotion", cout)
+	m.serie_t = world.t
+	var p: Dictionary = D.REGLES_010["serie"]
+	comp.awareness = minf(1.0, comp.awareness + float(p["notoriete"]))
+	world.news.append("%s présente la série anniversaire de la %s : une édition numérotée, teinte et sellerie à part." % [comp.name, m.name])
+	return ok("Série anniversaire de la %s : pendant %d trimestres, elle attire davantage d'acheteurs." % [m.name, int(p["duree"])])
+
+
+## Règles 0.10 : abandon d'un modèle encore en développement (un prototype). Le modèle qu'il devait remplacer reste.
+static func abandon_dev(world: T.World, comp: T.Company, model) -> Dictionary:
+	if not world.regles_010():
+		return no("On ne peut pas abandonner un prototype dans cette partie.")
+	if not is_int(model) or int(model) < 0 or int(model) >= comp.models.size():
+		return no("Modèle inconnu.")
+	var m: T.Model = comp.models[int(model)]
+	if m.dev_left <= 0 or m.retired:
+		return no("Ce modèle n'est pas en développement.")
+	var rendu := E.remboursement_abandon(m)
+	comp.cash += rendu
+	E.book(comp, "proceeds", rendu)
+	E.book(comp, "disposal", rendu - m.book)
+	m.cost_total -= rendu
+	m.book = 0.0
+	m.dev_left = 0
+	m.retired = true
+	m.pending = null
+	return ok("Le prototype de la %s est abandonné%s." % [m.name, (" : le bureau d'études récupère %s" % Fmt.money(rendu)) if rendu > 0 else ""])
+
+
+## Règles 0.10 : prêt de sauvetage, une fois par partie, quand la dette dépasse la ligne de crédit.
+static func rescue_loan(world: T.World, comp: T.Company) -> Dictionary:
+	if not E.sauvetage_possible(world, comp):
+		return no("La banque ne propose pas de prêt de sauvetage." if comp.sauvetage_t < 0 else "La banque a déjà accordé son prêt de sauvetage.")
+	var p: Dictionary = D.REGLES_010["sauvetage"]
+	var montant := E.montant_sauvetage(comp)
+	comp.debt = maxf(0.0, comp.debt - montant)
+	comp.prets.append({"id": -1, "capital": montant, "restant": montant, "taux": float(p["taux"]),
+			"echeances": int(p["echeances"]), "reste": int(p["echeances"])})
+	comp.sauvetage_t = world.t
+	comp.over_limit = 0
+	comp.reputation = maxf(0.0, comp.reputation - float(p["reputation"]))
+	world.news.append("La banque sauve %s : %s de dette transformés en prêt à long terme." % [comp.name, Fmt.money(montant)])
+	return ok("Prêt de sauvetage : %s de dette deviennent un prêt de %d trimestres. Le compteur de la faillite repart de zéro." % [Fmt.money(montant), int(p["echeances"])])
 
 
 static func set_price(world: T.World, comp: T.Company, model, price) -> Dictionary:
