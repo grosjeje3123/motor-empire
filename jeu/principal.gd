@@ -835,8 +835,19 @@ func _maj_cap() -> void:
 	if e["cap"].is_empty():
 		cap.add_child(U.titre("Toutes les étapes sont franchies", 18))
 	else:
-		cap.add_child(U.titre(e["cap"][1], 19))
-		cap.add_child(_ligne_objectif(e["cap"][2], e["progres"], S.VERT))
+		var hc := U.hbox(8)
+		var vc := U.vbox(2)
+		vc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var tc := U.titre(e["cap"][1], 19)
+		tc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		vc.add_child(tc)
+		vc.add_child(_ligne_objectif(e["cap"][2], e["progres"], S.VERT))
+		hc.add_child(vc)
+		var oc := objet_vitrine(e["cap"][0], false, 62)
+		oc.modulate.a = 0.4
+		oc.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		hc.add_child(oc)
+		cap.add_child(hc)
 	if not e["ambitions"].is_empty():
 		cap.add_child(U.espace(2))
 		cap.add_child(U.label("Ambitions, si le cœur vous en dit", 15, S.ENCRE_DOUCE, 600))
@@ -860,7 +871,23 @@ func _ligne_objectif(texte: String, m: Array, couleur: Color) -> Control:
 	return v
 
 
-## La vitrine du bureau : les étapes de carrière, conquises ou à conquérir, et les ambitions atteintes.
+## L'objet d'une étape de carrière (0.11a2) : les images de GPT (assets/trophees, découpées par outils/trophees/
+## preparer.py). Conquis, il est en couleurs ; à conquérir, il n'en reste que l'ombre.
+func objet_vitrine(id: String, fait: bool, haut: float) -> Control:
+	var ch := "res://assets/trophees/%s.png" % id
+	if not ResourceLoader.exists(ch):
+		var cp := _Coupe.new()
+		cp.pleine = fait
+		cp.custom_minimum_size = Vector2(haut * 0.87, haut)
+		return cp
+	var tr := U.image(ch, Vector2(haut * 1.06, haut), Color.WHITE if fait else Color(0.2, 0.16, 0.12, 0.22))
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tr.set_meta("objet", id)
+	tr.set_meta("conquis", fait)
+	return tr
+
+
+## La vitrine du bureau : les étapes de carrière sur deux étagères, conquises ou à conquérir, et les ambitions atteintes.
 func vitrine() -> void:
 	fermer_fenetres()
 	var v := U.vbox(8)
@@ -868,26 +895,44 @@ func vitrine() -> void:
 	v.add_child(U.titre("Votre vitrine", 30, S.BORDEAUX))
 	v.add_child(U.texte("[b]%d étape%s[/b] sur %d, et %d ambition%s sur %d. Rien de tout cela ne rapporte un franc : c'est l'histoire de votre marque." % [
 			nb[0], "s" if nb[0] > 1 else "", Carriere.ETAPES.size(), nb[1], "s" if nb[1] > 1 else "", Carriere.AMBITIONS.size()], 17))
-	var g := U.grille(2)
-	g.add_theme_constant_override("h_separation", 22)
-	g.add_theme_constant_override("v_separation", 10)
-	for e in Carriere.ETAPES:
-		var fait: bool = Carriere.acquis(Jeu, e[0])
-		var h := U.hbox(12)
-		h.custom_minimum_size.x = 470
-		var cp := _Coupe.new()
-		cp.pleine = fait
-		cp.custom_minimum_size = Vector2(52, 60)
-		h.add_child(cp)
-		var t := U.vbox(0)
-		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		t.add_child(U.titre(e[1], 19, S.ENCRE if fait else S.ENCRE_DOUCE))
-		var l := U.label(("%s — %s" % [e[4], Jeu.distinctions[e[0]]]) if fait else e[2], 16, S.ENCRE if fait else S.ENCRE_DOUCE)
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		t.add_child(l)
-		h.add_child(t)
-		g.add_child(h)
-	v.add_child(g)
+	var par_etagere := 4
+	for rang in range(0, Carriere.ETAPES.size(), par_etagere):
+		var objets := U.hbox(10)
+		var legendes := U.hbox(10)
+		for e in Carriere.ETAPES.slice(rang, rang + par_etagere):
+			var fait: bool = Carriere.acquis(Jeu, e[0])
+			var o := objet_vitrine(e[0], fait, 150)
+			o.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			objets.add_child(o)
+			var t := U.vbox(0)
+			t.custom_minimum_size.x = 236
+			t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			var tt := U.titre(e[1], 18, S.ENCRE if fait else S.ENCRE_DOUCE)
+			tt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			tt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			t.add_child(tt)
+			var l := U.label(("%s — %s" % [e[4], Jeu.distinctions[e[0]]]) if fait else e[2], 16, S.ENCRE if fait else S.ENCRE_DOUCE)
+			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			t.add_child(l)
+			legendes.add_child(t)
+		var etagere := U.vbox(-7)  # l'image garde une marge sous l'objet, pour son ombre : la planche remonte dessous
+		etagere.add_child(objets)
+		var planche := ColorRect.new()  # l'étagère : une planche de noyer, un filet clair sur le chant
+		planche.color = Color("6b4a2f")
+		planche.custom_minimum_size.y = 8
+		planche.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var filet := ColorRect.new()
+		filet.color = Color("9a7650")
+		filet.set_anchors_preset(Control.PRESET_TOP_WIDE)
+		filet.custom_minimum_size.y = 2
+		filet.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		planche.add_child(filet)
+		planche.show_behind_parent = true
+		etagere.add_child(planche)
+		v.add_child(etagere)
+		v.add_child(legendes)
+		v.add_child(U.espace(4))
 	var faites: Array = Carriere.AMBITIONS.filter(func(a): return Carriere.acquis(Jeu, a[0]))
 	if not faites.is_empty():
 		v.add_child(U.separateur())
@@ -2025,8 +2070,15 @@ func _rapport(r: Dictionary) -> void:
 		if d["ambition"]:
 			corps.add_child(U.texte("[color=#8a6d1a][b]Ambition atteinte :[/b][/color] %s." % d["titre"], 17))
 		else:
-			corps.add_child(U.titre("%s — %s" % [d["titre"], d["objet"]], 20, S.BORDEAUX))
-			corps.add_child(_parole(d["qui"], "« %s »" % d["mot"], 16, 72))
+			var ho := U.hbox(14)
+			ho.add_child(objet_vitrine(d["id"], true, 132))
+			var vo := U.vbox(6)
+			vo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			vo.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			vo.add_child(U.titre("%s — %s" % [d["titre"], d["objet"]], 20, S.BORDEAUX))
+			vo.add_child(_parole(d["qui"], "« %s »" % d["mot"], 16, 72))
+			ho.add_child(vo)
+			corps.add_child(ho)
 	if not (r.get("distinctions", []) as Array).is_empty():
 		var bvi := U.bouton("Voir la vitrine", vitrine, "", 16)
 		bvi.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -3788,6 +3840,11 @@ func _fin() -> void:
 	var franchies: Array = Carriere.ETAPES.filter(func(x): return Carriere.acquis(Jeu, x[0])).map(func(x): return x[1])
 	v.add_child(U.ligne("Étapes de carrière", "%d sur %d" % [nbd[0], Carriere.ETAPES.size()]))
 	if not franchies.is_empty():
+		var rangee := U.hbox(4)
+		for x in Carriere.ETAPES:
+			if Carriere.acquis(Jeu, x[0]):
+				rangee.add_child(objet_vitrine(x[0], true, 66))
+		v.add_child(rangee)
 		v.add_child(U.texte("[color=#6b5d4f]%s.[/color]" % ", ".join(franchies), 16))
 	v.add_child(U.ligne("Ambitions atteintes", "%d sur %d" % [nbd[1], Carriere.AMBITIONS.size()]))
 	v.add_child(U.ligne("Modèles lancés", str(c.models.size())))

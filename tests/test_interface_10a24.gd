@@ -124,6 +124,8 @@ func _essai() -> void:
 		vendues += m.sold_total
 	_verifier(vendues >= 100 and jeu.distinctions.has("debuts"), "%d voitures vendues : « Les débuts » sont franchis" % vendues)
 	_verifier("Les débuts — La première une" in _textes(p.calque_fenetres), "le bilan le dit, avec le mot du journaliste")
+	var ob: Array = _objets(p.calque_fenetres)
+	_verifier(ob.size() == jeu.dernier_rapport["distinctions"].filter(func(d): return not d["ambition"]).size() and ob[0].get_meta("objet") == "debuts" and ob[0].get_meta("conquis") and ob[0].texture != null, "… et montre l'objet conquis (0.11a2)")
 	_verifier(jeu.a_traiter(jeu.dernier_rapport), "le temps s'arrête pour cela")
 	await _photo("3_bilan")
 	p.fermer_fenetres()
@@ -133,6 +135,11 @@ func _essai() -> void:
 	await _attendre()
 	var tv := _textes(p.calque_fenetres)
 	_verifier("Votre vitrine" in tv and "La première une de L'Écho de l'Automobile — " in tv and "Les clés de la ville" not in tv, "la vitrine montre l'étape franchie et celles à conquérir")
+	var ov: Array = _objets(p.calque_fenetres)
+	_verifier(ov.size() == 8 and ov.filter(func(o): return o.get_meta("conquis")).size() == jeu.distinctions.keys().filter(func(k): return k in ["debuts", "reconnaissance", "decollage", "expansion", "innovation", "consecration", "puissance", "empire"]).size(),
+			"huit objets sur les étagères, en couleurs pour les étapes franchies, en ombre pour les autres (0.11a2)")
+	_verifier(ov.all(func(o): return o.modulate.a > 0.9 if o.get_meta("conquis") else o.modulate.a < 0.5), "l'ombre d'un objet à conquérir reste discrète")
+	_verifier(_objets(p.cap).size() == 1 and not _objets(p.cap)[0].get_meta("conquis"), "le cap montre l'ombre du prochain objet")
 	await _photo("4_vitrine")
 	p.fermer_fenetres()
 
@@ -146,3 +153,13 @@ func _essai() -> void:
 	_verifier(E.dealer_keys(jeu.joueur).size() == 3 and load("res://jeu/carriere.gd").mesure(jeu, "expansion") == [3, 3], "trois concessions : l'expansion est mesurée")
 	print("TOUT BON" if echecs == 0 else "%d ÉCHEC(S)" % echecs)
 	quit(echecs)
+
+
+## Les objets de la vitrine (0.11a2) présents sous un nœud.
+func _objets(n: Node) -> Array:
+	var out := []
+	if n.has_meta("objet"):
+		out.append(n)
+	for e in n.get_children():
+		out.append_array(_objets(e))
+	return out

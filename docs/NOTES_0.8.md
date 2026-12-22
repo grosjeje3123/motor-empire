@@ -1,6 +1,6 @@
 # Motor Empire 0.8 et 0.9 — notes pour la relecture et la session de test
 
-État au 21 décembre 2026, version 0.11-alpha1. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
+État au 22 décembre 2026, version 0.11-alpha2. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
 
 ## Ce que la 0.8 ajoute
 
@@ -18,6 +18,23 @@ partie de onze ans.
 | Transfert de technologie | ingénieur en chef | à partir de 1952, recherche en cours sans brevet | 150 % de ce qui reste à financer ; acquis tout de suite |
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
+
+## Ce que la 0.11a2 ajoute : les objets de la vitrine
+
+Les huit étapes de carrière ont maintenant leur objet, d'après la planche de GPT (`outils/trophees/Trophees_1955.png`,
+découpée par `outils/trophees/preparer.py` vers `assets/trophees/`) : la une encadrée, la lettre du banquier, la photo
+de la millième voiture, le plan de la ville et ses fanions, le brevet, la coupe du Salon, la photo de la visite du
+préfet, les clés de la ville.
+
+- **La vitrine** (fenêtre « Votre vitrine », depuis la vitrine du bureau ou le panneau « Votre cap ») : deux étagères
+  de quatre objets. Un objet conquis est en couleurs, avec sa date ; un objet à conquérir n'est qu'une ombre, avec ce
+  qu'il faut faire pour l'obtenir.
+- **Le bilan** du trimestre où une étape est franchie montre l'objet à côté du mot du personnage.
+- **Le panneau « Votre cap »** montre l'ombre du prochain objet.
+- **L'écran de fin** aligne les objets conquis.
+
+Les illustrations du bureau (débuts, prospérité, années 1960) ne changent pas : leur vitrine peinte se remplit déjà
+d'une étape à l'autre. Aucune règle ne change ; les sauvegardes de la 0.11a1 se rechargent telles quelles.
 
 ## Ce que la 0.11a1 ajoute : des concurrents qui réagissent, et un début de patine
 
