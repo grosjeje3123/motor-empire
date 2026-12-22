@@ -10,6 +10,7 @@ const E = preload("res://moteur/moteur.gd")
 const C = preload("res://moteur/commandes.gd")
 const O = preload("res://moteur/offres.gd")
 const SV = preload("res://moteur/sauvegarde.gd")
+const Caracteres = preload("res://moteur/caracteres.gd")
 
 var echecs := 0
 
@@ -282,6 +283,64 @@ func _initialize() -> void:
 		if c.is_ai:
 			maxi_ag = maxi(maxi_ag, c.agrandissements)
 	_verifier(maxi_ag <= 3, "aucun concurrent ne dépasse trois agrandissements en quinze ans (au plus %d)" % maxi_ag)
+
+	print("Caractères des concurrents (0.11a1)")
+	var wc_k = IA.new_world(31, false, null, true, 1960, true, "0.10")
+	var jc_k := T.Company.new("Minerva", false)
+	wc_k.companies.insert(0, jc_k)
+	C.execute(wc_k, jc_k, {"cmd": "found", "capacity": 200, "dealers": ["residentiel", "ouvrier"]})
+	var mont_k: T.Company = null
+	var adl_k: T.Company = null
+	for xk in wc_k.companies:
+		if xk.name == "Montclair":
+			mont_k = xk
+		elif xk.name == "Adler":
+			adl_k = xk
+	var mm_k: T.Model = mont_k.active_models()[0]
+	C.execute(wc_k, jc_k, {"cmd": "design_model", "name": "Rivale", "body": mm_k.spec.body, "engine": mm_k.spec.engine, "finish": mm_k.spec.finish, "price": mm_k.price, "immediate": true})
+	var pc_k: Dictionary = D.REGLES_010["caracteres"]
+	jc_k.models[0].last["sold"] = 200
+	mm_k.last["sold"] = 100
+	mont_k.cash = 2000000.0
+	var prix0_k: float = mm_k.price
+	_verifier(not Caracteres.baisse(wc_k, mont_k, jc_k, pc_k["montclair"]) and mm_k.price == prix0_k, "Montclair devancé un trimestre : il attend")
+	wc_k.news.clear()
+	_verifier(Caracteres.baisse(wc_k, mont_k, jc_k, pc_k["montclair"]) and mm_k.price < prix0_k * 0.975 and mm_k.price >= prix0_k * 0.92 - 10.0,
+			"devancé deux trimestres : il baisse son prix (%d → %d)" % [prix0_k, mm_k.price])
+	_verifier(wc_k.news.size() == 1 and wc_k.news[0].begins_with("Montclair baisse de"), "et l'annonce : %s" % (wc_k.news[0] if not wc_k.news.is_empty() else ""))
+	var prix1_k: float = mm_k.price
+	Caracteres.baisse(wc_k, mont_k, jc_k, pc_k["montclair"])
+	_verifier(not Caracteres.baisse(wc_k, mont_k, jc_k, pc_k["montclair"]) and mm_k.price == prix1_k, "pas deux baisses en deux ans")
+	var cle_tech_k := ""
+	for tk in D.TECHS:
+		if cle_tech_k == "" and not adl_k.techs.has(tk.key) and E.tech_terms(wc_k, adl_k, tk.key)[0]:
+			cle_tech_k = tk.key
+	adl_k.research = cle_tech_k
+	adl_k.rd_progress[cle_tech_k] = 0.0
+	adl_k.cash = 1000000.0
+	jc_k.research = null
+	_verifier(not Caracteres.ingenieur(wc_k, adl_k, jc_k, pc_k["adler"]), "Adler ne recrute pas tant que le joueur ne le concurrence pas")
+	jc_k.research = cle_tech_k
+	var reste0_k: float = E.tech_terms(wc_k, adl_k, cle_tech_k)[1]
+	wc_k.news.clear()
+	_verifier(Caracteres.ingenieur(wc_k, adl_k, jc_k, pc_k["adler"]) and is_equal_approx(adl_k.rd_progress[cle_tech_k], reste0_k * 0.5) and is_equal_approx(adl_k.cash, 850000.0),
+			"même programme que le joueur : Adler paie 150 000 F et gagne la moitié du chemin")
+	_verifier(wc_k.news.size() == 1 and "recrute un ingénieur réputé" in wc_k.news[0] and not Caracteres.ingenieur(wc_k, adl_k, jc_k, pc_k["adler"]), "annoncé, et pas deux fois de suite")
+	var bel_k := T.Company.new("Bellandi", true)
+	wc_k.companies.append(bel_k)
+	C.execute(wc_k, bel_k, {"cmd": "found", "capacity": 100, "dealers": ["bourgeois", "touristique"]})
+	C.execute(wc_k, bel_k, {"cmd": "design_model", "name": "Bellandi 1", "body": mm_k.spec.body, "engine": mm_k.spec.engine, "finish": mm_k.spec.finish, "price": mm_k.price, "immediate": true})
+	bel_k.cash = 3000000.0
+	wc_k.news.clear()
+	_verifier(Caracteres.en_face(wc_k, bel_k, jc_k, pc_k["bellandi"]) and (bel_k.dealers.has("residentiel") or bel_k.dealers.has("ouvrier")),
+			"Bellandi ouvre une concession dans un quartier du joueur (%s)" % str(bel_k.dealers))
+	_verifier(wc_k.news.size() == 1 and "en face de la vôtre" in wc_k.news[0] and not Caracteres.en_face(wc_k, bel_k, jc_k, pc_k["bellandi"]), "annoncé, et pas deux fois de suite")
+	wc_k.regles = "0.9g"
+	wc_k.news.clear()
+	mont_k.ai_mem.erase("baisse_t")
+	mont_k.ai_mem["devance_" + mm_k.spec.body] = 5
+	Caracteres.agir(wc_k, mont_k)
+	_verifier(wc_k.news.is_empty() and mm_k.price == prix1_k, "en règles 0.9g, les concurrents n'ont pas de coup")
 
 	print("Sauvegarde")
 	w = _monde(11)

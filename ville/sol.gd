@@ -63,7 +63,9 @@ void fragment() {
 		int couche = g == 1 ? cultures.x : (g == 2 ? cultures.y : (g == 3 ? cultures.z : g - 4));
 		c.rgb *= texture(champs, vec3(uv, float(couche))).rgb * (0.35 + 0.75 * texture(grain, uv * 0.31).r);
 	} else if (genre > -0.5) {
-		c.rgb *= texture(grain, UV).rgb;          // le grain des surfaces ; les traits n'en ont pas
+		// le grain des surfaces (les traits n'en ont pas) ; 0.11a1 : de larges nuances par-dessus, pour que le bitume,
+		// les pelouses et les terrains ne soient plus d'une teinte parfaitement égale
+		c.rgb *= texture(grain, UV).rgb * (0.885 + 0.15 * texture(grain, UV * 0.043 + vec2(0.37, 0.11)).r);
 	}
 	if (neige > 0.0 || froid > 0.0) {             // la neige d'hiver (jeu/saisons.gd, SHADER_SOL)
 		float lum = dot(c.rgb, vec3(0.3, 0.59, 0.11));

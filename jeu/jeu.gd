@@ -689,6 +689,8 @@ func raison(r: Dictionary) -> String:
 			return "finances"
 		if n.begins_with(joueur.name + " lance") or n.begins_with(joueur.name + " présente") or n.begins_with(joueur.name + " maîtrise"):
 			return "votre entreprise"
+		if n.begins_with("Montclair baisse de") or "recrute un ingénieur réputé" in n or "en face de la vôtre" in n:
+			return "coup d'un concurrent"      # 0.11a1 : un concurrent réagit à ce que vous faites
 		if "lance un nouveau modèle" in n:
 			return "nouveau modèle concurrent"
 	if r.get("manque_nouveau", false):
@@ -719,7 +721,7 @@ func urgent(r: Dictionary) -> bool:
 ## Ce qui arrête le temps qui passe (temps continu) : les urgences, et ce qui appelle une action de votre part.
 ## Un événement ou un modèle concurrent s'annonce sans arrêter le temps.
 func a_traiter(r: Dictionary) -> bool:
-	return raison(r) in RAISONS_URGENTES + ["votre entreprise", "pertes", "clients perdus", "grève", "distinction"]
+	return raison(r) in RAISONS_URGENTES + ["votre entreprise", "pertes", "clients perdus", "grève", "distinction", "coup d'un concurrent"]
 
 
 func _rapport(date: String, nouvelles: Array, en_vente: Array) -> Dictionary:

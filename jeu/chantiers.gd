@@ -190,7 +190,7 @@ static func _monter(sp: Sprite2D, p: float) -> void:
 	if p >= 1.0:
 		sp.region_enabled = false
 		sp.offset = off0
-		sp.self_modulate = Color.WHITE
+		sp.self_modulate = sp.get_meta("teinte", Color.WHITE)
 		return
 	var h: float = sp.texture.get_height()
 	sp.region_enabled = true

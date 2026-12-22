@@ -9,6 +9,7 @@ const D = preload("res://moteur/D.gd")
 const T = preload("res://moteur/types.gd")
 const E = preload("res://moteur/moteur.gd")
 const IA = preload("res://moteur/ia.gd")
+const Caracteres = preload("res://moteur/caracteres.gd")
 const O = preload("res://moteur/offres.gd")
 const K = preload("res://moteur/coups.gd")
 const R = preload("res://moteur/reseau.gd")
@@ -139,6 +140,7 @@ static func advance(world: T.World) -> void:
 	for c in world.active():
 		if c.is_ai:
 			IA.ai_decide(world, c)
+			Caracteres.agir(world, c)          # 0.11a1 : le coup propre à chaque concurrent (règles 0.10)
 	K.debut_de_trimestre(world)          # règles 0.9 : service de sécurité, coups bas des concurrents
 	R.debut_de_trimestre(world)          # règles 0.9b : halls remis en ordre, agrandissements des concurrents
 	E.run_quarter(world)

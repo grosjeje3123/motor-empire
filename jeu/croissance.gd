@@ -380,7 +380,7 @@ func _montrer(s: Dictionary, q: float) -> void:
 			n.region_enabled = false
 			n.offset = n.get_meta("offset0")
 			n.scale = n.get_meta("scale0")
-			n.self_modulate = Color.WHITE
+			n.self_modulate = n.get_meta("teinte", Color.WHITE)
 			n.visible = true
 		elif not etapes.is_empty():
 			var k := clampi(int(q * etapes.size()), 0, etapes.size() - 1)
@@ -409,7 +409,7 @@ func _etape(n: Sprite2D, nom: String, tex0: Texture2D) -> void:
 	var tex := _texture(nom)
 	n.texture = tex
 	n.region_enabled = false
-	n.self_modulate = Color.WHITE
+	n.self_modulate = n.get_meta("teinte", Color.WHITE)
 	if nom.begins_with("pavillons"):
 		return
 	var nom0 := tex0.resource_path.get_file().get_basename()

@@ -1,6 +1,6 @@
 # Motor Empire 0.8 et 0.9 — notes pour la relecture et la session de test
 
-État au 21 décembre 2026, version 0.10-alpha24. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
+État au 21 décembre 2026, version 0.11-alpha1. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
 
 ## Ce que la 0.8 ajoute
 
@@ -18,6 +18,31 @@ partie de onze ans.
 | Transfert de technologie | ingénieur en chef | à partir de 1952, recherche en cours sans brevet | 150 % de ce qui reste à financer ; acquis tout de suite |
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
+
+## Ce que la 0.11a1 ajoute : des concurrents qui réagissent, et un début de patine
+
+**Caractères des concurrents** (`moteur/caracteres.gd`, bloc « caracteres » de `regles_010`). Chaque constructeur a
+un coup qui lui ressemble, déclenché par ce que fait le joueur et suivi d'effets économiques réels ; rien n'est tiré
+au sort, et sans joueur humain il ne se passe rien.
+
+- **Montclair, l'industriel établi.** Une de ses voitures se vend moins que celle du joueur dans la même carrosserie,
+  deux trimestres de suite : il en baisse le prix de 8 % (jamais sous son prix de revient majoré de 8 %), au plus une
+  fois tous les deux ans.
+- **Adler, le technicien.** Le joueur cherche la même technologie que lui, ou en maîtrise davantage : il recrute un
+  ingénieur réputé (150 000 F) et gagne la moitié du chemin qui lui restait, au plus une fois tous les trois ans.
+- **Bellandi, le challenger.** Il ouvre une concession dans le quartier le plus peuplé où le joueur est installé et
+  où lui ne l'est pas, s'il y reste un terrain, au plus une fois tous les deux ans.
+
+Chaque coup est annoncé dans les nouvelles du trimestre et arrête le temps (`raison` : « coup d'un concurrent »).
+Les règles plus anciennes (scénarios de référence) ne changent pas.
+
+**Patine, première touche** (texte de direction artistique de GPT du 22 décembre) : de larges nuances de teinte sur
+le bitume, les pelouses et les terrains (shader du sol) ; chaque bâtiment tiré d'une même image reçoit une teinte un
+peu différente, toujours la même au même endroit (`teinte`, ±3 % de clarté, un rien plus chaud ou plus froid). Aucun
+appel de dessin de plus. Les arbres, les trottoirs, les ombres de contact et le papier des fenêtres demandent des
+images : à suivre.
+
+Tests : contrôles ajoutés à `tests/test_regles_010.gd`.
 
 ## Ce que la 0.10a24 ajoute : un cap, des ambitions, un premier choix
 

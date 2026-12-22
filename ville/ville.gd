@@ -628,6 +628,14 @@ func _image(chemin: String, pos_profondeur: Vector2, pos_dessin: Vector2, ancre:
 	if _courante != "":
 		sp.set_meta("parcelle", _courante)
 	sp.set_meta("decor", true)          # dessin fixe : la neige d'hiver s'y pose (jeu/saisons.gd)
+	# 0.11a1 (patine) : deux bâtiments tirés de la même image ne sont plus exactement de la même teinte — un peu plus
+	# clair ou plus sombre, un rien plus chaud ou plus froid, toujours pareil au même endroit
+	var hh := int(absf(pos_profondeur.x) * 7.0 + absf(pos_profondeur.y) * 13.0)
+	var lum := 0.955 + 0.06 * float((hh * 73) % 100) / 100.0
+	var chaud := 0.016 * (float((hh * 37) % 100) / 100.0 - 0.5)
+	var teinte := Color(lum + chaud, lum, lum - chaud)
+	sp.self_modulate = teinte
+	sp.set_meta("teinte", teinte)
 	objets.add_child(sp)
 	return sp
 
