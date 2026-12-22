@@ -1,6 +1,6 @@
 # Motor Empire 0.8 et 0.9 — notes pour la relecture et la session de test
 
-État au 21 décembre 2026, version 0.10-alpha22. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
+État au 21 décembre 2026, version 0.10-alpha23. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
 
 ## Ce que la 0.8 ajoute
 
@@ -18,6 +18,47 @@ partie de onze ans.
 | Transfert de technologie | ingénieur en chef | à partir de 1952, recherche en cours sans brevet | 150 % de ce qui reste à financer ; acquis tout de suite |
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
+
+## Ce que la 0.10a23 ajoute : le confort de jeu
+
+Suite de l'audit d'ergonomie de la 0.10a22 (`docs/AUDIT_ERGONOMIE_010a22.md`) et de sa relecture par GPT. Aucune
+règle économique ne change ; une seule commande s'ajoute au moteur (`resize_foundation`).
+
+**Toucher.** Sur la tablette, une unité du jeu vaut 0,122 mm. Les boutons ordinaires font 62 unités de haut et de
+large au moins (7,6 mm), les boutons d'action 70 (8,6 mm) : `S.HAUT_BOUTON`, `S.HAUT_FORT`, posés par `U.bouton` et
+`U.bouton_fort`. Cases à cocher, menus déroulants (et leurs lignes de liste) et champs de saisie suivent par le thème.
+Boutons de vitesse écartés. Recensement (`outils/audit_ergonomie.gd`) : 155 commandes sur 186 sous 7 mm avant, 0 sur
+172 après.
+
+**Lecture.** Aucun texte sous 16 unités (2 mm) : `S.corps()`. Réglage « Grand texte » (+15 %, `S.echelle_texte`),
+activé par défaut sur tablette : tout le texte passe à 2,2 mm au moins. L'outil d'audit signale maintenant les textes
+qui sortent de leur cadre et les commandes hors de l'écran ; il n'en reste aucun aux deux tailles.
+
+**Barre du haut.** Libellés courts (« Résultat », « Valeur », « Dette »), la dette seulement s'il y en a, le concurrent
+en tête seulement s'il reste la place : la barre ne déborde plus, « Reprendre » compris.
+
+**Fondation : la voiture d'abord, l'usine ensuite.** Marque, quartiers, étude, première voiture, puis « Dimensionnez
+votre usine » : Lucien chiffre les trois tailles avec les ventes prévues (ventes servies, résultat du premier
+trimestre et une fois rodée, trésorerie restante) et conseille celle qui rapporte le plus. Avec l'usine par défaut,
+2 départs sur 15 gagnaient de l'argent la première année ; 7 avec l'atelier. Le bureau d'études affiche « Usine
+conseillée » et calcule ses prévisions avec elle.
+
+**Annuler une dépense.** Après un agrandissement, une embauche, une étude, un atelier, une campagne, un programme,
+une mise à l'étude, un retrait…, un bandeau « Annuler cette dépense » reste douze secondes. La partie d'avant est
+rétablie, tant qu'aucune autre commande n'a été passée (`Jeu.annuler`, `Jeu.ANNULABLES`).
+
+**Infobulles au doigt.** Un appui long (une demi-seconde) montre l'infobulle de la commande sous le doigt ; en
+relâchant, la commande ne part pas.
+
+**Pertes.** L'alerte arrête le temps au 4e, 8e, 12e… trimestre de pertes de suite (une marque en perte depuis le début
+ne la voyait jamais). Dès le deuxième, Paul dit dans le bilan combien de ventes il faut, et propose un écran où agir.
+
+**Corrections.** La fumée des usines ne passe plus par-dessus les fenêtres. Une partie rechargée en cours de jeu
+(ou une dépense annulée) retrouve sa ville bien cadrée : elle restait au zoom minimal, sans bâtiments. Le fil des
+nouvelles n'est plus coupé par la barre des métiers. Les étiquettes de quartier évitent les pastilles des concessions.
+Le guide décrit le nouveau bureau d'études. La Banque parle de « marge du modèle, avant frais fixes ».
+
+Test : `tests/test_interface_10a23.gd`.
 
 ## Ce que la 0.10a22 ajoute : le bureau d'études pour le doigt
 

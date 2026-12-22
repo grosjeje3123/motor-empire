@@ -476,13 +476,61 @@ func materiau_marque(c: T.Company, chemin: String) -> Material:
 
 
 ## Ordre du joueur, transmis au moteur. Renvoie la réponse du moteur.
+## 0.10a23 (audit d'ergonomie) : une dépense partie d'un toucher raté se reprend. Avant chacune de ces commandes, la
+## partie est gardée en mémoire ; « Annuler » la rétablit, tant qu'aucune autre commande n'a été passée et que le
+## trimestre n'est pas joué (rien n'est calculé avant la fin du trimestre : annuler ne refait aucun tirage).
+const ANNULABLES := ["change_capacity", "lab_hire", "lab_fire", "market_study", "enlarge_hall", "open_garage", "close_garage",
+		"campaign_start", "set_research", "design_model", "modernize_model", "build_workshop", "anniversary", "retire",
+		"dealer_open", "dealer_close", "annex_close", "abandon_dev"]
+var annulable := {}               # {"texte": la partie avant la dernière dépense, "quoi": ce qu'elle a annoncé}
+var _silence := false
+
+
+func annuler() -> bool:
+	if annulable.is_empty() or finie():
+		return false
+	var a := annulable
+	annulable = {}
+	var chemin := "user://annuler.json"
+	if SV.ecrire(a["texte"], chemin) != "":
+		return false
+	var rapport := dernier_rapport
+	_silence = true
+	var ok := charger(chemin)
+	_silence = false
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(chemin))
+	if ok:
+		dernier_rapport = rapport
+		message.emit("Annulé. " + String(a["quoi"]).get_slice(" : ", 0).get_slice(",", 0) + " : rien n'a été dépensé.", true)
+	return ok
+
+
+## Trimestres de pertes de suite, le dernier compris.
+func pertes_de_suite() -> int:
+	var n := 0
+	if joueur == null:
+		return 0
+	for i in range(joueur.profit_hist.size() - 1, -1, -1):
+		if joueur.profit_hist[i] >= 0:
+			break
+		n += 1
+	return n
+
+
 func commande(ordre: Dictionary, annoncer: bool = true) -> Dictionary:
 	if finie():
 		var fin := {"ok": false, "message": "La partie est terminée : les comptes sont arrêtés."}
 		message.emit(fin["message"], false)
 		return fin
+	var avant := ""
+	var cmd: String = ordre.get("cmd", "")
+	if cmd in ANNULABLES and world != null and joueur != null and not ordre.get("free", false) and not ordre.get("immediate", false) \
+			and not (cmd == "change_capacity" and float(ordre.get("delta", 0)) < 0):
+		avant = SV.texte(world, _extra())
 	var offre_avant := O.trouver(world, joueur, ordre["offer"]) if ordre.get("cmd", "") == "offer_accept" and world != null and joueur != null else {}
 	var r := C.execute(world, joueur, ordre)
+	if r["ok"]:
+		annulable = {"texte": avant, "quoi": String(r["message"])} if avant != "" else {}
 	if r["ok"] and not ordre.get("cmd", "") in ["found", "offer_accept", "decide"]:
 		reglage.emit()
 	if r["ok"] and offre_avant.get("type", "") == "salon":
@@ -514,6 +562,7 @@ func trimestre_suivant() -> void:
 			if c.models[mi].active():
 				ids.append(mi)
 		en_vente.append(ids)
+	annulable = {}
 	C.advance(world)
 	# 0.10a21 : un constructeur entré pendant le trimestre (Bellandi en 1958) vend dès ce trimestre-là ; sans
 	# cette ligne, la mise à jour du parc lisait une case de trop et s'interrompait (signalé par l'audit 0.10a20)
@@ -638,6 +687,10 @@ func raison(r: Dictionary) -> String:
 		return "clients perdus"
 	var hist: Array = joueur.profit_hist
 	if hist.size() >= 3 and hist[-1] < 0 and hist[-2] < 0 and hist[-3] >= 0:
+		return "pertes"
+	# 0.10a23 : une marque en perte depuis le début ne voyait jamais l'alerte ; elle revient tous les quatre trimestres
+	var suite := pertes_de_suite()
+	if suite >= 4 and suite % 4 == 0:
 		return "pertes"
 	return ""
 
@@ -997,7 +1050,8 @@ func charger(chemin: String = FICHIER) -> bool:
 	if world.regles_010() and D.DIFFICULTES.has(difficulte):          # règles 0.10 : délai de faillite selon la difficulté
 		joueur.delai_faillite = int(D.DIFFICULTES[difficulte].get("delai_faillite", 4))
 	dernier_rapport = {}
-	message.emit("Partie reprise : %s." % world.date(), true)
+	if not _silence:
+		message.emit("Partie reprise : %s." % world.date(), true)
 	change.emit()
 	return true
 

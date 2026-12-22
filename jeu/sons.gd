@@ -35,6 +35,7 @@ var economie_proposee := false    # déjà proposé une fois, sur un appareil qu
 # 0.10a18 : 30 images par seconde au plus. Une cadence régulière plutôt qu'une cadence haute qui varie (et la tablette
 # chauffe moins, donc ne ralentit pas d'elle-même au bout d'un quart d'heure). Par défaut sur tablette.
 var cadence_30 := OS.has_feature("mobile")
+var grand_texte := OS.has_feature("mobile")      # 0.10a23 : textes agrandis de 15 % (par défaut sur tablette)
 var cote_ouvert := true             # colonne des conseils et des offres, à gauche de la ville (0.10 : repliable)
 var fps := false                 # affiche les images par seconde dans un coin (pour juger la fluidité sur tablette)
 
@@ -52,6 +53,8 @@ func _ready() -> void:
 		economie = bool(cf.get_value("jeu", "economie", false))
 		economie_proposee = bool(cf.get_value("jeu", "economie_proposee", false))
 		cadence_30 = bool(cf.get_value("jeu", "cadence_30", OS.has_feature("mobile")))
+		grand_texte = bool(cf.get_value("jeu", "grand_texte", OS.has_feature("mobile")))
+	load("res://jeu/style.gd").echelle_texte = 1.15 if grand_texte else 1.0
 	regler_cadence()
 	for nom in AMBIANCES:
 		var p := AudioStreamPlayer.new()
@@ -102,6 +105,7 @@ func enregistrer() -> void:
 	cf.set_value("jeu", "economie", economie)
 	cf.set_value("jeu", "economie_proposee", economie_proposee)
 	cf.set_value("jeu", "cadence_30", cadence_30)
+	cf.set_value("jeu", "grand_texte", grand_texte)
 	cf.save(REGLAGES)
 
 

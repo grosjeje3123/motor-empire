@@ -50,7 +50,7 @@ func rafraichir() -> void:
 			continue
 		var b := U.bouton_fort(x[1], func(): section = x[0]; rafraichir(), S.VERT if section == x[0] else S.BARRE, 19)
 		b.tooltip_text = x[2]
-		b.custom_minimum_size = Vector2(200, 52)
+		b.custom_minimum_size = Vector2(200, 66)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		sel.add_child(b)
 	liste.add_child(sel)

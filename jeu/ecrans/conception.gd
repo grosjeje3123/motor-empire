@@ -51,7 +51,7 @@ func _ready() -> void:
 	champ_nom = LineEdit.new()
 	champ_nom.add_theme_font_override("font", S.police("Bitter", 700))
 	champ_nom.add_theme_font_size_override("font_size", 26)
-	champ_nom.custom_minimum_size = Vector2(380, 56)
+	champ_nom.custom_minimum_size = Vector2(380, 62)
 	champ_nom.max_length = 28
 	champ_nom.text_changed.connect(func(t): nom = t; _nom_touche = true; _pause())
 	h.add_child(champ_nom)
@@ -76,7 +76,7 @@ func _ready() -> void:
 	var hs := U.hbox(6)
 	for x in SECTIONS:
 		var bs := U.bouton(x[1], aller_a.bind(x[0]), "", 16)
-		bs.custom_minimum_size.y = 56
+		bs.custom_minimum_size.y = 62
 		bs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		hs.add_child(bs)
 	vd.add_child(hs)
@@ -339,7 +339,7 @@ func _choix(spec: T.Spec) -> void:
 		choix.add_child(P.parole("styliste", "« La ligne Moderne est logeable et pratique : les familles et les artisans l'aiment. La ligne Élégance, deux tons et pavillon ivoire, flatte la clientèle aisée mais demande un peu plus de main-d'œuvre. »", 15, 56))
 	var hl := U.hbox(6)
 	for l in Jeu.LIGNES:
-		var bl := _touche(Vector2(0, 176 if compte else 150), l[0] == ligne, func(): ligne = l[0]; _modifie())
+		var bl := _touche(Vector2(0, (176 if compte else 150) + 110 * (S.echelle_texte - 1.0)), l[0] == ligne, func(): ligne = l[0]; _modifie())
 		var vl := U.vbox(0)
 		vl.set_anchors_preset(Control.PRESET_FULL_RECT)
 		vl.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -477,6 +477,29 @@ func _voiture() -> void:
 	voiture.add_child(img)
 
 
+## 0.10a23 : ce que donnerait chaque taille d'usine avec la voiture dessinée, et celle que Lucien conseille (le
+## meilleur résultat une fois la voiture rodée ; à égalité, la plus petite). {"plans": [...], "conseil": plan}
+func plans_usine(spec: T.Spec) -> Dictionary:
+	var w := Jeu.world
+	var c := Jeu.joueur
+	var marge := prix * (1 - D.SALES_RATE) - E.unit_cost(spec, c, w) - E.warranty_cost(spec, c)
+	var debut: float = E.forecast(w, c, null, null, [[spec, prix]], [], 0)[0].get("x0", 0.0)
+	var rode: float = E.forecast(w, c, null, null, [[spec, prix]])[0].get("x0", 0.0)
+	var dev := spec.dev_cost(w.t)
+	var plans := []
+	var conseil := {}
+	for tier in D.FACTORY_TIERS:
+		var cap: int = tier[1]
+		var fixes: float = E.fixed_charges_at(w, c, cap) + minf(dev, dev / D.DEV_AMORT_Q)
+		var pl := {"nom": tier[0], "cap": cap, "usage": tier[2], "fixes": fixes, "debut": debut, "rode": rode, "marge": marge, "dev": dev,
+				"ventes1": minf(debut, cap), "net1": minf(debut, cap) * marge - fixes, "net_rode": minf(rode, cap) * marge - fixes,
+				"caisse": c.cash + c.factory_book - cap * D.FOUNDING_UNIT - dev}
+		plans.append(pl)
+		if conseil.is_empty() or pl["net_rode"] > conseil["net_rode"] + 1.0:
+			conseil = pl
+	return {"plans": plans, "conseil": conseil}
+
+
 func _alerte(texte: String, couleur := "a33a2a") -> void:
 	consequences.add_child(U.texte("[color=#%s]%s[/color]" % [couleur, texte], 15))
 
@@ -545,17 +568,16 @@ func _consequences(spec: T.Spec) -> void:
 	consequences.add_child(h)
 	a.add_child(U.ligne("Marge par voiture", Fmt.money(marge), S.POSITIF if marge > 0 else S.NEGATIF))
 	if premiere:
-		# 0.10a21 (audit 0.10a20) : la marge d'une voiture n'est pas le résultat de l'entreprise
-		var ventes1: float = minf(debut, float(c.capacity))
-		var fixes: float = E.fixed_charges(w, c) + minf(dev, dev / D.DEV_AMORT_Q)
-		var net1: float = ventes1 * marge - fixes
-		a.add_child(U.ligne("Ventes au lancement / usine", "%d / %d" % [int(round(ventes1)), c.capacity]))
+		# 0.10a21 : la marge d'une voiture n'est pas le résultat de l'entreprise. 0.10a23 : l'usine se choisit après
+		# la voiture ; les chiffres sont ceux de l'usine conseillée pour ce projet.
+		var plan: Dictionary = plans_usine(spec)["conseil"]
 		a.add_child(U.ligne("Ventes prévues, une fois rodée", "%d par trimestre" % int(round(unites))))
-		b.add_child(U.ligne("Frais fixes de l'entreprise", "%s / trim." % Fmt.money(fixes)))
-		b.add_child(U.ligne("Résultat de l'entreprise au 1er trimestre", "≈ %s" % Fmt.money(net1), S.POSITIF if net1 >= 0 else S.NEGATIF))
-		b.add_child(U.ligne("Trésorerie après lancement", Fmt.money(c.cash - dev)))
-		if net1 < 0 and marge > 0:
-			_alerte("Les frais fixes dépassent la marge des premières ventes : il faut environ [b]%d voitures par trimestre[/b] pour équilibrer les comptes." % int(ceil(fixes / marge)), "6b5d4f")
+		a.add_child(U.ligne("Usine conseillée", "%s · %d places" % [plan["nom"], plan["cap"]]))
+		b.add_child(U.ligne("Frais fixes de l'entreprise", "%s / trim." % Fmt.money(plan["fixes"])))
+		b.add_child(U.ligne("Résultat de l'entreprise au 1er trimestre", "≈ %s" % Fmt.money(plan["net1"]), S.POSITIF if plan["net1"] >= 0 else S.NEGATIF))
+		b.add_child(U.ligne("Trésorerie après lancement", Fmt.money(plan["caisse"])))
+		if plan["net1"] < 0 and marge > 0:
+			_alerte("Les frais fixes dépassent la marge des premières ventes : il faut environ [b]%d voitures par trimestre[/b] pour équilibrer les comptes." % int(ceil(plan["fixes"] / marge)), "6b5d4f")
 	else:
 		a.add_child(U.ligne("Ventes prévues, une fois rodée", "%d par trimestre" % int(round(unites))))
 		a.add_child(U.ligne("Au premier trimestre", "%d" % int(round(debut))))
@@ -572,7 +594,7 @@ func _consequences(spec: T.Spec) -> void:
 			top.append("%s (%d)" % [d.name, nd])
 	if not top.is_empty():
 		_alerte("Surtout dans les quartiers : " + ", ".join(top), "6b5d4f")
-	if unites > 0 and c.capacity > 0:
+	if unites > 0 and c.capacity > 0 and not premiere:
 		var deja := 0.0
 		for m in c.active_models():
 			if m != remplace:
@@ -588,7 +610,8 @@ func _consequences(spec: T.Spec) -> void:
 						k["client"], Fmt.money(k["prix"]), Fmt.money(E.unit_cost(spec, c, w, 0))])
 
 	var financement := C.financing(c)
-	var bt := U.bouton_fort(("Lancer la production — %s" % Fmt.money(dev)) if premiere else ("Lancer l'étude — %s, prête dans %d trimestres" % [Fmt.money(dev), D.DEV_QUARTERS]), _lancer, S.VERT, 21)
+	var bt := U.bouton_fort("Continuer : dimensionner l'usine" if premiere else ("Lancer l'étude — %s, prête dans %d trimestres" % [Fmt.money(dev), D.DEV_QUARTERS]),
+			(func(): get_tree().call_group("principal", "fondation_dimension")) if premiere else _lancer, S.VERT, 21)
 	bt.custom_minimum_size.y = 66
 	if not c.in_dev().is_empty() and not premiere:
 		bt.disabled = true

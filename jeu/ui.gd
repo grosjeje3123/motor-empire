@@ -7,7 +7,7 @@ const S = preload("res://jeu/style.gd")
 static func label(texte: String, taille: int = 17, couleur: Color = S.ENCRE, poids: int = 450) -> Label:
 	var l := Label.new()
 	l.text = texte
-	l.add_theme_font_size_override("font_size", taille)
+	l.add_theme_font_size_override("font_size", S.corps(taille))
 	l.add_theme_color_override("font_color", couleur)
 	if poids != 450:
 		l.add_theme_font_override("font", S.police("SourceSans3", poids))
@@ -18,7 +18,7 @@ static func titre(texte: String, taille: int = 26, couleur: Color = S.ENCRE) -> 
 	var l := Label.new()
 	l.text = texte
 	l.add_theme_font_override("font", S.police("Bitter", 700))
-	l.add_theme_font_size_override("font_size", taille)
+	l.add_theme_font_size_override("font_size", S.corps(taille))
 	l.add_theme_color_override("font_color", couleur)
 	return l
 
@@ -29,9 +29,9 @@ static func texte(bbcode: String, taille: int = 17, largeur: float = 0.0) -> Ric
 	r.fit_content = true
 	r.scroll_active = false
 	r.text = bbcode
-	r.add_theme_font_size_override("normal_font_size", taille)
-	r.add_theme_font_size_override("bold_font_size", taille)
-	r.add_theme_font_size_override("italics_font_size", taille)
+	r.add_theme_font_size_override("normal_font_size", S.corps(taille))
+	r.add_theme_font_size_override("bold_font_size", S.corps(taille))
+	r.add_theme_font_size_override("italics_font_size", S.corps(taille))
 	r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if largeur > 0:
 		r.custom_minimum_size.x = largeur
@@ -42,7 +42,8 @@ static func bouton(texte: String, action: Callable = Callable(), infobulle: Stri
 	var b := Button.new()
 	b.text = texte
 	b.tooltip_text = infobulle
-	b.add_theme_font_size_override("font_size", taille)
+	b.add_theme_font_size_override("font_size", S.corps(taille))
+	b.custom_minimum_size = Vector2(S.HAUT_BOUTON, S.HAUT_BOUTON)
 	b.focus_mode = Control.FOCUS_NONE
 	if action.is_valid():
 		b.pressed.connect(action)
@@ -51,6 +52,7 @@ static func bouton(texte: String, action: Callable = Callable(), infobulle: Stri
 
 static func bouton_fort(texte: String, action: Callable = Callable(), couleur: Color = S.BORDEAUX, taille: int = 18) -> Button:
 	var b := bouton(texte, action, "", taille)
+	b.custom_minimum_size.y = S.HAUT_FORT
 	b.add_theme_stylebox_override("normal", S.boite(couleur, couleur.darkened(0.25), 1, 4, 14))
 	b.add_theme_stylebox_override("hover", S.boite(couleur.lightened(0.12), S.OR, 1, 4, 14))
 	b.add_theme_stylebox_override("pressed", S.boite(couleur.darkened(0.15), S.OR, 2, 4, 14))

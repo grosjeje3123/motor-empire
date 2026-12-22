@@ -36,6 +36,7 @@ const SIGNATURES := {
 	"lab_fire": [["index"], []],
 	"lab_set": [["index"], ["tech", "budget"]],
 	"change_capacity": [["delta"], []],
+	"resize_foundation": [["capacity"], []],
 	"set_research": [["tech"], []],
 	"set_rd_budget": [["amount"], []],
 	"set_ad_budget": [["amount"], []],
@@ -122,6 +123,7 @@ static func _execute(world: T.World, comp: T.Company, order: Dictionary) -> Dict
 		"lab_set": return lab_set(world, comp, a["index"], a.get("tech", "keep"), a.get("budget"))
 		"change_capacity": return change_capacity(world, comp, a["delta"])
 		"set_research": return set_research(world, comp, a["tech"])
+		"resize_foundation": return resize_foundation(world, comp, a["capacity"])
 		"set_rd_budget": return set_rd_budget(world, comp, a["amount"])
 		"set_ad_budget": return set_ad_budget(world, comp, a["amount"])
 		"borrow": return borrow(world, comp, a["amount"])
@@ -239,6 +241,24 @@ static func found(world: T.World, comp: T.Company, capacity, dealers, lots = nul
 		E.found_lots(world, comp, chosen)
 	return ok("Usine de %d voitures par trimestre achetée, il reste %s." % [int(capacity), Fmt.money(comp.cash)],
 			{"cash": comp.cash})
+
+
+## 0.10a23 : la taille de l'usine se choisit après la première voiture. Permis seulement avant toute commande de
+## modèle, au premier trimestre : c'est une fondation refaite à une autre taille, sans frais ni pénalité.
+static func resize_foundation(world: T.World, comp: T.Company, capacity) -> Dictionary:
+	if comp.capacity <= 0:
+		return no("L'entreprise n'est pas encore fondée.")
+	if world.t != 0 or not comp.models.is_empty():
+		return no("L'usine ne se choisit plus : il faut l'agrandir ou la réduire.")
+	var caps := []
+	for tier in D.FACTORY_TIERS:
+		caps.append(tier[1])
+	if not is_int(capacity) or not caps.has(int(capacity)):
+		return no("Taille d'usine inconnue.")
+	if comp.cash + comp.factory_book - int(capacity) * D.FOUNDING_UNIT < 0:
+		return no("L'enveloppe de départ ne couvre pas cette usine.")
+	E.resize_foundation(comp, int(capacity))
+	return ok("Usine de %d voitures par trimestre, il reste %s." % [int(capacity), Fmt.money(comp.cash)], {"cash": comp.cash})
 
 
 # ----------------------------------------------------------------------------- gamme

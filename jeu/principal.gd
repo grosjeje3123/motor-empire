@@ -62,6 +62,13 @@ var _lecon_cle := ""              # trimestre et nombre de leçons vues pour les
 var _lecon: Array = []            # leçon à donner : [id, personnage, titre, texte, [bouton, action]], ou []
 var _guide_horloge := 0.0
 var calque_fenetres: Control
+var barre_annuler: PanelContainer     # 0.10a23 : « Annuler » la dernière dépense, une douzaine de secondes
+var _fondu_annuler: Tween
+var bulle: PanelContainer             # 0.10a23 : l'infobulle au doigt (appui long)
+var _bulle_texte: RichTextLabel
+var _appui_pos := Vector2.ZERO
+var _appui_t := -1.0                  # secondes depuis que le doigt est posé ; -1 : pas d'appui
+var _appui_montre := false
 var toast: Label
 var conseil: VBoxContainer
 var stats := {}
@@ -127,6 +134,28 @@ func _ready() -> void:
 	toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(toast)
 
+	barre_annuler = PanelContainer.new()
+	barre_annuler.add_theme_stylebox_override("panel", S.boite(Color(0.16, 0.13, 0.11, 0.94), S.OR, 1, 8, 10))
+	barre_annuler.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	barre_annuler.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	barre_annuler.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	barre_annuler.position.y -= 176
+	barre_annuler.visible = false
+	var ha := U.hbox(14)
+	ha.add_child(U.label("Un toucher de trop ?", 17, S.PAPIER_CLAIR))
+	ha.add_child(U.bouton_fort("Annuler cette dépense", annuler_depense, S.BORDEAUX, 18))
+	barre_annuler.add_child(ha)
+	add_child(barre_annuler)
+	bulle = PanelContainer.new()
+	bulle.add_theme_stylebox_override("panel", S.boite(Color("fffaf0"), S.ENCRE_DOUCE, 2, 8, 16))
+	bulle.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bulle.visible = false
+	bulle.z_index = 50
+	_bulle_texte = U.texte("", 18, 460)
+	_bulle_texte.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bulle.add_child(_bulle_texte)
+	add_child(bulle)
+
 	Jeu.change.connect(_maj)
 	Jeu.message.connect(_message)
 	Jeu.reglage.connect(func(): if fenetre_ouverte != "": pause_reglage())
@@ -153,7 +182,7 @@ func _unhandled_key_input(ev: InputEvent) -> void:
 func _barre() -> PanelContainer:
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", S.boite(S.BARRE, Color("1f1915"), 0, 0, 14))
-	var h := U.hbox(16)
+	var h := U.hbox(12)
 	p.add_child(h)
 	var marque := U.hbox(10)
 	stats["pastille"] = U.pastille(S.COULEUR_JOUEUR, "M", 38)
@@ -182,40 +211,45 @@ func _barre() -> PanelContainer:
 	date.add_child(stats["reste"])
 	date.custom_minimum_size.x = 160
 	h.add_child(date)
-	for k in [["cash", "Trésorerie"], ["debt", "Dette et prêts"], ["profit", "Résultat du trimestre"], ["value", "Valeur de l'entreprise"], ["rival", "Concurrent en tête"]]:
+	# 0.10a23 : libellés courts et lisibles ; la dette ne s'affiche que s'il y en a, le concurrent s'il reste la place
+	for k in [["cash", "Trésorerie"], ["debt", "Dette"], ["profit", "Résultat"], ["value", "Valeur"], ["rival", "En tête"]]:
 		var v := U.vbox(0)
 		stats[k[0] + "_l"] = U.label(k[1], 14, Color("c9b994"))
 		v.add_child(stats[k[0] + "_l"])
 		stats[k[0]] = U.label("—", 21, S.PAPIER_CLAIR, 700)
 		v.add_child(stats[k[0]])
-		v.custom_minimum_size.x = 128
+		v.custom_minimum_size.x = 112
+		stats[k[0] + "_col"] = v
 		h.add_child(v)
+	stats["profit_l"].tooltip_text = "Le résultat net du dernier trimestre."
+	stats["value_l"].tooltip_text = "La valeur de l'entreprise : c'est elle qui vous classe face aux concurrents."
 	h.add_child(U.etire())
-	h.add_child(U.bouton("Contempler", contempler.bind(true), "Masquer toute l'interface pour regarder la ville vivre (Échap pour revenir).", 16))
+	stats["contempler"] = U.bouton("Contempler", contempler.bind(true), "Masquer toute l'interface pour regarder la ville vivre (Échap pour revenir).", 16)
+	h.add_child(stats["contempler"])
 	var options := U.bouton("☰", _options, "Sauvegarder, charger, son, saisons, guide, menu principal (touche Échap).", 17)
-	options.custom_minimum_size = Vector2(110, 50)
+	options.custom_minimum_size = Vector2(84, 62)
 	h.add_child(options)
 	# le temps : pause et trois vitesses ; il avance mois par mois, les comptes tombent à la fin de chaque trimestre
-	var temps := U.hbox(4)
+	var temps := U.hbox(10)          # écartés : un doigt ne passe plus de la pause à la vitesse maximale
 	bouton_reprendre = U.bouton_fort("Reprendre ▶", func(): _regler_vitesse(maxi(1, _vitesse_avant)), S.VERT, 17)
 	bouton_reprendre.tooltip_text = "Le temps s'est arrêté pendant votre réglage : il reprend à la vitesse d'avant."
-	bouton_reprendre.custom_minimum_size = Vector2(150, 50)
+	bouton_reprendre.custom_minimum_size = Vector2(160, 62)
 	bouton_reprendre.visible = false
 	temps.add_child(bouton_reprendre)
 	boutons_vitesse = []
 	for k in VITESSES.size():
 		var bv := U.bouton(VITESSES[k][0], _regler_vitesse.bind(k), VITESSES[k][1], 18)
 		bv.toggle_mode = true
-		bv.custom_minimum_size = Vector2(52, 50)
+		bv.custom_minimum_size = Vector2(64, 62)
 		temps.add_child(bv)
 		boutons_vitesse.append(bv)
 	h.add_child(temps)
 	# gardés pour les tests et les captures, plus dans la barre
 	bouton_annee = U.bouton("Un an  ▶▶", _annee)
 	bouton_decision = U.bouton("Décision  ▶|", _jusqua_decision)
-	bouton_suivant = U.bouton_fort("Trimestre suivant  ▶", _suivant, S.BORDEAUX, 20)
+	bouton_suivant = U.bouton_fort("Trimestre suivant  ▶", _suivant, S.BORDEAUX, 18)
 	bouton_suivant.tooltip_text = "Termine le trimestre tout de suite : les comptes tombent. Barre d'espace : pause ou reprise du temps."
-	bouton_suivant.custom_minimum_size = Vector2(210, 50)
+	bouton_suivant.custom_minimum_size = Vector2(200, 62)
 	h.add_child(bouton_suivant)
 	return p
 
@@ -242,13 +276,14 @@ func _maj() -> void:
 	for pr_ in c.prets:
 		prets += float(pr_["restant"])
 	stats["debt"].text = Fmt.money(c.debt + prets) if j else "—"
+	stats["debt_col"].visible = j and c.debt + prets > 0.0
 	var pr: float = c.last.get("profit", 0.0)
 	stats["profit"].text = (Fmt.money(pr) if c.last.has("profit") else "—") if j else "—"
 	stats["profit"].add_theme_color_override("font_color", Color("9fd39a") if pr > 0 else (Color("f0a08f") if pr < 0 else S.PAPIER_CLAIR))
 	stats["value"].text = Fmt.money(c.value()) if j else "—"
 	var r := _meilleur_rival()
 	stats["rival"].text = Fmt.money(r.value()) if (r and j) else "—"
-	stats["rival_l"].text = ("Valeur " + Jeu.de(r.name)) if (r and j) else "Concurrent en tête"
+	stats["rival_l"].text = r.name if (r and j) else "En tête"
 	stats["rival_l"].tooltip_text = "Le concurrent le mieux valorisé."
 	bouton_suivant.disabled = not j or Jeu.finie()
 	bouton_annee.disabled = bouton_suivant.disabled
@@ -290,7 +325,7 @@ func _etapes_guide() -> Array:
 				[], w.t >= 2],
 		["concessionnaire", "S'étendre : un terrain", "Chaque quartier où vous n'êtes pas est un marché presque perdu. [b]Touchez un terrain « À vendre »[/b] : son prix, les clients à sa portée, la prévision de ventes. Rien ne vous oblige à l'acheter tout de suite.",
 				["Me montrer un terrain", "guide:terrain"], (sel.begins_with("lot:") and Jeu.occupant(sel.substr(4)) == null) or c.dealers.size() >= 3 or _guide_vu.has("terrain")],
-		["ingenieur", "Une deuxième voiture", "Une seule voiture ne plaît pas à tout le monde. Au bureau d'études, onglet [b]Dessiner une voiture[/b] : type, ligne, moteur, finition, prix. La colonne de droite prévoit ventes et marge. Son étude prend trois trimestres et coûte cher : à lancer quand la trésorerie le permet.",
+		["ingenieur", "Une deuxième voiture", "Une seule voiture ne plaît pas à tout le monde. Au bureau d'études, onglet [b]Dessiner une voiture[/b] : à droite les choix (type, ligne, moteur, finition), à gauche la voiture, son prix et ce qu'elle rapportera. Son étude prend trois trimestres et coûte cher : à lancer quand la trésorerie le permet.",
 				["Ouvrir la planche à dessin", "conception"], _guide_vu.has("conception")],
 		["maire", "Troisième trimestre", "[b]▶[/b] quand vous êtes prêt ; [b]▶▶[/b] et [b]▶▶▶[/b] font passer les mois plus vite.",
 				[], w.t >= 3],
@@ -483,6 +518,7 @@ func _process(delta: float) -> void:
 	if etape == "jeu" and Jeu.en_cours():
 		Jeu.temps_jeu += delta
 	_compteur_fps(delta)
+	_appui_long(delta)
 	_sonde_fps(delta)
 	_interface_titre()
 	_promenade(delta)
@@ -621,7 +657,7 @@ func _barre_bas() -> void:
 		var b := Button.new()
 		b.toggle_mode = not cle in ["equipe", "journal"]
 		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(118, 84)
+		b.custom_minimum_size = Vector2(134, 84)
 		b.pressed.connect(_annuaire if cle == "equipe" else (journal.bind(-1) if cle == "journal" else aller.bind(cle)))
 		var v := U.vbox(4)
 		v.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -740,7 +776,7 @@ func _entete_cadre() -> void:
 		var b := U.bouton(noms[k], aller.bind(k), "", 19)
 		b.toggle_mode = true
 		b.set_pressed_no_signal(ouvert)
-		b.custom_minimum_size = Vector2(210, 50)
+		b.custom_minimum_size = Vector2(220, 62)
 		var st := S.boite(S.BARRE if ouvert else S.PAPIER_CLAIR, S.BARRE, 2, 8, 12)
 		for etat in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
 			b.add_theme_stylebox_override(etat, st)
@@ -858,6 +894,9 @@ func _maj_vitesses() -> void:
 	if bouton_reprendre != null:
 		bouton_reprendre.visible = pause_de_reglage and vitesse == 0 and not bouton_suivant.disabled
 		bouton_reprendre.text = "Reprendre " + VITESSES[clampi(_vitesse_avant, 1, 3)][0]
+		# la barre ne déborde jamais : « Reprendre » prend la place de « Contempler », le concurrent cède la sienne
+		stats["contempler"].visible = not bouton_reprendre.visible
+		stats["rival_col"].visible = not (bouton_reprendre.visible or S.echelle_texte > 1.05 or stats["debt_col"].visible)
 
 
 ## 0.10a21 (audit 0.10a20) : un réglage en cours (brouillon du bureau d'études, prix, production, prêt…) met le
@@ -976,6 +1015,115 @@ func _message(t: String, ok: bool) -> void:
 	tw.tween_interval(2.6)
 	tw.tween_property(toast, "modulate:a", 0.0, 0.6)
 	tw.tween_callback(func(): toast.visible = false)
+	# une dépense vient de partir : de quoi la reprendre, une douzaine de secondes
+	if _fondu_annuler != null and _fondu_annuler.is_valid():
+		_fondu_annuler.kill()
+	barre_annuler.visible = ok and not Jeu.annulable.is_empty() and etape == "jeu"
+	if barre_annuler.visible:
+		barre_annuler.modulate.a = 1.0
+		_fondu_annuler = create_tween()
+		_fondu_annuler.tween_interval(12.0)
+		_fondu_annuler.tween_property(barre_annuler, "modulate:a", 0.0, 0.8)
+		_fondu_annuler.tween_callback(func(): barre_annuler.visible = false)
+
+
+## Rétablit la partie d'avant la dernière dépense, et rouvre l'écran où l'on était.
+func annuler_depense() -> void:
+	barre_annuler.visible = false
+	var ou := courant
+	var section := ""
+	if ecrans.has("production") and is_instance_valid(ecrans["production"]):
+		section = ecrans["production"].section
+	fermer_fenetres()
+	if not Jeu.annuler():
+		_message("Il n'y a plus rien à annuler.", false)
+		return
+	_reconstruire_ecrans()
+	aller("ville")                 # la ville d'abord, à sa taille : refaite sous une fenêtre, elle se cadrait mal
+	if ou != "" and ou != "ville":
+		await get_tree().process_frame
+		await get_tree().process_frame
+		aller(ou)
+	if section != "" and ecrans.has("production"):
+		ecrans["production"].section = section
+		ecrans["production"].rafraichir()
+	_maj()
+
+
+## 0.10a23 : au doigt, les infobulles n'apparaissent pas. Un appui long (une demi-seconde sans bouger) montre celle de
+## la commande sous le doigt ; en relâchant, la commande n'est pas déclenchée.
+func _input(ev: InputEvent) -> void:
+	if ev is InputEventScreenTouch and ev.index == 0:
+		if ev.pressed:
+			_appui_pos = ev.position
+			_appui_t = 0.0
+			_appui_montre = false
+			bulle.visible = false
+		else:
+			_appui_t = -1.0
+			if _appui_montre:
+				create_tween().tween_callback(func(): bulle.visible = false).set_delay(2.5)
+	elif ev is InputEventScreenDrag and _appui_t >= 0.0 and ev.position.distance_to(_appui_pos) > 18.0:
+		_appui_t = -1.0
+		bulle.visible = false
+		_appui_montre = false
+	elif ev is InputEventMouseButton and not ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT and _appui_montre:
+		# le relâchement qui suit une infobulle : on l'emmène hors de la commande, pour qu'elle ne parte pas
+		_appui_montre = false
+		get_viewport().set_input_as_handled()
+		var m := InputEventMouseMotion.new()
+		m.position = Vector2(-500, -500)
+		m.global_position = m.position
+		m.button_mask = MOUSE_BUTTON_MASK_LEFT
+		get_viewport().push_input(m)
+		var f := InputEventMouseButton.new()
+		f.button_index = MOUSE_BUTTON_LEFT
+		f.pressed = false
+		f.position = m.position
+		f.global_position = m.position
+		get_viewport().push_input(f)
+
+
+func _appui_long(delta: float) -> void:
+	if _appui_t < 0.0 or _appui_montre:
+		return
+	_appui_t += delta
+	if _appui_t < 0.5:
+		return
+	# ce qui est devant d'abord : une fenêtre par-dessus tout, sinon la fenêtre de bâtiment et les barres
+	var racines: Array = [calque_fenetres] if calque_fenetres.get_child_count() > 0 else ([cadre, barre, barre_bas, bandeau_guide] if cadre.visible else [self])
+	var texte := ""
+	for rac in racines:
+		texte = infobulle_sous(rac, _appui_pos)
+		if texte != "":
+			break
+	if texte == "":
+		_appui_t = -1.0
+		return
+	_appui_montre = true
+	_bulle_texte.text = texte
+	bulle.visible = true
+	bulle.reset_size()
+	await get_tree().process_frame
+	bulle.reset_size()
+	var ecran := get_viewport_rect().size
+	bulle.position = Vector2(clampf(_appui_pos.x - bulle.size.x / 2.0, 12, ecran.x - bulle.size.x - 12),
+			_appui_pos.y - bulle.size.y - 56 if _appui_pos.y - bulle.size.y - 56 > 12 else _appui_pos.y + 70)
+
+
+## L'infobulle de la commande la plus en avant sous ce point (ou d'un de ses parents), "" s'il n'y en a pas.
+func infobulle_sous(n: Node, pos: Vector2) -> String:
+	if n is CanvasItem and not n.visible:
+		return ""
+	if n == bulle:
+		return ""
+	for i in range(n.get_child_count() - 1, -1, -1):
+		var t := infobulle_sous(n.get_child(i), pos)
+		if t != "":
+			return t
+	if n is Control and n.tooltip_text.strip_edges() != "" and (n.get_global_transform() * Rect2(Vector2.ZERO, n.size)).has_point(pos):
+		return n.tooltip_text
+	return ""
 
 
 ## Sur tablette : la partie est sauvegardée quand l'appli passe en arrière-plan (Android peut la fermer sans prévenir) ;
@@ -1083,7 +1231,7 @@ func _ecran_titre() -> void:
 			"et [b]Adler[/b], la marque de prestige.", 18))
 	v.add_child(U.espace(6))
 	var b1 := U.bouton_fort("Nouvelle partie", _fondation_usine, S.BORDEAUX, 22)
-	b1.custom_minimum_size.y = 54
+	b1.custom_minimum_size.y = 82
 	v.add_child(b1)
 	if etape_avant == "jeu":
 		v.add_child(U.bouton("Revenir à la partie en cours", func(): etape = "jeu"; fermer_fenetres(); _maj(), "", 19))
@@ -1180,8 +1328,8 @@ func _reglages(v: VBoxContainer) -> void:
 	dire.call()
 	var moins := U.bouton("−", func(): Sons.coupe = false; Sons.volume = Sons.volume - 0.1; Sons.enregistrer(); dire.call())
 	var plus := U.bouton("+", func(): Sons.coupe = false; Sons.volume = Sons.volume + 0.1; Sons.enregistrer(); dire.call())
-	moins.custom_minimum_size.x = 50
-	plus.custom_minimum_size.x = 50
+	moins.custom_minimum_size.x = 62
+	plus.custom_minimum_size.x = 62
 	hs.add_child(moins)
 	hs.add_child(niveau)
 	hs.add_child(plus)
@@ -1192,7 +1340,6 @@ func _reglages(v: VBoxContainer) -> void:
 	cs.tooltip_text = "À décocher si la tablette peine à afficher la ville."
 	cs.focus_mode = Control.FOCUS_NONE
 	cs.button_pressed = Sons.saisons
-	cs.add_theme_font_size_override("font_size", 17)
 	cs.toggled.connect(func(on): Sons.saisons = on; Sons.enregistrer(); _maj())
 	v.add_child(cs)
 	var cf := CheckBox.new()
@@ -1200,7 +1347,6 @@ func _reglages(v: VBoxContainer) -> void:
 	cf.tooltip_text = "Un compteur en haut à droite : au-dessous de 30, la ville peine."
 	cf.focus_mode = Control.FOCUS_NONE
 	cf.button_pressed = Sons.fps
-	cf.add_theme_font_size_override("font_size", 17)
 	cf.toggled.connect(func(on): Sons.fps = on; Sons.enregistrer())
 	v.add_child(cf)
 	var ce := CheckBox.new()
@@ -1208,7 +1354,6 @@ func _reglages(v: VBoxContainer) -> void:
 	ce.tooltip_text = "Un passant sur deux, moins de voitures, ni halos de réverbères, ni teinte des arbres, ni neige sur les toits."
 	ce.focus_mode = Control.FOCUS_NONE
 	ce.button_pressed = Sons.economie
-	ce.add_theme_font_size_override("font_size", 17)
 	ce.toggled.connect(func(on): Sons.economie = on; Sons.enregistrer())
 	v.add_child(ce)
 	var c30 := CheckBox.new()
@@ -1216,9 +1361,20 @@ func _reglages(v: VBoxContainer) -> void:
 	c30.tooltip_text = "Une cadence stable plutôt qu'une cadence haute qui varie ; la tablette chauffe moins. Conseillé sur tablette."
 	c30.focus_mode = Control.FOCUS_NONE
 	c30.button_pressed = Sons.cadence_30
-	c30.add_theme_font_size_override("font_size", 17)
 	c30.toggled.connect(func(on): Sons.cadence_30 = on; Sons.regler_cadence(); Sons.enregistrer())
 	v.add_child(c30)
+	var cgt := CheckBox.new()
+	cgt.text = "Grand texte (+15 %)" + ("" if etape == "titre" else " — au prochain lancement du jeu")
+	cgt.tooltip_text = "Tous les textes un peu plus gros, pour lire la tablette posée sur les genoux."
+	cgt.focus_mode = Control.FOCUS_NONE
+	cgt.button_pressed = Sons.grand_texte
+	cgt.toggled.connect(func(on):
+		Sons.grand_texte = on
+		Sons.enregistrer()
+		if etape == "titre":          # à l'accueil, rien à perdre : l'interface se refait tout de suite
+			S.echelle_texte = 1.15 if on else 1.0
+			get_tree().reload_current_scene())
+	v.add_child(cgt)
 
 
 ## Fenêtre Options : en partie, sauvegarder et charger ; partout, le son, les saisons, le guide ; puis le menu
@@ -1394,7 +1550,7 @@ func _fondation_usine() -> void:
 	_maj()
 	var v := U.vbox(12)
 	v.add_child(U.titre("Fondez votre marque", 32, S.BORDEAUX))
-	v.add_child(U.texte("Vous disposez de [b]%s[/b] pour l'usine, le développement de votre première voiture et les premiers mois d'exploitation." % Fmt.money(D.START_ENVELOPE), 18))
+	v.add_child(U.texte("Vous disposez de [b]%s[/b] pour l'usine, le développement de votre première voiture et les premiers mois d'exploitation. Vous choisirez vos quartiers, puis votre voiture, et l'usine à sa mesure." % Fmt.money(D.START_ENVELOPE), 18))
 	# l'identité de la marque : nom, couleur, emblème — et ce que ça donne sur une voiture
 	var ident := U.hbox(24)
 	v.add_child(ident)
@@ -1437,7 +1593,7 @@ func _fondation_usine() -> void:
 		bc.toggle_mode = true
 		bc.button_group = gc
 		bc.focus_mode = Control.FOCUS_NONE
-		bc.custom_minimum_size = Vector2(46, 46)
+		bc.custom_minimum_size = Vector2(62, 62)
 		bc.tooltip_text = t[1]
 		bc.button_pressed = cle == Jeu.teinte
 		for etat in ["normal", "hover", "pressed"]:
@@ -1463,7 +1619,7 @@ func _fondation_usine() -> void:
 		be.toggle_mode = true
 		be.button_group = ge
 		be.focus_mode = Control.FOCUS_NONE
-		be.custom_minimum_size = Vector2(52, 52)
+		be.custom_minimum_size = Vector2(62, 62)
 		be.tooltip_text = e[1]
 		be.button_pressed = cle_e == Jeu.embleme
 		var ie := U.image("res://assets/emblemes/%s.png" % cle_e, Vector2(36, 36), S.ENCRE)
@@ -1479,37 +1635,6 @@ func _fondation_usine() -> void:
 	choix.add_child(he)
 	choix.add_child(U.texte("[color=#6b5d4f]Vos voitures, vos concessions et votre usine porteront cette couleur dans la ville. Montclair roule en bleu, Adler en prune.[/color]", 15))
 	montrer.call()
-	v.add_child(U.titre("Choisissez votre usine", 22))
-	var cartes := U.hbox(12)
-	var groupe := ButtonGroup.new()
-	for tier in D.FACTORY_TIERS:
-		var cap: int = tier[1]
-		var b := Button.new()
-		b.toggle_mode = true
-		b.button_group = groupe
-		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(250, 150)
-		b.button_pressed = cap == _capacite
-		b.pressed.connect(func(): _capacite = cap)
-		var cv := U.vbox(2)
-		cv.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		cv.set_anchors_preset(Control.PRESET_FULL_RECT)
-		cv.offset_left = 14
-		cv.offset_top = 10
-		cv.offset_right = -10
-		cv.add_child(U.titre(tier[0], 20))
-		cv.add_child(U.label("%d voitures par trimestre" % cap, 17, S.ENCRE, 600))
-		cv.add_child(U.label("Coût : %s" % Fmt.money(cap * D.FOUNDING_UNIT), 16, S.ENCRE_DOUCE))
-		cv.add_child(U.label("Frais fixes : %s / trim." % Fmt.money(cap * D.FACTORY_FIXED), 16, S.ENCRE_DOUCE))
-		var u := U.label(tier[2], 15, S.ENCRE_DOUCE)
-		u.autowrap_mode = TextServer.AUTOWRAP_WORD
-		cv.add_child(u)
-		for ch in cv.get_children():
-			ch.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		b.add_child(cv)
-		cartes.add_child(b)
-	v.add_child(cartes)
-	v.add_child(U.texte("[i]Conseil : une usine trop grande coûte cher à faire tourner à vide ; une usine trop petite laisse partir des clients. Vous pourrez l'agrandir ou la réduire.[/i]", 16))
 	v.add_child(U.titre("Difficulté", 22))
 	var hd := U.hbox(10)
 	var gd := ButtonGroup.new()
@@ -1521,7 +1646,7 @@ func _fondation_usine() -> void:
 		bd.toggle_mode = true
 		bd.button_group = gd
 		bd.focus_mode = Control.FOCUS_NONE
-		bd.custom_minimum_size = Vector2(150, 44)
+		bd.custom_minimum_size = Vector2(170, 62)
 		bd.button_pressed = k == Jeu.difficulte
 		bd.pressed.connect(func():
 			Jeu.regler_difficulte(k)
@@ -1534,7 +1659,6 @@ func _fondation_usine() -> void:
 	cg.text = "Première année guidée : on m'explique quoi regarder, étape par étape"
 	cg.focus_mode = Control.FOCUS_NONE
 	cg.button_pressed = Sons.guide
-	cg.add_theme_font_size_override("font_size", 17)
 	cg.toggled.connect(func(on): Sons.guide = on; Sons.enregistrer())
 	v.add_child(cg)
 	# 0.10a15 : carrière de fer
@@ -1542,7 +1666,6 @@ func _fondation_usine() -> void:
 	cf.text = "Carrière de fer : une seule sauvegarde, automatique ; pas de retour en arrière après une erreur ou une faillite"
 	cf.focus_mode = Control.FOCUS_NONE
 	cf.button_pressed = Jeu.fer
-	cf.add_theme_font_size_override("font_size", 17)
 	cf.toggled.connect(func(on): Jeu.fer = on)
 	v.add_child(cf)
 	var suite := U.bouton_fort("Continuer : choisir deux quartiers", func():
@@ -1609,6 +1732,105 @@ func _fondation_voiture() -> void:
 	_maj()
 
 
+## 0.10a23 : la première voiture est dessinée ; reste à choisir l'usine à sa mesure. Lucien chiffre les trois tailles
+## avec les ventes prévues et conseille celle qui rapporte le plus une fois la voiture rodée.
+var _carte_usine := {}            # capacité -> bouton (tests et captures)
+
+func fondation_dimension() -> void:
+	var conc = ecrans["conception"]
+	var donnees: Dictionary = conc.plans_usine(conc._spec())
+	var conseil: Dictionary = donnees["conseil"]
+	var choix := [int(conseil["cap"])]
+	var v := U.vbox(12)
+	v.add_child(U.titre("Dimensionnez votre usine", 30, S.BORDEAUX))
+	var rode := int(round(conseil["rode"]))
+	var phrase := "« Nous prévoyons de vendre [b]%d voitures par trimestre[/b] une fois la %s rodée. " % [rode, conc.nom if conc.nom.strip_edges() != "" else "voiture"]
+	var autres: Array = donnees["plans"].filter(func(x): return x["cap"] != conseil["cap"])
+	if conseil["cap"] < rode:
+		phrase += "%s, avec ses %d places, laissera partir une partie des clients, mais c'est elle qui nous coûte le moins : je la conseille pour commencer, et nous agrandirons quand les comptes suivront. »" % [_art(conseil["nom"]), conseil["cap"]]
+	else:
+		var plus_grande: Array = autres.filter(func(x): return x["cap"] > conseil["cap"])
+		phrase += "%s, avec ses %d places, suffit pour commencer%s »" % [_art(conseil["nom"]), conseil["cap"],
+				(". Plus grand nous laisserait de quoi grandir, mais alourdirait nos charges de %s par trimestre." % Fmt.money(plus_grande[0]["fixes"] - conseil["fixes"])) if not plus_grande.is_empty() else "."]
+	v.add_child(_parole("directeur_usine", phrase, 17, 72))
+	var cartes := U.hbox(12)
+	var groupe := ButtonGroup.new()
+	_carte_usine = {}
+	var lancer := U.bouton_fort("", Callable(), S.VERT, 21)
+	var libelle := func():
+		for pl in donnees["plans"]:
+			if pl["cap"] == choix[0]:
+				lancer.text = "Lancer la production — %s, %s de développement" % [pl["nom"].to_lower(), Fmt.money(pl["dev"])]
+				lancer.disabled = pl["caisse"] < 0
+	for pl in donnees["plans"]:
+		var cap: int = pl["cap"]
+		var b := Button.new()
+		b.toggle_mode = true
+		b.button_group = groupe
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(290, 286 + 230 * (S.echelle_texte - 1.0))
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.button_pressed = cap == choix[0]
+		b.pressed.connect(func(): choix[0] = cap; libelle.call())
+		var cv := U.vbox(3)
+		cv.set_anchors_preset(Control.PRESET_FULL_RECT)
+		cv.offset_left = 14
+		cv.offset_top = 10
+		cv.offset_right = -12
+		var tt := U.hbox(8)
+		tt.add_child(U.titre(pl["nom"], 21))
+		if cap == conseil["cap"]:
+			var cons := U.label("conseillée", 16, S.POSITIF, 700)
+			cons.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			cons.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			tt.add_child(cons)
+		cv.add_child(tt)
+		cv.add_child(U.label("%d voitures par trimestre" % cap, 17, S.ENCRE, 600))
+		cv.add_child(U.ligne("Coût", Fmt.money(cap * D.FOUNDING_UNIT), S.ENCRE, 16))
+		cv.add_child(U.ligne("Frais fixes de l'usine", "%s / trim." % Fmt.money(cap * D.FACTORY_FIXED), S.ENCRE, 16))
+		cv.add_child(U.ligne("Ventes servies", "%d sur %d" % [int(round(minf(pl["rode"], cap))), rode], S.ENCRE if cap >= rode else S.NEGATIF, 16))
+		cv.add_child(U.ligne("Résultat au 1er trimestre", "≈ %s" % Fmt.money(pl["net1"]), S.POSITIF if pl["net1"] >= 0 else S.NEGATIF, 16))
+		cv.add_child(U.ligne("Une fois rodée", "≈ %s" % Fmt.money(pl["net_rode"]), S.POSITIF if pl["net_rode"] >= 0 else S.NEGATIF, 16))
+		cv.add_child(U.ligne("Trésorerie restante", Fmt.money(pl["caisse"]), S.ENCRE, 16))
+		var u := U.label(pl["usage"], 16, S.ENCRE_DOUCE)
+		u.autowrap_mode = TextServer.AUTOWRAP_WORD
+		cv.add_child(u)
+		_laisser_passer(cv)
+		b.add_child(cv)
+		cartes.add_child(b)
+		_carte_usine[cap] = b
+	v.add_child(cartes)
+	v.add_child(U.texte("[color=#6b5d4f]Résultats estimés de l'entreprise entière, par trimestre, au prix choisi. Une usine s'agrandit ensuite trois fois au plus, et se réduit à perte.[/color]", 16))
+	var h := U.hbox(10)
+	var retour := U.bouton("Revenir à la voiture", fermer_fenetres, "", 18)
+	retour.custom_minimum_size = Vector2(230, S.HAUT_FORT)
+	h.add_child(retour)
+	lancer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lancer.custom_minimum_size.y = 82
+	lancer.pressed.connect(func():
+		var r: Dictionary = Jeu.commande({"cmd": "resize_foundation", "capacity": choix[0]}, false)
+		if not r["ok"]:
+			_message(r["message"], false)
+			return
+		fermer_fenetres()
+		conc._lancer())
+	h.add_child(lancer)
+	libelle.call()
+	v.add_child(h)
+	fenetre(v, 1000)
+
+
+static func _art(nom: String) -> String:
+	return ("L'" + nom.to_lower()) if nom.left(1).to_lower() in ["a", "e", "i", "o", "u"] else ("La " + nom.to_lower())
+
+
+static func _laisser_passer(n: Control) -> void:
+	n.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for ch in n.get_children():
+		if ch is Control:
+			_laisser_passer(ch)
+
+
 ## Appelé par l'écran de conception quand la première voiture est lancée.
 func debut_partie() -> void:
 	etape = "jeu"
@@ -1671,6 +1893,8 @@ func _rapport(r: Dictionary) -> void:
 	v.add_child(_defilant(corps, size.y - 300))
 	if r.get("premieres", false):
 		_premier_bilan(r, corps)
+	elif float(r.get("profit", 0.0)) < 0.0 and Jeu.pertes_de_suite() >= 2:
+		_bilan_pertes(corps)
 	var g := U.grille(6)
 	for t in ["Modèle", "Produites", "Vendues", "Manquées", "En stock", "Prix"]:
 		g.add_child(U.label(t, 15, S.ENCRE_DOUCE, 600))
@@ -1745,6 +1969,30 @@ func _rapport(r: Dictionary) -> void:
 	v.add_child(U.separateur())
 	v.add_child(bas)
 	fenetre(v, 820)
+
+
+## 0.10a23 : un résultat en rouge vient avec sa cause et un geste possible. Paul le dit dans le bilan lui-même
+## (son conseil de la colonne de gauche est derrière la fenêtre), à partir du deuxième trimestre de pertes.
+func _bilan_pertes(corps: VBoxContainer) -> void:
+	var c := Jeu.joueur
+	var be := E.break_even(Jeu.world, c)
+	var n := Jeu.pertes_de_suite()
+	var rang: String = {2: "Deuxième", 3: "Troisième", 4: "Quatrième", 5: "Cinquième", 6: "Sixième", 7: "Septième", 8: "Huitième"}.get(n, "%de" % n)
+	var texte := "« %s trimestre de pertes de suite. " % rang
+	if be[1] > 0 and is_finite(be[2]):
+		texte += "Nos charges fixes, %s par trimestre, demandent environ [b]%d ventes[/b] ; nous en faisons %d. " % [Fmt.money(be[0]), int(ceil(be[2])), int(c.last.get("units", 0))]
+	var util: float = c.last.get("util", 1.0)
+	var hb := U.hbox(10)
+	if util < 0.6 and c.capacity >= 100:
+		texte += "L'usine ne tourne qu'à %d %% : en céder une partie allégerait les frais. »" % int(round(util * 100))
+		hb.add_child(U.bouton("Voir l'usine", func(): fermer_fenetres(); aller("production"), "Capacité, utilisation et frais fixes.", 16))
+	else:
+		texte += "Il faut vendre davantage : une concession de plus, de la publicité, une deuxième voiture. »"
+		hb.add_child(U.bouton("Voir les concessions", func(): fermer_fenetres(); aller("reseau"), "Vos concessions et les terrains à vendre.", 16))
+	hb.add_child(U.bouton("Voir où passe l'argent", func(): fermer_fenetres(); aller("finances"), "Les comptes du trimestre, ligne par ligne.", 16))
+	corps.add_child(_parole("banquier", texte, 16, 72))
+	corps.add_child(hb)
+	corps.add_child(U.separateur())
 
 
 ## 0.10a21 (audit 0.10a20) : le bilan des premières ventes arrête toujours le temps et dit en clair ce que
@@ -2203,7 +2451,6 @@ func _concession(k: String) -> void:
 	ca.tooltip_text = "Le concessionnaire expose ce que ses acheteurs demandent le plus. Décochez pour choisir vous-même."
 	ca.focus_mode = Control.FOCUS_NONE
 	ca.button_pressed = h["auto"]
-	ca.add_theme_font_size_override("font_size", 16)
 	ca.toggled.connect(func(on):
 		if on:
 			Jeu.commande({"cmd": "set_showroom", "district": k})

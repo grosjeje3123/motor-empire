@@ -144,6 +144,17 @@ func _ready() -> void:
 	visibility_changed.connect(func(): if is_visible_in_tree(): _sur_redimension())
 	Jeu.change.connect(rafraichir)
 	rafraichir()
+	_premier_cadrage()
+
+
+## 0.10a23 : une carte refaite en cours de partie (partie rechargée, dépense annulée) naît à sa taille définitive et
+## ne reçoit donc aucun « resized » : elle restait au zoom minimal, sans bâtiments. On la cadre une fois posée.
+func _premier_cadrage() -> void:
+	for i in 3:
+		await get_tree().process_frame
+		if not is_inside_tree():
+			return
+	_sur_redimension()
 
 
 func _sur_redimension() -> void:
@@ -1072,30 +1083,6 @@ class _Calque:
 			_cadre_terrain(carte.ville.parcelle(carte.survol.substr(4)), Color(1, 1, 1, 0.9), 2.0)
 		if carte.lot_choix != "" and carte.choix == "":
 			_cadre_terrain(carte.ville.parcelle(carte.lot_choix), S.OR, 3.0)
-		# noms des quartiers et des usines, sans chevauchement
-		var poses: Array = []
-		for q in Ville.QUARTIERS:
-			var p: Vector2 = carte.vers_ecran(carte.ville.centre_quartier(q))
-			var fond := S.PAPIER if q != carte.survol else Color("fbf6ea")
-			poses.append(_etiquette(p, D.DISTRICT[q].name.to_upper(), _parts(q), f, f2, int(15 * lisible), int(13 * lisible),
-					fond, S.OR if q == carte.choix else S.BORD, poses))
-		for usage in Ville.USAGES_USINE:
-			var c = Jeu.entreprise_usine(usage)
-			if c == null:
-				continue
-			var a: Dictionary = {}
-			for t in carte.ville.parcelles:
-				if t.get("usage", "") == usage:
-					a = t
-			var p: Vector2 = carte.vers_ecran(carte.ville.centre_parcelle(a) + Vector2(0, Ville.L * 0.45))
-			var nom: String = ("USINE %s" % c.name.to_upper()) if c.capacity > 0 else "TERRAIN INDUSTRIEL"
-			var l2 := ("%d voitures par trimestre" % c.capacity) if c.capacity > 0 else "usine à construire"
-			if c.capacity > 0 and not c.ateliers.is_empty():         # règles 0.10 : les ateliers de l'usine
-				l2 += " · %d atelier%s" % [c.ateliers.size(), "s" if c.ateliers.size() > 1 else ""]
-			# étiquette pleine, à la couleur de la marque
-			var col_u: Color = Jeu.couleur(c)
-			poses.append(_etiquette(p, nom, l2, f, f2, int(15 * lisible), int(13 * lisible),
-					col_u.lightened(0.12) if usage == carte.survol else col_u, S.PAPIER_CLAIR, poses, S.PAPIER_CLAIR, Color("e4d8bf")))
 		# vue d'ensemble : un point à la couleur de la marque sur chaque voiture en circulation
 		if z < carte.SEUIL_POINTS and carte.montrer_circulation:
 			var rp := clampf(2.2 + 9.0 * z, 2.6, 4.2)
@@ -1113,6 +1100,37 @@ class _Calque:
 				var pr: Vector2 = carte.vers_ecran(spr.position)
 				draw_circle(pr, rp + 1.2, Color(0.97, 0.95, 0.9, 0.9))
 				draw_circle(pr, rp, spr.get_meta("marque"))
+		# noms des quartiers et des usines, sans chevauchement ; 0.10a23 : ils évitent aussi les pastilles des
+		# concessions (elles recouvraient leur texte), et passent devant les points de la circulation
+		var poses: Array = []
+		for id in carte._concessions:
+			if Jeu.occupant(id) == null:
+				continue
+			var pc: Vector2 = carte.vers_ecran(carte.ville.centre_parcelle(carte.ville.parcelle(id)) - Vector2(0, Ville.L * 0.42))
+			var rc := clampf(11 * lisible, 8, 18) + 3.0
+			poses.append(Rect2(pc - Vector2(rc, rc), Vector2(rc, rc) * 2.0))
+		for q in Ville.QUARTIERS:
+			var p: Vector2 = carte.vers_ecran(carte.ville.centre_quartier(q))
+			var fond := S.PAPIER if q != carte.survol else Color("fbf6ea")
+			poses.append(_etiquette(p, D.DISTRICT[q].name.to_upper(), _parts(q), f, f2, int(15 * lisible * S.echelle_texte), int(14 * lisible * S.echelle_texte),
+					fond, S.OR if q == carte.choix else S.BORD, poses))
+		for usage in Ville.USAGES_USINE:
+			var c = Jeu.entreprise_usine(usage)
+			if c == null:
+				continue
+			var a: Dictionary = {}
+			for t in carte.ville.parcelles:
+				if t.get("usage", "") == usage:
+					a = t
+			var p: Vector2 = carte.vers_ecran(carte.ville.centre_parcelle(a) + Vector2(0, Ville.L * 0.45))
+			var nom: String = ("USINE %s" % c.name.to_upper()) if c.capacity > 0 else "TERRAIN INDUSTRIEL"
+			var l2 := ("%d voitures par trimestre" % c.capacity) if c.capacity > 0 else "usine à construire"
+			if c.capacity > 0 and not c.ateliers.is_empty():         # règles 0.10 : les ateliers de l'usine
+				l2 += " · %d atelier%s" % [c.ateliers.size(), "s" if c.ateliers.size() > 1 else ""]
+			# étiquette pleine, à la couleur de la marque
+			var col_u: Color = Jeu.couleur(c)
+			poses.append(_etiquette(p, nom, l2, f, f2, int(15 * lisible * S.echelle_texte), int(14 * lisible * S.echelle_texte),
+					col_u.lightened(0.12) if usage == carte.survol else col_u, S.PAPIER_CLAIR, poses, S.PAPIER_CLAIR, Color("e4d8bf")))
 		# pastilles des concessions
 		for id in carte._concessions:
 			var c: T.Company = Jeu.occupant(id)

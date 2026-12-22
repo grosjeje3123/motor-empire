@@ -8,6 +8,7 @@ var p
 var jeu
 var dossier := ""
 var scenes := {}
+var debords := []                # textes qui sortent de leur cadre, commandes hors de l'écran
 var bulles := []                 # explications qui n'apparaissent qu'au survol de la souris
 
 
@@ -57,6 +58,23 @@ func _recenser(n: Node, cibles: Array, textes: Array) -> void:
 					texte = "(" + n.tooltip_text.left(40) + ")"
 				cibles.append({"genre": genre, "texte": texte.left(48), "l": snappedf(r.size.x, 0.1), "h": snappedf(r.size.y, 0.1),
 						"inactif": n is BaseButton and n.disabled})
+			if n is Label or n is RichTextLabel:
+				var a := n.get_parent()
+				while a != null and not (a is BaseButton or a is PanelContainer or a is ScrollContainer):
+					a = a.get_parent()
+				if a is BaseButton or a is PanelContainer:
+					var ra: Rect2 = _rect(a).grow(3)
+					if not ra.encloses(r):
+						debords.append([n.text.left(30) if n is Label else n.get_parsed_text().left(30), snappedf(maxf(r.end.x - ra.end.x, ra.position.x - r.position.x), 1), snappedf(maxf(r.end.y - ra.end.y, ra.position.y - r.position.y), 1)])
+			if genre != "" and genre != "zone" and not Rect2(Vector2.ZERO, root.get_visible_rect().size).grow(2).encloses(r) and vis.get_area() < r.get_area() * 0.98:
+				var dans_defile := false
+				var q := n.get_parent()
+				while q != null:
+					if q is ScrollContainer:
+						dans_defile = true
+					q = q.get_parent()
+				if not dans_defile:
+					debords.append(["HORS ÉCRAN " + (n.text.left(24) if n is Button else genre), snappedf(r.end.x, 1), snappedf(r.end.y, 1)])
 			if n.tooltip_text.strip_edges() != "":
 				bulles.append(n.tooltip_text)
 			if n is Label and n.text.strip_edges() != "":
@@ -82,7 +100,8 @@ func _scene(nom: String) -> void:
 	if p.calque_fenetres.get_child_count() > 0:
 		racine = p.calque_fenetres
 	_recenser(racine, cibles, textes)
-	scenes[nom] = {"cibles": cibles, "textes": textes, "bulles": bulles.duplicate()}
+	scenes[nom] = {"cibles": cibles, "textes": textes, "bulles": bulles.duplicate(), "debords": debords.duplicate()}
+	debords.clear()
 	bulles.clear()
 	print(nom, " : ", cibles.size(), " cibles, ", textes.size(), " textes")
 
@@ -93,6 +112,8 @@ func _calme() -> void:
 
 func _essai() -> void:
 	dossier = OS.get_cmdline_user_args()[0]
+	if OS.get_cmdline_user_args().size() > 1:
+		load("res://jeu/style.gd").echelle_texte = float(OS.get_cmdline_user_args()[1])
 	DirAccess.make_dir_recursive_absolute(dossier)
 	p = load("res://jeu/principal.tscn").instantiate()
 	root.add_child(p)

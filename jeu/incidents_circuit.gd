@@ -6,7 +6,7 @@ var _bouffees: Array = []          # [{p, age, vie, couleur, taille, vent}]
 
 
 func _init(parent: Node) -> void:
-	z_index = 2
+	z_index = 0          # 0.10a23 : au niveau 2, le dessin passait par-dessus les fenêtres
 	parent.add_child(self)
 
 

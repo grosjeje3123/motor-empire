@@ -163,7 +163,7 @@ func _droite() -> void:
 		const LARGEURS := [96, 270, 76, 118, 120, 200]
 		var t := U.grille(6)
 		t.add_theme_constant_override("h_separation", 10)
-		var entetes := ["Carrosserie", "Conception conseillée (vos concessions)", "Prix", "Meilleurs quartiers", "Gain avec vos concessions", "En face chez les concurrents"]
+		var entetes := ["Carrosserie", "Conception conseillée (vos concessions)", "Prix", "Meilleurs quartiers", "Marge du modèle, avant frais fixes", "En face chez les concurrents"]
 		for i in entetes.size():
 			t.add_child(_cellule(U.label(entetes[i], 15, S.ENCRE_DOUCE, 600), LARGEURS[i]))
 		for row in Jeu.etude:

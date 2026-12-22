@@ -104,7 +104,7 @@ func rafraichir() -> void:
 		b.toggle_mode = true
 		b.focus_mode = Control.FOCUS_NONE
 		b.button_pressed = cat[0] == categorie
-		b.custom_minimum_size = Vector2(330, 112)
+		b.custom_minimum_size = Vector2(330, 128 + 190 * (S.echelle_texte - 1.0))
 		b.pressed.connect(func(): categorie = cat[0]; rafraichir())
 		var bv := U.vbox(2)
 		bv.set_anchors_preset(Control.PRESET_FULL_RECT)

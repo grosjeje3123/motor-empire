@@ -13,7 +13,7 @@ var _attente := 0.0
 
 func _init(v: Ville) -> void:
 	ville = v
-	z_index = 2                      # au-dessus des bâtiments (triés en profondeur au niveau 0)
+	z_index = 0                      # 0.10a23 : posée après les bâtiments, elle passe déjà devant ; au niveau 2 elle couvrait aussi les fenêtres
 	ville.add_child(self)
 
 

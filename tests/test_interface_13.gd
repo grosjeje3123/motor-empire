@@ -72,7 +72,7 @@ func _essai() -> void:
 	p._fondation_usine()
 	await _attendre()
 	var txt := _textes(p.calque_fenetres)
-	_verifier("Couleur" in txt and "Emblème" in txt and "Choisissez votre usine" in txt, "la fenêtre de fondation propose couleur et emblème")
+	_verifier("Couleur" in txt and "Emblème" in txt and not ("Choisissez votre usine" in txt), "la fenêtre de fondation propose couleur et emblème (l'usine se choisit après la voiture, 0.10a23)")
 	_verifier(jeu.TEINTES.size() == 8 and jeu.EMBLEMES.size() == 8, "huit teintes et huit emblèmes")
 	var proches := []
 	for t in jeu.TEINTES:

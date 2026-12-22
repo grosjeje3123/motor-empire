@@ -839,6 +839,27 @@ static func found_company(comp: T.Company, capacity: int) -> void:
 	comp.cash = D.START_ENVELOPE - comp.factory_book
 
 
+## 0.10a23 : à la fondation, tant qu'aucune voiture n'est commandée, l'usine se choisit à nouveau sans frais
+## (le joueur la dimensionne après avoir dessiné sa première voiture). Même résultat qu'une fondation à cette taille.
+static func resize_foundation(comp: T.Company, capacity: int) -> void:
+	var livre: float = capacity * D.FOUNDING_UNIT
+	comp.cash += comp.factory_book - livre
+	comp.capacity = capacity
+	comp.factory_book = livre
+
+
+## Charges fixes qu'aurait l'entreprise avec une usine de « capacity » places achetée à la fondation.
+static func fixed_charges_at(world: T.World, comp: T.Company, capacity: int) -> float:
+	var c0 := comp.capacity
+	var b0 := comp.factory_book
+	comp.capacity = capacity
+	comp.factory_book = capacity * D.FOUNDING_UNIT
+	var f := fixed_charges(world, comp)
+	comp.capacity = c0
+	comp.factory_book = b0
+	return f
+
+
 ## Règles 0.10 (0.10a21) : agrandissements de l'usine encore possibles (-1 : sans limite, règles plus anciennes).
 static func agrandissements_restants(world: T.World, comp: T.Company) -> int:
 	if not world.regles_010():

@@ -60,7 +60,7 @@ func _ready() -> void:
 	nouvelles.add_child(bandeau)
 	nouvelles.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	nouvelles.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	nouvelles.position = Vector2(12, -12)
+	nouvelles.position = Vector2(12, -116)        # 0.10a23 : au-dessus de la barre des métiers, qui coupait la phrase
 	nouvelles.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bandeau.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(nouvelles)
@@ -178,7 +178,7 @@ func _demander_remplacement(id: String, q: String) -> void:
 		h.add_child(b)
 	v.add_child(h)
 	var an := U.bouton("Annuler", pan.queue_free, "Garder les deux terrains déjà choisis.", 17)
-	an.custom_minimum_size = Vector2(160, 54)
+	an.custom_minimum_size = Vector2(160, 62)
 	v.add_child(an)
 	pan.add_child(v)
 	add_child(pan)
@@ -257,8 +257,8 @@ static func _pas_a_pas(valeur: float, pas: float, mini: float, maxi: float, appl
 	var h := U.hbox(6)
 	var moins := U.bouton("−", func(): appliquer.call(maxf(mini, valeur - pas)))
 	var plus := U.bouton("+", func(): appliquer.call(minf(maxi, valeur + pas)))
-	moins.custom_minimum_size.x = 44
-	plus.custom_minimum_size.x = 44
+	moins.custom_minimum_size.x = 62
+	plus.custom_minimum_size.x = 62
 	var l := U.label(Fmt.money(valeur), 20, S.ENCRE, 700)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL

@@ -131,7 +131,7 @@ func _essai() -> void:
 	await _attendre()
 	_verifier(fen.get_child_count() > 0 and "flotte)" in _textes(fen), "le rapport compte les voitures livrées à la flotte")
 	_verifier("aux flottes" in _textes(fen), "« Vos ventes » distingue les voitures livrées aux flottes")
-	_verifier("Dette et prêts" in _textes(p.barre), "le bandeau annonce « Dette et prêts »")
+	_verifier(p.stats["debt_l"].text == "Dette", "le bandeau a sa colonne « Dette » (affichée quand il y en a, 0.10a23)")
 	p.fermer_fenetres()
 
 	print("Retrait d'un modèle qui livre une flotte")
