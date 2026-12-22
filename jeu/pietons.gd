@@ -11,7 +11,7 @@ const PIED := Vector2(32, 86)
 const ECHELLE := 0.85                # taille réelle ×1,4 (les voitures sont grossies ×2 pour la lisibilité)
 const VITESSE := 0.05                # côtés d'îlot par seconde (environ 1,4 m/s)
 const NOMBRE := {"centre": 350, "touristique": 150, "ouvrier": 165, "industriel": 50, "residentiel": 70, "bourgeois": 55}
-const ZOOM_MINI := 0.16
+const ZOOM_MINI := 0.24         # 0.11a4 : 0,16 avant — près de mille passants de quelques pixels, un appel de dessin chacun
 
 var rues := {}                       # quartier -> voies
 var en_ville := {}                   # clé de voie -> voie

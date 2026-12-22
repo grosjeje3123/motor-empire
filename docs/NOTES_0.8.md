@@ -1,6 +1,6 @@
 # Motor Empire 0.8 et 0.9 — notes pour la relecture et la session de test
 
-État au 22 décembre 2026, version 0.11-alpha3. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
+État au 22 décembre 2026, version 0.11-alpha4. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
 
 ## Ce que la 0.8 ajoute
 
@@ -18,6 +18,40 @@ partie de onze ans.
 | Transfert de technologie | ingénieur en chef | à partir de 1952, recherche en cours sans brevet | 150 % de ce qui reste à financer ; acquis tout de suite |
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
+
+## Ce que la 0.11a4 ajoute : les sols de rue
+
+La planche de GPT (`outils/rues/Sols_rue_1955.png` : macadam, pavés, dalles de trottoir, terre battue) est découpée
+par `outils/rues/preparer.py` en quatre textures raccordables de 512 pixels (`assets/rues/`), centrées sur 0,5 : le
+shader du sol les multiplie par la couleur de la surface, qui garde donc sa teinte de la palette, la neige et les
+saisons. Elles sont rangées à la suite des textures de champs (couches 4 à 7 du même tableau).
+
+- **Macadam** : les chaussées (rues, avenues, boulevards, routes droites) et les parkings.
+- **Pavés** : les ruelles, les places et les terrains de concession.
+- **Dalles** : les trottoirs des îlots et des rues, la digue ; le quadrillage tracé à la main disparaît.
+- **Terre battue** : les cours du centre, le sol des îlots d'habitation, les contre-allées, les cours de ferme.
+
+Les routes courbes de campagne restent des traits unis. De loin, le sol reste une image cuite une fois : aucun coût
+de plus. De près, une lecture de texture remplace celle du grain. La clarté d'ensemble de la ville est celle d'avant
+(comparée sur captures). Aucune règle ne change.
+
+Reste à faire avec une image de GPT : les arbres.
+
+**La ville à deux échelles** (`ville/echelles.gd`, `assets/atlas/`, `outils/atlas/generer.py`). De loin, les 96 dessins
+fixes passent par un atlas commun demi-taille, avec une seule matière et leur teinte dans la commande de dessin : ils
+se dessinent par paquets. Mesuré (`outils/banc_zoom.gd`, appels de dessin par image, avant puis après) : ville entière
+2 040 puis 519 ; zoom 0,16 : 2 700 puis 805 ; zoom 0,22 : 2 542 puis 1 110 ; de près, inchangé. Les teintes de la
+0.11a1 interdisaient tout regroupement. L'image est la même, neige et feuillages compris (`tests/test_echelles.gd`).
+**Quand une image de `assets/batiments`, `campagne` ou `ilots` change, relancer `outils/atlas/generer.py`.**
+
+Et aussi : passants à partir du zoom 0,24 (0,16 avant) ; guirlandes masquées de loin ; volumes et grillages figés en
+maillages ; voitures vues de loin sur leur propre calque, douze fois par seconde (les étiquettes ne sont redessinées que
+si la vue ou l'économie change) ; dézoom arrêté à 80 % de la vue d'ensemble ; chaîne de l'usine : décor dessiné une
+fois, voitures 24 fois par seconde. Le compteur des options donne calcul, dessin, carte graphique et 95e centile.
+
+**Rendus de la ville, à l'essai** (`jeu/rendu_ville.gd`, Options). Original (par défaut), Rétro léger, intermédiaire,
+intégral, miniature ; et une finesse de 100 à 50 %. La ville seule passe par une fenêtre de rendu, l'interface reste
+nette. La grille de pixels est accrochée à la ville. Le profil miniature ajoute couleurs, grain fixe et ombres portées.
 
 ## Ce que la 0.11a3 ajoute : un palmarès, des villes qui changent, des ombres et du papier
 

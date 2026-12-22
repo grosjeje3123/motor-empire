@@ -69,6 +69,8 @@ uniform float force_q = 0.0;
 uniform float avance = 1.0;
 uniform float neige = 0.0;
 uniform float epaisseur = 42.0;
+uniform float froid = 0.0;
+uniform float limite = 1.0;          // 0.11a4 : dans l'atlas de loin, les feuillages sont au-dessus de cette hauteur
 varying vec4 v;
 void vertex() {
 	v = COLOR;
@@ -85,8 +87,13 @@ void fragment() {
 	vec3 vp = mix(tex.rgb, min(cp * lum, vec3(1.0)), force_p);
 	vec3 vq = mix(tex.rgb, min(cq * lum, vec3(1.0)), force_q);
 	vec3 c = mix(tex.rgb, mix(vq, vp, t), feuille) * lumiere;
+	float gel = 1.0;
+	if (UV.y > limite) {                                         // un bâtiment : ses couleurs, la neige des toits
+		c = tex.rgb * v.rgb;
+		gel = 1.0 + 0.9 * froid;
+	}
 	if (tex.a > 0.05 && neige > 0.0) {
-		float ep = epaisseur * TEXTURE_PIXEL_SIZE.y;      // deux lectures au lieu de cinq (0.10a18), comme SHADER_DECOR
+		float ep = epaisseur * gel * TEXTURE_PIXEL_SIZE.y;      // deux lectures au lieu de cinq (0.10a18), comme SHADER_DECOR
 		float y1 = UV.y - ep * 0.6;
 		float k = 0.0;
 		if (y1 < 0.0 || texture(TEXTURE, vec2(UV.x, y1)).a < 0.5) {
@@ -159,6 +166,10 @@ func _init(ville: Ville) -> void:
 				sp.modulate = Color(1.0, r.randf(), 1.0)          # le numéro de l'arbre, lu par le shader
 				arbres += 1
 				_sprites_arbres.append(sp)
+	if ville.echelles != null:
+		ville.echelles.materiau = _mat_arbre
+		ville.echelles.connues = [_mat_arbre, _mat_decor]
+		ville.echelles.matieres()
 	_flaques = _Flaques.new()
 	_flaques.ville = ville
 	_flaques.transform = ville.sol.transform
@@ -229,6 +240,7 @@ func _poser_froid(x: float) -> void:
 	froid = x
 	_mat_sol.set_shader_parameter("froid", x)
 	_mat_decor.set_shader_parameter("froid", x)
+	_mat_arbre.set_shader_parameter("froid", x)
 	_ville.sol.regler_neige(neige, froid)
 
 
@@ -254,6 +266,9 @@ func economiser(oui: bool) -> void:
 			sp.material = null
 	if not oui and enneige:
 		_materiaux(true)
+	if _ville.echelles != null:
+		_ville.echelles.economie = oui
+		_ville.echelles.matieres()
 
 
 ## Pose ou retire les shaders de neige : le sol (net et cuit), et chaque dessin fixe qui n'a pas déjà le sien.
@@ -265,6 +280,8 @@ func _materiaux(oui: bool) -> void:
 				sp.material = _mat_decor
 			elif not oui and sp.material == _mat_decor:
 				sp.material = null
+	if _ville.echelles != null:
+		_ville.echelles.matieres()
 	if not oui and not mouille:
 		_flaques.visible = false
 

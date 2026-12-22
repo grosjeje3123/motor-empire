@@ -62,6 +62,12 @@ void fragment() {
 		int g = int(genre + 0.5);
 		int couche = g == 1 ? cultures.x : (g == 2 ? cultures.y : (g == 3 ? cultures.z : g - 4));
 		c.rgb *= texture(champs, vec3(uv, float(couche))).rgb * (0.35 + 0.75 * texture(grain, uv * 0.31).r);
+	} else if (genre > -0.5 && UV.y > 150.0) {    // 0.11a4 : sols de rue (macadam, pavés, dalles, terre battue)
+		float rue = floor((UV.y + 150.0) / 300.0); // rangé dans les trois-centaines de l'UV vertical : 1 à 4
+		vec2 uv = vec2(UV.x, UV.y - rue * 300.0);
+		// la texture est centrée sur 0,5 : elle module la couleur de la palette sans la changer. 1,67 et non 2 : le
+		// grain ordinaire assombrit les surfaces de 13 % environ, et la ville doit garder sa clarté d'avant
+		c.rgb *= texture(champs, vec3(uv, 3.0 + rue)).rgb * 1.67 * (0.93 + 0.13 * texture(grain, uv * 0.11 + vec2(0.37, 0.11)).r);
 	} else if (genre > -0.5) {
 		// le grain des surfaces (les traits n'en ont pas) ; 0.11a1 : de larges nuances par-dessus, pour que le bitume,
 		// les pelouses et les terrains ne soient plus d'une teinte parfaitement égale
@@ -79,6 +85,14 @@ void fragment() {
 ## 0.10a22 : les champs. Trois cultures (une par lanière) changent de texture avec la saison ; les travaux des
 ## tracteurs prennent une couche fixe. Le genre est rangé dans les milliers de l'UV.
 const COUCHES := ["labour", "ble_printemps", "ble_ete", "chaume"]
+## 0.11a4 : les sols de rue, à la suite dans le même tableau de textures (couches 4 à 7). Images centrées sur 0,5
+## (outils/rues/preparer.py). MAILLE_RUE : le côté d'un carreau de texture, en unités du plan (un îlot vaut 1).
+const RUES := ["macadam", "paves", "dalles", "terre"]
+const MACADAM := 1
+const PAVES := 2
+const DALLES := 3
+const TERRE_BATTUE := 4
+const MAILLE_RUE := [1.0, 0.30, 0.23, 0.20, 0.30]
 const CULTURES := {"printemps": [1, 1, 0], "ete": [2, 1, 2], "automne": [3, 0, 1], "hiver": [0, 1, 3]}
 const TEINTES_CULTURES := [Color(1, 1, 1), Color(0.93, 0.98, 0.9), Color(0.97, 0.94, 0.88)]
 static var _champs: Texture2DArray
@@ -111,11 +125,16 @@ func _ready() -> void:
 static func textures_champs() -> Texture2DArray:
 	if _champs == null:
 		var images: Array[Image] = []
+		var chemins := []
 		for n in COUCHES:
-			var im: Image = load("res://assets/champs/%s.png" % n).get_image()
+			chemins.append("res://assets/champs/%s.png" % n)
+		for n in RUES:
+			chemins.append("res://assets/rues/%s.png" % n)
+		for ch in chemins:
+			var im: Image = load(ch).get_image() if ResourceLoader.exists(ch) else null
 			if im == null or im.is_empty():          # sans affichage (tests), les images n'existent pas
 				im = Image.create(512, 512, false, Image.FORMAT_RGB8)
-				im.fill(Color("a99a68"))
+				im.fill(Color("a99a68") if "champs" in ch else Color(0.5, 0.5, 0.5))
 			if im.is_compressed():
 				im.decompress()
 			im.convert(Image.FORMAT_RGB8)
@@ -313,17 +332,25 @@ func _texture_grain() -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
 
-func _poly(points: PackedVector2Array, couleur: Color, maille := 3.0) -> void:
+## `rue` (0.11a4) : 0 pour le grain ordinaire, sinon un sol de rue (MACADAM, PAVES, DALLES, TERRE_BATTUE).
+func _poly(points: PackedVector2Array, couleur: Color, maille := 3.0, rue := 0) -> void:
 	if points.size() < 3:
 		return
 	var uv := PackedVector2Array()
-	for p in points:
-		uv.append(p / maille)
+	if rue > 0:
+		# l'UV reste petit (précision des tablettes) : on retire au polygone entier un nombre entier de carreaux
+		var cote: float = MAILLE_RUE[rue]
+		var base := (points[0] / cote / 64.0).floor() * 64.0
+		for p in points:
+			uv.append(p / cote - base + Vector2(0.0, 300.0 * rue))
+	else:
+		for p in points:
+			uv.append(p / maille)
 	_d_poly(points, couleur, uv, _grain)
 
 
-func _rect(r: Rect2, couleur: Color, maille := 3.0) -> void:
-	_poly(PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]), couleur, maille)
+func _rect(r: Rect2, couleur: Color, maille := 3.0, rue := 0) -> void:
+	_poly(PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]), couleur, maille, rue)
 
 
 func _terrain(a: Dictionary, marge := 0.0) -> Rect2:
@@ -394,7 +421,7 @@ func _campagne() -> void:
 			"ferme":
 				_poly(poly, HERBE.darkened(0.03))
 				var c := Vector2(V.bloc_u(i) + 0.5, V.bloc_v(j) + 0.5)
-				_poly(PackedVector2Array([c + Vector2(-0.42, -0.42), c + Vector2(0.42, -0.40), c + Vector2(0.40, 0.42), c + Vector2(-0.44, 0.40)]), COUR_FERME, 1.5)
+				_poly(PackedVector2Array([c + Vector2(-0.42, -0.42), c + Vector2(0.42, -0.40), c + Vector2(0.40, 0.42), c + Vector2(-0.44, 0.40)]), COUR_FERME, 1.5, TERRE_BATTUE)
 			"champ":
 				# lanières de cultures, dans une direction propre à chaque champ (pas celle de la grille)
 				var angle := float(hach % 628) / 100.0
@@ -575,16 +602,7 @@ func _eau(tout: Rect2) -> void:
 func _parcelles() -> void:
 	for a in ville.parcelles:
 		var t := _terrain(a, V.TROT)
-		_rect(t, TROTTOIR, 1.0)
-		var pas := 0.07
-		var x := t.position.x + pas
-		while x < t.end.x:
-			_d_line(Vector2(x, t.position.y), Vector2(x, t.end.y), JOINT, 0.006)
-			x += pas
-		var y := t.position.y + pas
-		while y < t.end.y:
-			_d_line(Vector2(t.position.x, y), Vector2(t.end.x, y), JOINT, 0.006)
-			y += pas
+		_rect(t, TROTTOIR, 1.0, DALLES)      # 0.11a4 : des dalles, à la place du quadrillage tracé
 		_d_rect(t.grow(-0.008), BORDURE, false, 0.016)
 		var r := _terrain(a)
 		var usage: String = a.get("usage", "")
@@ -605,11 +623,11 @@ func _parcelles() -> void:
 			_rect(r, JARDIN_PRIVE, 2.0)
 			_d_rect(r.grow(-0.02), HAIE, false, 0.035)
 		elif fam == "centre":
-			_rect(r, COUR, 1.5)
+			_rect(r, COUR, 1.5, TERRE_BATTUE)
 		elif fam == "gare":
 			_rect(r, BALLAST.lightened(0.15), 1.5)
 		else:
-			_rect(r, SOL_ILOT, 1.5)
+			_rect(r, SOL_ILOT, 1.5, TERRE_BATTUE)
 		# potagers des corons, entre les deux rangées de maisons
 		for cx in range(a["i"], a["i"] + a["l"]):
 			for cy in range(a["j"], a["j"] + a["h"]):
@@ -625,16 +643,9 @@ func _parcelles() -> void:
 		_amenagement(am[0], am[1], am[2])
 
 
-func _pave(r: Rect2, fond: Color, joint: Color, pas: float) -> void:
-	_rect(r, fond, 1.0)
-	var k := r.position.x + pas
-	while k < r.end.x:
-		_d_line(Vector2(k, r.position.y), Vector2(k, r.end.y), joint, 0.006)
-		k += pas
-	k = r.position.y + pas
-	while k < r.end.y:
-		_d_line(Vector2(r.position.x, k), Vector2(r.end.x, k), joint, 0.006)
-		k += pas
+## Une surface pavée. 0.11a4 : la texture de pavés, à la place d'un quadrillage tracé (`joint` et `pas` ne servent plus).
+func _pave(r: Rect2, fond: Color, _joint: Color, _pas: float) -> void:
+	_rect(r, fond, 1.0, PAVES)
 
 
 func _decor(d: String, r: Rect2) -> void:
@@ -726,7 +737,12 @@ func _voies() -> void:
 				couleur = BAS_COTE
 		if not s[7]:
 			couleur = BAS_COTE
-		_rect(_bande(s, vo["ecart"], 0.0), couleur, 1.0)
+		var matiere := 0
+		if couleur == TROTTOIR or couleur == DIGUE:
+			matiere = DALLES
+		elif couleur == CONTRE_ALLEE or couleur == RUELLE:
+			matiere = TERRE_BATTUE
+		_rect(_bande(s, vo["ecart"], 0.0), couleur, 1.0, matiere)
 		if vo["type"] == "boulevard" and s[7]:
 			# bandes plantées de part et d'autre de la chaussée
 			var off: float = (vo["chaussee"] / 2.0 + vo["ecart"] / 2.0) / 2.0
@@ -742,7 +758,7 @@ func _voies() -> void:
 			var couleur := CHAUSSEE_ROUTE if s[8] else CHAUSSEE
 			if typ == "ruelle":
 				couleur = RUELLE.darkened(0.12)
-			_rect(_bande(s, vo["chaussee"], vo["decalage"]), couleur, 0.6)
+			_rect(_bande(s, vo["chaussee"], vo["decalage"]), couleur, 0.6, PAVES if typ == "ruelle" else MACADAM)
 	# 3. marquage : ligne médiane des voies principales et bord de digue
 	for s in segs:
 		var vo: Dictionary = s[4]
@@ -867,7 +883,7 @@ func _amenagement(type: String, r: Rect2, detail) -> void:
 			_rect(r, HAIE.darkened(0.12), 1.0)
 			_d_rect(r, HAIE.lightened(0.10), false, 0.004)
 		"parking":
-			_rect(r, CHAUSSEE.lightened(0.10), 1.0)
+			_rect(r, CHAUSSEE.lightened(0.10), 1.0, MACADAM)
 			_d_rect(r, BORDURE, false, 0.012)
 			var selon_u: bool = detail["selon_u"]
 			var l: float = detail["largeur"]

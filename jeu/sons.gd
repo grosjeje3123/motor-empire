@@ -37,6 +37,8 @@ var economie_proposee := false    # déjà proposé une fois, sur un appareil qu
 var cadence_30 := OS.has_feature("mobile")
 var grand_texte := OS.has_feature("mobile")      # 0.10a23 : textes agrandis de 15 % (par défaut sur tablette)
 var cote_ouvert := true             # colonne des conseils et des offres, à gauche de la ville (0.10 : repliable)
+var rendu := "original"          # rendu de la ville (jeu/rendu_ville.gd, PROFILS)
+var finesse := 1.0               # finesse du dessin de la ville : 1, 0.83, 0.75, 0.67 ou 0.5
 var fps := false                 # affiche les images par seconde dans un coin (pour juger la fluidité sur tablette)
 
 
@@ -49,6 +51,8 @@ func _ready() -> void:
 		guide = bool(cf.get_value("jeu", "guide", true))
 		saisons = bool(cf.get_value("jeu", "saisons", true))
 		fps = bool(cf.get_value("jeu", "fps", false))
+		rendu = String(cf.get_value("jeu", "rendu", "original"))
+		finesse = float(cf.get_value("jeu", "finesse", 1.0))
 		cote_ouvert = bool(cf.get_value("jeu", "cote_ouvert", true))
 		economie = bool(cf.get_value("jeu", "economie", false))
 		economie_proposee = bool(cf.get_value("jeu", "economie_proposee", false))
@@ -101,6 +105,8 @@ func enregistrer() -> void:
 	cf.set_value("jeu", "guide", guide)
 	cf.set_value("jeu", "saisons", saisons)
 	cf.set_value("jeu", "fps", fps)
+	cf.set_value("jeu", "rendu", rendu)
+	cf.set_value("jeu", "finesse", finesse)
 	cf.set_value("jeu", "cote_ouvert", cote_ouvert)
 	cf.set_value("jeu", "economie", economie)
 	cf.set_value("jeu", "economie_proposee", economie_proposee)

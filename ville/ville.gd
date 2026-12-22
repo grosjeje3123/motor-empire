@@ -184,6 +184,11 @@ var masque_champs: ImageTexture    # vue de loin : où sont les cultures (un gen
 var sol_cuit: Sprite2D            # le même sol cuit en texture, lisse de loin
 signal sol_pret
 var objets: Node2D
+var echelle_ecran := 0.0            # pixels dessinés par unité, quand la ville a sa propre fenêtre de rendu (jeu/rendu_ville.gd)
+var ombres_portees := false         # profil « Rétro miniature » : ombres courtes vers le bas à droite
+var _portees: Array = []            # leurs maillages
+var _portees_attente: Array = []
+var echelles                        # 0.11a4 : de loin, les dessins fixes passent par un atlas commun (ville/echelles.gd)
 ## 0.11a3 (patine) : les ombres de contact, entre le sol et les dessins. Un seul maillage pour toute la ville (un
 ## appel de dessin), plus un petit maillage par îlot sorti de terre en cours de partie (jeu/croissance.gd).
 var ombres: Node2D
@@ -504,6 +509,7 @@ func _construire() -> void:
 	objets = Node2D.new()
 	objets.y_sort_enabled = true
 	add_child(objets)
+	echelles = preload("res://ville/echelles.gd").new(objets)
 	for a in campagne:
 		_poser_campagne(a)
 	_reperes_campagne()
@@ -563,6 +569,7 @@ func poser_ombres() -> MeshInstance2D:
 			indices.append_array([base + 1 + k, base + 1 + n + k, base + 1 + n + k2])
 			indices.append_array([base + 1 + k, base + 1 + n + k2, base + 1 + k2])
 	_ombres_attente.clear()
+	var portee: ArrayMesh = _mailler_portees()
 	var tab := []
 	tab.resize(Mesh.ARRAY_MAX)
 	tab[Mesh.ARRAY_VERTEX] = sommets
@@ -573,7 +580,46 @@ func poser_ombres() -> MeshInstance2D:
 	var mi := MeshInstance2D.new()
 	mi.mesh = m
 	ombres.add_child(mi)
+	if portee != null:                   # sous l'ombre de contact du même îlot : montrée et cachée avec elle
+		var mp := MeshInstance2D.new()
+		mp.mesh = portee
+		mp.visible = ombres_portees
+		mi.add_child(mp)
+		_portees.append(mp)
 	return mi
+
+
+## Les ombres portées (0.11a4) : le pied de chaque bâtiment, étiré vers le bas à droite ; plein au pied, éteint au bout.
+## Deux ombres qui se croisent s'ajoutent : les cours fermées sont naturellement plus sombres.
+func _mailler_portees() -> ArrayMesh:
+	if _portees_attente.is_empty():
+		return null
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for o in _portees_attente:
+		var pts: PackedVector2Array = o[0]
+		var dir: Vector2 = o[1]
+		var a: float = o[2]
+		# trois couches de plus en plus longues : la pénombre s'étale au bout de l'ombre
+		for couche in 3:
+			var d := dir * (0.55 + 0.3 * couche)
+			var pieces := pts.duplicate()
+			for q in pts:
+				pieces.append(q + d)
+			var env := Geometry2D.convex_hull(pieces)
+			st.set_color(Color(0.09, 0.075, 0.07, a / 3.0))
+			for k in range(1, env.size() - 2):
+				for q in [env[0], env[k], env[k + 1]]:
+					st.add_vertex(Vector3(q.x, q.y, 0.0))
+	_portees_attente.clear()
+	return st.commit()
+
+
+func montrer_ombres_portees(oui: bool) -> void:
+	ombres_portees = oui
+	for m in _portees:
+		if is_instance_valid(m):
+			m.visible = oui
 
 
 ## Note l'ombre de contact d'un bâtiment : le losange de son pied (coin avant, largeurs des deux faces à l'écran),
@@ -585,6 +631,9 @@ func _ombre_pied(coin: Vector2, gauche: float, droite: float) -> void:
 	var f := coin + dec
 	var pts := PackedVector2Array([f, f + Vector2(droite, -droite * K), f + Vector2(droite - gauche, -(droite + gauche) * K), f + Vector2(-gauche, -gauche * K)])
 	_ombres_attente.append([pts, clampf(0.11 * (gauche + droite), 6.0, 20.0), 0.40])
+	var l := clampf(0.42 * (gauche + droite), 22.0, 74.0)
+	_portees_attente.append([PackedVector2Array([coin, coin + Vector2(droite, -droite * K), coin + Vector2(droite - gauche, -(droite + gauche) * K),
+			coin + Vector2(-gauche, -gauche * K)]), Vector2(l, l * 0.22), 0.36])
 
 
 ## Note l'ombre d'un arbre ou d'un objet rond : une ellipse aplatie sous son pied.
@@ -594,6 +643,10 @@ func _ombre_ronde(pied: Vector2, rayon: float) -> void:
 		var a := TAU * float(k) / 10.0
 		pts.append(pied + Vector2(rayon * 0.28, 0.0) + Vector2(cos(a), sin(a) * K) * rayon * 0.45)
 	_ombres_attente.append([pts, rayon * 0.6, 0.30])
+	var bout := PackedVector2Array()
+	for k in 8:
+		bout.append(pied + Vector2(cos(TAU * k / 8.0), sin(TAU * k / 8.0) * K) * rayon * 0.5)
+	_portees_attente.append([bout, Vector2(rayon * 0.9, rayon * 0.2), 0.32])
 
 
 func parcelle(id: String) -> Dictionary:
@@ -664,6 +717,8 @@ func _cuire_sol() -> void:
 
 ## À appeler quand le zoom change : sol cuit de loin, sol vectoriel de près.
 func regler_detail(zoom: float) -> void:
+	if echelles != null and is_inside_tree():
+		echelles.regler(zoom * (echelle_ecran if echelle_ecran > 0.0 else get_viewport().get_final_transform().get_scale().x))
 	if sol_cuit == null or sol_cuit.texture == null:
 		return
 	var r: float = sol_cuit.get_meta("resolution", 128.0)

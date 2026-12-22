@@ -29,6 +29,10 @@ const VITESSE := 0.32               # voitures : côtés d'îlot par seconde
 var monde := Node2D.new()
 var ville: Ville
 var calque := _Calque.new()
+var _points := _Points.new()         # 0.11a4 : les voitures vues de loin ont leur propre calque, sous les étiquettes
+var rendu                            # 0.11a4 : le rendu de la ville (jeu/rendu_ville.gd), à comparer dans les options
+var _points_t := 0.0
+var _points_vue := Vector3.ZERO      # la vue au dernier dessin des points (position, zoom)
 var zoom := 0.1
 var survol := ""                   # quartier, usage d'usine ("usine_joueur"...), "lot:<id>" ou ""
 var choix := ""                    # quartier sélectionné
@@ -136,6 +140,10 @@ func _ready() -> void:
 	meteo = preload("res://jeu/meteo.gd").new()
 	meteo.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(meteo)
+	_points.carte = self
+	_points.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_points.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(_points)
 	calque.carte = self
 	calque.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	calque.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -144,6 +152,8 @@ func _ready() -> void:
 	visibility_changed.connect(func(): if is_visible_in_tree(): _sur_redimension())
 	Jeu.change.connect(rafraichir)
 	rafraichir()
+	rendu = preload("res://jeu/rendu_ville.gd").new(self)
+	rendu.regler(Sons.rendu, Sons.finesse)
 	_premier_cadrage()
 
 
@@ -449,6 +459,15 @@ func _garer() -> void:
 
 
 # ----------------------------------------------------------------------------- caméra
+## Le zoom le plus lointain : la ville entière occupe encore 80 % de l'écran (0.11a4 ; 0,025 avant, quel que soit
+## l'écran — cinq fois plus loin que nécessaire).
+func zoom_mini() -> float:
+	var r: Rect2 = ville.emprise_ville()
+	if r.size.x <= 0.0 or size.x < 100.0 or size.y < 100.0:
+		return ZOOM_MIN
+	return maxf(ZOOM_MIN, minf(size.x / r.size.x, size.y / r.size.y) * 0.8)
+
+
 func ajuster() -> void:
 	var r: Rect2 = ville.emprise_ville()
 	zoom = clampf(minf(size.x / r.size.x, size.y / r.size.y) * 0.98, ZOOM_MIN, ZOOM_MAX)
@@ -461,7 +480,7 @@ func ajuster() -> void:
 ## Centre la vue sur un point du monde, au zoom donné.
 func viser(p: Vector2, z: float) -> void:
 	_utilisateur = true
-	zoom = clampf(z, ZOOM_MIN, ZOOM_MAX)
+	zoom = clampf(z, zoom_mini(), ZOOM_MAX)
 	monde.scale = Vector2.ONE * zoom
 	monde.position = size / 2 - p * zoom
 	ville.regler_detail(zoom)
@@ -488,7 +507,7 @@ func plan_vers_ecran(p: Vector2) -> Vector2:
 func _zoomer(facteur: float, autour: Vector2) -> void:
 	_utilisateur = true
 	var avant := vers_monde(autour)
-	zoom = clampf(zoom * facteur, ZOOM_MIN, ZOOM_MAX)
+	zoom = clampf(zoom * facteur, zoom_mini(), ZOOM_MAX)
 	monde.scale = Vector2.ONE * zoom
 	monde.position = autour - avant * zoom
 	ville.regler_detail(zoom)
@@ -705,14 +724,22 @@ func _regler_saison() -> void:
 
 
 func _process(delta: float) -> void:
+	if rendu != null:
+		rendu.regler(Sons.rendu, Sons.finesse)
 	ville.regler_detail(zoom)
 	_regler_saison()
 	if not Jeu.en_cours() or not montrer_circulation or not is_visible_in_tree():
 		return
 	var vu := Rect2(-monde.position / zoom, size / zoom).grow(160.0)     # ce qui est à l'écran, en pixels de la ville
 	_circulation.avancer(delta, vu)
-	if zoom < SEUIL_POINTS:
-		calque.queue_redraw()          # vue d'ensemble : les points de couleur suivent les voitures
+	# vue d'ensemble : les points de couleur suivent les voitures, douze fois par seconde (et à chaque mouvement de la
+	# vue) ; les étiquettes, elles, ne sont redessinées que si la vue ou l'économie change (0.11a4)
+	_points_t += delta
+	var vue := Vector3(monde.position.x, monde.position.y, zoom)
+	if vue != _points_vue or (zoom < SEUIL_POINTS and _points_t >= 1.0 / 12.0):
+		_points_t = 0.0
+		_points_vue = vue
+		_points.queue_redraw()
 	_pietons.avancer(delta, zoom, vu)
 	_large.avancer(delta, zoom)
 	_plage.avancer(delta, zoom)
@@ -1031,14 +1058,46 @@ func _circuler_campagne(delta: float) -> void:
 	_ruraux.append(rural)
 
 
-# ----------------------------------------------------------------------------- calque : noms, pastilles, sélection
-class _Calque:
+# ----------------------------------------------------------------------------- calque : la circulation vue de loin
+class _Points:
 	extends Control
 	var carte
+	var dessins := 0                   # pour les tests
 
 	func _draw() -> void:
 		if carte == null or not Jeu.en_cours():
 			return
+		dessins += 1
+		var z: float = carte.zoom
+		# vue d'ensemble : un point à la couleur de la marque sur chaque voiture en circulation
+		if z < carte.SEUIL_POINTS and carte.montrer_circulation:
+			var rp := clampf(2.2 + 9.0 * z, 2.6, 4.2)
+			for auto in carte._circulation.autos:
+				var spv: Sprite2D = auto["sp"]
+				if not is_instance_valid(spv) or not spv.has_meta("marque") or spv.modulate.a < 0.5:
+					continue
+				var pp: Vector2 = carte.vers_ecran(spv.position)
+				draw_circle(pp, rp + 1.2, Color(0.97, 0.95, 0.9, 0.9))
+				draw_circle(pp, rp, spv.get_meta("marque"))
+			for rural in carte._ruraux:
+				var spr: Sprite2D = rural["sprite"]
+				if not is_instance_valid(spr) or not spr.has_meta("marque") or spr.modulate.a < 0.5:
+					continue
+				var pr: Vector2 = carte.vers_ecran(spr.position)
+				draw_circle(pr, rp + 1.2, Color(0.97, 0.95, 0.9, 0.9))
+				draw_circle(pr, rp, spr.get_meta("marque"))
+
+
+# ----------------------------------------------------------------------------- calque : noms, pastilles, sélection
+class _Calque:
+	extends Control
+	var carte
+	var dessins := 0                   # pour les tests
+
+	func _draw() -> void:
+		if carte == null or not Jeu.en_cours():
+			return
+		dessins += 1
 		var f := S.police("Bitter", 700)
 		var f2 := S.police("SourceSans3", 600)
 		var z: float = carte.zoom
@@ -1083,23 +1142,6 @@ class _Calque:
 			_cadre_terrain(carte.ville.parcelle(carte.survol.substr(4)), Color(1, 1, 1, 0.9), 2.0)
 		if carte.lot_choix != "" and carte.choix == "":
 			_cadre_terrain(carte.ville.parcelle(carte.lot_choix), S.OR, 3.0)
-		# vue d'ensemble : un point à la couleur de la marque sur chaque voiture en circulation
-		if z < carte.SEUIL_POINTS and carte.montrer_circulation:
-			var rp := clampf(2.2 + 9.0 * z, 2.6, 4.2)
-			for auto in carte._circulation.autos:
-				var spv: Sprite2D = auto["sp"]
-				if not is_instance_valid(spv) or not spv.has_meta("marque") or spv.modulate.a < 0.5:
-					continue
-				var pp: Vector2 = carte.vers_ecran(spv.position)
-				draw_circle(pp, rp + 1.2, Color(0.97, 0.95, 0.9, 0.9))
-				draw_circle(pp, rp, spv.get_meta("marque"))
-			for rural in carte._ruraux:
-				var spr: Sprite2D = rural["sprite"]
-				if not is_instance_valid(spr) or not spr.has_meta("marque") or spr.modulate.a < 0.5:
-					continue
-				var pr: Vector2 = carte.vers_ecran(spr.position)
-				draw_circle(pr, rp + 1.2, Color(0.97, 0.95, 0.9, 0.9))
-				draw_circle(pr, rp, spr.get_meta("marque"))
 		# noms des quartiers et des usines, sans chevauchement ; 0.10a23 : ils évitent aussi les pastilles des
 		# concessions (elles recouvraient leur texte), et passent devant les points de la circulation
 		var poses: Array = []

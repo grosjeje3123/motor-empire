@@ -107,6 +107,9 @@ func _essai() -> void:
 	var om: Node2D = ville.carte.ville.ombres
 	_verifier(om != null and om.get_child_count() >= 1 and om.get_child(0) is MeshInstance2D and om.get_child(0).mesh.get_surface_count() == 1
 			and om.get_index() < ville.carte.ville.objets.get_index(), "les ombres de contact : un seul maillage, sous les dessins")
+	var Sol = load("res://ville/sol.gd")
+	_verifier(Sol.textures_champs().get_layers() == Sol.COUCHES.size() + Sol.RUES.size() and Sol.RUES.all(func(n): return ResourceLoader.exists("res://assets/rues/%s.png" % n)),
+			"les quatre sols de rue sont chargés à la suite des champs (0.11a4)")
 	p.vitrine()
 	await _attendre(6)
 	var fen: Node = p.calque_fenetres.get_child(p.calque_fenetres.get_child_count() - 1)

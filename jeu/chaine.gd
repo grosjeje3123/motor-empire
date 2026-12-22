@@ -41,11 +41,26 @@ var greve := false                 # les ouvriers ont quitté leur poste
 var _t := 0.0
 var _cycle := 0.0                  # nombre de cycles faits (partie entière) et avancement du cycle en cours
 var sorties := 0                   # voitures sorties depuis l'ouverture de la fenêtre
+## 0.11a4 (ralentissements à l'ouverture de l'usine, sur tablette) : la chaîne se redessinait en entier à chaque
+## image — décor, postes, neuf voitures découpées et triangulées en GDScript. Le décor fixe est maintenant un calque
+## dessiné une seule fois, et les voitures ne sont redessinées que 24 fois par seconde (12 en mode Économie).
+const IMAGES_PAR_SECONDE := 24.0
+const IMAGES_ECONOMIE := 12.0
+var _fond: Control
+var _attente := 0.0
+var dessins := 0                   # nombre de dessins faits (pour les tests)
 
 
 func _ready() -> void:
 	custom_minimum_size.y = 250
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fond = Control.new()
+	_fond.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fond.show_behind_parent = true
+	_fond.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_fond.draw.connect(_dessiner_fond)
+	add_child(_fond)
+	resized.connect(_fond.queue_redraw)
 
 
 ## Durée d'un cycle (avancer d'un poste, puis travailler) : plus courte quand l'usine tourne à plein.
@@ -61,7 +76,12 @@ func _process(delta: float) -> void:
 		var avant := int(floor(_cycle))
 		_cycle += delta / periode()
 		sorties += int(floor(_cycle)) - avant
-	queue_redraw()
+	_attente += delta
+	var sons: Node = get_node_or_null("/root/Sons")
+	var rythme := IMAGES_ECONOMIE if (sons != null and sons.economie) else IMAGES_PAR_SECONDE
+	if _attente >= 1.0 / rythme:
+		_attente = fmod(_attente, 1.0 / rythme)
+		queue_redraw()
 
 
 ## Où en est le cycle : [décalage des voitures depuis leur poste précédent (0 à 1), avancement du travail (0 à 1)].
@@ -81,22 +101,8 @@ func _draw() -> void:
 	var ph := phase()
 	var travaille := cadence > 0.02 and ph.x >= 1.0
 	var tr := ph.y if travaille else 0.0
-	# l'atelier : mur, verrière en dents de scie, fenêtres hautes, sol
-	draw_rect(Rect2(0, 0, w, h), Color("d9d0bd"))
-	draw_rect(Rect2(0, 0, w, h * 0.16), Color("c7bda8"))
-	for i in int(w / 120.0) + 1:
-		draw_colored_polygon(PackedVector2Array([Vector2(i * 120.0, h * 0.16), Vector2(i * 120.0 + 84, h * 0.02), Vector2(i * 120.0 + 120, h * 0.16)]), Color("e9e4d6"))
-		draw_line(Vector2(i * 120.0 + 84, h * 0.02), Vector2(i * 120.0 + 120, h * 0.16), Color("8d8574"), 2.0)
-	for i in int(w / 160.0) + 1:
-		var fx := 40.0 + i * 160.0
-		draw_rect(Rect2(fx, h * 0.22, 70, h * 0.13), Color("bfc9c6"))
-		draw_rect(Rect2(fx, h * 0.22, 70, h * 0.13), Color("8d8574"), false, 2.0)
-		draw_line(Vector2(fx + 35, h * 0.22), Vector2(fx + 35, h * 0.35), Color("8d8574"), 1.5)
+	dessins += 1
 	var sol := h * 0.80
-	draw_rect(Rect2(0, sol, w, h - sol), Color("8b8377"))
-	for i in int(w / 60.0) + 1:                                     # dalles du sol
-		draw_line(Vector2(i * 60.0, sol + 9), Vector2(i * 60.0 - 30, h), Color(0, 0, 0, 0.08), 1.0)
-	draw_rect(Rect2(0, sol - 9, w, 9), Color("4b4640"))              # le convoyeur
 	var defile := ph.x if cadence > 0.02 else 0.0
 	for i in int(w / 26.0) + 2:                                     # maillons : ils n'avancent qu'avec la chaîne
 		var x := fposmod(i * 26.0 + (floor(_cycle) + defile) * pas, w + 26.0) - 13.0
@@ -119,10 +125,6 @@ func _draw() -> void:
 			_ouvriers(i, pas * (i + 0.5), sol, tr, travaille)
 	else:
 		_piquet(pas * 0.5, sol)
-	for i in n:
-		var nom: String = POSTES[i]
-		var lw := police.get_string_size(nom, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
-		draw_string(police, Vector2(pas * (i + 0.5) - lw / 2, h - 10), nom, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("f1e9d8"))
 	if legende != "":
 		var lw2 := police.get_string_size(legende, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
 		draw_rect(Rect2(w - lw2 - 26, h * 0.20, lw2 + 18, 26), Color(0.17, 0.15, 0.13, 0.78))
@@ -131,6 +133,36 @@ func _draw() -> void:
 		var tw := police.get_string_size(arret, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
 		draw_rect(Rect2(w / 2 - tw / 2 - 16, h * 0.30, tw + 32, 40), Color(0.55, 0.18, 0.18, 0.92))
 		draw_string(police, Vector2(w / 2 - tw / 2, h * 0.30 + 28), arret, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color("f8f3e8"))
+
+
+## Le décor fixe, dessiné une fois (et à chaque changement de taille) : mur, verrière en dents de scie, fenêtres
+## hautes, sol, convoyeur, noms des postes.
+func _dessiner_fond() -> void:
+	var f := _fond
+	var w := size.x
+	var h := size.y
+	f.draw_rect(Rect2(0, 0, w, h), Color("d9d0bd"))
+	f.draw_rect(Rect2(0, 0, w, h * 0.16), Color("c7bda8"))
+	for i in int(w / 120.0) + 1:
+		f.draw_colored_polygon(PackedVector2Array([Vector2(i * 120.0, h * 0.16), Vector2(i * 120.0 + 84, h * 0.02), Vector2(i * 120.0 + 120, h * 0.16)]), Color("e9e4d6"))
+		f.draw_line(Vector2(i * 120.0 + 84, h * 0.02), Vector2(i * 120.0 + 120, h * 0.16), Color("8d8574"), 2.0)
+	for i in int(w / 160.0) + 1:
+		var fx := 40.0 + i * 160.0
+		f.draw_rect(Rect2(fx, h * 0.22, 70, h * 0.13), Color("bfc9c6"))
+		f.draw_rect(Rect2(fx, h * 0.22, 70, h * 0.13), Color("8d8574"), false, 2.0)
+		f.draw_line(Vector2(fx + 35, h * 0.22), Vector2(fx + 35, h * 0.35), Color("8d8574"), 1.5)
+	var sol := h * 0.80
+	f.draw_rect(Rect2(0, sol, w, h - sol), Color("8b8377"))
+	for i in int(w / 60.0) + 1:                                     # dalles du sol
+		f.draw_line(Vector2(i * 60.0, sol + 9), Vector2(i * 60.0 - 30, h), Color(0, 0, 0, 0.08), 1.0)
+	f.draw_rect(Rect2(0, sol - 9, w, 9), Color("4b4640"))            # le convoyeur
+	var police := S.police("SourceSans3", 600)
+	var n := POSTES.size()
+	var pas := w / float(n + 1)
+	for i in n:
+		var nom: String = POSTES[i]
+		var lw := police.get_string_size(nom, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+		f.draw_string(police, Vector2(pas * (i + 0.5) - lw / 2, h - 10), nom, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("f1e9d8"))
 
 
 # ----------------------------------------------------------------------------- voitures

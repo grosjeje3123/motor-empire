@@ -66,6 +66,8 @@ func avancer(delta: float, zoom: float) -> void:
 	var voir := zoom >= ZOOM_MINI
 	if actif == "quatorze" and defile != null:
 		defile.avancer(delta)
+		for c in groupes["quatorze"][0].get_children():      # 0.11a4 : de loin, des fanions de deux pixels
+			c.visible = voir
 	if actif == "carnaval" and bande != null:
 		bande.avancer(delta, voir)
 	if actif == "noel" or actif == "braderie" or actif == "muguet":

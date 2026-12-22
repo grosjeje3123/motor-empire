@@ -500,7 +500,7 @@ func _essai() -> void:
 	var sons = root.get_node("Sons")
 	_boutons(p.calque_fenetres, "Afficher les images")[0].button_pressed = true
 	await _attendre(40)
-	_verifier(sons.fps and p.compteur_fps != null and p.compteur_fps.visible and p.compteur_fps.text.ends_with("images/s"), "le compteur d'images par seconde s'affiche (%s)" % (p.compteur_fps.text if p.compteur_fps else "—"))
+	_verifier(sons.fps and p.compteur_fps != null and p.compteur_fps.visible and p.compteur_fps.text.contains("images/s"), "le compteur d'images par seconde s'affiche (%s)" % (p.compteur_fps.text if p.compteur_fps else "—"))
 	_boutons(p.calque_fenetres, "Afficher les images")[0].button_pressed = false
 	await _attendre()
 	_verifier(not sons.fps and not p.compteur_fps.visible, "et se retire")

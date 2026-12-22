@@ -68,8 +68,8 @@ func avancer(delta: float, zoom: float) -> void:
 		for n in groupes[d]:
 			if n.has_meta("detail"):
 				n.set_meta("voir", voir)
-				if n is _Groupe:
-					n.regler_vue(voir)
+			if n is _Groupe:
+				n.regler_vue(voir)             # 0.11a4 : guirlandes comprises
 	if peloton != null and peloton.visible:
 		peloton.avancer(delta, voir)
 

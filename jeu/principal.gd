@@ -1551,9 +1551,34 @@ func _reglages(v: VBoxContainer) -> void:
 	cs.button_pressed = Sons.saisons
 	cs.toggled.connect(func(on): Sons.saisons = on; Sons.enregistrer(); _maj())
 	v.add_child(cs)
+	# 0.11a4 : les rendus de la ville, à comparer ; le changement est immédiat
+	var Rendu := preload("res://jeu/rendu_ville.gd")
+	var hr := U.hbox(10)
+	hr.add_child(U.label("Rendu de la ville", 17, S.ENCRE, 600))
+	var or_ := OptionButton.new()
+	or_.focus_mode = Control.FOCUS_NONE
+	or_.tooltip_text = "À l'essai : même ville, autre aspect. Les textes et les fenêtres restent nets."
+	for k in Rendu.PROFILS:
+		or_.add_item(Rendu.PROFILS[k]["nom"])
+		or_.set_item_metadata(or_.item_count - 1, k)
+		if k == Sons.rendu:
+			or_.select(or_.item_count - 1)
+	or_.item_selected.connect(func(i): Sons.rendu = or_.get_item_metadata(i); Sons.enregistrer())
+	hr.add_child(or_)
+	hr.add_child(U.label("Finesse", 17, S.ENCRE, 600))
+	var of_ := OptionButton.new()
+	of_.focus_mode = Control.FOCUS_NONE
+	of_.tooltip_text = "Une ville dessinée moins finement soulage la carte graphique. L'interface reste en pleine résolution."
+	for x in Rendu.FINESSES:
+		of_.add_item("%d %%" % int(round(x * 100)))
+		if is_equal_approx(x, Sons.finesse):
+			of_.select(of_.item_count - 1)
+	of_.item_selected.connect(func(i): Sons.finesse = Rendu.FINESSES[i]; Sons.enregistrer())
+	hr.add_child(of_)
+	v.add_child(hr)
 	var cf := CheckBox.new()
 	cf.text = "Afficher les images par seconde"
-	cf.tooltip_text = "Un compteur en haut à droite : au-dessous de 30, la ville peine."
+	cf.tooltip_text = "Un compteur en haut à droite, avec le temps de calcul, de dessin et de carte graphique : au-dessous de 30, la ville peine."
 	cf.focus_mode = Control.FOCUS_NONE
 	cf.button_pressed = Sons.fps
 	cf.toggled.connect(func(on): Sons.fps = on; Sons.enregistrer())
@@ -1670,6 +1695,7 @@ func proposer_economie(moyenne: float) -> void:
 ## Compteur d'images par seconde (Options) : en haut à droite, par-dessus tout, rafraîchi deux fois par seconde.
 var compteur_fps: Label
 var _fps_t := 0.0
+var _images: Array = []            # durée des 240 dernières images
 
 
 func _compteur_fps(delta: float) -> void:
@@ -1683,19 +1709,41 @@ func _compteur_fps(delta: float) -> void:
 		compteur_fps.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
 		compteur_fps.add_theme_constant_override("outline_size", 5)
 		compteur_fps.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-		compteur_fps.position = Vector2(-150, 70)
-		compteur_fps.size = Vector2(140, 26)
+		compteur_fps.position = Vector2(-430, 70)
+		compteur_fps.size = Vector2(420, 80)
 		compteur_fps.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		compteur_fps.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		c.add_child(compteur_fps)
+		compteur_fps.visible = false
+	if compteur_fps.visible != Sons.fps:
+		RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), Sons.fps)
 	compteur_fps.visible = Sons.fps
 	if not Sons.fps:
 		return
 	_fps_t += delta
+	_images.append(delta)
+	if _images.size() > 240:
+		_images = _images.slice(-240)
 	if _fps_t >= 0.5:
 		_fps_t = 0.0
 		var n := int(Engine.get_frames_per_second())
-		compteur_fps.text = "%d images/s" % n
+		# 0.11a4 : où passe le temps — calculs du jeu, préparation du dessin, carte graphique
+		var vp := get_viewport().get_viewport_rid()
+		var gpu := RenderingServer.viewport_get_measured_render_time_gpu(vp)
+		var cpu := RenderingServer.viewport_get_measured_render_time_cpu(vp)
+		var rv = ecrans["ville"].carte.rendu if ecrans.has("ville") else null
+		if rv != null and rv.fenetre != null:          # la ville dans sa propre fenêtre de rendu : on ajoute sa part
+			var v2: RID = rv.fenetre.get_viewport_rid()
+			RenderingServer.viewport_set_measure_render_time(v2, true)
+			gpu += RenderingServer.viewport_get_measured_render_time_gpu(v2)
+			cpu += RenderingServer.viewport_get_measured_render_time_cpu(v2)
+		var tri := _images.duplicate()
+		tri.sort()
+		var p95: float = tri[int(tri.size() * 0.95)] * 1000.0 if tri.size() > 20 else 0.0
+		var carte_z: float = ecrans["ville"].carte.zoom if ecrans.has("ville") else 0.0
+		compteur_fps.text = "%d images/s · 95 %% sous %.0f ms\ncalcul %.1f ms · dessin %.1f ms · carte graphique %s\n%d appels · %d Mo vidéo · zoom %.2f" % [n, p95,
+				Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, cpu,
+				("%.1f ms" % gpu) if gpu > 0.0 else "non mesurée", int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)), int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0), carte_z]
 		compteur_fps.add_theme_color_override("font_color", Color("f3e3a6") if n >= 30 else Color("ff9a7a"))
 
 

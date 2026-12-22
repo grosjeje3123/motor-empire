@@ -1,4 +1,4 @@
-extends Node2D
+extends "res://ville/dessin_fige.gd"
 ## Bâtiment provisoire : un volume, avec toit plat ou à deux pentes, et un rez-de-chaussée de couleur
 ## (commerces). L'origine est le coin sud (le plus bas à l'écran).
 
@@ -14,17 +14,21 @@ var rdc := Color.TRANSPARENT       # bandeau du rez-de-chaussée (vitrines, stor
 var toit_colore := false           # toit plat de la couleur du toit (zinc, terrasse) plutôt que du mur
 
 
-func _draw() -> void:
+func _cle() -> Variant:
+	return hash([nord, est, ouest, hauteur, couleur, toit, hauteur_toit, couleur_toit, rdc, toit_colore])
+
+
+func _formes() -> void:          # 0.11a4 : rangé une fois dans un maillage (un seul appel de dessin)
 	var h := Vector2(0, -hauteur)
 	var bord := couleur.darkened(0.45)
 	var gauche := PackedVector2Array([ouest, Vector2.ZERO, h, ouest + h])
 	var droite := PackedVector2Array([Vector2.ZERO, est, est + h, h])
-	draw_colored_polygon(gauche, couleur.darkened(0.12))
-	draw_colored_polygon(droite, couleur.darkened(0.30))
+	_d_poly(gauche, couleur.darkened(0.12))
+	_d_poly(droite, couleur.darkened(0.30))
 	if rdc.a > 0:
 		var b := Vector2(0, -minf(hauteur * 0.3, 34.0))
-		draw_colored_polygon(PackedVector2Array([ouest, Vector2.ZERO, b, ouest + b]), rdc.darkened(0.05))
-		draw_colored_polygon(PackedVector2Array([Vector2.ZERO, est, est + b, b]), rdc.darkened(0.25))
+		_d_poly(PackedVector2Array([ouest, Vector2.ZERO, b, ouest + b]), rdc.darkened(0.05))
+		_d_poly(PackedVector2Array([Vector2.ZERO, est, est + b, b]), rdc.darkened(0.25))
 	_contour(gauche, bord)
 	_contour(droite, bord)
 	var t := Vector2(0, -hauteur_toit)
@@ -38,9 +42,9 @@ func _draw() -> void:
 		var arriere := PackedVector2Array([nh, eh, f2, f1])
 		var avant := PackedVector2Array([f1, f2, h, oh])
 		var pignon := PackedVector2Array([h, eh, f2])
-		draw_colored_polygon(arriere, couleur_toit.lightened(0.10))
-		draw_colored_polygon(pignon, couleur.darkened(0.30))
-		draw_colored_polygon(avant, couleur_toit.darkened(0.05))
+		_d_poly(arriere, couleur_toit.lightened(0.10))
+		_d_poly(pignon, couleur.darkened(0.30))
+		_d_poly(avant, couleur_toit.darkened(0.05))
 		_contour(pignon, bord)
 		_contour(avant, couleur_toit.darkened(0.45))
 	elif toit == "v" and hauteur_toit > 0:
@@ -49,18 +53,18 @@ func _draw() -> void:
 		var arriere := PackedVector2Array([nh, f1, f2, oh])
 		var avant := PackedVector2Array([f1, eh, h, f2])
 		var pignon := PackedVector2Array([oh, h, f2])
-		draw_colored_polygon(arriere, couleur_toit.lightened(0.12))
-		draw_colored_polygon(pignon, couleur.darkened(0.12))
-		draw_colored_polygon(avant, couleur_toit.darkened(0.12))
+		_d_poly(arriere, couleur_toit.lightened(0.12))
+		_d_poly(pignon, couleur.darkened(0.12))
+		_d_poly(avant, couleur_toit.darkened(0.12))
 		_contour(pignon, bord)
 		_contour(avant, couleur_toit.darkened(0.45))
 	else:
 		var dessus := PackedVector2Array([nh, eh, h, oh])
-		draw_colored_polygon(dessus, couleur_toit if toit_colore else couleur.lightened(0.05))
+		_d_poly(dessus, couleur_toit if toit_colore else couleur.lightened(0.05))
 		_contour(dessus, bord)
 
 
 func _contour(poly: PackedVector2Array, c: Color) -> void:
 	var ferme: PackedVector2Array = poly.duplicate()
 	ferme.append(poly[0])
-	draw_polyline(ferme, c, 1.6, true)
+	_d_polyline(ferme, c, 1.6, true)

@@ -1,4 +1,4 @@
-extends Node2D
+extends "res://ville/dessin_fige.gd"
 ## Un tronçon du grillage du circuit d'essai (0.10a12) : poteaux vert sombre, lisse haute, grillage léger. Dessiné à
 ## l'écran, posé au point le plus en avant du tronçon pour se ranger à sa profondeur parmi les dessins de la ville.
 
@@ -16,15 +16,15 @@ func poser(a: Vector2, b: Vector2) -> void:
 	position = avant
 	_a = a - avant
 	_b = b - avant
-	queue_redraw()
+	redessiner()
 
 
-func _draw() -> void:
+func _formes() -> void:          # 0.11a4 : rangé une fois dans un maillage (un seul appel de dessin)
 	var h := Vector2(0, -HAUT)
-	draw_colored_polygon(PackedVector2Array([_a, _b, _b + h, _a + h]), MAILLE)
+	_d_poly(PackedVector2Array([_a, _b, _b + h, _a + h]), MAILLE)
 	var n := maxi(1, int(round(_a.distance_to(_b) / 34.0)))
 	for k in n + 1:
 		var p := _a.lerp(_b, float(k) / n)
-		draw_line(p, p + h * 1.06, POTEAU, 1.6, true)
-	draw_line(_a + h, _b + h, LISSE, 1.2, true)
-	draw_line(_a + h * 0.08, _b + h * 0.08, Color(LISSE, 0.7), 0.8, true)
+		_d_line(p, p + h * 1.06, POTEAU, 1.6, true)
+	_d_line(_a + h, _b + h, LISSE, 1.2, true)
+	_d_line(_a + h * 0.08, _b + h * 0.08, Color(LISSE, 0.7), 0.8, true)
