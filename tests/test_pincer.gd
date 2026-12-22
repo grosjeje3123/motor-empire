@@ -55,6 +55,7 @@ func _glisser(i: int, de: Vector2, a: Vector2) -> void:
 func _essai() -> void:
 	var p = load("res://jeu/principal.tscn").instantiate()
 	root.add_child(p)
+	p.ville_vive = true
 	for i in 30:
 		await process_frame
 	p.fermer_fenetres()

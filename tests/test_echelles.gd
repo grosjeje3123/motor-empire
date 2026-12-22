@@ -67,6 +67,7 @@ func _calme() -> void:
 func _essai() -> void:
 	p = load("res://jeu/principal.tscn").instantiate()
 	root.add_child(p)
+	p.ville_vive = true
 	jeu = root.get_node("Jeu")
 	root.get_node("Sons").guide = false
 	await _attendre(20)
@@ -162,7 +163,7 @@ func _essai() -> void:
 		await _attendre(3)
 		var im: Image = await _vue(carte)
 		var ecart: float = im.compute_image_metrics(ref, false)["mean"]
-		_verifier((ecart < 0.01) if k == "original" else (ecart > 0.5 and ecart < 25.0), "%s : écart avec l'original %.2f" % [Rendu.PROFILS[k]["nom"], ecart])
+		_verifier((ecart < 0.01) if k == "original" else (ecart > 0.5 and ecart < 45.0), "%s : écart avec l'original %.2f" % [Rendu.PROFILS[k]["nom"], ecart])
 		_verifier(carte.zoom == cam[0] and carte.monde.position == cam[1] and carte._touche(coup) == touche, "… sans bouger la caméra, et le toucher vise juste")
 		if k != "original":
 			carte.monde.position += Vector2(3, 5)          # un glissement de quelques pixels : l'image glisse, rien ne grouille

@@ -32,6 +32,8 @@ var calque := _Calque.new()
 var _points := _Points.new()         # 0.11a4 : les voitures vues de loin ont leur propre calque, sous les étiquettes
 var rendu                            # 0.11a4 : le rendu de la ville (jeu/rendu_ville.gd), à comparer dans les options
 var _points_t := 0.0
+var _passage                         # jeu/passage_niveau.gd
+var allure := 1.0                    # 0.11a5 : vitesse des animations de la ville (0 : tout s'arrête) ; réglée par principal.gd
 var _points_vue := Vector3.ZERO      # la vue au dernier dessin des points (position, zoom)
 var zoom := 0.1
 var survol := ""                   # quartier, usage d'usine ("usine_joueur"...), "lot:<id>" ou ""
@@ -121,6 +123,8 @@ func _ready() -> void:
 	for d in ville.digues:
 		lieux.append(d)
 	_pietons = preload("res://jeu/pietons.gd").new(_rues, ville.objets, lieux, ville.obstacles)
+	_pietons.circulation = _circulation
+	_circulation.passants = _pietons._engages
 	_mobilier = preload("res://jeu/mobilier.gd").new(ville)
 	_mobilier.regler(zoom)
 	_sol_saison = preload("res://jeu/saisons.gd").new(ville)
@@ -135,6 +139,8 @@ func _ready() -> void:
 	_croissance.chantiers = _chantiers
 	_calendrier = preload("res://jeu/calendrier.gd").new(ville, _rues, _pietons.textures)
 	_train = preload("res://jeu/train.gd").new(ville)
+	_passage = preload("res://jeu/passage_niveau.gd").new(ville, _train)
+	_circulation.passage = _passage
 	_fumees = preload("res://jeu/fumees.gd").new(ville)
 	_greve = preload("res://jeu/greve.gd").new(ville)
 	meteo = preload("res://jeu/meteo.gd").new()
@@ -283,6 +289,7 @@ func _vedette(c: T.Company) -> T.Model:
 
 
 func rafraichir() -> void:
+	_points.queue_redraw()
 	if not Jeu.en_cours():
 		return
 	# concessions : une par entreprise et par quartier, sur le terrain qu'elle occupe
@@ -730,6 +737,9 @@ func _process(delta: float) -> void:
 	_regler_saison()
 	if not Jeu.en_cours() or not montrer_circulation or not is_visible_in_tree():
 		return
+	# 0.11a5 : la ville suit le temps du jeu — arrêtée en pause, plus vive aux vitesses rapides. Le pas reste borné :
+	# à grande vitesse sur une tablette lente, les voitures ne doivent pas sauter un carrefour.
+	delta = delta * allure if allure <= 1.0 else minf(delta * allure, maxf(delta, 0.12))
 	var vu := Rect2(-monde.position / zoom, size / zoom).grow(160.0)     # ce qui est à l'écran, en pixels de la ville
 	_circulation.avancer(delta, vu)
 	# vue d'ensemble : les points de couleur suivent les voitures, douze fois par seconde (et à chaque mouvement de la
@@ -753,6 +763,7 @@ func _process(delta: float) -> void:
 		_calendrier.regler(-1, self)
 	_calendrier.avancer(delta, zoom)
 	_train.avancer(delta, zoom)
+	_passage.avancer(delta, _train, zoom)
 	if is_instance_valid(_fumees):
 		_fumees.avancer(delta, zoom)
 	_greve.avancer(delta)

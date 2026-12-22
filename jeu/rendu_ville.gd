@@ -4,13 +4,19 @@
 # La grille de pixels est accrochée à la ville : la caméra glisse sous l'image sans que les pixels grouillent.
 extends RefCounted
 
-## clé -> nom, pixellisation (0 à 1), finesse imposée (0 : celle des options), couleurs (0 ou 1), ombres portées
+## Un « gros pixel » a une taille d'écran, pas un nombre de points : environ 480 lignes sur la hauteur, comme en 2001.
+## (0.11a5 : en 0.11a4 il faisait toujours deux points, invisibles sur la dalle très fine de la tablette.)
+const LIGNES := 480.0
+
+## clé -> nom, pixellisation (0 à 1), finesse imposée (0 : celle des options ; -1 : un point par gros pixel), couleurs (0 ou 1), ombres portées
 const PROFILS := {
 	"original": {"nom": "Original", "pixels": 0.0, "finesse": 0.0, "couleurs": 0.0, "ombres": false},
 	"leger": {"nom": "Rétro léger (35 %)", "pixels": 0.35, "finesse": 0.0, "couleurs": 0.0, "ombres": false},
 	"moyen": {"nom": "Rétro intermédiaire (65 %)", "pixels": 0.65, "finesse": 0.0, "couleurs": 0.0, "ombres": false},
-	"integral": {"nom": "Rétro intégral (demi-résolution)", "pixels": 0.0, "finesse": 0.5, "couleurs": 0.0, "ombres": false},
-	"miniature": {"nom": "Rétro miniature", "pixels": 0.4, "finesse": 0.0, "couleurs": 1.0, "ombres": true},
+	"integral": {"nom": "Rétro intégral (gros pixels)", "pixels": 0.0, "finesse": -1.0, "couleurs": 0.0, "ombres": false},
+	"miniature": {"nom": "Rétro miniature", "pixels": 0.55, "finesse": 0.0, "couleurs": 1.0, "ombres": true},
+	"crt": {"nom": "Écran cathodique doux", "pixels": 0.0, "finesse": -1.0, "couleurs": 1.0, "ombres": true, "crt": 0.75},
+	"crt_fort": {"nom": "Écran cathodique marqué", "pixels": 0.0, "finesse": -1.0, "couleurs": 1.0, "ombres": true, "crt": 1.35},
 }
 const FINESSES := [1.0, 0.83, 0.75, 0.67, 0.5]
 ## Réglages de couleur du profil miniature : contraste, saturation, luminosité, chaleur, grain.
@@ -25,23 +31,51 @@ uniform float saturation = 1.0;
 uniform float luminosite = 1.0;
 uniform float chaleur = 0.0;
 uniform float grain = 0.0;
+uniform float cellule = 2.0;          // côté d'un gros pixel, en points
+uniform float crt = 0.0;              // force de l'écran cathodique
 uniform bool net = true;             // texel exact (plein écran ou demi-résolution) plutôt qu'interpolé
 uniform vec2 ancre = vec2(0.0);      // origine de la ville dans la grille : le grain est posé sur la ville, pas sur l'écran
+vec3 ligne(sampler2D tex, vec2 ps, highp vec2 p, float dx) {
+	// lissé le long de la ligne, franc d'une ligne à l'autre : le faisceau du tube
+	return texture(tex, vec2(p.x + dx, floor(p.y) + 0.5) * ps).rgb;
+}
 void fragment() {
 	highp vec2 p = UV / TEXTURE_PIXEL_SIZE;
 	vec4 c = texture(TEXTURE, net ? (floor(p) + 0.5) * TEXTURE_PIXEL_SIZE : UV);
 	if (pixels > 0.0) {
-		// au centre d'un carré de 2 × 2, une lecture interpolée est la moyenne des quatre : le préfiltrage est gratuit
-		vec4 gros = texture(TEXTURE, (floor(p * 0.5) * 2.0 + 1.0) * TEXTURE_PIXEL_SIZE);
+		// la moyenne du gros pixel, en quatre lectures interpolées : préfiltré, il ne scintille pas
+		highp vec2 m = (floor(p / cellule) + 0.5) * cellule;
+		float e = cellule * 0.25;
+		vec4 gros = (texture(TEXTURE, (m + vec2(-e, -e)) * TEXTURE_PIXEL_SIZE) + texture(TEXTURE, (m + vec2(e, -e)) * TEXTURE_PIXEL_SIZE)
+				+ texture(TEXTURE, (m + vec2(-e, e)) * TEXTURE_PIXEL_SIZE) + texture(TEXTURE, (m + vec2(e, e)) * TEXTURE_PIXEL_SIZE)) * 0.25;
 		c = mix(c, gros, pixels);
+	}
+	float fy = 0.0;
+	if (crt > 0.0) {
+		// trois canons mal alignés d'un quart de point, un halo autour des clairs
+		float d = 0.22 * crt;
+		c.rgb = vec3(ligne(TEXTURE, TEXTURE_PIXEL_SIZE, p, -d).r, ligne(TEXTURE, TEXTURE_PIXEL_SIZE, p, 0.0).g, ligne(TEXTURE, TEXTURE_PIXEL_SIZE, p, d).b);
+		vec3 halo = (texture(TEXTURE, UV + vec2(1.8, 0.7) * TEXTURE_PIXEL_SIZE).rgb + texture(TEXTURE, UV + vec2(-1.8, -0.7) * TEXTURE_PIXEL_SIZE).rgb
+				+ texture(TEXTURE, UV + vec2(0.7, -1.8) * TEXTURE_PIXEL_SIZE).rgb + texture(TEXTURE, UV + vec2(-0.7, 1.8) * TEXTURE_PIXEL_SIZE).rgb) * 0.25;
+		c.rgb = mix(c.rgb, halo, 0.22 * crt) + max(halo - 0.55, vec3(0.0)) * 0.35 * crt;
+		fy = fract(p.y) - 0.5;
 	}
 	if (couleurs > 0.0) {
 		vec3 k = (c.rgb - 0.45) * contraste + 0.45;
 		k = mix(vec3(dot(k, vec3(0.3, 0.59, 0.11))), k, saturation) * luminosite;
 		k *= vec3(1.0 + chaleur, 1.0, 1.0 - chaleur * 1.4);
-		highp vec2 g = mod(floor(p * 0.5) - ancre, 512.0);
+		highp vec2 g = mod(floor(p / (crt > 0.0 ? 1.0 : cellule)) - ancre, 512.0);
 		k += (fract(sin(dot(g, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 2.0 * grain;
 		c.rgb = mix(c.rgb, clamp(k, 0.0, 1.0), couleurs);
+	}
+	if (crt > 0.0) {
+		// lignes de balayage (plus minces dans les clairs, comme un vrai tube) et masque de phosphores rouge, vert, bleu
+		float lum = dot(c.rgb, vec3(0.3, 0.59, 0.11));
+		float creux = (0.42 - 0.22 * lum) * crt;
+		c.rgb *= 1.0 - creux * smoothstep(0.08, 0.5, abs(fy)) + creux * 0.42;
+		float t = mod(floor(FRAGCOORD.x), 3.0);
+		vec3 masque = t < 1.0 ? vec3(1.0, 0.0, 0.0) : (t < 2.0 ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
+		c.rgb *= mix(vec3(1.0), masque * 3.0, 0.11 * crt);
 	}
 	COLOR = c;
 }
@@ -75,8 +109,9 @@ func regler(p: String, f: float) -> void:
 			_ouvrir()
 		_mat.set_shader_parameter("pixels", d["pixels"])
 		_mat.set_shader_parameter("couleurs", d["couleurs"])
+		_mat.set_shader_parameter("crt", d.get("crt", 0.0))
 		var r := resolution()
-		_mat.set_shader_parameter("net", r > 0.99 or is_equal_approx(r, 0.5))
+		_mat.set_shader_parameter("net", r > 0.99 or d["finesse"] < 0.0)
 	elif fenetre != null:
 		_fermer()
 	_placer()
@@ -88,7 +123,13 @@ func _a_part(p: String, f: float) -> bool:
 
 func resolution() -> float:
 	var f: float = PROFILS[profil]["finesse"]
-	return f if f > 0.0 else finesse
+	return 1.0 / cellule() if f < 0.0 else (f if f > 0.0 else finesse)
+
+
+## Côté d'un gros pixel, en points de l'écran : 2 en 1080 lignes, 3 sur la tablette (1440 lignes).
+func cellule() -> float:
+	var h: float = carte.get_viewport().get_final_transform().get_scale().x * carte.get_viewport_rect().size.y if carte.is_inside_tree() else 1080.0
+	return maxf(2.0, round(h / LIGNES))
 
 
 func _ouvrir() -> void:
@@ -130,8 +171,10 @@ func _placer() -> void:
 	if fenetre == null or not is_instance_valid(carte) or not carte.is_inside_tree() or carte.size.x < 10.0 or carte.size.y < 10.0:
 		return
 	var k: float = carte.get_viewport().get_final_transform().get_scale().x * resolution()
-	var pas := 2.0 if PROFILS[profil]["pixels"] > 0.0 or PROFILS[profil]["couleurs"] > 0.0 else 1.0
-	var t := Vector2i(((carte.size * k) / 2.0).ceil() * 2.0) + Vector2i(2, 2)
+	var gros := cellule()
+	var pas := gros if PROFILS[profil]["finesse"] >= 0.0 and PROFILS[profil]["pixels"] > 0.0 else 1.0
+	_mat.set_shader_parameter("cellule", gros)
+	var t := Vector2i(((carte.size * k) / pas).ceil() * pas) + Vector2i(int(pas), int(pas))
 	if fenetre.size != t:
 		fenetre.size = t
 	var m: Vector2 = carte.monde.position * k
@@ -140,7 +183,7 @@ func _placer() -> void:
 	image.position = (m - cale) / k
 	image.size = Vector2(t) / k
 	carte.ville.echelle_ecran = k
-	_mat.set_shader_parameter("ancre", (cale / 2.0).floor().posmod(512.0))
+	_mat.set_shader_parameter("ancre", (cale / pas).floor().posmod(512.0))
 
 
 ## Mémoire de l'image de la ville, en mégaoctets (0 : dessin direct).

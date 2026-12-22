@@ -12,6 +12,7 @@ func _essai() -> void:
 	var sortie: String = OS.get_cmdline_user_args()[0]
 	var p = load("res://jeu/principal.tscn").instantiate()
 	root.add_child(p)
+	p.ville_vive = true
 	var jeu = root.get_node("Jeu")
 	root.get_node("Sons").guide = false
 	for i in 30:

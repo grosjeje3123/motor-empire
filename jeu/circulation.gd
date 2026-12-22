@@ -25,6 +25,9 @@ var sorties: Array = []             # [{"noeud": Vector2i, "trace": tracé de la
 var sortie_atteinte := Callable()   # appelé quand une voiture arrive à une sortie : (voiture, indice de la sortie)
 var sorties_prises := 0             # voitures parties par une route de sortie, pour les contrôles
 var entrees := 0                    # voitures arrivées par une route
+var passants := {}                  # passants sur la chaussée, par case (jeu/pietons.gd les tient à jour)
+var passage = null                  # jeu/passage_niveau.gd : barrières baissées, on s'arrête
+var arrets := 0                     # pas où une voiture a cédé à un passant, pour les contrôles
 var autos: Array = []               # toutes les voitures, tous quartiers confondus
 var rng := RandomNumberGenerator.new()
 
@@ -431,7 +434,21 @@ func _pas(delta_tous: float, parite: int) -> void:
 			var devant := rel.dot(adir)
 			if devant > 0.0 and devant < ECART * 1.6 and absf(rel.cross(adir)) < 0.035:
 				cible = minf(cible, a["vmax"] * clampf((devant - ECART * 0.75) / (ECART * 0.8), 0.0, 1.0))
-		a["attente"] = (a.get("attente", 0.0) + delta) if cible < 0.01 else 0.0
+		# 0.11a5 : un passant sur la chaussée, devant soi le long du trajet (virages compris) : on ralentit, on s'arrête
+		if not passants.is_empty() and _passant_devant(a, s):
+			cible = 0.0
+			arrets += 1
+		var au_passage := false            # attendre un train n'est pas un bouchon : la file ne se range pas
+		if passage != null and passage.ferme:
+			var dl: Vector2 = passage.lieu - ap
+			au_passage = dl.length() < 2.2
+			if absf(adir.y) > 0.8 and absf(dl.x) < 0.25:
+				var devant_p: float = dl.y * signf(adir.y)
+				if devant_p > 0.19 and devant_p < 0.36:
+					cible = 0.0
+				elif devant_p >= 0.36 and devant_p < 0.55:
+					cible = minf(cible, a["vmax"] * 0.45)
+		a["attente"] = (a.get("attente", 0.0) + delta) if cible < 0.01 and not au_passage else 0.0
 		# dernier recours : une voiture immobile depuis longtemps (rues saturées) se range et disparaît en fondu
 		if a["attente"] > PATIENCE and not a.has("fondu"):
 			a["fondu"] = 1.0
@@ -474,6 +491,73 @@ func _pas(delta_tous: float, parite: int) -> void:
 				a["sp"].queue_free()
 			continue
 		_placer(a)
+
+
+## Un passant est-il sur le trajet, assez près pour devoir s'arrêter ? On ne freine pas pour qui est déjà derrière
+## le pare-chocs : la voiture dégage.
+func _passant_devant(a: Dictionary, s: float) -> bool:
+	var ap: Vector2 = a["p"]
+	var pres := PackedVector2Array()
+	var c := Vector2i(floori(ap.x / CASE), floori(ap.y / CASE))
+	for dx in range(-1, 2):
+		for dy in range(-1, 2):
+			var l = passants.get(Vector2i(c.x + dx, c.y + dy))
+			if l != null:
+				for q in l:
+					if ap.distance_squared_to(q) < 0.0784:      # 0,28
+						pres.append(q)
+	if pres.is_empty():
+		return false
+	for k in 5:
+		var ici: Vector2 = _sur_trajet(a, s + 0.10 + 0.035 * k)[0]
+		for q in pres:
+			if ici.distance_squared_to(q) < 0.0025:            # 0,05 : la largeur d'une voiture, et un peu
+				return true
+	return false
+
+
+## Une voiture qui roule va-t-elle passer juste devant ce passant, qui avance dans la direction d ?
+func voiture_devant(p: Vector2, d: Vector2) -> bool:
+	var q := p + d * 0.045
+	var c := Vector2i(floori(q.x / CASE), floori(q.y / CASE))
+	for dx in range(-1, 2):
+		for dy in range(-1, 2):
+			var l = _grille.get(Vector2i(c.x + dx, c.y + dy))
+			if l == null:
+				continue
+			for o in l:
+				if o.has("finie") or float(o["v"]) < 0.02:
+					continue
+				var dir: Vector2 = o["dir"]
+				var rel: Vector2 = q - (o["p"] as Vector2)
+				var devant := rel.dot(dir)
+				if devant > -0.09 and devant < 0.12 and absf(rel.cross(dir)) < 0.045 and absf((p - (o["p"] as Vector2)).cross(dir)) > 0.03:
+					return true
+	return false
+
+
+## Un passant peut-il traverser de a à b ? Non si une voiture qui roule va couper son chemin bientôt, ou s'y trouve.
+func voie_libre(a: Vector2, b: Vector2) -> bool:
+	var m := (a + b) / 2.0
+	var demi := a.distance_to(b) / 2.0 + 0.04
+	var t := (b - a).normalized()
+	var c := Vector2i(floori(m.x / CASE), floori(m.y / CASE))
+	for dx in range(-1, 2):
+		for dy in range(-1, 2):
+			var l = _grille.get(Vector2i(c.x + dx, c.y + dy))
+			if l == null:
+				continue
+			for o in l:
+				if o.has("finie"):
+					continue
+				var rel: Vector2 = m - (o["p"] as Vector2)
+				var dir: Vector2 = o["dir"]
+				if absf(rel.dot(t)) > demi + 0.05:
+					continue                                     # elle roule dans une autre rue
+				var devant := rel.dot(Vector2(-t.y, t.x) * signf(dir.dot(Vector2(-t.y, t.x)) + 0.001))
+				if absf(devant) < 0.13 or (devant > 0.0 and devant < 0.42 and float(o["v"]) > 0.02):
+					return false
+	return true
 
 
 ## Point et direction du trajet d'une voiture à l'abscisse s (bornée à la fin du trajet).

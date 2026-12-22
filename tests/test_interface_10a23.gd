@@ -68,6 +68,7 @@ func _essai() -> void:
 	Input.emulate_touch_from_mouse = true
 	p = load("res://jeu/principal.tscn").instantiate()
 	root.add_child(p)
+	p.ville_vive = true
 	jeu = root.get_node("Jeu")
 	root.get_node("Sons").guide = false
 	await _attendre(30)

@@ -80,6 +80,10 @@ var boutons_vitesse: Array = []
 const VITESSES := [["❚❚", "Pause (barre d'espace)"], ["▶", "Temps normal : un mois toutes les 8 secondes"],
 		["▶▶", "Rapide : un mois toutes les 4 secondes"], ["▶▶▶", "Très rapide : un mois toutes les 1,5 seconde"]]
 const SECONDES_MOIS := [0.0, 8.0, 4.0, 1.5]
+## 0.11a5 : l'allure des passants, des voitures, du train… à chaque vitesse. Moins que le temps lui-même (×5 en très
+## rapide) : au-delà, la rue devient illisible.
+const ALLURES := [0.0, 1.0, 1.8, 3.0]
+var ville_vive := false          # outils et tests : la ville s'anime même quand le temps est arrêté
 const MOIS := ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"]
 var vitesse := 0                 # 0 : pause ; 1 à 3 : le temps avance seul
 var _vitesse_avant := 1          # reprise après la pause de la barre d'espace
@@ -526,6 +530,8 @@ func _process(delta: float) -> void:
 	_interface_titre()
 	_promenade(delta)
 	_temps(delta)
+	if ecrans.has("ville") and ecrans["ville"].carte != null:
+		ecrans["ville"].carte.allure = allure_ville()
 	if Jeu.guide_etape < 0 and not Jeu.lecons and not bandeau_guide.visible:
 		return
 	_guide_horloge += delta
@@ -1120,6 +1126,14 @@ func pause_reglage() -> void:
 	pause_de_reglage = true
 	_maj_vitesses()
 	_message("En pause pendant le réglage : « Reprendre » relance le temps à la même vitesse.", true)
+
+
+## L'allure de la ville : celle du temps. Arrêtée en pause et derrière une fenêtre, comme les mois ; vivante pendant
+## la contemplation, le film de la ville, la fondation et après la fin de la partie.
+func allure_ville() -> float:
+	if ville_vive or contemplation or etape != "jeu" or Jeu.finie():
+		return maxf(1.0, ALLURES[vitesse])
+	return 0.0 if calque_fenetres.get_child_count() > 0 else ALLURES[vitesse]
 
 
 ## Le temps qui passe : arrêté par la pause, une fenêtre ouverte, la fondation ou la fin de partie.

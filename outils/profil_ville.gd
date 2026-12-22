@@ -21,6 +21,7 @@ func _essai() -> void:
 	var trimestres: int = int(args[2]) if args.size() > 2 else 8
 	var p = load("res://jeu/principal.tscn").instantiate()
 	root.add_child(p)
+	p.ville_vive = true
 	var jeu = root.get_node("Jeu")
 	root.get_node("Sons").guide = false
 	root.get_node("Sons").economie = eco

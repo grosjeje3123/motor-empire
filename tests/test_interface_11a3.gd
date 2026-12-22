@@ -69,6 +69,7 @@ func _essai() -> void:
 		S.echelle_texte = float(OS.get_cmdline_user_args()[1])
 	p = load("res://jeu/principal.tscn").instantiate()
 	root.add_child(p)
+	p.ville_vive = true
 	jeu = root.get_node("Jeu")
 	root.get_node("Sons").guide = false
 	await _attendre(30)

@@ -70,6 +70,7 @@ func _offre(o: Dictionary) -> Dictionary:
 func _essai() -> void:
 	p = load("res://jeu/principal.tscn").instantiate()
 	root.add_child(p)
+	p.ville_vive = true
 	jeu = root.get_node("Jeu")
 	await _attendre(30)
 	p.fermer_fenetres()

@@ -44,6 +44,7 @@ func _textes(racine: Node) -> String:
 func _essai() -> void:
 	p = load("res://jeu/principal.tscn").instantiate()
 	root.add_child(p)
+	p.ville_vive = true
 	jeu = root.get_node("Jeu")
 	var sons = root.get_node("Sons")
 	await _attendre(30)

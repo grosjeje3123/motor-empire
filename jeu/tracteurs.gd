@@ -64,6 +64,7 @@ func _init(ville: Ville) -> void:
 	ville.move_child(sol, ville.objets.get_index())
 	for k in mini(NB, champs.size()):
 		var e := _Tracteur.new()
+		e.rouge = engins.size() % 3 == 1
 		e.visible = false
 		ville.objets.add_child(e)
 		engins.append(e)
@@ -158,7 +159,23 @@ func avancer(delta: float, zoom: float) -> void:
 		var p: Array = c["passes"][c["k"]]
 		var longueur: float = p[0].distance_to(p[1])
 		c["s"] += VITESSE * delta
+		if c.has("virage"):                  # 0.11a5 : le demi-tour en bout de champ
+			c["virage"] += delta / 2.6
+			c["s"] = 0.0
+			var vi: Array = c["courbe"]
+			var x: float = minf(c["virage"], 1.0)
+			var y := 1.0 - x
+			var ici: Vector2 = vi[0] * y * y * y + vi[1] * 3.0 * y * y * x + vi[2] * 3.0 * y * x * x + vi[3] * x * x * x
+			var d: Vector2 = (vi[1] - vi[0]) * y * y + (vi[2] - vi[1]) * 2.0 * y * x + (vi[3] - vi[2]) * x * x
+			if x >= 1.0:
+				c.erase("virage")
+			engins[k].visible = voir
+			engins[k].position = Ville.ecran(ici.x, ici.y)
+			engins[k].cap(d)
+			continue
 		if c["s"] >= longueur:
+			var bout: Vector2 = p[1]
+			var sens_a: Vector2 = (p[1] - p[0]).normalized()
 			c["fait"].append(p)
 			c["s"] = 0.0
 			c["k"] += 1
@@ -170,15 +187,15 @@ func avancer(delta: float, zoom: float) -> void:
 				continue
 			p = c["passes"][c["k"]]
 			longueur = p[0].distance_to(p[1])
+			if bout.distance_to(p[0]) < 0.45:
+				var sens_b: Vector2 = (p[1] - p[0]).normalized()
+				c["courbe"] = [bout, bout + sens_a * 0.17, p[0] - sens_b * 0.17, p[0]]
+				c["virage"] = 0.0
 		var pos: Vector2 = p[0].lerp(p[1], clampf(c["s"] / maxf(longueur, 0.001), 0.0, 1.0))
 		var e = engins[k]
 		e.visible = voir
 		e.position = Ville.ecran(pos.x, pos.y)
-		var sens := Ville.ecran(p[1].x, p[1].y) - Ville.ecran(p[0].x, p[0].y)
-		e.vers_gauche = sens.x < 0
-		e.vers_bas = sens.y > 0
-		e.t = _t + k
-		e.queue_redraw()
+		e.cap(p[1] - p[0])
 	_redessin += delta
 	if _redessin > 0.25:                 # la bande en cours s'allonge derrière le tracteur
 		_redessin = 0.0
@@ -256,36 +273,27 @@ class _Champ extends "res://ville/dessin_fige.gd":
 					s += 0.32
 
 
-## Un tracteur des années 50 (un Ferguson TE20, le « petit gris »), avec sa charrue ou sa moissonneuse-lieuse.
-## 0.10a20 : les images de GPT (outils/vehicules/decouper.py), vues de l'avant quand il descend à l'écran, de
-## l'arrière quand il remonte, retournées selon le sens du sillon.
-class _Tracteur extends Node2D:
-	const ECHELLE := 0.5
-	const ANCRES := {"charrue_av": Vector2(134.5, 136.3), "charrue_ar": Vector2(121.5, 156.3),
-			"moisson_av": Vector2(183.5, 186.0), "moisson_ar": Vector2(182.8, 193.7)}
-	var vers_gauche := false
-	var vers_bas := true
-	var moisson := false
-	var t := 0.0
-	var _sp: Sprite2D
-	var _cle := ""
+## Un tracteur des années 50, gris Ferguson ou rouge McCormick, avec sa charrue ou sa moissonneuse-lieuse. 0.11a5 : un
+## modèle 3D (outils/vehicules3d/tracteur.gd) rendu en seize directions, comme les voitures ; il tourne vraiment.
+class _Tracteur extends Sprite2D:
+	var moisson := false:
+		set(x):
+			moisson = x
+			_charger()
+	var rouge := false
 
 	func _ready() -> void:
-		_sp = Sprite2D.new()
-		_sp.centered = false
-		_sp.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		add_child(_sp)
+		hframes = 4
+		vframes = 4
+		offset = Vector2(0, -20)
+		scale = Vector2.ONE * Ville.VOITURE * 2.0 * 82.0 / 62.0        # à l'échelle des voitures
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		_charger()
 
-	func _draw() -> void:
-		if _sp == null:
-			return
-		var nom := ("moisson_" if moisson else "charrue_") + ("av" if vers_bas else "ar")
-		# les images vont vers le bas à droite (avant) ou le haut à gauche (arrière) : sinon, en miroir
-		var miroir := vers_gauche if vers_bas else not vers_gauche
-		var cle := nom + str(miroir)
-		if cle == _cle:
-			return
-		_cle = cle
-		_sp.texture = load("res://assets/vehicules/tracteur_%s.png" % nom)
-		_sp.offset = -ANCRES[nom]
-		_sp.scale = Vector2(-ECHELLE if miroir else ECHELLE, ECHELLE)
+	func _charger() -> void:
+		texture = load("res://assets/voitures3d/tracteur_%s_%s.png" % ["moisson" if moisson else "charrue", "rouge" if rouge else "gris"])
+
+	## Tourne l'engin dans la direction d (plan de la ville).
+	func cap(d: Vector2) -> void:
+		if d.length_squared() > 1e-8:
+			frame = posmod(int(round(atan2(d.y, d.x) / (TAU / 16.0))), 16)

@@ -27,6 +27,7 @@ func _attendre(n: int = 3) -> void:
 func _essai() -> void:
 	p = load("res://jeu/principal.tscn").instantiate()
 	root.add_child(p)
+	p.ville_vive = true
 	jeu = root.get_node("Jeu")
 	root.get_node("Sons").guide = false
 	await _attendre(30)

@@ -62,6 +62,7 @@ func _poser(o: Dictionary) -> Dictionary:
 func _essai() -> void:
 	p = load("res://jeu/principal.tscn").instantiate()
 	root.add_child(p)
+	p.ville_vive = true
 	jeu = root.get_node("Jeu")
 	root.get_node("Sons").guide = true
 	await _attendre(30)
@@ -581,7 +582,7 @@ func _essai() -> void:
 		for k in 3000:
 			trn.avancer(0.1, 1.0)
 			vus[trn.etat] = true
-		_verifier(trn.vehicules.size() == 5 and vus.has("arrivee") and vus.has("a_quai") and vus.has("depart") and trn.passages >= 1, "le train entre en gare, s'arrête à quai et repart (%d départs en 5 minutes)" % trn.passages)
+		_verifier(trn.vehicules.size() == 4 and vus.has("arrivee") and vus.has("a_quai") and vus.has("depart") and trn.passages >= 1, "le train entre en gare, s'arrête à quai et repart (%d départs en 5 minutes)" % trn.passages)
 
 	print("TOUT BON" if echecs == 0 else "%d ÉCHEC(S)" % echecs)
 	quit(echecs)

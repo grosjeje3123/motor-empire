@@ -1,6 +1,6 @@
 # Motor Empire 0.8 et 0.9 — notes pour la relecture et la session de test
 
-État au 22 décembre 2026, version 0.11-alpha4. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
+État au 22 décembre 2026, version 0.11-alpha5. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
 
 ## Ce que la 0.8 ajoute
 
@@ -18,6 +18,24 @@ partie de onze ans.
 | Transfert de technologie | ingénieur en chef | à partir de 1952, recherche en cours sans brevet | 150 % de ce qui reste à financer ; acquis tout de suite |
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
+
+## Ce que la 0.11a5 ajoute : une rue qui se tient, un écran cathodique, des bâtiments qui ont vécu
+
+- **Le temps et la ville.** En pause, ou derrière une fenêtre, passants, voitures, train et tracteurs s'arrêtent ; aux
+  vitesses rapides ils s'animent plus vite (`ALLURES` : 1, 1,8 et 3 fois). « Contempler » et le film gardent une ville
+  vivante. `ville_vive` (outils, tests) l'anime même en pause.
+- **Voitures et passants se voient** (`jeu/pietons.gd`, `jeu/circulation.gd`). Les passants coupaient les carrefours par
+  le milieu et y faisaient leurs pauses ; ils vont maintenant de coin en coin, attendent que la voie soit libre, et les
+  voitures cèdent à ceux qui traversent. Mesuré sur deux minutes (`tests/test_rue.gd`) : 633 passants traversés avant,
+  une quinzaine au plus maintenant ; 2 % des voitures à l'arrêt.
+- **Passage à niveau** (`jeu/passage_niveau.gd`) devant la gare : barrières, madriers, maison du garde-barrière. La rame
+  perd une voiture : à quai, la dernière restait en travers du boulevard.
+- **Tracteur en 3D** (`outils/vehicules3d/tracteur.gd`, `rendre_tracteurs.sh`), seize directions, charrue ou
+  moissonneuse-lieuse, gris ou rouge, avec de vrais demi-tours.
+- **Rendus.** Deux profils « Écran cathodique » (doux, marqué) : lignes de balayage, phosphores, halo. Les gros pixels
+  ont une taille d'écran (480 lignes) et non plus deux points, invisibles sur la dalle de la tablette.
+- **Patine des bâtiments** (`outils/patine/salir.py`, originaux dans `outils/patine/originaux`) : pieds de murs, coulures,
+  suie, tuiles inégales ; le liseré clair du découpage disparaît. Vaut pour tous les rendus.
 
 ## Ce que la 0.11a4 ajoute : les sols de rue
 

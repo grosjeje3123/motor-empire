@@ -21,6 +21,8 @@ var rng := RandomNumberGenerator.new()
 var textures := {}
 var objets: Node2D
 var visibles := true
+var circulation = null             # jeu/circulation.gd : les voitures et les passants se voient (0.11a5)
+var _engages := {}                 # passants sur la chaussée en ce moment, par case de 0,5 (lu par la circulation)
 var economie := false               # un passant sur deux seulement
 
 
@@ -72,8 +74,8 @@ func _creer(q: String) -> void:
 		a = b
 		b = t
 	var cote := 1 if rng.randf() < 0.5 else -1
-	var depart := Ville.noeud(a) + trottoir(a, b, cote)
-	var arrivee := Ville.noeud(b) + trottoir(a, b, cote)
+	var depart := coin(a, _quart(b - a, cote))
+	var arrivee := coin(b, _quart(a - b, cote))
 	var nom: String = SILHOUETTES[rng.randi_range(0, SILHOUETTES.size() - 1)]
 	var sp := Sprite2D.new()
 	sp.texture = textures[nom]
@@ -167,27 +169,57 @@ func _suite(g: Dictionary) -> void:
 				break
 	if not siennes.is_empty() and rng.randf() < 0.85:
 		options = siennes
-	var c: Vector2i = options[rng.randi_range(0, options.size() - 1)]
-	var cote: int = g["cote"]
-	var d_in := Vector2(b - a)
-	var d_out := Vector2(c - b)
-	if d_in.dot(d_out) < -0.5:
-		cote = -cote                                  # demi-tour : on repart en face
-	elif absf(d_in.cross(d_out)) > 0.5:
-		# tourner : rester sur le même pâté de maisons (coin du quadrant où l'on se trouve), parfois traverser
-		var perp := Vector2(0, cote) if a.y == b.y else Vector2(cote, 0)
-		var quadrant := -d_in + perp
-		var cote_sortie := int(signf(quadrant.y if b.y == c.y else quadrant.x))
-		cote = cote_sortie if rng.randf() < 0.75 else -cote_sortie
-	elif rng.randf() < 0.2:
-		cote = -cote                                  # traverser la rue au passage piéton
+	# 0.11a5 : on marche de coin de trottoir en coin de trottoir. Avant, le trajet passait par le milieu du carrefour,
+	# où l'on faisait même des pauses : les voitures traversaient les passants. Le plus souvent, on reste sur son pâté de
+	# maisons ; sinon on traverse une rue (deux au plus), d'un coin à l'autre.
+	var ici := _quart(a - b, g["cote"])                 # le coin où l'on arrive
+	var suites: Array = []                              # [nœud suivant, côté, traversées]
+	for n in options:
+		for cote in [-1, 1]:
+			var la := _quart(n - b, cote)
+			suites.append([n, cote, int(la.x != ici.x) + int(la.y != ici.y)])
+	var vise := 0 if rng.randf() < 0.72 else 1
+	var bonnes: Array = suites.filter(func(x): return x[2] == vise)
+	if bonnes.is_empty():
+		bonnes = suites.filter(func(x): return x[2] <= 1)
+	if bonnes.is_empty():
+		bonnes = suites
+	var choix: Array = bonnes[rng.randi_range(0, bonnes.size() - 1)]
+	var c: Vector2i = choix[0]
+	var fin := _quart(c - b, choix[1])
+	var etapes: Array = []                              # [point, on traverse une rue pour y aller ?]
+	if fin.x != ici.x and fin.y != ici.y:
+		ici = Vector2i(fin.x, ici.y) if rng.randf() < 0.5 else Vector2i(ici.x, fin.y)
+		etapes.append([coin(b, ici), true])
+	if fin != ici:
+		etapes.append([coin(b, fin), true])
 	g["a"] = b
 	g["b"] = c
-	g["cote"] = cote
-	g["cible"] = Ville.noeud(c) + trottoir(b, c, cote)
-	g["coin"] = Ville.noeud(b) + trottoir(b, c, cote)
+	g["cote"] = choix[1]
+	g["cible"] = coin(c, _quart(b - c, choix[1]))
+	g["etapes"] = etapes
 	if rng.randf() < 0.15:
-		g["pause"] = rng.randf_range(1.0, 4.0)        # on s'arrête un instant (vitrine, conversation)
+		g["pause"] = rng.randf_range(1.0, 4.0)        # on s'arrête un instant au coin (vitrine, conversation)
+
+
+## Signale aux voitures un passant sur la chaussée : où il est, et où il sera dans un instant.
+func _signaler(p: Vector2, d: Vector2) -> void:
+	for q in ([p] if d == Vector2.ZERO else [p, p + d * 0.05]):
+		var cle := Vector2i(floori(q.x / 0.5), floori(q.y / 0.5))
+		if not _engages.has(cle):
+			_engages[cle] = PackedVector2Array()
+		_engages[cle].append(q)
+
+
+## Le quart d'un carrefour où l'on se trouve, venant ou partant dans la direction d (du nœud vers la rue), côté « cote ».
+static func _quart(d: Vector2i, cote: int) -> Vector2i:
+	return Vector2i(signi(d.x), cote) if d.y == 0 else Vector2i(cote, signi(d.y))
+
+
+## Le coin de trottoir d'un carrefour, dans ce quart.
+static func coin(n: Vector2i, quart: Vector2i) -> Vector2:
+	return Ville.noeud(n) + trottoir(n, n + Vector2i(1, 0), quart.y) + trottoir(n, n + Vector2i(0, 1), quart.x)
+
 
 
 ## Mode économie : un passant sur deux disparaît (ni dessiné ni animé).
@@ -218,6 +250,7 @@ func avancer(delta: float, zoom: float, vu := Rect2()) -> void:
 	if voir != visibles:
 		visibles = voir
 		_montrer()
+	_engages.clear()
 	if not voir:
 		return
 	_horloge += delta
@@ -241,14 +274,36 @@ func avancer(delta: float, zoom: float, vu := Rect2()) -> void:
 			var sp: Sprite2D = g["sp"]
 			sp.frame = (sp.frame / 8) * 8         # immobile : image de repos
 			continue
-		var but: Vector2 = g["coin"] if g.has("coin") else g["cible"]
+		var etapes: Array = g.get("etapes", [])
 		var p: Vector2 = g["p"]
+		var but: Vector2 = etapes[0][0] if not etapes.is_empty() else g["cible"]
 		var dv := but - p
 		var pas: float = g["vitesse"] * dt
+		if circulation != null and circulation.passage != null and circulation.passage.ferme:
+			var dl: Vector2 = circulation.passage.lieu - p
+			if absf(dl.x) < 0.35 and absf(dv.y) > absf(dv.x) and signf(dl.y) == signf(dv.y) and absf(dl.y) > 0.09 and absf(dl.y) < 0.17:
+				(g["sp"] as Sprite2D).frame = ((g["sp"] as Sprite2D).frame / 8) * 8      # le train passe : on attend
+				continue
+		if not etapes.is_empty() and etapes[0][1]:
+			# au bord du trottoir : on laisse passer les voitures, quatre secondes au plus ; ensuite elles s'arrêtent
+			if not g.get("engage", false):
+				g["attend"] = g.get("attend", 0.0) + dt
+				if circulation != null and g["attend"] < 4.0 and not circulation.voie_libre(p, but):
+					(g["sp"] as Sprite2D).frame = ((g["sp"] as Sprite2D).frame / 8) * 8
+					continue
+				g["engage"] = true
+				g["attend"] = 0.0
+			elif circulation != null and g["attend"] < 3.0 and circulation.voiture_devant(p, dv.normalized()):
+				g["attend"] += dt                         # une voiture passe juste devant : on la laisse filer
+				(g["sp"] as Sprite2D).frame = ((g["sp"] as Sprite2D).frame / 8) * 8
+				_signaler(p, Vector2.ZERO)
+				continue
+			pas *= 1.7                                    # on presse le pas sur la chaussée
 		if dv.length() <= pas:
 			p = but
-			if g.has("coin"):
-				g.erase("coin")
+			if not etapes.is_empty():
+				etapes.pop_front()
+				g["engage"] = false
 			elif g.has("zone"):
 				g["cible"] = _point(g["zone"], g["obs"], p)
 				if rng.randf() < 0.5 or g["cible"] == p:
@@ -260,6 +315,8 @@ func avancer(delta: float, zoom: float, vu := Rect2()) -> void:
 		g["p"] = p
 		g["pas"] += pas
 		_poser(g, dv.normalized())
+		if g.get("engage", false):
+			_signaler(p, dv.normalized())
 
 
 func _poser(g: Dictionary, dir: Vector2) -> void:

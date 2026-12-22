@@ -28,6 +28,7 @@ func _attendre(n: int = 3) -> void:
 func _essai() -> void:
 	var p = load("res://jeu/principal.tscn").instantiate()
 	root.add_child(p)
+	p.ville_vive = true
 	var jeu = root.get_node("Jeu")
 	root.get_node("Sons").guide = false
 	root.get_node("Sons").saisons = false
@@ -162,20 +163,30 @@ func _essai() -> void:
 	for v in trn.vehicules:
 		if v._sp != null and v._sp.texture != null and "assets/vehicules/train_" in v._sp.texture.resource_path:
 			images += 1
-	_verifier(images == 5, "les cinq véhicules de la rame sont des images (%d)" % images)
-	_verifier("_av" in trn.vehicules[0]._sp.texture.resource_path and "voiture_av" in trn.vehicules[4]._sp.texture.resource_path, "arrivé en gare : vu de l'avant")
+	_verifier(images == 4, "les quatre véhicules de la rame sont des images (%d)" % images)
+	_verifier("_av" in trn.vehicules[0]._sp.texture.resource_path and "voiture_av" in trn.vehicules[3]._sp.texture.resource_path, "arrivé en gare : vu de l'avant")
 	trn._sortant = true
 	trn.etat = "depart"
 	trn.avancer(0.0, 1.0)
 	await _attendre(2)
-	_verifier("loco_ar" in trn.vehicules[0]._sp.texture.resource_path and "voiture_ar" in trn.vehicules[4]._sp.texture.resource_path
-			and "voiture_av" in trn.vehicules[3]._sp.texture.resource_path, "au départ : vu de l'arrière, feux rouges sur la dernière voiture seulement")
+	_verifier("loco_ar" in trn.vehicules[0]._sp.texture.resource_path and "voiture_ar" in trn.vehicules[3]._sp.texture.resource_path
+			and "voiture_av" in trn.vehicules[2]._sp.texture.resource_path, "au départ : vu de l'arrière, feux rouges sur la dernière voiture seulement")
 	var tc = carte._tracteurs
 	tc.regler("ete")
 	tc.avancer(0.1, 1.0)
 	await _attendre(2)
 	var e0 = tc.engins[0]
-	_verifier(e0._sp != null and e0._sp.texture != null and "tracteur_moisson" in e0._sp.texture.resource_path, "en été, le tracteur tire sa moissonneuse-lieuse (image)")
+	_verifier(e0.texture != null and "voitures3d/tracteur_moisson" in e0.texture.resource_path and e0.hframes == 4, "en été, le tracteur tire sa moissonneuse-lieuse (modèle 3D, seize vues)")
+	var caps := {}
+	for k in 16:
+		e0.cap(Vector2.from_angle(TAU * k / 16.0))
+		caps[e0.frame] = true
+	_verifier(caps.size() == 16, "il a une vue pour chaque direction")
+	var tourne := false
+	for k in 3000:
+		tc.avancer(0.1, 1.0)
+		tourne = tourne or tc.chantiers.any(func(c): return c.has("virage"))
+	_verifier(tourne, "il fait demi-tour en bout de champ")
 
 	print("TOUT BON" if echecs == 0 else "%d ÉCHEC(S)" % echecs)
 	quit(echecs)

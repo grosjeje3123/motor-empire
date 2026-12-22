@@ -12,6 +12,7 @@ func _essai() -> void:
 	DirAccess.make_dir_recursive_absolute(dossier)
 	var p = load("res://jeu/principal.tscn").instantiate()
 	root.add_child(p)
+	p.ville_vive = true
 	root.get_node("Sons").guide = false
 	for i in 60:
 		await process_frame

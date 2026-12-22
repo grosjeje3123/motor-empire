@@ -2138,6 +2138,18 @@ func _reperes_campagne() -> void:
 					var cc := case_du_plan(q)
 					_monument("garde_barriere", cc.x, cc.y, q - Vector2(bloc_u(cc.x), bloc_v(cc.y)), 0.35)
 					return
+	for vo in voies:                     # 0.11a5 : ou une rue droite, devant la gare
+		var na := noeud(vo["a"])
+		var nb := noeud(vo["b"])
+		if absf(na.x - nb.x) > 0.01 or aretes_remplacees.has(cle_arete(vo["a"], vo["b"])):
+			continue
+		for s in range(1, rail.size()):
+			var p = Geometry2D.segment_intersects_segment(na, nb, rail[s - 1], rail[s])
+			if p != null:
+				var q: Vector2 = p + Vector2(-0.52, -0.34)          # dans le pré, côté campagne
+				var cc := case_du_plan(q)
+				_monument("garde_barriere", cc.x, cc.y, q - Vector2(bloc_u(cc.x), bloc_v(cc.y)), 0.35)
+				return
 
 
 func _centre_plan(q: String) -> Vector2:

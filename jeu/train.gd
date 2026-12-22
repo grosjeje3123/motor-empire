@@ -1,6 +1,6 @@
 # Le train (0.9a9) : sur la voie ferrée qui va de la gare au bord de la carte, un train à vapeur arrive, locomotive en
 # tête, et s'arrête à quai ; un peu plus tard, un autre repart vers la campagne. Une rame : la locomotive, son
-# tender et trois voitures vertes. Fumée au départ. Pur habillage.
+# tender et deux voitures vertes. Fumée au départ. Pur habillage.
 # 0.10a20 : la rame est faite des images de GPT (une 141 R, son tender, des voitures SNCF vertes ; découpées par
 # outils/vehicules/decouper.py), vues de l'avant quand elle descend vers la gare, de l'arrière quand elle remonte.
 extends RefCounted
@@ -43,17 +43,17 @@ func _init(ville: Ville) -> void:
 	for k in range(1, rail.size()):
 		cumul.append(cumul[-1] + rail[k - 1].distance_to(rail[k]))
 	longueur = cumul[-1]
-	for k in 5:
+	for k in 4:                          # 0.11a5 : deux voitures et non trois, sinon la rame à quai barrait le boulevard
 		var v := _Vehicule.new()
-		v.genre = ["loco", "tender", "voiture", "voiture", "voiture"][k]
-		v.dernier = k == 4
+		v.genre = ["loco", "tender", "voiture", "voiture"][k]
+		v.dernier = k == 3
 		v.visible = false
 		ville.objets.add_child(v)
 		vehicules.append(v)
 
 
 func longueur_rame() -> float:
-	return LONG_LOCO + LONG_TENDER + 3 * LONG_VOITURE + 4 * JEU
+	return LONG_LOCO + LONG_TENDER + 2 * LONG_VOITURE + 3 * JEU
 
 
 ## Point et direction de la voie à la distance s de la gare.
@@ -123,7 +123,7 @@ func _placer(zoom: float) -> void:
 	# `tete` : distance à la gare de l'avant de la locomotive. En arrivée, la rame s'étend derrière elle vers la
 	# campagne ; au départ, derrière elle vers la gare.
 	var sens := 1.0 if _sortant else -1.0                # sens de marche le long de la voie (+ : vers la campagne)
-	var longs := [LONG_LOCO, LONG_TENDER, LONG_VOITURE, LONG_VOITURE, LONG_VOITURE]
+	var longs := [LONG_LOCO, LONG_TENDER, LONG_VOITURE, LONG_VOITURE]
 	var arriere := tete                                  # avant du véhicule courant
 	for k in vehicules.size():
 		var v = vehicules[k]

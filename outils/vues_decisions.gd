@@ -26,6 +26,7 @@ func _essai() -> void:
 		dossier = OS.get_cmdline_user_args()[0]
 	p = load("res://jeu/principal.tscn").instantiate()
 	root.add_child(p)
+	p.ville_vive = true
 	var jeu = root.get_node("Jeu")
 	root.get_node("Sons").guide = true
 	for i in 30:
