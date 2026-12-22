@@ -1,6 +1,6 @@
 # Motor Empire 0.8 et 0.9 — notes pour la relecture et la session de test
 
-État au 21 décembre 2026, version 0.10-alpha23. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
+État au 21 décembre 2026, version 0.10-alpha24. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
 
 ## Ce que la 0.8 ajoute
 
@@ -18,6 +18,34 @@ partie de onze ans.
 | Transfert de technologie | ingénieur en chef | à partir de 1952, recherche en cours sans brevet | 150 % de ce qui reste à financer ; acquis tout de suite |
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
+
+## Ce que la 0.10a24 ajoute : un cap, des ambitions, un premier choix
+
+Suite des audits (Claude et GPT, 22 décembre) : donner un but au trimestre ordinaire sans en faire un jeu à missions.
+Rien ne change dans le moteur : tout est constat sur la partie (`jeu/carriere.gd`).
+
+**Le cap de carrière.** Huit étapes, de « Les débuts » (100 voitures vendues) à « L'empire » (constructeur le mieux
+valorisé), en passant par le premier trimestre bénéficiaire, la millième voiture, la troisième concession, le premier
+brevet, la vedette du Salon et l'usine de 500 places. La colonne de gauche montre la prochaine à conquérir, avec où
+l'on en est ; chacune est acquise dès que sa condition est remplie, dans n'importe quel ordre. Un personnage la salue
+dans le bilan, le temps s'arrête pour cela (`raison` : « distinction »), et elle entre au journal.
+
+**Deux ambitions facultatives** à la fois, parmi sept (deuxième voiture, quatre trimestres sans perte, commande de
+flotte, notoriété de 80 %, un million de bénéfices cumulés, 5 000 voitures, six quartiers).
+
+**La vitrine.** Les trophées du bureau ouvrent « Votre vitrine » : étapes franchies (avec leur date) et à conquérir,
+ambitions atteintes ; le musée des marques reste à un bouton. Le bilan de fin de partie compte les étapes et les
+ambitions, en plus du rang. Rien de tout cela ne rapporte un franc. Sauvegardé dans `distinctions`.
+
+**Deux projets de départ.** Le bureau d'études propose, pour la première voiture, le projet le plus rentable (usine
+conseillée comprise) et, s'il existe, la meilleure autre carrosserie qui fait mieux sur un point — plus de clients
+(+15 % de ventes) ou moins d'argent engagé (50 000 F de plus en caisse) — pour 80 000 F de moins par trimestre au
+plus. Ce que coûte le second est écrit sur sa carte. Aucune fausse alternative : sinon, un seul projet.
+
+**Le guide commence par lancer le temps.** Quatre étapes avant la première vente (marque, quartiers, voiture, usine),
+puis ▶ et le premier bilan ; la ville, les concessions, l'usine, la recherche et la publicité viennent après.
+
+Test : `tests/test_interface_10a24.gd`.
 
 ## Ce que la 0.10a23 ajoute : le confort de jeu
 

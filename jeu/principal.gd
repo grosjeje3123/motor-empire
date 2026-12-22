@@ -71,6 +71,9 @@ var _appui_t := -1.0                  # secondes depuis que le doigt est posé ;
 var _appui_montre := false
 var toast: Label
 var conseil: VBoxContainer
+var cap: VBoxContainer            # 0.10a24 : le cap de carrière et les deux ambitions, dans la colonne de gauche
+var _cap_panneau: PanelContainer
+const Carriere = preload("res://jeu/carriere.gd")
 var stats := {}
 var bouton_suivant: Button
 var boutons_vitesse: Array = []
@@ -305,6 +308,12 @@ func _etapes_guide() -> Array:
 	var ville = ecrans.get("ville")
 	var sel: String = ville.selection if ville != null else ""
 	return [
+		["maire", "Passer au trimestre suivant", "Votre voiture est en concession. Lancez le temps avec [b]▶[/b], en haut à droite : les mois passent, et à la fin du trimestre le moteur calcule les ventes quartier par quartier, face à Montclair et Adler, puis vous donne le bilan. Pressé ? [b]Trimestre suivant[/b] termine le trimestre tout de suite.",
+				[], w.t >= 1],
+		["directrice", "Lire le bilan : le catalogue", "Premier bilan. Dans le [b]Catalogue[/b] : les ventes de chaque voiture, sa marge, son stock, et son [b]prix[/b], qui vaut pour toutes vos concessions. Trop cher, on n'achète pas ; trop bas, vous ne gagnez rien.",
+				["Ouvrir le catalogue", "catalogue"], _guide_vu.has("catalogue")],
+		["banquier", "Lire le bilan : la banque", "À la [b]Banque[/b] : le compte de résultat, la trésorerie et le [b]point mort[/b], c'est-à-dire le nombre de ventes qui couvre vos charges fixes. Les premières années se jouent souvent à perte : surveillez la trésorerie.",
+				["Ouvrir la banque", "finances"], _guide_vu.has("finances")],
 		["maire", "La ville", "Voici la ville : six quartiers, six clientèles. [b]Touchez un quartier[/b] pour voir ses acheteurs, ce qu'ils attendent d'une voiture et qui leur en vend. Glissez pour vous déplacer, pincez ou tournez la molette pour zoomer.",
 				[], D.DISTRICT.has(sel) or _guide_vu.has("quartier")],
 		["concessionnaire", "Vos concessions", "Vos voitures se vendent dans vos concessions, à la couleur de votre marque. [b]Touchez l'une des vôtres[/b] sur la carte : sa vitrine, ce qu'elle vend, ce qu'elle coûte.",
@@ -315,12 +324,6 @@ func _etapes_guide() -> Array:
 				["Ouvrir la recherche", "recherche"], c.research != null and c.rd_budget > 0],
 		["directrice", "La publicité et le réseau", "On n'achète pas une marque qu'on ne connaît pas. Dans la fenêtre [b]Concessions[/b], onglet [b]Publicité et image[/b] : votre notoriété et le [b]budget de publicité[/b] ; les autres onglets : vos points de vente, vos concurrents.",
 				["Régler la publicité", "publicite"], _guide_vu.has("reseau") or _guide_vu.has("publicite")],
-		["maire", "Passer au trimestre suivant", "Tout est réglé. Lancez le temps avec [b]▶[/b], en haut à droite : les mois passent, et à la fin du trimestre le moteur calcule les ventes quartier par quartier, face à Montclair et Adler, puis vous donne le bilan. Pressé ? [b]Trimestre suivant[/b] termine le trimestre tout de suite.",
-				[], w.t >= 1],
-		["directrice", "Lire le bilan : le catalogue", "Premier bilan. Dans le [b]Catalogue[/b] : les ventes de chaque voiture, sa marge, son stock, et son [b]prix[/b], qui vaut pour toutes vos concessions. Trop cher, on n'achète pas ; trop bas, vous ne gagnez rien.",
-				["Ouvrir le catalogue", "catalogue"], _guide_vu.has("catalogue")],
-		["banquier", "Lire le bilan : la banque", "À la [b]Banque[/b] : le compte de résultat, la trésorerie et le [b]point mort[/b], c'est-à-dire le nombre de ventes qui couvre vos charges fixes. Les premières années se jouent souvent à perte : surveillez la trésorerie.",
-				["Ouvrir la banque", "finances"], _guide_vu.has("finances")],
 		["maire", "Deuxième trimestre", "Ajustez ce que vous voulez (prix, publicité, recherche) : le temps s'est arrêté pour le bilan, [b]▶[/b] le relance.",
 				[], w.t >= 2],
 		["concessionnaire", "S'étendre : un terrain", "Chaque quartier où vous n'êtes pas est un marché presque perdu. [b]Touchez un terrain « À vendre »[/b] : son prix, les clients à sa portée, la prévision de ventes. Rien ne vous oblige à l'acheter tout de suite.",
@@ -554,6 +557,18 @@ func _cote() -> void:
 	dp.add_child(decider)
 	cote.add_child(dp)
 	dp.visible = false
+	_cap_panneau = U.panneau(Color("f3ead6"), 12)
+	_cap_panneau.add_theme_stylebox_override("panel", S.boite(Color(0.953, 0.918, 0.84, 0.97), S.BORDEAUX, 1, 8, 12))
+	cap = U.vbox(4)
+	_cap_panneau.add_child(cap)
+	_cap_panneau.visible = false
+	_cap_panneau.tooltip_text = "Touchez pour ouvrir votre vitrine : les étapes franchies et celles qui restent à conquérir."
+	_cap_panneau.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_cap_panneau.gui_input.connect(func(ev):
+		if (ev is InputEventMouseButton and not ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT) or (ev is InputEventScreenTouch and not ev.pressed):
+			if not _appui_montre:
+				vitrine())
+	cote.add_child(_cap_panneau)
 	var cp := U.panneau(Color("fbf6ea"), 12)
 	cp.add_theme_stylebox_override("panel", S.boite(Color(0.984, 0.965, 0.918, 0.96), S.BORD, 1, 8, 12))
 	conseil = U.vbox(6)
@@ -801,7 +816,117 @@ func montrer_en_ville(selection: String) -> void:
 	ville.rafraichir()
 
 
+## 0.10a24 : le cap (la prochaine étape de carrière, avec où l'on en est) et deux ambitions facultatives.
+func _maj_cap() -> void:
+	if cap == null:
+		return
+	_cap_panneau.visible = etape == "jeu" and Jeu.en_cours() and Jeu.joueur != null and Jeu.joueur.capacity > 0
+	if not _cap_panneau.visible:
+		return
+	U.vider(cap)
+	var e: Dictionary = Carriere.etat(Jeu)
+	var tete := U.hbox(6)
+	var lt := U.label("VOTRE CAP", 15, S.BORDEAUX, 700)
+	lt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tete.add_child(lt)
+	var nb: Array = Carriere.nombre(Jeu)
+	tete.add_child(U.label("%d sur %d" % [nb[0], Carriere.ETAPES.size()], 15, S.ENCRE_DOUCE))
+	cap.add_child(tete)
+	if e["cap"].is_empty():
+		cap.add_child(U.titre("Toutes les étapes sont franchies", 18))
+	else:
+		cap.add_child(U.titre(e["cap"][1], 19))
+		cap.add_child(_ligne_objectif(e["cap"][2], e["progres"], S.VERT))
+	if not e["ambitions"].is_empty():
+		cap.add_child(U.espace(2))
+		cap.add_child(U.label("Ambitions, si le cœur vous en dit", 15, S.ENCRE_DOUCE, 600))
+		for a in e["ambitions"]:
+			cap.add_child(_ligne_objectif(a[1], a[2], S.OR))
+
+
+func _ligne_objectif(texte: String, m: Array, couleur: Color) -> Control:
+	var v := U.vbox(2)
+	var l := U.label(texte, 16)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(l)
+	if int(m[1]) > 1:
+		var h := U.hbox(8)
+		var j := U.jauge(100.0 * clampf(float(m[0]) / float(m[1]), 0.0, 1.0), couleur, -1.0, 150, 10)
+		j.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		j.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		h.add_child(j)
+		h.add_child(U.label("%s / %s" % [Fmt.entier(mini(int(m[0]), int(m[1]))), Fmt.entier(int(m[1]))], 15, S.ENCRE_DOUCE, 600))
+		v.add_child(h)
+	return v
+
+
+## La vitrine du bureau : les étapes de carrière, conquises ou à conquérir, et les ambitions atteintes.
+func vitrine() -> void:
+	fermer_fenetres()
+	var v := U.vbox(8)
+	var nb: Array = Carriere.nombre(Jeu)
+	v.add_child(U.titre("Votre vitrine", 30, S.BORDEAUX))
+	v.add_child(U.texte("[b]%d étape%s[/b] sur %d, et %d ambition%s sur %d. Rien de tout cela ne rapporte un franc : c'est l'histoire de votre marque." % [
+			nb[0], "s" if nb[0] > 1 else "", Carriere.ETAPES.size(), nb[1], "s" if nb[1] > 1 else "", Carriere.AMBITIONS.size()], 17))
+	var g := U.grille(2)
+	g.add_theme_constant_override("h_separation", 22)
+	g.add_theme_constant_override("v_separation", 10)
+	for e in Carriere.ETAPES:
+		var fait: bool = Carriere.acquis(Jeu, e[0])
+		var h := U.hbox(12)
+		h.custom_minimum_size.x = 470
+		var cp := _Coupe.new()
+		cp.pleine = fait
+		cp.custom_minimum_size = Vector2(52, 60)
+		h.add_child(cp)
+		var t := U.vbox(0)
+		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		t.add_child(U.titre(e[1], 19, S.ENCRE if fait else S.ENCRE_DOUCE))
+		var l := U.label(("%s — %s" % [e[4], Jeu.distinctions[e[0]]]) if fait else e[2], 16, S.ENCRE if fait else S.ENCRE_DOUCE)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		t.add_child(l)
+		h.add_child(t)
+		g.add_child(h)
+	v.add_child(g)
+	var faites: Array = Carriere.AMBITIONS.filter(func(a): return Carriere.acquis(Jeu, a[0]))
+	if not faites.is_empty():
+		v.add_child(U.separateur())
+		v.add_child(U.texte("[b]Ambitions atteintes :[/b] " + " ; ".join(faites.map(func(a): return "%s (%s)" % [a[1], Jeu.distinctions[a[0]]])) + ".", 16))
+	var hb := U.hbox(10)
+	hb.add_child(U.bouton("Le musée des marques", musee, "Toutes vos marques, partie après partie.", 17))
+	hb.add_child(U.etire())
+	hb.add_child(U.bouton_fort("Fermer", fermer_fenetres, S.VERT, 18))
+	v.add_child(hb)
+	fenetre(v, 1040)
+
+
+## Une coupe : dorée quand l'étape est franchie, en creux sinon.
+class _Coupe extends Control:
+	var pleine := false
+
+	func _draw() -> void:
+		var w := size.x
+		var h := size.y
+		var col := Color("c9a227") if pleine else Color(0.55, 0.5, 0.42, 0.45)
+		var bol := PackedVector2Array([Vector2(w * 0.2, h * 0.08), Vector2(w * 0.8, h * 0.08), Vector2(w * 0.72, h * 0.42),
+				Vector2(w * 0.58, h * 0.55), Vector2(w * 0.42, h * 0.55), Vector2(w * 0.28, h * 0.42)])
+		if pleine:
+			draw_colored_polygon(bol, col)
+			draw_rect(Rect2(w * 0.45, h * 0.55, w * 0.1, h * 0.2), col)
+			draw_rect(Rect2(w * 0.28, h * 0.75, w * 0.44, h * 0.09), col)
+			draw_rect(Rect2(w * 0.2, h * 0.84, w * 0.6, h * 0.1), Color("5a4630"))
+			draw_arc(Vector2(w * 0.2, h * 0.24), w * 0.11, PI * 0.5, PI * 1.5, 12, col, 3.0, true)
+			draw_arc(Vector2(w * 0.8, h * 0.24), w * 0.11, -PI * 0.5, PI * 0.5, 12, col, 3.0, true)
+			draw_line(Vector2(w * 0.34, h * 0.16), Vector2(w * 0.38, h * 0.38), Color(1, 1, 1, 0.55), 3.0, true)
+		else:
+			bol.append(bol[0])
+			draw_polyline(bol, col, 2.0, true)
+			draw_rect(Rect2(w * 0.45, h * 0.55, w * 0.1, h * 0.2), col, false, 2.0)
+			draw_rect(Rect2(w * 0.24, h * 0.75, w * 0.52, h * 0.18), col, false, 2.0)
+
+
 func _conseil() -> void:
+	_maj_cap()
 	if conseil == null:
 		return
 	var c := Jeu.joueur
@@ -1705,7 +1830,7 @@ func _fondation_quartiers() -> void:
 	choix.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(choix)
 	var ok := U.bouton_fort("Valider", func():
-		var r := Jeu.commande({"cmd": "found", "capacity": _capacite, "dealers": ville.choisis.duplicate(), "lots": ville.lots_choisis.duplicate()})
+		var r := Jeu.commande({"cmd": "found", "capacity": _capacite, "dealers": ville.choisis.duplicate(), "lots": ville.lots_choisis.duplicate()}, false)
 		if r["ok"]:
 			ville.mode_fondation = false
 			ville.carte.surlignes = []
@@ -1895,6 +2020,18 @@ func _rapport(r: Dictionary) -> void:
 		_premier_bilan(r, corps)
 	elif float(r.get("profit", 0.0)) < 0.0 and Jeu.pertes_de_suite() >= 2:
 		_bilan_pertes(corps)
+	# 0.10a24 : étapes de carrière et ambitions conquises ce trimestre
+	for d in r.get("distinctions", []):
+		if d["ambition"]:
+			corps.add_child(U.texte("[color=#8a6d1a][b]Ambition atteinte :[/b][/color] %s." % d["titre"], 17))
+		else:
+			corps.add_child(U.titre("%s — %s" % [d["titre"], d["objet"]], 20, S.BORDEAUX))
+			corps.add_child(_parole(d["qui"], "« %s »" % d["mot"], 16, 72))
+	if not (r.get("distinctions", []) as Array).is_empty():
+		var bvi := U.bouton("Voir la vitrine", vitrine, "", 16)
+		bvi.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		corps.add_child(bvi)
+		corps.add_child(U.separateur())
 	var g := U.grille(6)
 	for t in ["Modèle", "Produites", "Vendues", "Manquées", "En stock", "Prix"]:
 		g.add_child(U.label(t, 15, S.ENCRE_DOUCE, 600))
@@ -3126,7 +3263,7 @@ func objet_bureau(objet: String) -> void:
 		"fenetre_usine":
 			_vers("usine")
 		"trophees":
-			musee()
+			vitrine()
 		"carte":
 			registre()
 		"dossiers":
@@ -3646,6 +3783,13 @@ func _fin() -> void:
 	for m in c.models:
 		vendues += m.sold_total
 	v.add_child(U.ligne("Voitures vendues" + ("" if c.bankrupt else " en onze ans"), Fmt.entier(vendues)))
+	# 0.10a24 : une fin de partie se mesure aussi au chemin parcouru, pas seulement au rang
+	var nbd: Array = Carriere.nombre(Jeu)
+	var franchies: Array = Carriere.ETAPES.filter(func(x): return Carriere.acquis(Jeu, x[0])).map(func(x): return x[1])
+	v.add_child(U.ligne("Étapes de carrière", "%d sur %d" % [nbd[0], Carriere.ETAPES.size()]))
+	if not franchies.is_empty():
+		v.add_child(U.texte("[color=#6b5d4f]%s.[/color]" % ", ".join(franchies), 16))
+	v.add_child(U.ligne("Ambitions atteintes", "%d sur %d" % [nbd[1], Carriere.AMBITIONS.size()]))
 	v.add_child(U.ligne("Modèles lancés", str(c.models.size())))
 	var h := U.hbox(10)
 	h.add_child(U.bouton("Voir la partie", fermer_fenetres))

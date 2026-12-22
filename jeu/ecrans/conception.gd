@@ -156,13 +156,84 @@ func _colonne(largeur: float, fond: Color) -> PanelContainer:
 ## Mode fondation : la première voiture sort tout de suite ; on part de la suggestion de l'étude gratuite.
 func premiere_voiture() -> void:
 	premiere = true
-	var best = null
-	for r in Jeu.etude:
-		if best == null or (r["gain_here"] if r["gain_here"] != null else -INF) > (best["gain_here"] if best["gain_here"] != null else -INF):
-			best = r
-	if best:
-		_appliquer_etude(best)
+	projets = projets_depart()
+	if not projets.is_empty():
+		_appliquer_etude(projets[0]["ligne"])
+	else:
+		var best = null
+		for r in Jeu.etude:
+			if best == null or (r["gain_here"] if r["gain_here"] != null else -INF) > (best["gain_here"] if best["gain_here"] != null else -INF):
+				best = r
+		if best:
+			_appliquer_etude(best)
 	rafraichir()
+
+
+## 0.10a24 (audits) : deux projets de départ, pour que le premier choix soit celui du joueur. Le premier est le plus
+## rentable une fois rodé, usine conseillée comprise. Le second est la meilleure autre carrosserie qui fait mieux que
+## lui sur un point au moins — plus de clients, ou moins d'argent engagé — et jamais une fausse alternative : s'il
+## n'y en a pas, un seul projet est proposé. Chaque projet : {"ligne" (de l'étude), "plan" (usine conseillée), "mot"}.
+var projets: Array = []
+
+func projets_depart() -> Array:
+	var tous := []
+	for r in Jeu.etude:
+		var spec := E.make_spec(r["body"], r["engine"], r["finish"], D.ordered_options(r["options"]), Jeu.joueur.passive_techs(),
+				ligne if Jeu.world.lignes_actives() else "")
+		tous.append({"ligne": r, "plan": plans_usine(spec, float(r["price"]))["conseil"], "mot": ""})
+	if tous.is_empty():
+		return []
+	tous.sort_custom(func(a, b): return a["plan"]["net_rode"] > b["plan"]["net_rode"])
+	var premier: Dictionary = tous[0]
+	premier["mot"] = "Le plus rentable"
+	var second := {}
+	for x in tous.slice(1):
+		var plus_de_clients: bool = x["plan"]["rode"] > premier["plan"]["rode"] * 1.15
+		var moins_de_mise: bool = x["plan"]["caisse"] > premier["plan"]["caisse"] + 50000.0
+		var sacrifice: float = premier["plan"]["net_rode"] - x["plan"]["net_rode"]
+		if not (plus_de_clients or moins_de_mise) or sacrifice > 80000.0:      # trop cher payé : ce ne serait pas un vrai choix
+			continue
+		if second.is_empty() or x["plan"]["net_rode"] > second["plan"]["net_rode"]:
+			x["mot"] = (("Plus de clients : %d ventes de plus" % int(round(x["plan"]["rode"] - premier["plan"]["rode"]))) if plus_de_clients \
+					else ("Moins d'argent engagé : %s de plus en caisse" % Fmt.money(x["plan"]["caisse"] - premier["plan"]["caisse"]))) \
+					+ ", pour %s de moins par trimestre" % Fmt.money(sacrifice)
+			second = x
+	return [premier, second] if not second.is_empty() else [premier]
+
+
+func _carte_projet(pr: Dictionary) -> Button:
+	var r: Dictionary = pr["ligne"]
+	var pl: Dictionary = pr["plan"]
+	var actif: bool = body == r["body"] and engine == r["engine"] and finish == r["finish"] and is_equal_approx(prix, float(r["price"]))
+	var b := _touche(Vector2(0, 190 + 190 * (S.echelle_texte - 1.0)), actif, func(): _appliquer_etude(r); _modifie())
+	var m := MarginContainer.new()
+	m.set_anchors_preset(Control.PRESET_FULL_RECT)
+	for k in ["margin_left", "margin_right", "margin_top"]:
+		m.add_theme_constant_override(k, 14)
+	var v := U.vbox(3)
+	m.add_child(v)
+	var h := U.hbox(10)
+	h.add_child(U.image("res://assets/catalogue/%s.png" % r["body"], Vector2(120, 70)))
+	var t := U.vbox(0)
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	t.add_child(U.titre(D.BODIES[r["body"]].name, 20))
+	t.add_child(U.label("%s · %s · %s" % [D.ENGINES[r["engine"]].name, D.FINISHES[r["finish"]].name.to_lower(), Fmt.money(r["price"])], 16, S.ENCRE_DOUCE))
+	h.add_child(t)
+	v.add_child(h)
+	var lm := U.label(pr["mot"], 16, S.POSITIF, 700)
+	lm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(lm)
+	var g := U.grille(2)
+	g.add_theme_constant_override("h_separation", 26)
+	for x in [U.ligne("Ventes", "%d / trim." % int(round(pl["rode"])), S.ENCRE, 16), U.ligne("Usine", "%s, %d places" % [pl["nom"], pl["cap"]], S.ENCRE, 16),
+			U.ligne("Résultat rodée", "≈ %s" % Fmt.money(pl["net_rode"]), S.POSITIF if pl["net_rode"] >= 0 else S.NEGATIF, 16),
+			U.ligne("Trésorerie", Fmt.money(pl["caisse"]), S.ENCRE, 16)]:
+		x.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		g.add_child(x)
+	v.add_child(g)
+	b.add_child(m)
+	_transparent(m)
+	return b
 
 
 func _appliquer_etude(r: Dictionary) -> void:
@@ -310,7 +381,12 @@ func _choix(spec: T.Spec) -> void:
 	reperes.clear()
 	var w := Jeu.world
 	if premiere:
-		choix.add_child(U.texte("Votre première voiture sort [b]dès ce trimestre[/b], sans délai d'étude. Le réglage proposé vient de l'étude de marché offerte à la fondation.", 16))
+		choix.add_child(U.texte("Votre première voiture sort [b]dès ce trimestre[/b], sans délai d'étude. L'étude de marché offerte à la fondation en tire %s : touchez-en un, puis changez ce que vous voulez." % ("deux projets" if projets.size() > 1 else "un projet"), 16))
+		if not projets.is_empty():
+			var hp := U.vbox(8)
+			for pr in projets:
+				hp.add_child(_carte_projet(pr))
+			choix.add_child(hp)
 	_section("carrosserie", "Carrosserie")
 	var g := U.hbox(6)
 	for k in D.BODIES:
@@ -479,12 +555,14 @@ func _voiture() -> void:
 
 ## 0.10a23 : ce que donnerait chaque taille d'usine avec la voiture dessinée, et celle que Lucien conseille (le
 ## meilleur résultat une fois la voiture rodée ; à égalité, la plus petite). {"plans": [...], "conseil": plan}
-func plans_usine(spec: T.Spec) -> Dictionary:
+func plans_usine(spec: T.Spec, au_prix: float = -1.0) -> Dictionary:
 	var w := Jeu.world
 	var c := Jeu.joueur
-	var marge := prix * (1 - D.SALES_RATE) - E.unit_cost(spec, c, w) - E.warranty_cost(spec, c)
-	var debut: float = E.forecast(w, c, null, null, [[spec, prix]], [], 0)[0].get("x0", 0.0)
-	var rode: float = E.forecast(w, c, null, null, [[spec, prix]])[0].get("x0", 0.0)
+	if au_prix < 0.0:
+		au_prix = prix
+	var marge := au_prix * (1 - D.SALES_RATE) - E.unit_cost(spec, c, w) - E.warranty_cost(spec, c)
+	var debut: float = E.forecast(w, c, null, null, [[spec, au_prix]], [], 0)[0].get("x0", 0.0)
+	var rode: float = E.forecast(w, c, null, null, [[spec, au_prix]])[0].get("x0", 0.0)
 	var dev := spec.dev_cost(w.t)
 	var plans := []
 	var conseil := {}

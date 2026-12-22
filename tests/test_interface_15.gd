@@ -98,27 +98,43 @@ func _essai() -> void:
 	await _fonder()
 	var ville = p.ecrans["ville"]
 	var n: int = p._etapes_guide().size()
-	_verifier(jeu.guide_etape == 0 and p.bandeau_guide.visible and "ÉTAPE 1 SUR %d" % n in _textes(p.bandeau_guide) and "La ville" in _textes(p.bandeau_guide),
-			"le bandeau s'ouvre sur la première étape (%d étapes)" % n)
+	# 0.10a24 : le guide commence par lancer le temps ; la ville, les concessions, l'usine, la recherche et la
+	# publicité viennent après le premier bilan
+	_verifier(jeu.guide_etape == 0 and p.bandeau_guide.visible and "ÉTAPE 1 SUR %d" % n in _textes(p.bandeau_guide) and "Passer au trimestre suivant" in _textes(p.bandeau_guide),
+			"le bandeau s'ouvre sur la première étape : lancer le temps (%d étapes)" % n)
 	var haut_zone: float = p.zone.size.y
+	p.aller("catalogue")
+	p._guide_maj()
+	_verifier(jeu.guide_etape == 0, "ouvrir une fenêtre ne valide rien")
+	p.aller("ville")
+	await _trimestre()
+	_verifier(jeu.guide_etape == 1 and "catalogue" in _textes(p.bandeau_guide).to_lower(), "le trimestre joué, le guide passe au bilan")
+	_verifier(jeu.sauver(), "sauvegarde au milieu du guide")
+	jeu.guide_etape = -1
+	p._charger()
+	await _attendre()
+	_verifier(jeu.guide_etape == 1 and p.bandeau_guide.visible and "ÉTAPE 2" in _textes(p.bandeau_guide), "la reprise retrouve l'étape")
+	ville = p.ecrans["ville"]
+	for cle in ["catalogue", "finances"]:
+		p.aller(cle)
+		p._guide_maj()
+	p.aller("ville")
+	_verifier(jeu.guide_etape == 3 and "La ville" in _textes(p.bandeau_guide), "catalogue et banque vus : le guide montre la ville")
 	ville._quartier("centre")
 	p._guide_maj()
-	_verifier(jeu.guide_etape == 1 and "Vos concessions" in _textes(p.bandeau_guide), "toucher un quartier valide l'étape : « Vos concessions »")
+	_verifier(jeu.guide_etape == 4 and "Vos concessions" in _textes(p.bandeau_guide), "toucher un quartier valide l'étape : « Vos concessions »")
 	_verifier(_bouton(p.bandeau_guide, "Montrer ma concession") != null, "l'étape propose d'y aller")
 	_bouton(p.bandeau_guide, "Montrer ma concession").pressed.emit()
 	await _attendre()
-	_verifier(jeu.guide_etape == 2 and ville.selection.begins_with("lot:") and "Concession Minerva" in _textes(ville.panneau), "« Montrer ma concession » ouvre sa fiche, étape suivante : l'usine")
-	p.aller("catalogue")
-	p._guide_maj()
-	_verifier(jeu.guide_etape == 2, "ouvrir une autre fenêtre ne valide rien")
+	_verifier(jeu.guide_etape == 5 and ville.selection.begins_with("lot:") and "Concession Minerva" in _textes(ville.panneau), "« Montrer ma concession » ouvre sa fiche, étape suivante : l'usine")
 	p.aller("usine")
 	p._guide_maj()
-	_verifier(jeu.guide_etape == 3 and "La recherche" in _textes(p.bandeau_guide), "entrer dans l'usine valide l'étape")
+	_verifier(jeu.guide_etape == 6 and "La recherche" in _textes(p.bandeau_guide), "entrer dans l'usine valide l'étape")
 	_verifier(p.cadre.visible and p.bandeau_guide.visible and p.bandeau_guide.get_global_rect().end.y <= p.zone.get_global_rect().position.y + 1.0,
 			"le bandeau reste visible au-dessus de la fenêtre, sans la recouvrir")
 	p.aller("recherche")
 	p._guide_maj()
-	_verifier(jeu.guide_etape == 3, "ouvrir la recherche ne suffit pas : il faut lancer un programme")
+	_verifier(jeu.guide_etape == 6, "ouvrir la recherche ne suffit pas : il faut lancer un programme")
 	var tech = null
 	for t in D.TECHS:
 		if tech == null and not jeu.joueur.techs.has(t.key) and t.year <= jeu.world.year() + 1 and E.tech_terms(jeu.world, jeu.joueur, t.key)[0]:
@@ -126,21 +142,9 @@ func _essai() -> void:
 	jeu.commande({"cmd": "set_research", "tech": tech.key})
 	jeu.commande({"cmd": "set_rd_budget", "amount": 40000})
 	p._guide_maj()
-	_verifier(jeu.guide_etape == 4, "programme lancé et financé : étape suivante")
+	_verifier(jeu.guide_etape == 7, "programme lancé et financé : étape suivante")
 	p._guide_passer()
-	_verifier(jeu.guide_etape == 5 and "Trimestre suivant" in _textes(p.bandeau_guide), "« Passer l'étape » saute la publicité")
-	p.aller("ville")
-	await _trimestre()
-	_verifier(jeu.guide_etape == 6 and "catalogue" in _textes(p.bandeau_guide).to_lower(), "le trimestre joué, le guide passe au bilan")
-	_verifier(jeu.sauver(), "sauvegarde au milieu du guide")
-	jeu.guide_etape = -1
-	p._charger()
-	await _attendre()
-	_verifier(jeu.guide_etape == 6 and p.bandeau_guide.visible and "ÉTAPE 7" in _textes(p.bandeau_guide), "la reprise retrouve l'étape")
-	ville = p.ecrans["ville"]
-	for cle in ["catalogue", "finances"]:
-		p.aller(cle)
-		p._guide_maj()
+	_verifier(jeu.guide_etape == 8 and "Deuxième trimestre" in _textes(p.bandeau_guide), "« Passer l'étape » saute la publicité")
 	p.aller("ville")
 	await _trimestre()
 	_verifier(jeu.guide_etape == 9 and "terrain" in _textes(p.bandeau_guide).to_lower(), "deuxième trimestre : le guide en est aux terrains")

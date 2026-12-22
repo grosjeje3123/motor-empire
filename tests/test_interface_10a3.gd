@@ -199,6 +199,10 @@ func _essai() -> void:
 	p.fermer_fenetres()
 	p.objet_bureau("trophees")
 	await _attendre(3)
+	_verifier("Votre vitrine" in _textes(p.calque_fenetres), "les trophées du bureau ouvrent la vitrine (0.10a24), d'où l'on va au musée")
+	p.fermer_fenetres()
+	p.musee()
+	await _attendre(3)
 	_verifier("Musée automobile" in _textes(p.calque_fenetres) and _boutons(p.calque_fenetres, "Le circuit d'essai").size() == 1,
 			"la vitrine des trophées ouvre le musée, qui mène au circuit d'essai du pilote")
 	p.fermer_fenetres()

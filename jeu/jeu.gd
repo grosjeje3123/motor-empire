@@ -13,6 +13,7 @@ const K = preload("res://moteur/coups.gd")
 const R = preload("res://moteur/reseau.gd")
 const C = preload("res://moteur/commandes.gd")
 const SV = preload("res://moteur/sauvegarde.gd")
+const Carriere = preload("res://jeu/carriere.gd")
 const Fmt = preload("res://moteur/fmt.gd")
 const S = preload("res://jeu/style.gd")
 const U = preload("res://jeu/ui.gd")
@@ -33,6 +34,7 @@ signal reglage                    # 0.10a21 : le joueur vient de changer un rég
 var world: T.World = null
 var joueur: T.Company = null
 var historique := {}              # nom d'entreprise -> [valeur en fin de chaque trimestre]
+var distinctions := {}            # 0.10a24 : étapes de carrière et ambitions conquises (id -> date)
 var etude: Array = []             # dernière étude de marché (lignes)
 var etude_date := ""
 var dernier_rapport := {}
@@ -65,6 +67,7 @@ func nouvelle_partie(nom: String, graine: int = -1) -> void:
 		historique[c.name] = []
 	etude = []
 	etude_date = ""
+	distinctions = {}
 	dernier_rapport = {}
 	parc = {}
 	guide_etape = -1
@@ -588,6 +591,9 @@ func trimestre_suivant() -> void:
 	_noter_livraisons()
 	dernier_rapport = _rapport(date, nouvelles, en_vente[world.companies.find(joueur)])
 	dernier_rapport["cash_avant"] = caisse_avant
+	dernier_rapport["distinctions"] = Carriere.verifier(self, date)
+	for d in dernier_rapport["distinctions"]:
+		world.journal.append([date, ("Ambition atteinte : %s." % d["titre"]) if d["ambition"] else ("%s : %s." % [d["titre"], d["objet"]])])
 	journaux.append(preload("res://jeu/journal.gd").numero(dernier_rapport, self, journaux[-1] if not journaux.is_empty() else {}))
 	if journaux.size() > 120:
 		journaux = journaux.slice(-120)
@@ -674,6 +680,8 @@ func raison(r: Dictionary) -> String:
 	for o in offres():
 		if O.tours_restants(world, o) <= 1:
 			return "offre"      # dernier délai pour répondre
+	if not (r.get("distinctions", []) as Array).is_empty():
+		return "distinction"      # 0.10a24 : une étape de carrière ou une ambition vient d'être conquise
 	for n in r["nouvelles"]:
 		if histoire.has(n):
 			return "événement"
@@ -711,7 +719,7 @@ func urgent(r: Dictionary) -> bool:
 ## Ce qui arrête le temps qui passe (temps continu) : les urgences, et ce qui appelle une action de votre part.
 ## Un événement ou un modèle concurrent s'annonce sans arrêter le temps.
 func a_traiter(r: Dictionary) -> bool:
-	return raison(r) in RAISONS_URGENTES + ["votre entreprise", "pertes", "clients perdus", "grève"]
+	return raison(r) in RAISONS_URGENTES + ["votre entreprise", "pertes", "clients perdus", "grève", "distinction"]
 
 
 func _rapport(date: String, nouvelles: Array, en_vente: Array) -> Dictionary:
@@ -759,7 +767,7 @@ func _sauver_dans(chemin: String) -> String:
 ## Ce que l'interface ajoute au monde dans une sauvegarde.
 func _extra() -> Dictionary:
 	return {"joueur": world.companies.find(joueur), "historique": historique,
-			"etude": etude, "etude_date": etude_date, "parc": parc, "rapports_importants": rapports_importants, "difficulte": difficulte, "voix": voix,
+			"distinctions": distinctions, "etude": etude, "etude_date": etude_date, "parc": parc, "rapports_importants": rapports_importants, "difficulte": difficulte, "voix": voix,
 			"teinte": teinte, "embleme": embleme, "lignes": lignes, "bilans": bilans, "guide_etape": guide_etape,
 			"lecons": lecons, "lecons_vues": lecons_vues,
 			"chantiers": {"debuts": chantiers_debuts, "besoin": croissance_besoin, "cap": cap_vue}, "journaux": journaux,
@@ -1011,6 +1019,7 @@ func charger(chemin: String = FICHIER) -> bool:
 	historique = extra.get("historique", {})
 	etude = extra.get("etude", [])
 	etude_date = extra.get("etude_date", "")
+	distinctions = extra.get("distinctions", {}) if extra.get("distinctions", {}) is Dictionary else {}
 	parc = extra.get("parc", {})
 	rapports_importants = extra.get("rapports_importants", false)
 	voix = extra.get("voix", {})
