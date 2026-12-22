@@ -75,7 +75,7 @@ func _ready() -> void:
 	add_child(legende)
 
 	fiche = PanelContainer.new()
-	fiche.add_theme_stylebox_override("panel", S.boite(S.PAPIER, S.OR, 2, 8, 16))
+	fiche.add_theme_stylebox_override("panel", S.papier(16))
 	fiche.anchor_left = 1.0
 	fiche.anchor_right = 1.0
 	fiche.anchor_top = 0.0
@@ -166,7 +166,7 @@ func _demander_remplacement(id: String, q: String) -> void:
 		_remplacement.queue_free()
 	# petite fenêtre posée sur la ville (la fenêtre de fondation, elle, reste ouverte)
 	var pan := U.panneau(S.PAPIER, 22)
-	pan.add_theme_stylebox_override("panel", S.boite(S.PAPIER, S.OR, 2, 8, 22))
+	pan.add_theme_stylebox_override("panel", S.papier(22))
 	var v := U.vbox(12)
 	v.add_child(U.titre("Quel terrain remplacer ?", 22, S.BORDEAUX))
 	v.add_child(U.texte("Vous fondez avec deux concessions. Le terrain choisi dans le quartier [b]%s[/b] prendra la place de :" % D.DISTRICT[q].name, 16, 480))
@@ -275,8 +275,8 @@ func _detail_quartier(k: String) -> void:
 	var c := Jeu.joueur
 	panneau.add_child(U.titre("Quartier " + d.name.to_lower(), 26))
 	panneau.add_child(U.texte("[i]%s[/i]" % PORTRAITS.get(k, ""), 16))
-	panneau.add_child(U.ligne("Acheteurs de voiture neuve", "%s par trimestre" % Fmt.entier(d.buyers(w.t) * w.demand)))
-	panneau.add_child(U.ligne("Prix qu'ils jugent normal", Fmt.money(d.budget(w.t))))
+	panneau.add_child(U.ligne("Acheteurs de voiture neuve", "%s par trimestre" % Fmt.entier(w.acheteurs(d) * w.demand)))
+	panneau.add_child(U.ligne("Prix qu'ils jugent normal", Fmt.money(w.budget_de(d))))
 	panneau.add_child(U.separateur())
 	panneau.add_child(U.titre("Ce qui compte pour eux", 18))
 	var poids := []

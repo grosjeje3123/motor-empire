@@ -15,7 +15,7 @@ var liste: VBoxContainer
 
 
 func _ready() -> void:
-	add_theme_stylebox_override("panel", S.boite(S.PAPIER, S.BORD, 0, 0, 22))
+	add_theme_stylebox_override("panel", S.vide(22))       # 0.11a3 : le papier est celui de la fenêtre
 	liste = U.vbox(14)
 	add_child(U.defilant(liste))
 	Jeu.change.connect(func(): if visible: rafraichir())

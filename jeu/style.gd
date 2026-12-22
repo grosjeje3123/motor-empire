@@ -48,6 +48,39 @@ static func boite(fond: Color, bord: Color = BORD, epaisseur: int = 1, rayon: in
 	return s
 
 
+## 0.11a3 (patine) : le papier des fenêtres — un carton crème marbré et grenu, filet doré, coins arrondis
+## (assets/interface/papier.png, fait par outils/papier/generer.py). En neuf morceaux : le centre et les bords se
+## répètent. Mêmes marges intérieures que boite(…, marge). Sans l'image, la boîte unie d'avant.
+static var _papier: Texture2D = null
+
+
+## Une boîte sans fond, aux marges intérieures de boite(…, marge) : pour un écran posé sur le papier d'une fenêtre.
+static func vide(marge: int = 22) -> StyleBoxEmpty:
+	var s := StyleBoxEmpty.new()
+	s.content_margin_left = marge
+	s.content_margin_right = marge
+	s.content_margin_top = marge * 0.7
+	s.content_margin_bottom = marge * 0.7
+	return s
+
+
+static func papier(marge: int = 26) -> StyleBox:
+	if _papier == null and ResourceLoader.exists("res://assets/interface/papier.png"):
+		_papier = load("res://assets/interface/papier.png")
+	if _papier == null:
+		return boite(PAPIER, OR, 2, 8, marge)
+	var s := StyleBoxTexture.new()
+	s.texture = _papier
+	s.set_texture_margin_all(12)
+	s.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
+	s.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
+	s.content_margin_left = marge
+	s.content_margin_right = marge
+	s.content_margin_top = marge * 0.7
+	s.content_margin_bottom = marge * 0.7
+	return s
+
+
 ## 0.10a23 (audit d'ergonomie) : tailles pour le doigt et pour l'œil. Sur la tablette, une unité vaut 0,122 mm :
 ## un bouton ordinaire fait 7,6 mm de haut, un bouton d'action 8,6 mm ; aucun texte sous 16 unités (2 mm).
 const HAUT_BOUTON := 62.0

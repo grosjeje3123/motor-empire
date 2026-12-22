@@ -164,6 +164,70 @@ static func verifier(jeu, date: String = "") -> Array:
 	return neufs
 
 
+## 0.11a3 : le palmarès de fin de carrière. Six titres, chacun décerné au constructeur qui fait le mieux sur un
+## critère : on peut finir deuxième par la valeur et repartir avec trois titres. [id, titre, critère, unité].
+const PALMARES := [
+	["valeur", "Premier constructeur de la ville", "l'entreprise la mieux valorisée", "F"],
+	["populaire", "Constructeur populaire", "le plus de voitures vendues", "voitures"],
+	["innovation", "Grand prix de l'innovation", "le plus de technologies maîtrisées", "technologies"],
+	["prestige", "Marque de prestige", "la meilleure réputation", "sur 100"],
+	["reseau", "Premier réseau de la ville", "le plus de concessions", "concessions"],
+	["solidite", "Maison solide", "le plus de trimestres en bénéfice", "trimestres"],
+]
+
+
+## Ce que vaut un constructeur sur un critère du palmarès.
+static func note_palmares(c, id: String) -> float:
+	match id:
+		"valeur":
+			return c.value()
+		"populaire":
+			var n := 0
+			for m in c.models:
+				n += m.sold_total
+			return float(n)
+		"innovation":
+			return float(c.techs.size())
+		"prestige":
+			return snappedf(c.reputation, 0.1)
+		"reseau":
+			return float(c.dealers.size() + c.annexes.size())
+		"solidite":
+			return float(c.profit_hist.filter(func(x): return x > 0).size())
+	return 0.0
+
+
+## Le palmarès à cet instant : un dictionnaire par titre, {"id", "titre", "critere", "unite", "rangs": [[nom, note],
+## …] du meilleur au moins bon (hors faillites), "tenant": le nom du premier, "joueur": le titre revient-il au joueur
+## (seul ou à égalité), "partage": plusieurs premiers à égalité}.
+static func palmares(jeu) -> Array:
+	var out := []
+	var en_lice := []
+	for c in jeu.world.companies:
+		if not c.bankrupt and c.capacity + c.models.size() > 0:
+			en_lice.append(c)
+	for p in PALMARES:
+		var rangs := []
+		for c in en_lice:
+			rangs.append([c.name, note_palmares(c, p[0])])
+		rangs.sort_custom(func(a, b): return a[1] > b[1])
+		var d := {"id": p[0], "titre": p[1], "critere": p[2], "unite": p[3], "rangs": rangs, "tenant": "", "joueur": false, "partage": false}
+		if not rangs.is_empty() and rangs[0][1] > 0.0:
+			d["tenant"] = rangs[0][0]
+			d["partage"] = rangs.size() > 1 and is_equal_approx(rangs[1][1], rangs[0][1])
+			for r in rangs:
+				if r[0] == jeu.joueur.name and is_equal_approx(r[1], rangs[0][1]) and not jeu.joueur.bankrupt:
+					d["joueur"] = true
+					d["tenant"] = r[0]
+		out.append(d)
+	return out
+
+
+## Les titres du joueur au palmarès.
+static func titres(jeu) -> Array:
+	return palmares(jeu).filter(func(d): return d["joueur"]).map(func(d): return d["titre"])
+
+
 static func nombre(jeu) -> Array:
 	var e := 0
 	var a := 0

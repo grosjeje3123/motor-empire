@@ -286,6 +286,10 @@ func _ouvrir(s: Dictionary) -> void:
 			n.set_meta("tex0", n.texture)
 			n.set_meta("scale0", n.scale)
 			n.set_meta("etapes", etapes_de(n.texture.resource_path.get_file().get_basename()))
+	var ombre: MeshInstance2D = _ville.poser_ombres()    # 0.11a3 : les ombres de contact de l'îlot, montrées à la fin du chantier
+	if ombre != null:
+		ombre.visible = false
+		noeuds.append(ombre)
 	s["noeuds"] = noeuds
 	s["decor"] = []
 	if s["fam"] in ["ouvrier", "centre"]:

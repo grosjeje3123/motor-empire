@@ -9,6 +9,7 @@ const IA = preload("res://moteur/ia.gd")
 const D = preload("res://moteur/D.gd")
 const T = preload("res://moteur/types.gd")
 static var CAPACITE := 200
+static var VISAGE := ""          # 0.11a3 : « visages <graine> » compare les départs d'un visage de ville à l'autre
 
 
 func _initialize() -> void:
@@ -16,7 +17,7 @@ func _initialize() -> void:
 
 
 func _fonder(jeu, graine: int, paire: Array) -> Dictionary:
-	jeu.nouvelle_partie("Minerva", graine)
+	jeu.nouvelle_partie("Minerva", graine, VISAGE)
 	var w = jeu.world
 	var j = jeu.joueur
 	var lots := {}
@@ -43,7 +44,24 @@ func _essai() -> void:
 	var cles := []
 	for d in D.DISTRICTS:
 		cles.append(d.key)
-	if a[0] == "departs":
+	if a[0] == "visages":
+		var liste := [""]
+		for x in D.REGLES_010["visages"]["liste"]:
+			liste.append(x["cle"])
+		for vis in liste:
+			VISAGE = vis
+			var tous := []
+			for i in cles.size():
+				for k in range(i + 1, cles.size()):
+					var f := _fonder(jeu, int(a[1]), [cles[i], cles[k]])
+					if not f.is_empty():
+						tous.append([f["gain"], f["paire"], f["body"], f["engine"], f["finish"], f["prix"]])
+			tous.sort_custom(func(x, y): return x[0] > y[0])
+			var riv := []
+			for r in jeu.rivaux():
+				riv.append([r.name, r.dealers, r.models.map(func(m): return m.spec.body), r.capacity])
+			print("JSON ", JSON.stringify({"visage": vis, "clienteles": jeu.world.clienteles, "meilleurs": tous.slice(0, 4), "rivaux": riv}))
+	elif a[0] == "departs":
 		for g in a[1].split(","):
 			for i in cles.size():
 				for k in range(i + 1, cles.size()):

@@ -614,8 +614,8 @@ static func note_essai(world: T.World, c: T.Company, m: T.Model) -> float:
 	var poids := 0.0
 	var prix := prix_essai(world, m)
 	for d in D.DISTRICTS:
-		var b: float = d.buyers(world.t)
-		tot += b * (E.utility_base(m.spec, c, d, world, m.q_mature, m.q_style) - d.beta * prix / d.budget(world.t))
+		var b: float = world.acheteurs(d)
+		tot += b * (E.utility_base(m.spec, c, d, world, m.q_mature, m.q_style) - d.beta * prix / world.budget_de(d))
 		poids += b
 	return tot / poids if poids > 0 else 0.0
 

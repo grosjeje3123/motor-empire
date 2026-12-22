@@ -51,14 +51,44 @@ func _ready() -> void:
 
 
 # ----------------------------------------------------------------------------- partie
+## 0.11a3 : le visage de la ville de cette partie, en une phrase (nom, ce qui la distingue, les quartiers plus ou
+## moins peuplés que dans la ville de référence) ; "" pour la ville de référence.
+func phrase_visage() -> String:
+	if world == null:
+		return ""
+	var v: Dictionary = IA.visage_de(world)
+	if v.is_empty():
+		return ""
+	var plus := []
+	var moins := []
+	for d in D.DISTRICTS:
+		var m := float(world.clienteles.get(d.key, [1.0, 1.0])[0])
+		if m >= 1.08:
+			plus.append([m, "%s +%d %%" % [d.name, int(round((m - 1.0) * 100.0))]])
+		elif m <= 0.92:
+			moins.append([m, "%s −%d %%" % [d.name, int(round((1.0 - m) * 100.0))]])
+	plus.sort_custom(func(a, b): return a[0] > b[0])
+	moins.sort_custom(func(a, b): return a[0] < b[0])
+	var out := "[b]%s.[/b] %s" % [v["nom"], v["mot"]]
+	if not plus.is_empty():
+		out += " Plus d'acheteurs qu'ailleurs : %s." % ", ".join(plus.map(func(x): return x[1]))
+	if not moins.is_empty():
+		out += " Moins : %s." % ", ".join(moins.map(func(x): return x[1]))
+	return out
+
+
 var difficulte := "normal"
 var voix := {}                    # ce que les personnages ont déjà dit (voir jeu/personnages.gd)
 
 
-func nouvelle_partie(nom: String, graine: int = -1) -> void:
+## `visage` (0.11a3) : le visage de la ville (clé de regles_010.visages, ou « hasard »). Par défaut, une partie à la
+## graine tirée au sort reçoit un visage au hasard ; une graine imposée (tests, outils) garde la ville de référence.
+func nouvelle_partie(nom: String, graine: int = -1, visage: String = "") -> void:
 	if graine < 0:
 		graine = randi() % 1000000
-	world = IA.new_world(graine, false, null, false, FIN, true, REGLES)
+		if visage == "":
+			visage = "hasard"
+	world = IA.new_world(graine, false, null, false, FIN, true, REGLES, 1.0, 1.0, visage)
 	joueur = T.Company.new(nom, false)
 	regler_difficulte(difficulte)
 	world.companies.insert(0, joueur)
@@ -1208,7 +1238,7 @@ func ventes_quartier(dkey: String) -> Dictionary:
 
 
 func acheteurs_quartier(dkey: String) -> float:
-	return world.market.get(dkey, {}).get("n", D.DISTRICT[dkey].buyers(world.t) * world.demand)
+	return world.market.get(dkey, {}).get("n", world.acheteurs(D.DISTRICT[dkey]) * world.demand)
 
 
 # ----------------------------------------------------------------------------- terrains de concession

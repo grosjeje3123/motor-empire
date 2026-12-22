@@ -184,6 +184,10 @@ var masque_champs: ImageTexture    # vue de loin : où sont les cultures (un gen
 var sol_cuit: Sprite2D            # le même sol cuit en texture, lisse de loin
 signal sol_pret
 var objets: Node2D
+## 0.11a3 (patine) : les ombres de contact, entre le sol et les dessins. Un seul maillage pour toute la ville (un
+## appel de dessin), plus un petit maillage par îlot sorti de terre en cours de partie (jeu/croissance.gd).
+var ombres: Node2D
+var _ombres_attente: Array = []   # [polygone du pied (PackedVector2Array), largeur du dégradé, opacité]
 ## Vrai pour la scène d'essai : concessions et voitures de démonstration. Le jeu met false et pose
 ## lui-même concessions et circulation d'après la partie.
 var demo := true
@@ -494,6 +498,9 @@ func _construire() -> void:
 	sol_cuit.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	add_child(sol_cuit)
 	_cuire_sol()
+	ombres = Node2D.new()
+	add_child(ombres)
+	_ombres_attente.clear()
 	objets = Node2D.new()
 	objets.y_sort_enabled = true
 	add_child(objets)
@@ -522,6 +529,71 @@ func _construire() -> void:
 	_front_de_mer()
 	if demo:
 		_poser_voitures()
+	poser_ombres()
+
+
+## Fait un maillage des ombres en attente et le pose sous les dessins. Renvoie son nœud (null s'il n'y avait rien).
+func poser_ombres() -> MeshInstance2D:
+	if _ombres_attente.is_empty() or ombres == null:
+		return null
+	var sommets := PackedVector2Array()
+	var couleurs := PackedColorArray()
+	var indices := PackedInt32Array()
+	for o in _ombres_attente:
+		var pts: PackedVector2Array = o[0]
+		var n := pts.size()
+		var centre := Vector2.ZERO
+		for q in pts:
+			centre += q
+		centre /= float(n)
+		var base := sommets.size()
+		var plein := Color(0.07, 0.06, 0.05, float(o[2]))
+		var nul := Color(0.07, 0.06, 0.05, 0.0)
+		sommets.append(centre)
+		couleurs.append(plein)
+		for q in pts:                      # le pied, plein
+			sommets.append(q)
+			couleurs.append(plein)
+		for q in pts:                      # le bord, où l'ombre s'éteint
+			sommets.append(q + (q - centre).normalized() * float(o[1]))
+			couleurs.append(nul)
+		for k in n:
+			var k2 := (k + 1) % n
+			indices.append_array([base, base + 1 + k, base + 1 + k2])
+			indices.append_array([base + 1 + k, base + 1 + n + k, base + 1 + n + k2])
+			indices.append_array([base + 1 + k, base + 1 + n + k2, base + 1 + k2])
+	_ombres_attente.clear()
+	var tab := []
+	tab.resize(Mesh.ARRAY_MAX)
+	tab[Mesh.ARRAY_VERTEX] = sommets
+	tab[Mesh.ARRAY_COLOR] = couleurs
+	tab[Mesh.ARRAY_INDEX] = indices
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, tab)
+	var mi := MeshInstance2D.new()
+	mi.mesh = m
+	ombres.add_child(mi)
+	return mi
+
+
+## Note l'ombre de contact d'un bâtiment : le losange de son pied (coin avant, largeurs des deux faces à l'écran),
+## un peu décalé vers la droite — la lumière des dessins vient du haut à gauche.
+func _ombre_pied(coin: Vector2, gauche: float, droite: float) -> void:
+	if gauche <= 2.0 or droite <= 2.0:
+		return
+	var dec := Vector2(clampf(0.05 * (gauche + droite), 2.0, 9.0), 1.0)
+	var f := coin + dec
+	var pts := PackedVector2Array([f, f + Vector2(droite, -droite * K), f + Vector2(droite - gauche, -(droite + gauche) * K), f + Vector2(-gauche, -gauche * K)])
+	_ombres_attente.append([pts, clampf(0.11 * (gauche + droite), 6.0, 20.0), 0.40])
+
+
+## Note l'ombre d'un arbre ou d'un objet rond : une ellipse aplatie sous son pied.
+func _ombre_ronde(pied: Vector2, rayon: float) -> void:
+	var pts := PackedVector2Array()
+	for k in 10:
+		var a := TAU * float(k) / 10.0
+		pts.append(pied + Vector2(rayon * 0.28, 0.0) + Vector2(cos(a), sin(a) * K) * rayon * 0.45)
+	_ombres_attente.append([pts, rayon * 0.6, 0.30])
 
 
 func parcelle(id: String) -> Dictionary:
@@ -605,7 +677,7 @@ func regler_detail(zoom: float) -> void:
 ## de son emprise au sol, et non plus par son coin avant : un passant qui longe sa façade de devant passait derrière
 ## lui (il semblait marcher dans le mur) dès qu'il était plus près du coin gauche ou droit que du coin avant.
 func _image(chemin: String, pos_profondeur: Vector2, pos_dessin: Vector2, ancre: Vector2, echelle := 1.0,
-		miroir := false, faces := Vector2.ZERO) -> Sprite2D:
+		miroir := false, faces := Vector2.ZERO, ombre := true) -> Sprite2D:
 	var sp := Sprite2D.new()
 	sp.texture = load(chemin)
 	if faces != Vector2.ZERO:
@@ -616,6 +688,8 @@ func _image(chemin: String, pos_profondeur: Vector2, pos_dessin: Vector2, ancre:
 		var w: float = faces.x * echelle * 2.0 / L        # emprise selon u, puis selon v
 		var h: float = faces.y * echelle * 2.0 / L
 		pos_profondeur += Vector2((h - w) * L / 2.0, -(w + h) * L * K / 2.0) / 2.0
+		if ombre:
+			_ombre_pied(pos_dessin, faces.x * echelle, faces.y * echelle)
 	sp.centered = false
 	sp.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	sp.scale = Vector2.ONE * echelle
@@ -669,7 +743,7 @@ func _poser_ilot(a: Dictionary) -> void:
 					_noter("3e variante %s (reprise de la 1re)" % fam)
 				elif variante == 2:
 					_noter("2e variante %s (1re retournée, lumière inversée)" % fam)
-				_image(ILOTS[fam]["tex"], pointe, pointe, ILOTS[fam]["bas"], 1.0, variante == 2, Vector2(-1, -1))
+				_image(ILOTS[fam]["tex"], pointe, pointe, ILOTS[fam]["bas"], 1.0, variante == 2, Vector2(-1, -1), false)
 			elif a.get("lieu", "") == "mairie_place":
 				_mairie(x, y)
 			else:
@@ -1016,6 +1090,7 @@ func _arbres_dans(x: int, y: int, lu: float, lv: float, n: int, graine: int) -> 
 func _arbre(p: Vector2, k: int, echelle: float) -> void:
 	var pied := ecran(p.x, p.y)
 	_image("res://assets/campagne/arbre_%d.png" % k, pied, pied, Vector2(100, 248), echelle)
+	_ombre_ronde(pied, 62.0 * echelle)
 
 
 # ----------------------------------------------------------------------------- places, squares, jardins

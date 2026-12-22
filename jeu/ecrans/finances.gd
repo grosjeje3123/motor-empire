@@ -15,7 +15,7 @@ var droite: VBoxContainer
 
 
 func _ready() -> void:
-	add_theme_stylebox_override("panel", S.boite(S.PAPIER, S.BORD, 0, 0, 22))
+	add_theme_stylebox_override("panel", S.vide(22))       # 0.11a3 : le papier est celui de la fenêtre
 	cols = U.hbox(28)
 	add_child(cols)
 	gauche = U.vbox(6)

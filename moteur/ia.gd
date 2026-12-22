@@ -21,7 +21,7 @@ static func _design_context(world: T.World, comp: T.Company, dealers: Array, rem
 		var cov := E.coverage(comp, d, dealers)
 		if cov <= 0:
 			continue
-		var budget: float = d.budget(world.t)
+		var budget: float = world.budget_de(d)
 		var mine := _entries(world, comp, d, budget, removed)
 		var rivals := []
 		for c in world.active():
@@ -31,7 +31,7 @@ static func _design_context(world: T.World, comp: T.Company, dealers: Array, rem
 			var e := _entries(world, c, d, budget, removed)
 			if cv > 0 and not e.is_empty():
 				rivals.append([cv, e])
-		var n: float = d.buyers(world.t) * world.demand * comp.bias.get(d.key, 1.0)
+		var n: float = world.acheteurs(d) * world.demand * comp.bias.get(d.key, 1.0)
 		for mask in range(1 << rivals.size()):
 			var prob := cov
 			var tot := {}
@@ -634,10 +634,12 @@ static func setup_archetype(world: T.World, c: T.Company, plan: Dictionary) -> v
 ## joueur, qui s'installe après eux ; le joueur automatique s'appelle alors Minerva. Règles "0.8" : offres.
 static func new_world(seed: int = 0, player_ai: bool = false, archetype = null, deterministic: bool = false,
 		end_year: int = 0, rival: bool = true, regles: String = "0.8", cout_rivaux: float = 1.0,
-		cout_joueur: float = 1.0) -> T.World:
+		cout_joueur: float = 1.0, visage: String = "") -> T.World:
 	D.charger()
 	var world := T.World.new(seed, deterministic, end_year)
 	world.regles = regles
+	if visage != "" and world.regles_010():
+		donner_visage(world, visage)       # avant l'installation des concurrents : ils s'installent dans cette ville-là
 	if rival:
 		var montclair := T.Company.new("Montclair", true, D.MONTCLAIR_BIAS)
 		montclair.ai_mem.merge(D.MONTCLAIR_STYLE, true)
@@ -665,6 +667,52 @@ static func new_world(seed: int = 0, player_ai: bool = false, archetype = null, 
 		setup_ai(world, bot)
 	E.update_events(world)
 	return world
+
+
+# ----------------------------------------------------------------------------- le visage de la ville (0.11a3)
+## Donne à la ville de cette partie un visage (regles_010.visages) : « hasard » le tire de la graine, sinon la clé
+## demandée. Chaque visage grossit ou réduit des quartiers et déplace un peu ce qu'on y juge un prix normal ; un
+## léger bruit s'y ajoute ; le nombre total d'acheteurs de la ville reste celui de la ville de référence, pour que
+## l'équilibre économique ne dépende pas du tirage. Tirage propre (graine seule) : il ne consomme rien du hasard
+## de la partie.
+static func donner_visage(world: T.World, cle: String) -> void:
+	var p: Dictionary = D.REGLES_010.get("visages", {})
+	var liste: Array = p.get("liste", [])
+	if liste.is_empty():
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("visage:%d" % world.seed)
+	var v: Dictionary = {}
+	if cle == "hasard":
+		v = liste[rng.randi() % liste.size()]
+	else:
+		for x in liste:
+			if x["cle"] == cle:
+				v = x
+	if v.is_empty():
+		return
+	var bruit := float(p.get("bruit", 0.0))
+	var base := 0.0
+	var somme := 0.0
+	var m := {}
+	for d in D.DISTRICTS:
+		var a: float = float(v.get("acheteurs", {}).get(d.key, 1.0)) * (1.0 + rng.randf_range(-bruit, bruit))
+		var b: float = float(v.get("budget", {}).get(d.key, 1.0)) * (1.0 + rng.randf_range(-bruit, bruit) * 0.5)
+		m[d.key] = [a, b]
+		base += d.buyers0
+		somme += d.buyers0 * a
+	for k in m:
+		m[k] = [snappedf(m[k][0] * base / somme, 0.001), snappedf(m[k][1], 0.001)]
+	world.visage = String(v["cle"])
+	world.clienteles = m
+
+
+## Le visage de la ville d'une partie : {"cle", "nom", "mot"}, ou {} pour la ville de référence.
+static func visage_de(world: T.World) -> Dictionary:
+	for x in D.REGLES_010.get("visages", {}).get("liste", []):
+		if x["cle"] == world.visage:
+			return x
+	return {}
 
 
 # ----------------------------------------------------------------------------- nouveaux venus (règles 0.10)

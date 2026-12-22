@@ -242,6 +242,11 @@ class World:
 	## "0.9f" : en plus, le prix des terrains suit le quartier et la proximité de la mairie ;
 	## "0.9g" : en plus, plusieurs concessions dans un même quartier.
 	var regles: String = "0.8"
+	## 0.11a3 : le visage de la ville. "" : la ville de référence, celle de toutes les parties jusqu'à la 0.11a2 et des
+	## scénarios de référence. Sinon la clé d'un visage de regles_010.visages, et `clienteles` : pour chaque quartier,
+	## [multiplicateur du nombre d'acheteurs, multiplicateur du prix jugé normal]. Fixé à la création (IA.new_world).
+	var visage: String = ""
+	var clienteles: Dictionary = {}
 	var offres: Array = []           # règles 0.8 : offres en attente de réponse (voir moteur/offres.gd)
 	var offre_seq: int = 0
 
@@ -253,6 +258,18 @@ class World:
 
 	func year() -> int:
 		return D.START_YEAR + t / 4
+
+	## Les acheteurs d'un quartier ce trimestre, et le prix qu'ils jugent normal : ceux de la ville de référence,
+	## corrigés par le visage de la ville de cette partie.
+	func acheteurs(d) -> float:
+		if clienteles.is_empty():
+			return d.buyers(t)
+		return d.buyers(t) * float(clienteles.get(d.key, [1.0, 1.0])[0])
+
+	func budget_de(d) -> float:
+		if clienteles.is_empty():
+			return d.budget(t)
+		return d.budget(t) * float(clienteles.get(d.key, [1.0, 1.0])[1])
 
 	func date() -> String:
 		return "T%d %d" % [t % 4 + 1, year()]

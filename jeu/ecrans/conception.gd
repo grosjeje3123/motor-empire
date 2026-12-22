@@ -665,9 +665,9 @@ func _consequences(spec: T.Spec) -> void:
 	var top := []
 	var parts: Dictionary = avec[2].get("x0", {})
 	var ds := D.DISTRICTS.duplicate()
-	ds.sort_custom(func(x, y): return parts.get(x.key, 0.0) * x.buyers(w.t) > parts.get(y.key, 0.0) * y.buyers(w.t))
+	ds.sort_custom(func(x, y): return parts.get(x.key, 0.0) * w.acheteurs(x) > parts.get(y.key, 0.0) * w.acheteurs(y))
 	for d in ds.slice(0, 3):
-		var nd := int(round(parts.get(d.key, 0.0) * d.buyers(w.t) * w.demand))
+		var nd := int(round(parts.get(d.key, 0.0) * w.acheteurs(d) * w.demand))
 		if nd > 0:
 			top.append("%s (%d)" % [d.name, nd])
 	if not top.is_empty():

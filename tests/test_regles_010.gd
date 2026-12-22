@@ -342,6 +342,59 @@ func _initialize() -> void:
 	Caracteres.agir(wc_k, mont_k)
 	_verifier(wc_k.news.is_empty() and mm_k.price == prix1_k, "en règles 0.9g, les concurrents n'ont pas de coup")
 
+	print("Pas plus de deux baisses par modèle (0.11a3)")
+	wc_k.regles = "0.10"
+	wc_k.t = 30
+	mont_k.cash = 5000000.0
+	mont_k.ai_mem.erase("baisse_t")
+	mont_k.ai_mem["baisses_" + mm_k.name] = 2
+	mont_k.ai_mem["devance_" + mm_k.spec.body] = 5
+	var prix2_k: float = mm_k.price
+	_verifier(not Caracteres.baisse(wc_k, mont_k, jc_k, pc_k["montclair"]) and mm_k.price == prix2_k, "un modèle déjà baissé deux fois ne l'est plus")
+	mont_k.ai_mem.erase("baisses_" + mm_k.name)
+	print("Pas de coup avant que le joueur soit installé (0.11a3)")
+	wc_k.regles = "0.10"
+	wc_k.t = 3
+	mont_k.ai_mem.erase("baisse_t")
+	mont_k.ai_mem["devance_" + mm_k.spec.body] = 5
+	Caracteres.agir(wc_k, mont_k)
+	_verifier(wc_k.news.is_empty() and mm_k.price == prix1_k, "au quatrième trimestre, Montclair ne réagit pas encore")
+
+	print("Le visage de la ville (0.11a3)")
+	var base_v := 0.0
+	for dv in D.DISTRICTS:
+		base_v += dv.buyers0
+	var w_ref = IA.new_world(5, false, null, true, 1960, true, "0.10")
+	_verifier(w_ref.visage == "" and w_ref.clienteles.is_empty() and w_ref.acheteurs(D.DISTRICTS[0]) == D.DISTRICTS[0].buyers(0)
+			and w_ref.budget_de(D.DISTRICTS[0]) == D.DISTRICTS[0].budget(0), "sans visage : la ville de référence, au chiffre près")
+	var vus_v := {}
+	var total_ok_v := true
+	var bornes_ok_v := true
+	for gv in range(1, 25):
+		var wv = IA.new_world(gv, false, null, true, 1960, true, "0.10", 1.0, 1.0, "hasard")
+		vus_v[wv.visage] = true
+		var somme_v := 0.0
+		for dv in D.DISTRICTS:
+			somme_v += dv.buyers0 * float(wv.clienteles[dv.key][0])
+			if wv.clienteles[dv.key][0] < 0.6 or wv.clienteles[dv.key][0] > 2.1 or wv.clienteles[dv.key][1] < 0.9 or wv.clienteles[dv.key][1] > 1.15:
+				bornes_ok_v = false
+		if absf(somme_v / base_v - 1.0) > 0.005:
+			total_ok_v = false
+	_verifier(vus_v.size() >= 5 and not vus_v.has(""), "vingt-quatre graines : %d visages différents" % vus_v.size())
+	_verifier(total_ok_v, "le nombre total d'acheteurs de la ville ne change pas")
+	_verifier(bornes_ok_v, "aucun quartier ne disparaît ni n'explose ; les budgets bougent peu")
+	var wa_v = IA.new_world(9, false, null, true, 1960, true, "0.10", 1.0, 1.0, "hasard")
+	var wb_v = IA.new_world(9, false, null, true, 1960, true, "0.10", 1.0, 1.0, "hasard")
+	_verifier(wa_v.visage == wb_v.visage and wa_v.clienteles == wb_v.clienteles, "même graine, même ville")
+	var wbal_v = IA.new_world(9, false, null, true, 1960, true, "0.10", 1.0, 1.0, "balneaire")
+	var tour_v = D.DISTRICT["touristique"]
+	_verifier(wbal_v.visage == "balneaire" and wbal_v.acheteurs(tour_v) > 1.5 * tour_v.buyers(0), "station balnéaire : le quartier touristique compte plus de moitié d'acheteurs en plus (%d contre %d)" % [int(wbal_v.acheteurs(tour_v)), int(tour_v.buyers(0))])
+	var lu_v: Array = SV.world_from_dict(JSON.parse_string(JSON.stringify(SV.world_to_dict(wbal_v))))
+	_verifier(lu_v[0] is T.World and lu_v[0].visage == "balneaire" and is_equal_approx(lu_v[0].acheteurs(tour_v), wbal_v.acheteurs(tour_v)), "le visage est gardé par la sauvegarde")
+	_verifier(not ("visage" in JSON.stringify(SV.world_to_dict(w_ref))) and not ("clienteles" in JSON.stringify(SV.world_to_dict(w_ref))), "une partie sans visage n'a aucun champ de plus")
+	var w09_v = IA.new_world(9, false, null, true, 1960, true, "0.9g", 1.0, 1.0, "hasard")
+	_verifier(w09_v.visage == "", "en règles 0.9g, pas de visage")
+
 	print("Sauvegarde")
 	w = _monde(11)
 	p = w.companies[0]

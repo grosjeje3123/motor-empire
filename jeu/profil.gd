@@ -48,6 +48,7 @@ static func noter(jeu) -> void:
 		"nom": c.name, "couleur": jeu.couleur(c).to_html(false), "peinture": jeu.peinture().to_html(false),
 		"date": w.date(), "t": w.t, "statut": "faillite" if c.bankrupt else ("finie" if jeu.finie() else "en cours"),
 		"valeur": c.value(), "valeur_max": maxf(plus_haut, c.value()), "vendues": vendues, "modeles": modeles, "unes": unes,
+		"titres": jeu.Carriere.titres(jeu) if (jeu.finie() and not c.bankrupt) else [], "visage": w.visage,
 		"quand": Time.get_datetime_string_from_system(false, true)}
 	var f := FileAccess.open(FICHIER, FileAccess.WRITE)
 	if f != null:

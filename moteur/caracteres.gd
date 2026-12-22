@@ -16,12 +16,15 @@ static func agir(world: T.World, c: T.Company) -> void:
 	if not world.regles_010() or c.bankrupt or not c.is_ai:
 		return
 	var p: Dictionary = D.REGLES_010.get("caracteres", {})
-	if p.is_empty():
+	if p.is_empty() or world.t < int(p.get("des_t", 0)):
 		return
 	var joueur: T.Company = null
 	for x in world.companies:
 		if not x.is_ai and x.capacity > 0 and not x.bankrupt:
 			joueur = x
+	# pour les mesures (tests/diag_auto.gd) : un joueur automatique en première place tient lieu de joueur
+	if joueur == null and world.has_meta("joueur_auto") and world.companies[0] != c and not world.companies[0].bankrupt:
+		joueur = world.companies[0]
 	if joueur == null:
 		return
 	match c.name:
@@ -51,7 +54,8 @@ static func baisse(world: T.World, c: T.Company, joueur: T.Company, p: Dictionar
 			mem[cle] = int(mem.get(cle, 0)) + 1
 		else:
 			mem.erase(cle)
-		if pret and int(mem.get(cle, 0)) >= 2:
+		var faites: String = "baisses_" + m.name
+		if pret and int(mem.get(cle, 0)) >= 2 and int(mem.get(faites, 0)) < int(p.get("par_modele", 99)):
 			var plancher: float = E.unit_cost(m.spec, c, world) * float(p["marge_mini"]) / (1.0 - D.SALES_RATE)
 			var nouveau: float = maxf(plancher, D.rnd10(m.price * (1.0 - float(p["baisse"]))))
 			if nouveau <= m.price * 0.97:
@@ -59,6 +63,7 @@ static func baisse(world: T.World, c: T.Company, joueur: T.Company, p: Dictionar
 						int(round(100.0 * (1.0 - nouveau / m.price))), m.name, Fmt.money(nouveau), Fmt.money(m.price)])
 				m.price = nouveau
 				mem["baisse_t"] = world.t
+				mem[faites] = int(mem.get(faites, 0)) + 1
 				mem.erase(cle)
 				return true
 	return false
@@ -102,7 +107,7 @@ static func en_face(world: T.World, c: T.Company, joueur: T.Company, p: Dictiona
 		var cout: float = E.dealer_cost(world, libres[0])
 		if c.cash < cout + float(p["caisse_mini"]):
 			continue
-		var poids: float = d.buyers(world.t) * float(c.bias.get(d.key, 1.0))
+		var poids: float = world.acheteurs(d) * float(c.bias.get(d.key, 1.0))
 		if best == null or poids > best[0]:
 			best = [poids, d, libres[0], cout]
 	if best == null:

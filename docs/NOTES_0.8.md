@@ -1,6 +1,6 @@
 # Motor Empire 0.8 et 0.9 — notes pour la relecture et la session de test
 
-État au 22 décembre 2026, version 0.11-alpha2. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
+État au 22 décembre 2026, version 0.11-alpha3. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
 
 ## Ce que la 0.8 ajoute
 
@@ -18,6 +18,46 @@ partie de onze ans.
 | Transfert de technologie | ingénieur en chef | à partir de 1952, recherche en cours sans brevet | 150 % de ce qui reste à financer ; acquis tout de suite |
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
+
+## Ce que la 0.11a3 ajoute : un palmarès, des villes qui changent, des ombres et du papier
+
+**Le palmarès de fin de carrière** (`jeu/carriere.gd`, `PALMARES`). Six titres, chacun au constructeur qui fait le
+mieux sur un critère : Premier constructeur de la ville (valeur), Constructeur populaire (voitures vendues), Grand
+prix de l'innovation (technologies maîtrisées), Marque de prestige (réputation), Premier réseau de la ville
+(concessions), Maison solide (trimestres en bénéfice). L'écran de fin les décerne ; la vitrine du bureau dit à tout
+moment, à partir de 1951, qui les tient et où en est le joueur ; le musée garde les titres de chaque partie finie.
+Finir deuxième par la valeur n'empêche plus de repartir avec des titres.
+
+**Le visage de la ville** (`IA.donner_visage`, bloc `visages` de `regles_010`). Chaque partie ordinaire tire un visage
+parmi six : ville ouvrière, ville de notables, ville de commerce, station balnéaire, ville de familles, ville
+d'artisans. Le visage grossit ou réduit des quartiers (de −30 % à +95 % d'acheteurs) et déplace un peu le prix qu'on y
+juge normal ; le nombre total d'acheteurs de la ville ne change pas. La carte reste la même. La fenêtre « Vos deux
+premières concessions » l'annonce, la fiche de chaque quartier donne ses chiffres, et les concurrents s'installent
+dans cette ville-là. Mesuré sur la graine 7 (`tests/diag_departs.gd -- visages 7`) : le meilleur départ que donne
+l'étude de marché est un coupé de luxe dans les beaux quartiers pour la ville de référence, les notables, le commerce
+et la station balnéaire, et une citadine économique en quartier résidentiel pour la ville ouvrière, les familles et
+les artisans. Une partie lancée avec une graine imposée (tests, outils) et les scénarios de référence gardent la ville
+d'avant ; une sauvegarde sans visage n'a aucun champ de plus.
+
+**Les coups des concurrents, réglés.** Aucun coup avant le septième trimestre (`des_t`) : Adler recrutait son ingénieur
+dès le deuxième trimestre de 1950. Montclair ne baisse pas plus de deux fois le prix d'un même modèle (`par_modele`).
+Mesuré avec un joueur automatique (`tests/diag_auto.gd`, six graines, villes variées, joueur expansionniste) : cinq à
+neuf coups par carrière en tout — Montclair 0 à 5 (avant le plafond par modèle), Adler 1 à 2, Bellandi 2.
+
+**Ce que disent les mesures d'équilibre** (même outil, coûts du mode Normal) : un joueur automatique prudent finit à
+6 MF contre 16 à 18 MF pour Montclair, comme en 0.10a22 ; un joueur automatique qui s'étend comme Montclair finit à
+7 MF contre 9 à 13 MF sur la ville de référence, et premier dans trois villes variées sur six (une quasi-faillite dans
+une autre). « L'empire » est donc à portée d'un joueur qui investit, pas d'un joueur prudent. Rien n'a été changé à
+l'équilibre économique.
+
+**Patine, sans nouvelle image.**
+- *Ombres de contact* (`ville/ville.gd`, `poser_ombres`) : sous chaque bâtiment dont on connaît le pied et sous chaque
+  arbre, une ombre douce, décalée vers la droite. Un seul maillage pour toute la ville, donc un seul appel de dessin ;
+  un îlot bâti en cours de partie reçoit la sienne à la fin du chantier.
+- *Papier* (`assets/interface/papier.png`, fait par `outils/papier/generer.py`) : les fenêtres, les fenêtres de
+  bâtiment et les fiches de la ville sont en carton crème marbré et grenu, au lieu d'un aplat.
+
+Restent à faire avec des images de GPT : les arbres, les textures de chaussée et de trottoir.
 
 ## Ce que la 0.11a2 ajoute : les objets de la vitrine
 

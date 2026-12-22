@@ -45,8 +45,8 @@ static func classement(world: T.World, comp: T.Company, k: String) -> Array:
 	for m in comp.active_models():
 		var s := 0.0
 		for d in servis:
-			s += d.buyers(world.t) * exp(E.utility_base(m.spec, comp, d, world, m.q_mature, m.q_style)
-					- d.beta * m.price * (1.0 - rem * float(D.RESEAU.get("visible", 1.0))) / d.budget(world.t))
+			s += world.acheteurs(d) * exp(E.utility_base(m.spec, comp, d, world, m.q_mature, m.q_style)
+					- d.beta * m.price * (1.0 - rem * float(D.RESEAU.get("visible", 1.0))) / world.budget_de(d))
 		notes.append([s, rang, m])
 		rang += 1
 	notes.sort_custom(func(a, b): return a[0] > b[0] or (a[0] == b[0] and a[1] < b[1]))

@@ -111,6 +111,9 @@ static func world_to_dict(world: T.World, extra: Dictionary = {}) -> Dictionary:
 	state["regles"] = world.regles
 	state["offres"] = world.offres.duplicate(true)
 	state["offre_seq"] = world.offre_seq
+	if world.visage != "":
+		state["visage"] = world.visage
+		state["clienteles"] = world.clienteles.duplicate(true)
 	return {"format": FORMAT, "version": VERSION, "jeu": D.RAW["version_donnees"], "monde": state, "interface": extra}
 
 
@@ -225,6 +228,8 @@ static func world_from_dict(doc) -> Array:
 	world.regles = String(state.get("regles", "0.6"))   # sauvegardes antérieures à la 0.7
 	world.offres = state.get("offres", []).duplicate(true)
 	world.offre_seq = int(state.get("offre_seq", 0))
+	world.visage = String(state.get("visage", ""))
+	world.clienteles = (state.get("clienteles", {}) as Dictionary).duplicate(true)
 	for cd in state["companies"]:
 		var c := T.Company.new(cd["name"])
 		_set_fields(c, cd, COMPANY_FIELDS)

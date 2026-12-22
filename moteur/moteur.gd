@@ -617,7 +617,7 @@ static func nested_shares(items: Array, u_out: float) -> Array:
 ## pour un modèle hypothétique de `focus` (voir forecast).
 static func district_shares(world: T.World, d: D.District, focus = null, prices = null, dealers = null,
 		extra: Array = [], exclude: Array = [], extra_q: int = 8) -> Array:
-	var budget := d.budget(world.t)
+	var budget := world.budget_de(d)
 	var comps := []
 	var reseau := world.reseau_actif()
 	var catalogue: float = float(D.RESEAU.get("catalogue", 1.0)) if reseau else 1.0
@@ -699,7 +699,7 @@ static func forecast(world: T.World, focus: T.Company, prices = null, dealers = 
 	var remises := {}      # règles 0.9b : clé -> voitures × remise locale (pour retrancher la recette abandonnée)
 	var reseau: bool = world.reseau_actif() and not focus.halls.is_empty()
 	for d in D.DISTRICTS:
-		var n: float = d.buyers(world.t) * world.demand
+		var n: float = world.acheteurs(d) * world.demand
 		var rem: float = remise_de(focus, d, dealers) if reseau else 0.0
 		for r in district_shares(world, d, focus, prices, dealers, extra, exclude, extra_q):
 			if r[0] == focus:
@@ -1240,8 +1240,8 @@ static func ref_price(world: T.World) -> float:
 	var bb := []
 	var b := []
 	for d in D.DISTRICTS:
-		bb.append(d.budget(world.t) * d.buyers(world.t))
-		b.append(d.buyers(world.t))
+		bb.append(world.budget_de(d) * world.acheteurs(d))
+		b.append(world.acheteurs(d))
 	return D.psum(bb) / D.psum(b)
 
 
@@ -1296,7 +1296,7 @@ static func run_quarter(world: T.World) -> void:
 	var dist := {}         # Model -> {quartier: demande}
 	world.market = {}
 	for d in D.DISTRICTS:
-		var n: float = d.buyers(world.t) * world.demand * (1.0 if world.deterministic else world.rng.randf_range(0.94, 1.06))
+		var n: float = world.acheteurs(d) * world.demand * (1.0 if world.deterministic else world.rng.randf_range(0.94, 1.06))
 		world.market[d.key] = {"n": n}
 		for r in district_shares(world, d):
 			var m = r[1]
@@ -1340,7 +1340,7 @@ static func run_quarter(world: T.World) -> void:
 			wanted[m] = wanted.get(m, 0.0) + final[m][dk]
 	var bl := []
 	for d in D.DISTRICTS:
-		bl.append(d.buyers(world.t))
+		bl.append(world.acheteurs(d))
 	var buyers: float = D.psum(bl)
 	var refp: float = ref_price(world)
 	var player = world.player()

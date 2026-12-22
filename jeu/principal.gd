@@ -615,7 +615,7 @@ func _cadre() -> void:
 			aller("ville"))
 	cadre.add_child(voile)
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", S.boite(S.PAPIER, S.OR, 2, 8, 0))
+	p.add_theme_stylebox_override("panel", S.papier(0))
 	p.set_anchors_preset(Control.PRESET_FULL_RECT)
 	p.offset_left = 96
 	p.offset_right = -96
@@ -895,6 +895,7 @@ func vitrine() -> void:
 	v.add_child(U.titre("Votre vitrine", 30, S.BORDEAUX))
 	v.add_child(U.texte("[b]%d étape%s[/b] sur %d, et %d ambition%s sur %d. Rien de tout cela ne rapporte un franc : c'est l'histoire de votre marque." % [
 			nb[0], "s" if nb[0] > 1 else "", Carriere.ETAPES.size(), nb[1], "s" if nb[1] > 1 else "", Carriere.AMBITIONS.size()], 17))
+	var corps := U.vbox(8)
 	var par_etagere := 4
 	for rang in range(0, Carriere.ETAPES.size(), par_etagere):
 		var objets := U.hbox(10)
@@ -930,19 +931,57 @@ func vitrine() -> void:
 		planche.add_child(filet)
 		planche.show_behind_parent = true
 		etagere.add_child(planche)
-		v.add_child(etagere)
-		v.add_child(legendes)
-		v.add_child(U.espace(4))
+		corps.add_child(etagere)
+		corps.add_child(legendes)
+		corps.add_child(U.espace(4))
 	var faites: Array = Carriere.AMBITIONS.filter(func(a): return Carriere.acquis(Jeu, a[0]))
 	if not faites.is_empty():
-		v.add_child(U.separateur())
-		v.add_child(U.texte("[b]Ambitions atteintes :[/b] " + " ; ".join(faites.map(func(a): return "%s (%s)" % [a[1], Jeu.distinctions[a[0]]])) + ".", 16))
+		corps.add_child(U.separateur())
+		corps.add_child(U.texte("[b]Ambitions atteintes :[/b] " + " ; ".join(faites.map(func(a): return "%s (%s)" % [a[1], Jeu.distinctions[a[0]]])) + ".", 16))
+	if Jeu.world.t >= 4:
+		corps.add_child(U.separateur())
+		var nt: int = Carriere.titres(Jeu).size()
+		corps.add_child(U.texte("[b]Le palmarès de %d[/b], s'il était décerné aujourd'hui : %s sur %d. Il y a plus d'une façon de réussir sa carrière." % [
+				D.START_YEAR + int(Jeu.world.end_t / 4) - 1, ("[b]%d titre%s pour vous[/b]" % [nt, "s" if nt > 1 else ""]) if nt > 0 else "aucun titre pour vous",
+				Carriere.PALMARES.size()], 16))
+		corps.add_child(tableau_palmares())
+	v.add_child(_defilant(corps, size.y - 330.0))
 	var hb := U.hbox(10)
 	hb.add_child(U.bouton("Le musée des marques", musee, "Toutes vos marques, partie après partie.", 17))
 	hb.add_child(U.etire())
 	hb.add_child(U.bouton_fort("Fermer", fermer_fenetres, S.VERT, 18))
 	v.add_child(hb)
 	fenetre(v, 1040)
+
+
+## Le palmarès (0.11a3) : six titres, qui les tient, et où en est le joueur sur chacun.
+func tableau_palmares() -> Control:
+	var g := U.grille(3)
+	g.add_theme_constant_override("h_separation", 22)
+	g.add_theme_constant_override("v_separation", 8)
+	var nom_joueur: String = Jeu.joueur.name
+	for d in Carriere.palmares(Jeu):
+		var a_moi: bool = d["joueur"]
+		var vt := U.vbox(0)
+		var t := U.titre(d["titre"], 18, S.VERT if a_moi else S.ENCRE)
+		t.set_meta("titre_palmares", d["id"])
+		t.set_meta("au_joueur", a_moi)
+		vt.add_child(t)
+		vt.add_child(U.label(d["critere"], 16, S.ENCRE_DOUCE))
+		g.add_child(vt)
+		var tenant: String = d["tenant"] if d["tenant"] != "" else "personne"
+		if a_moi:
+			tenant = "vous" + (", à égalité" if d["partage"] else "")
+		g.add_child(U.label(tenant, 17, S.VERT if a_moi else S.ENCRE, 700))
+		var moi := 0.0
+		for r in d["rangs"]:
+			if r[0] == nom_joueur:
+				moi = r[1]
+		var premier: float = d["rangs"][0][1] if not d["rangs"].is_empty() else 0.0
+		var ecrit := func(x: float) -> String:
+			return Fmt.money(x) if d["unite"] == "F" else ("%s %s" % [Fmt.fr(x, 1) if d["id"] == "prestige" else Fmt.entier(int(x)), d["unite"]])
+		g.add_child(U.label(ecrit.call(moi) if a_moi else "%s — vous : %s" % [ecrit.call(premier), ecrit.call(moi)], 16, S.ENCRE_DOUCE))
+	return g
 
 
 ## Une coupe : dorée quand l'étape est franchie, en creux sinon.
@@ -1367,7 +1406,7 @@ func fenetre(contenu: Control, largeur: float = 760, voile: bool = true, ancre :
 		calque_fenetres.add_child(v)
 		calque_fenetres.mouse_filter = Control.MOUSE_FILTER_STOP
 	var p := U.panneau(S.PAPIER, 26)
-	p.add_theme_stylebox_override("panel", S.boite(S.PAPIER, S.OR, 2, 8, 26))
+	p.add_theme_stylebox_override("panel", S.papier(26))
 	p.custom_minimum_size.x = largeur
 	p.add_child(contenu)
 	calque_fenetres.add_child(p)
@@ -1673,9 +1712,9 @@ func _unhandled_input(ev: InputEvent) -> void:
 
 ## Guide du joueur : ce que chaque espace permet, et ce que la démonstration ne fait pas (encore).
 const GUIDE := [
-	["Le principe", "Vous dirigez un constructeur automobile de 1950 à 1960, dans une ville de six quartiers, face à [b]Montclair[/b] (bleu, populaire) et [b]Adler[/b] (prune, prestige). Le jeu avance [b]trimestre par trimestre[/b] : vous réglez ce que vous voulez, puis « Trimestre suivant ». « Un an » joue quatre trimestres ; « Décision » avance jusqu'à ce que quelque chose demande votre attention. À la fin de 1960, on compare la [b]valeur des entreprises[/b]. Une trésorerie à sec ne suffit pas à vous couler : le découvert devient une dette ; c'est [b]plusieurs trimestres de suite au-delà de votre ligne de crédit[/b] qui mènent à la faillite : quatre en normal, huit en facile, deux en difficile."],
+	["Le principe", "Vous dirigez un constructeur automobile de 1950 à 1960, dans une ville de six quartiers, face à [b]Montclair[/b] (bleu, populaire) et [b]Adler[/b] (prune, prestige). Le jeu avance [b]trimestre par trimestre[/b] : vous réglez ce que vous voulez, puis « Trimestre suivant ». « Un an » joue quatre trimestres ; « Décision » avance jusqu'à ce que quelque chose demande votre attention. À la fin de 1960, on compare la [b]valeur des entreprises[/b], et un [b]palmarès[/b] de six titres est décerné (le plus de voitures vendues, de technologies, de concessions, la meilleure réputation, le plus de trimestres en bénéfice) : la vitrine du bureau dit à tout moment qui les tient. Une trésorerie à sec ne suffit pas à vous couler : le découvert devient une dette ; c'est [b]plusieurs trimestres de suite au-delà de votre ligne de crédit[/b] qui mènent à la faillite : quatre en normal, huit en facile, deux en difficile."],
 	["La ville et la barre des bâtiments", "La ville reste toujours à l'écran. En bas, la [b]barre des bâtiments[/b] : Usine, Bureau d'études, Concessions, Catalogue, Banque, Équipe. Chaque bâtiment s'ouvre en fenêtre par-dessus la ville ; « Retour à la ville », ou toucher la ville autour de la fenêtre, la referme. À gauche, ce que votre équipe a à vous dire et les offres [b]à décider[/b] ; « Replier » range cette colonne dans un bouton qui compte les offres. En haut, « Journal » ouvre [b]L'Écho de l'Automobile[/b] (une une par trimestre, anciens numéros compris) et « Contempler » masque toute l'interface pour regarder la ville vivre."],
-	["Dans la ville", "· Toucher un [b]quartier[/b] : ses acheteurs, ce qu'ils attendent d'une voiture, qui leur en vend.\n· Toucher un [b]terrain à vendre[/b] : son adresse, sa portée (les quartiers d'où l'on vient jusqu'à lui), son prix, la prévision de ventes ; vous y ouvrez une concession. Une seule concession par quartier et par marque.\n· Toucher une [b]concession[/b] (la vôtre ou celle d'un concurrent) : ce qu'elle expose, ce qu'elle a vendu au dernier trimestre, ce qu'elle coûte ; vous pouvez fermer la vôtre. Une concession qui vient d'ouvrir donne son premier bilan au trimestre suivant.\n· Toucher votre [b]usine[/b] : on y entre, ou on monte au bureau d'études.\n· Les voitures qui roulent sont celles qui ont été vendues, à la couleur de leur marque : la rue montre qui gagne le quartier."],
+	["Dans la ville", "· Toucher un [b]quartier[/b] : ses acheteurs, ce qu'ils attendent d'une voiture, qui leur en vend.\n· Toucher un [b]terrain à vendre[/b] : son adresse, sa portée (les quartiers d'où l'on vient jusqu'à lui), son prix, la prévision de ventes ; vous y ouvrez une concession. Une seule concession par quartier et par marque.\n· Toucher une [b]concession[/b] (la vôtre ou celle d'un concurrent) : ce qu'elle expose, ce qu'elle a vendu au dernier trimestre, ce qu'elle coûte ; vous pouvez fermer la vôtre. Une concession qui vient d'ouvrir donne son premier bilan au trimestre suivant.\n· Toucher votre [b]usine[/b] : on y entre, ou on monte au bureau d'études.\n· Les voitures qui roulent sont celles qui ont été vendues, à la couleur de leur marque : la rue montre qui gagne le quartier.\n· [b]La ville change de visage d'une partie à l'autre[/b] : ville ouvrière, ville de notables, station balnéaire… La carte reste la même, mais les quartiers n'ont pas le même nombre d'acheteurs ni tout à fait les mêmes moyens. La fenêtre de la fondation le dit, et la fiche de chaque quartier donne ses chiffres : la voiture et les adresses qui gagnaient la dernière fois ne sont pas forcément les bonnes."],
 	["Votre marque", "À la fondation, vous choisissez un [b]nom[/b], une [b]couleur[/b] parmi huit teintes d'époque et un [b]emblème[/b]. La couleur est celle de vos voitures, de vos concessions et des drapeaux de votre usine ; elle ne change plus en cours de partie."],
 	["L'usine", "En haut, [b]la chaîne[/b] : vos modèles y avancent de poste en poste, au rythme de la production. Par modèle : production [b]automatique[/b] (elle suit les ventes) ou [b]objectif[/b] fixé à la main ; le stock. Pour l'usine : [b]agrandir ou réduire[/b] la capacité (l'agrandissement arrive au trimestre suivant ; [b]trois agrandissements au plus[/b], de 100 à 300 places, pour vous comme pour les concurrents : ensuite le terrain est plein). Une usine pleine laisse partir des clients ; une usine à moitié vide coûte ses frais fixes."],
 	["Le bureau d'études", "Deux onglets.\n· [b]Dessiner une voiture[/b] : type de carrosserie (berline, break, coupé, citadine, utilitaire), [b]ligne[/b] (Moderne ou Élégance : chacune sa silhouette ; selon les règles de la partie, elle change aussi les notes), moteur, finition, options, prix. Le développement prend plusieurs trimestres et coûte cher. Les notes (confort, fiabilité, économie, prestige, performances, utilité) sont celles que comparent les acheteurs de chaque quartier.\n· [b]Recherche[/b] : un budget par trimestre et un programme à la fois, rangés en trois sous-catégories — [b]Conception[/b] (vos prochaines voitures), [b]Fabrication[/b] (l'usine, toute la gamme), [b]Équipements[/b] (des options). Le premier à aboutir dépose un [b]brevet[/b] : six trimestres d'exclusivité, puis les suivants paient une licence."],
@@ -1689,7 +1728,7 @@ const GUIDE := [
 	["Ateliers et après-vente", "Chaque voiture que vous vendez reste des années dans les rues. Une concession peut ouvrir un [b]atelier[/b] (fenêtre « Gérer la concession ») : les voitures de votre marque qui roulent dans ses quartiers y viennent à l'entretien, chaque trimestre.\n· Il coûte son prix d'ouverture et un loyer de mécaniciens : tant que peu de vos voitures roulent dans ces quartiers, il perd de l'argent. La fenêtre chiffre son résultat aujourd'hui et dans deux ans, au rythme de vos ventes.\n· Une marque qu'on peut faire réparer près de chez soi se vend mieux : l'atelier attire aussi des acheteurs.\n· [b]Tarif[/b] : modéré (plus de clients reviennent, plus d'acheteurs attirés), normal, ou élevé (chaque entretien rapporte plus, mais moins de clients reviennent).\nMontclair et Adler ouvrent leurs ateliers quand ils se paient, et règlent leur tarif chaque année."],
 	["Les coups bas", "Depuis la fenêtre [b]Concessions[/b] (ou l'usine d'un concurrent sur la carte), « Ouvrir son dossier » : ce qu'on sait de lui, et trois coups, un seul par trimestre.\n· [b]Espionnage[/b] : ses projets de modèles connus pendant un an, et une part de recherche copiée. Découvert : amende et réputation ternie.\n· [b]Débauchage[/b] : son programme de recherche recule, le vôtre avance. Rien d'illégal ; refusé, il reste les frais.\n· [b]Sabotage[/b] : son usine perd la moitié de sa capacité un trimestre et il paie la remise en état. Fait le plus mal à une usine qui tourne à plein : le dossier le dit. Le plus risqué : découvert, grosse amende et réputation en baisse.\nUn coup ne rapporte que bien visé : le dossier chiffre ce qu'il y a à gagner avant de payer.\nMontclair et Adler en usent aussi, surtout contre le constructeur le mieux valorisé. Un [b]service de sécurité[/b] (fenêtre Concessions) réduit leurs chances de plus de moitié."],
 	["La première année guidée", "À la fondation, une case à cocher : pendant 1950, un bandeau sous la barre du haut vous dit quoi regarder, étape par étape (la ville, vos concessions, l'usine, la recherche, la publicité, le bilan, la banque, les terrains, une deuxième voiture, les occasions). Chaque étape se valide quand c'est fait ; on peut en passer une ou arrêter le guide."],
-	["Ce que la démonstration ne fait pas encore", "· Une seule ville et onze années (1950–1960) ; deux concurrents.\n· L'[b]emplacement de l'usine[/b] est imposé ; seules les concessions se placent.\n· Pas d'atelier de réparation ni de service après-vente à gérer : la fiabilité joue sur la réputation et les frais de garantie, sans bâtiment.\n· Les prix sont les mêmes dans toutes vos concessions ; pas de remises ni de promotions.\n· Pas de gestion du personnel au-delà des revendications ; pas d'exportation, de compétition ni de bourse.\n· Deux [b]lignes[/b] de carrosserie par type, proches l'une de l'autre et sans effet sur les ventes ; une seule couleur par marque.\n· Les montants sont en [b]francs[/b], à l'échelle du nouveau franc de 1960 pendant toute la partie : avant 1960, on comptait en anciens francs, cent fois plus (une petite voiture valait alors plus de 400 000 F).\n· Une seule sauvegarde (plus sa copie de secours).\n· Les sons sont synthétisés ; pas encore de musique.\n· Montclair et Adler ne prennent pas de décisions permanentes : ils n'ont que les occasions de leurs personnages. Ils n'engagent pas non plus de service de sécurité."],
+	["Ce que la démonstration ne fait pas encore", "· Une seule carte (mais six visages de ville, tirés au sort) et onze années (1950–1960) ; deux concurrents, plus Bellandi à partir de 1958.\n· L'[b]emplacement de l'usine[/b] est imposé ; seules les concessions se placent.\n· Pas d'atelier de réparation ni de service après-vente à gérer : la fiabilité joue sur la réputation et les frais de garantie, sans bâtiment.\n· Les prix sont les mêmes dans toutes vos concessions ; pas de remises ni de promotions.\n· Pas de gestion du personnel au-delà des revendications ; pas d'exportation, de compétition ni de bourse.\n· Deux [b]lignes[/b] de carrosserie par type, proches l'une de l'autre et sans effet sur les ventes ; une seule couleur par marque.\n· Les montants sont en [b]francs[/b], à l'échelle du nouveau franc de 1960 pendant toute la partie : avant 1960, on comptait en anciens francs, cent fois plus (une petite voiture valait alors plus de 400 000 F).\n· Une seule sauvegarde (plus sa copie de secours).\n· Les sons sont synthétisés ; pas encore de musique.\n· Montclair et Adler ne prennent pas de décisions permanentes : ils n'ont que les occasions de leurs personnages. Ils n'engagent pas non plus de service de sécurité."],
 ]
 
 
@@ -1869,6 +1908,11 @@ func _fondation_quartiers() -> void:
 			"(ou la liste à droite). La fondation paie %s par concession ; une meilleure adresse se paie en supplément. " % Fmt.money(D.DEALER_OPEN) +
 			"Montclair (bleu) et Adler (prune) ont déjà pris leurs terrains.", 16, 560)
 	v.add_child(info)
+	var pv: String = Jeu.phrase_visage()   # 0.11a3 : la ville n'a pas le même visage d'une partie à l'autre
+	if pv != "":
+		var tv := U.texte("Cette fois-ci — " + pv, 16, 560)
+		tv.set_meta("visage", Jeu.world.visage)
+		v.add_child(tv)
 	var h := U.hbox(10)
 	var choix := U.label("Aucun terrain choisi.", 17, S.ENCRE, 600)
 	choix.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -3807,6 +3851,7 @@ func _fin() -> void:
 		return
 	var r := _meilleur_rival()
 	var v := U.vbox(12)
+	var corps := U.vbox(10)
 	var gagne := not c.bankrupt and (r == null or c.value() > r.value())
 	var autres := []
 	for x in Jeu.rivaux():
@@ -3820,40 +3865,47 @@ func _fin() -> void:
 				% [c.name, phrase_rivaux], 18))
 	else:
 		v.add_child(U.titre("Fin 1960 : le bilan", 32, S.BORDEAUX))
-		v.add_child(U.texte(("[b]%s[/b] vaut [b]%s[/b] ; %s.\n" +
-				("Vous finissez en tête : bravo." if gagne else "%s garde l'avantage cette fois-ci." % (r.name if r else "")))
-				% [c.name, Fmt.money(c.value()), phrase_rivaux], 19))
+		var mes_titres: Array = Carriere.titres(Jeu)
+		var suite := "Vous finissez en tête : bravo." if gagne else "%s reste le premier constructeur de la ville." % (r.name if r else "")
+		if mes_titres.size() > (1 if gagne else 0):
+			suite += " Vous repartez avec [b]%d titre%s[/b] sur %d au palmarès." % [mes_titres.size(), "s" if mes_titres.size() > 1 else "", Carriere.PALMARES.size()]
+		elif not gagne:
+			suite += " Aucun titre au palmarès cette fois-ci : il y en a six, et un seul récompense la valeur."
+		corps.add_child(U.texte("[b]%s[/b] vaut [b]%s[/b] ; %s.\n%s" % [c.name, Fmt.money(c.value()), phrase_rivaux, suite], 19))
+		corps.add_child(U.titre("Le palmarès de 1960", 22, S.BORDEAUX))
+		corps.add_child(tableau_palmares())
 	var G = load("res://jeu/graphique.gd")
 	var gr: Control = G.new()
-	gr.custom_minimum_size = Vector2(700, 260)
+	gr.custom_minimum_size = Vector2(700, 240)
 	gr.series = [[c.name, Jeu.historique.get(c.name, []), Jeu.couleur(c)]]
 	for x in Jeu.rivaux():
 		gr.series.append([x.name, Jeu.historique.get(x.name, []), Jeu.couleur(x)])
 	gr.titre = "Valeur de l'entreprise"
-	v.add_child(gr)
+	corps.add_child(gr)
 	var vendues := 0
 	for m in c.models:
 		vendues += m.sold_total
-	v.add_child(U.ligne("Voitures vendues" + ("" if c.bankrupt else " en onze ans"), Fmt.entier(vendues)))
+	corps.add_child(U.ligne("Voitures vendues" + ("" if c.bankrupt else " en onze ans"), Fmt.entier(vendues)))
 	# 0.10a24 : une fin de partie se mesure aussi au chemin parcouru, pas seulement au rang
 	var nbd: Array = Carriere.nombre(Jeu)
 	var franchies: Array = Carriere.ETAPES.filter(func(x): return Carriere.acquis(Jeu, x[0])).map(func(x): return x[1])
-	v.add_child(U.ligne("Étapes de carrière", "%d sur %d" % [nbd[0], Carriere.ETAPES.size()]))
+	corps.add_child(U.ligne("Étapes de carrière", "%d sur %d" % [nbd[0], Carriere.ETAPES.size()]))
 	if not franchies.is_empty():
 		var rangee := U.hbox(4)
 		for x in Carriere.ETAPES:
 			if Carriere.acquis(Jeu, x[0]):
 				rangee.add_child(objet_vitrine(x[0], true, 66))
-		v.add_child(rangee)
-		v.add_child(U.texte("[color=#6b5d4f]%s.[/color]" % ", ".join(franchies), 16))
-	v.add_child(U.ligne("Ambitions atteintes", "%d sur %d" % [nbd[1], Carriere.AMBITIONS.size()]))
-	v.add_child(U.ligne("Modèles lancés", str(c.models.size())))
+		corps.add_child(rangee)
+		corps.add_child(U.texte("[color=#6b5d4f]%s.[/color]" % ", ".join(franchies), 16))
+	corps.add_child(U.ligne("Ambitions atteintes", "%d sur %d" % [nbd[1], Carriere.AMBITIONS.size()]))
+	corps.add_child(U.ligne("Modèles lancés", str(c.models.size())))
+	v.add_child(_defilant(corps, size.y - 330.0))
 	var h := U.hbox(10)
 	h.add_child(U.bouton("Voir la partie", fermer_fenetres))
 	h.add_child(U.bouton("La ville au fil des ans", film_ville, "Les îlots sortent de terre dans l'ordre où ils ont été bâtis.", 17))
 	h.add_child(U.bouton_fort("Nouvelle partie", _fondation_usine, S.BORDEAUX))
 	v.add_child(h)
-	fenetre(v, 780)
+	fenetre(v, 980)
 
 
 # ----------------------------------------------------------------------------- L'Écho de l'Automobile (0.10)

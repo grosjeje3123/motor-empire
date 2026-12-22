@@ -916,7 +916,7 @@ static func market_study(world: T.World, comp: T.Company, free = false) -> Dicti
 		var shares: Dictionary = by_d.get("x0", {})
 		var keys := []
 		for d in D.DISTRICTS:
-			keys.append(shares.get(d.key, 0.0) * d.buyers(world.t))
+			keys.append(shares.get(d.key, 0.0) * world.acheteurs(d))
 		var top := D.sort_desc_stable(D.DISTRICTS, keys).slice(0, 3)
 		var theirs := []
 		var others := []
