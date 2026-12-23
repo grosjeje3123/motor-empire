@@ -4,6 +4,7 @@ extends SceneTree
 const IA = preload("res://moteur/ia.gd")
 const C = preload("res://moteur/commandes.gd")
 const D = preload("res://moteur/D.gd")
+const Carriere = preload("res://jeu/carriere.gd")
 
 
 func _init() -> void:
@@ -37,5 +38,13 @@ func _init() -> void:
 		var vals := []
 		for c in w.companies:
 			vals.append([c.name, 0 if c.bankrupt else int(c.value()), c.bankrupt, c.capacity, c.models.size(), c.dealers.size()])
-		print("JSON ", JSON.stringify({"graine": int(g), "cout": cout, "profits": pr, "vals": vals, "coups": coups, "style": style, "visage": w.visage, "clienteles": w.clienteles}))
+		var titres := {}                   # audit 0.11a5 : qui tient chaque titre du palmarès, et où en est le joueur
+		for pal in Carriere.PALMARES:
+			var rangs := []
+			for c in w.companies:
+				if not c.bankrupt and c.capacity + c.models.size() > 0:
+					rangs.append([c.name, Carriere.note_palmares(c, pal[0])])
+			rangs.sort_custom(func(x, y): return x[1] > y[1])
+			titres[pal[0]] = rangs
+		print("JSON ", JSON.stringify({"graine": int(g), "cout": cout, "profits": pr, "vals": vals, "coups": coups, "style": style, "visage": w.visage, "clienteles": w.clienteles, "titres": titres}))
 	quit()
