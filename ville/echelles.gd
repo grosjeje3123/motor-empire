@@ -66,7 +66,7 @@ func matieres() -> void:
 
 
 func _matiere(n) -> void:
-	if not is_instance_valid(n) or n.texture == null or not _places.has(n.texture.resource_path):
+	if not is_instance_valid(n) or n.texture == null or not _places.has(n.get_meta("image_loin", n.texture.resource_path)):
 		return
 	if not n.has_meta("decor") and n.material != null and not n.has_meta("lueur"):
 		return                          # passants et mobilier (0.11a6) : seulement ceux qui n'ont pas de matière à eux
@@ -80,7 +80,8 @@ func _matiere(n) -> void:
 ## Après le dessin ordinaire d'un sprite : de loin, on le remplace par sa copie de l'atlas (mêmes bords à l'écran).
 func _dessiner(n: Sprite2D) -> void:
 	var ci := n.get_canvas_item()
-	var p = _places.get(n.texture.resource_path) if loin and n.texture != null and not n.region_enabled else null
+	# 0.13a1 : un bâtiment à antenne (jeu/antennes.gd) est dessiné de loin par son image sans antenne, décalée d'autant
+	var p = _places.get(n.get_meta("image_loin", n.texture.resource_path)) if loin and n.texture != null and not n.region_enabled else null
 	if p == null:
 		if n.has_meta("teinte_passee"):                # de retour près : le nœud reprend sa teinte
 			n.remove_meta("teinte_passee")
@@ -96,7 +97,7 @@ func _dessiner(n: Sprite2D) -> void:
 	# une planche d'images (les passants : 8 × 8 poses) : on prend la case de la pose en cours
 	var t := Vector2(p[2], p[3]) / Vector2(n.hframes, n.vframes)
 	var case := Vector2(n.frame % n.hframes, n.frame / n.hframes) * t
-	var coin := n.offset - (t / 2.0 if n.centered else Vector2.ZERO)
+	var coin: Vector2 = n.offset + n.get_meta("decalage_loin", Vector2.ZERO) - (t / 2.0 if n.centered else Vector2.ZERO)
 	RenderingServer.canvas_item_clear(ci)
 	RenderingServer.canvas_item_add_texture_rect_region(ci, Rect2(coin, Vector2(-t.x if n.flip_h else t.x, -t.y if n.flip_v else t.y)),
 			_atlas.get_rid(), Rect2(Vector2(p[0], p[1]) + case * _echelle, t * _echelle), teinte, false, true)

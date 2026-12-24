@@ -1,6 +1,6 @@
 # Motor Empire 0.8 et 0.9 — notes pour la relecture et la session de test
 
-État au 24 décembre 2026, version 0.12-alpha1. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
+État au 24 décembre 2026, version 0.13-alpha1. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
 
 ## Ce que la 0.8 ajoute
 
@@ -18,6 +18,41 @@ partie de onze ans.
 | Transfert de technologie | ingénieur en chef | à partir de 1952, recherche en cours sans brevet | 150 % de ce qui reste à financer ; acquis tout de suite |
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
+
+## Ce que la 0.13a1 apporte : le temps qui passe dans la ville
+
+La rue de 1960 ressemblait à celle de 1950. Cette version fait vieillir la décennie de la démo, sans rien changer à
+l'économie ni au moteur.
+
+**Un calendrier d'époque** (`jeu/epoque.gd`) : une table par année, interpolée entre deux dates, que lisent la carte
+et les toits. C'est là que se prolongera la partie après 1960 : il suffira d'ajouter des années et des colonnes.
+
+| Année | Toits à antenne | Voitures d'avant-guerre en circulation (part du plafond du quartier) | Part d'avant-guerre sur les parkings |
+|---|---|---|---|
+| 1950 | 0 % | 30 % | 85 % |
+| 1953 | 5 % | 21 % | 55 % |
+| 1955 | 13 % | 14 % | 35 % |
+| 1957 | 24 % | 8 % | 20 % |
+| 1960 | 40 % | 3 % | 8 % |
+
+**Les voitures d'avant-guerre** (`outils/vehicules3d/ancienne.gd`, `rendre_anciennes.sh`). Deux modèles 3D construits
+par le code, comme le tracteur : une berline à ailes séparées et marchepieds, une petite populaire. Rendues en 16
+directions, repeintes aux teintes d'avant 1940 (noir, gris, bleu nuit, bordeaux). Elles n'appartiennent à aucun
+constructeur du jeu ; on peut les toucher dans la rue (« Berline d'avant-guerre (1938) »). En 1950 elles font
+l'essentiel de la circulation, y compris avant les premières ventes ; en 1960 il en reste une par quartier. Mesuré
+sur la carte officielle : 65 dans la ville en 1950, 30 en 1955, 6 en 1960.
+
+**Les antennes de télévision** (`outils/epoque/antennes.py`, `jeu/antennes.gd`). Chaque maison ou immeuble d'habitation
+(35 images : corons, centre-ville, villas) a une seconde image, la même avec son râteau sur le toit
+(`assets/batiments_tv`). Au fil des années, les toits passent de l'une à l'autre, dans un ordre fixé par
+l'emplacement du bâtiment : 13 toits sur 532 en 1952, 77 en 1955, 125 en 1957, 208 en 1960. Pas un dessin de plus à
+l'écran. De loin, l'atlas garde l'image sans antenne. Une partie reprise plus tôt les fait disparaître ; le film de
+la ville les fait pousser avec les îlots.
+
+Ce que cette version ne fait pas encore : les passants, les vitrines, les enseignes et les réverbères ne changent
+pas ; les voitures d'avant-guerre n'ont pas de son à elles ; rien n'existe après 1960.
+
+Outils : `outils/vues_epoque.gd` (la même rue en 1950, 1955 et 1960). Test : `tests/test_interface_13a1.gd`.
 
 ## Ce que la 0.12a1 apporte : la barre regroupée et les lectures de la carte
 

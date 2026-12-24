@@ -85,8 +85,10 @@ func _essai() -> void:
 							contacts += 1
 		print("    allure %.1f : %d voitures en moyenne, %.0f %% à l'arrêt, %.1f passants sur la chaussée, %d voitures retirées d'un bouchon" % [allure, autos * 3 / (pas - 300), 100.0 * arret / maxf(1, autos), engages * 3.0 / (pas - 300), circ.rangees - rang0])
 		_verifier(milieu == 0, "allure %.1f : personne ne s'arrête sur la chaussée (%d)" % [allure, milieu])
-		# le compte dépend de la cadence d'affichage : de 11 à 19 d'un passage à l'autre sur la même version (0.11a6)
-		_verifier(contacts <= 25, "allure %.1f : passants touchés par une voiture qui roule en deux minutes : %d (633 avant la 0.11a5)" % [allure, contacts])
+		# le compte dépend de la cadence d'affichage : de 11 à 19 d'un passage à l'autre sur la même version (0.11a6) ;
+		# 0.13a1 : il se mesure au nombre de voitures, que les voitures d'avant-guerre ont fait passer de 156 à 208
+		var moyenne: float = float(autos) * 3.0 / float(pas - 300)
+		_verifier(contacts <= 0.16 * moyenne, "allure %.1f : passants touchés par une voiture qui roule en deux minutes : %d pour %d voitures (633 avant la 0.11a5)" % [allure, contacts, int(moyenne)])
 		_verifier(engages > 0 and circ.arrets > 0, "allure %.1f : on traverse, et des voitures cèdent" % allure)
 	print("Le passage à niveau")
 	carte.allure = 1.0

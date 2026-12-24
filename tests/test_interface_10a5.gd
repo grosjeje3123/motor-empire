@@ -100,7 +100,8 @@ func _essai() -> void:
 		carte._process(0.1)
 	var cible = null
 	for a in carte._circulation.autos:
-		if a["sp"].has_meta("fiche") and String(a["sp"].get_meta("fiche")) != "":
+		# 0.13a1 : les voitures d'avant-guerre ont aussi leur fiche ; on vise ici une voiture de constructeur
+		if a["sp"].has_meta("fiche") and String(a["sp"].get_meta("fiche")) != "" and a["sp"].has_meta("marque"):
 			cible = a["sp"]
 			break
 	_verifier(cible != null, "des voitures de marque roulent avec leur fiche")

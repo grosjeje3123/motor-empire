@@ -9,6 +9,7 @@ const T = preload("res://moteur/types.gd")
 const S = preload("res://jeu/style.gd")
 const Ville = preload("res://ville/ville.gd")
 const Moteur = preload("res://moteur/moteur.gd")
+const Epoque = preload("res://jeu/epoque.gd")
 
 signal quartier_choisi(key: String)
 signal usine_choisie(usage: String)
@@ -80,6 +81,7 @@ var _essais_cle := ""
 var _incidents                      # jeu/incidents_circuit.gd : fumée des pannes, poussière des tête-à-queue
 var _coups                          # jeu/coups_ville.gd : usine sabotée en feu, espion devant le circuit
 var _croissance                     # jeu/croissance.gd : la ville s'étend sur la campagne, un an de chantier par îlot
+var _antennes                       # jeu/antennes.gd : les antennes de télévision gagnent les toits (0.13a1)
 var _chantiers                      # jeu/chantiers.gd : concessions qui ouvrent, usines qui s'agrandissent
 var _calendrier                     # jeu/calendrier.gd : 14 Juillet, Noël, carnaval, braderie, muguet
 var _train                          # jeu/train.gd : le train de la gare
@@ -142,6 +144,7 @@ func _ready() -> void:
 	_croissance.tracteurs = _tracteurs
 	_chantiers = preload("res://jeu/chantiers.gd").new(ville, _croissance)
 	_croissance.chantiers = _chantiers
+	_antennes = preload("res://jeu/antennes.gd").new(ville)
 	_calendrier = preload("res://jeu/calendrier.gd").new(ville, _rues, _pietons.textures)
 	_train = preload("res://jeu/train.gd").new(ville)
 	_passage = preload("res://jeu/passage_niveau.gd").new(ville, _train)
@@ -422,6 +425,7 @@ func _garer() -> void:
 	_garees.clear()
 	var r := RandomNumberGenerator.new()
 	r.seed = 7919 + Jeu.world.t       # mêmes voitures garées tant que le trimestre ne change pas
+	var an_g := Epoque.annee_de(Jeu.world)
 	var flottes := {}
 	for s in ville.stationnements:
 		var q: String = s["q"]
@@ -433,10 +437,22 @@ func _garer() -> void:
 			flottes[q] = [fl, poids]
 		var fl: Array = flottes[q][0]
 		var poids: float = flottes[q][1]
-		if fl.is_empty() or poids <= 0.0:
-			continue
+		# 0.13a1 : des voitures d'avant-guerre sur les parkings, même avant les premières ventes
+		var vieille: bool = r.randf() < Epoque.valeur("garees_anciennes", an_g) or fl.is_empty() or poids <= 0.0
 		var taux := clampf(0.2 + poids / 600.0, 0.2, 0.85) if not Jeu.parc.get(q, {}).is_empty() else 0.15
-		if r.randf() > taux:
+		if r.randf() > maxf(taux, Epoque.valeur("garees", an_g)):
+			continue
+		if vieille:
+			var cv := _ancienne(r)
+			var spv := _sprite_vehicule(cv)
+			_habiller_ancienne(spv, cv, r)
+			if spv.hframes > 1:
+				spv.frame = (0 if s["flip"] else 4) + (8 if r.randf() < 0.5 else 0)
+			else:
+				spv.flip_h = s["flip"]
+			spv.position = Ville.ecran(s["p"].x, s["p"].y)
+			ville.objets.add_child(spv)
+			_garees.append(spv)
 			continue
 		var t := r.randf() * poids
 		var chemin: String = fl[0][0]
@@ -764,6 +780,7 @@ func _process(delta: float) -> void:
 	_chronique.avancer(delta, zoom)
 	_tracteurs.avancer(delta, zoom)
 	_croissance.avancer(delta, zoom)
+	_antennes.regler(Epoque.valeur("antennes", annee_montree()) if Jeu.fondee() else 0.0)
 	_chantiers.avancer(delta)
 	if Jeu.en_cours() and Jeu.fondee() and Sons.saisons:
 		_calendrier.regler(Jeu.mois_annee(), self)
@@ -871,6 +888,16 @@ func _utilitaire(q: String) -> String:
 	return "res://assets/vehicules/%s.png" % l[_rng.randi_range(0, l.size() - 1)]
 
 
+## Le plus grand nombre de voitures des constructeurs qu'un quartier fait rouler.
+func plafond_autos(q: String) -> int:
+	return mini(densite["centre"] if q == "centre" else densite["quartier"], int(_rues[q].size() * densite["par_rue"]))
+
+
+## Les voitures d'avant-guerre qui roulent dans un quartier à une date donnée (0.13a1, jeu/epoque.gd).
+func anciennes_du_quartier(q: String, annee: float) -> int:
+	return int(round(plafond_autos(q) * Epoque.valeur("anciennes", annee)))
+
+
 func _circuler(q: String, delta: float) -> void:
 	_attente[q] -= delta
 	if _attente[q] > 0 or _rues[q].is_empty():
@@ -880,8 +907,11 @@ func _circuler(q: String, delta: float) -> void:
 	for f in flotte:
 		poids += f[1]
 	# 0.8a14 : des rues plus pleines (la circulation ne compare plus chaque voiture qu'à ses voisines)
-	var plafond: int = mini(densite["centre"] if q == "centre" else densite["quartier"], int(_rues[q].size() * densite["par_rue"]))
+	var plafond := plafond_autos(q)
 	var maxi := clampi(int(densite["base"]) + int(sqrt(poids) * densite["racine"]), mini(int(densite["base"]), plafond), plafond) if not Jeu.parc.get(q, {}).is_empty() else 8
+	# 0.13a1 : les voitures d'avant-guerre, qui roulent encore en 1950 et que la décennie fait disparaître
+	var vieilles := anciennes_du_quartier(q, Epoque.annee_de(Jeu.world, Jeu.mois))
+	maxi += vieilles
 	var part := _trafic * (0.55 if Sons.economie else 1.0)          # rationnement, mode économie
 	if part < 1.0:
 		maxi = clampi(int(maxi * part), 3, maxi)
@@ -894,12 +924,16 @@ func _circuler(q: String, delta: float) -> void:
 	var marque = null                  # couleur de la marque, pour les voitures des constructeurs
 	var fiche := ""
 	var livree = null
+	var ancienne := false
 	if poids <= 0:
-		if n >= 2:
+		if n >= 2 + vieilles:
 			return
+		ancienne = _rng.randf() < float(vieilles) / float(vieilles + 2)
 		chemin = _utilitaire(q)
 	elif n >= maxi:
 		return
+	elif _rng.randf() < float(vieilles) / maxf(1.0, float(maxi)):
+		ancienne = true
 	elif _porte_voitures(q):
 		# 0.10a10 : les voitures neuves arrivent aux concessions par camion, à la couleur de la marque
 		chemin = "res://assets/vehicules/porte_voitures.png"
@@ -928,8 +962,13 @@ func _circuler(q: String, delta: float) -> void:
 		v = rues[_rng.randi_range(0, rues.size() - 1)]
 	if _essai_3d and _rng.randf() < 0.5:
 		chemin = "res://assets/voitures/minerva_berline.png"      # film d'essai : beaucoup de berlines 3D
+	if ancienne:
+		chemin = _ancienne(_rng)
+		marque = null
 	var sp := _sprite_vehicule(chemin)
 	sp.modulate.a = 0.0
+	if ancienne:
+		_habiller_ancienne(sp, chemin, _rng)
 	if marque != null and not _essai_3d:
 		sp.set_meta("marque", marque)
 		sp.set_meta("fiche", fiche)
@@ -953,11 +992,39 @@ func _peindre(sp: Sprite2D, chemin: String, marque) -> void:
 		sp.material = Jeu.materiau_couleur(marque)          # règles 0.10 : Bellandi, en rouge
 
 
+## 0.13a1 : les voitures d'avant-guerre (outils/vehicules3d/ancienne.gd) : une berline à ailes séparées, une petite
+## populaire. Elles n'appartiennent à aucun constructeur du jeu ; leurs teintes sont celles d'avant 1940, sombres.
+const ANCIENNES := [["ancienne_berline", "Berline d'avant-guerre (1938) : elle roule toujours"], ["ancienne_berline", "Berline d'avant-guerre (1936)"],
+		["ancienne_populaire", "Petite voiture populaire d'avant-guerre (1939)"]]
+const TEINTES_ANCIENNES := [Color("1e1f22"), Color("1e1f22"), Color("2a2c30"), Color("2a2c30"), Color("4b4f54"), Color("23324f"), Color("5b2a2a"),
+		Color("2f4a3a"), Color("6b5d49")]
+
+
+## L'année que la ville montre : celle de la partie, ou celle du film de la ville quand il se joue.
+func annee_montree() -> float:
+	if _croissance != null and _croissance.tau_force >= 0.0:
+		return float(D.START_YEAR) + _croissance.tau_force / 4.0
+	return Epoque.annee_de(Jeu.world, Jeu.mois) if Jeu.en_cours() else float(D.START_YEAR)
+
+
+func _ancienne(r: RandomNumberGenerator) -> String:
+	return "res://assets/voitures/%s.png" % ANCIENNES[r.randi_range(0, ANCIENNES.size() - 1)][0]
+
+
+func _habiller_ancienne(sp: Sprite2D, chemin: String, r: RandomNumberGenerator) -> void:
+	sp.material = _teinte_epoque(chemin, TEINTES_ANCIENNES[r.randi_range(0, TEINTES_ANCIENNES.size() - 1)])
+	sp.set_meta("ancienne", true)
+	for a in ANCIENNES:
+		if a[0] == chemin.get_file().get_basename():
+			sp.set_meta("fiche", a[1])
+			break
+
+
 ## Couleurs de carrosserie des années cinquante, pour les voitures garées.
 const TEINTES_EPOQUE := [Color("1e1f22"), Color("2a2c30"), Color("5d6166"), Color("8c8f91"), Color("c8bea5"), Color("e6dcc4"),
 		Color("2f4a3a"), Color("5b2a2a"), Color("23324f"), Color("7a6a4f"), Color("9fb3b9")]
 const SOURCES_PEINTURE := {"montclair": [0.6034, 0.486], "adler": [0.91, 0.404], "moderne": [0.4132, 0.31], "elegance": [0.4132, 0.31],
-		"minerva": [0.4132, 0.31]}
+		"minerva": [0.4132, 0.31], "ancienne": [0.4132, 0.31]}
 var _mat_epoque := {}
 
 
@@ -989,6 +1056,8 @@ func _sprite_vehicule(chemin: String) -> Sprite2D:
 		sp.scale *= 2.0                # planches rendues à 82 px/m puis réduites de moitié (assez au zoom maximal)
 		if chemin.get_file() == "porte_voitures.png":
 			sp.scale *= 2.0            # 0.10a10 : rendu à 41 px/m (onze mètres de long : une planche deux fois moins lourde)
+		elif chemin.get_file().begins_with("ancienne_"):
+			sp.scale *= 82.0 / 56.0    # 0.13a1 : les voitures d'avant-guerre sont rendues à 56 px/m
 	else:
 		sp.texture = _texture(chemin)
 	sp.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
