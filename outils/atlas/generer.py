@@ -11,7 +11,7 @@ import cv2
 import numpy as np
 
 RACINE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-LARGEUR, MARGE = 2048, 42      # marge vide : la neige lit jusqu'à 40 pixels au-dessus, les réductions débordent un peu
+LARGEUR, MARGE = 4096, 42      # marge vide : la neige lit jusqu'à 40 pixels au-dessus, les réductions débordent un peu
 
 
 def reduire(im):

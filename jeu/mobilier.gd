@@ -16,7 +16,29 @@ const PIEDS := {
 	"boite_lettres": Vector2(28.7, 82.6),
 	"colonne": Vector2(75.6, 202.6),
 	"fontaine": Vector2(39.1, 82.6),
+	# 0.14a3 : le mobilier par époque (planche de GPT, outils/epoque/decouper.py)
+	"reverbere_ancien": Vector2(30.0, 248.9),
+	"reverbere_moderne": Vector2(19.0, 275.9),
+	"feu_tricolore": Vector2(20.5, 218.0),
+	"panneau_ancien": Vector2(63.5, 194.9),
+	"sens_interdit": Vector2(28.5, 179.4),
+	"abribus": Vector2(39.0, 194.9),
+	"cabine": Vector2(57.0, 202.6),
+	"pompe_ancienne": Vector2(35.5, 171.7),
+	"pompe_moderne": Vector2(41.0, 144.7),
+	"vespasienne": Vector2(61.5, 191.0),
+	"kiosque": Vector2(82.0, 229.6),
+	"horloge": Vector2(36.5, 248.9),
+	"poteau_bois": Vector2(71.0, 330.0),
+	"poteau_beton": Vector2(64.0, 330.0),
+	"poubelle": Vector2(26.5, 75.2),
+	"panneau_affichage": Vector2(19.5, 218.0),
 }
+## 0.14a3 : l'année où le premier réverbère d'un quartier est remplacé par un réverbère moderne à crosse ; les autres
+## suivent sur trois ans, dans un ordre fixé par leur place. Le centre d'abord, les corons en dernier.
+const MODERNISATION := {"centre": 1955.0, "touristique": 1956.0, "bourgeois": 1957.0, "residentiel": 1957.5, "industriel": 1958.0, "ouvrier": 1958.5}
+## La lanterne du réverbère moderne, depuis son pied, à l'écran.
+const TETE_MODERNE := Vector2(55.5, -121.8)
 
 var sprites: Array = []
 var reverberes: Array = []           # les seuls réverbères, pour les allumer à la mauvaise saison
@@ -28,6 +50,11 @@ var compte := {}                     # type -> nombre posé (pour les contrôles
 var visibles := true
 var economie := false               # pas de halos autour des réverbères
 var _ville: Ville
+var annee := -1.0                    # l'année montrée (vieillir)
+var dates: Array = []                # [dessin, de, à] : le mobilier qui arrive ou qui s'en va avec les années
+var modernes: Array = []             # réverbère par réverbère : l'année de son remplacement
+var _est_moderne: Array = []         # réverbère par réverbère : remplacé ?
+var _quartier := ""                  # quartier du réverbère qu'on pose
 
 
 func _init(ville: Ville) -> void:
@@ -36,6 +63,10 @@ func _init(ville: Ville) -> void:
 	_digue()
 	_places()
 	_carrefours()
+	_epoque()
+	_est_moderne.resize(reverberes.size())
+	_est_moderne.fill(false)
+	vieillir(1950.0)
 
 
 ## Montre ou masque le mobilier selon le zoom.
@@ -45,7 +76,7 @@ func regler(zoom: float) -> void:
 		return
 	visibles = voir
 	for sp in sprites:
-		sp.visible = voir
+		sp.visible = voir and sp.get_meta("present", true)
 	for i in halos.size():
 		halos[i].visible = voir and _etat[i / 2] and not economie
 
@@ -121,6 +152,9 @@ func allumer(oui: bool) -> void:
 				halos.append(h)
 		_etat.resize(reverberes.size())
 		_etat.fill(false)
+		for i in reverberes.size():
+			if _est_moderne[i]:
+				_placer_halo(i)
 	# l'ordre d'allumage : tiré une fois pour toutes (le même à chaque partie)
 	_file = range(reverberes.size())
 	var r := RandomNumberGenerator.new()
@@ -133,16 +167,104 @@ func allumer(oui: bool) -> void:
 
 
 ## Pose un objet, le pied au point p du plan. miroir : le dessin retourné (un banc le long de v au lieu de u).
-func _poser(nom: String, p: Vector2, miroir := false) -> void:
+## « de », « a » (0.14a3) : l'objet n'est là que de l'année « de » à l'année « a ».
+func _poser(nom: String, p: Vector2, miroir := false, de := 0.0, a := 9999.0) -> void:
 	var pied := Ville.ecran(p.x, p.y)
 	var garde: String = _ville._courante
 	_ville._courante = ""
 	var sp: Sprite2D = _ville._image("res://assets/mobilier/%s.png" % nom, pied, pied, PIEDS[nom], ECHELLE, miroir)
 	_ville._courante = garde
 	sprites.append(sp)
+	if de > 0.0 or a < 9999.0:
+		dates.append([sp, de, a])
 	if nom == "reverbere":
 		reverberes.append(sp)
+		# l'année de son remplacement : celle de son quartier, plus jusqu'à trois ans selon sa place
+		var h := absi(int(p.x * 9176.0) * 73856093 ^ int(p.y * 9176.0) * 19349663)
+		modernes.append(float(MODERNISATION.get(_quartier, 1957.0)) + 3.0 * float(h % 100) / 100.0)
 	compte[nom] = compte.get(nom, 0) + 1
+
+
+# ----------------------------------------------------------------------------- le mobilier par époque (0.14a3)
+## Met le mobilier à l'année : ce qui n'existe pas encore ou plus est caché, les réverbères dont l'heure est venue
+## deviennent des réverbères modernes (et inversement si la partie est reprise plus tôt).
+func vieillir(an: float) -> void:
+	if is_equal_approx(an, annee):
+		return
+	annee = an
+	for d in dates:
+		var sp: Sprite2D = d[0]
+		var present: bool = an >= float(d[1]) and an < float(d[2])
+		sp.set_meta("present", present)
+		sp.visible = visibles and present
+	for i in reverberes.size():
+		var veut: bool = an >= float(modernes[i])
+		if veut == _est_moderne[i]:
+			continue
+		_est_moderne[i] = veut
+		var sp: Sprite2D = reverberes[i]
+		var nom := "reverbere_moderne" if veut else "reverbere"
+		sp.texture = load("res://assets/mobilier/%s.png" % nom)
+		sp.offset = -PIEDS[nom]
+		if _ville.echelles != null:
+			_ville.echelles._matiere(sp)
+		_placer_halo(i)
+
+
+## Nombre de réverbères modernes (pour les contrôles).
+func compte_modernes() -> int:
+	return _est_moderne.count(true)
+
+
+## La lueur d'un réverbère suit sa lanterne : en haut du fût, ou au bout de la crosse du réverbère moderne.
+func _placer_halo(i: int) -> void:
+	if halos.size() <= 2 * i + 1:
+		return
+	var h: Sprite2D = halos[2 * i]
+	var lanterne: Vector2 = TETE_MODERNE if _est_moderne[i] else Vector2(0.5, -113.5)
+	h.offset = (lanterne - Vector2(0, 0.1)) / h.scale
+	var sol: Sprite2D = halos[2 * i + 1]
+	sol.offset = (Vector2(TETE_MODERNE.x * 0.8 if _est_moderne[i] else 0.0, -4.0) - Vector2(0, 0.1)) / sol.scale
+
+
+## Ce que la décennie ajoute et retire aux coins des pâtés de maisons : feux tricolores au centre (1955), cabines
+## téléphoniques (1956), abribus (1958), sens interdits (1953) ; les vespasiennes disparaissent (1957), les vieilles
+## flèches émaillées aussi (1958). Une horloge et une corbeille sur la place, un kiosque à journaux sur les parvis,
+## une pompe à essence devant l'atelier de mécanique : à bras jusqu'en 1955, électrique ensuite.
+func _epoque() -> void:
+	for c: Vector2i in _ville.urbain:
+		var a: Dictionary = _ville.urbain[c]
+		if a.has("usage") or _ville.decors.has(c):
+			continue
+		var q: String = a.get("quartier", "")
+		var h := absi((c.x * 83492791) ^ (c.y * 49979687))
+		var coin := Vector2(Ville.bloc_u(c.x), Ville.bloc_v(c.y))
+		if q == "centre" and h % 4 == 0:
+			_poser("feu_tricolore", coin + Vector2(-0.03, 1.03), false, 1955.0)
+		elif q in ["centre", "touristique", "residentiel", "bourgeois"] and h % 7 == 1:
+			_poser("cabine", coin + Vector2(0.10, 1.035), false, 1956.0)
+		elif q != "industriel" and h % 6 == 2:
+			_poser("abribus", coin + Vector2(0.52, 1.04), false, 1958.0)
+		elif q in ["centre", "ouvrier"] and h % 9 == 3:
+			_poser("vespasienne", coin + Vector2(0.24, 1.04), false, 0.0, 1957.0)
+		elif h % 8 == 4:
+			_poser("sens_interdit", coin + Vector2(1.03, -0.03), false, 1953.0)
+		elif h % 10 == 5:
+			_poser("panneau_ancien", coin + Vector2(-0.03, -0.03), false, 0.0, 1958.0)
+	for c: Vector2i in _ville.decors:
+		var o := Vector2(Ville.bloc_u(c.x), Ville.bloc_v(c.y))
+		if _ville.decors[c] == "place":
+			_poser("horloge", o + Vector2(0.76, 0.70))
+			_poser("poubelle", o + Vector2(0.90, 0.66))
+	for am in _ville.amenagements:
+		if am[0] == "parvis" and (am[1] as Rect2).size.x > 0.5:
+			var r: Rect2 = am[1]
+			_poser("kiosque", r.position + r.size * Vector2(0.30, 0.55))
+	for c: Vector2i in _ville.equip_cases:
+		if _ville.equip_cases[c] == "atelier":
+			var o := Vector2(Ville.bloc_u(c.x), Ville.bloc_v(c.y)) + Vector2(0.80, 1.035)
+			_poser("pompe_ancienne", o, false, 0.0, 1955.0)
+			_poser("pompe_moderne", o, false, 1955.0)
 
 
 ## Banc le long de u (il regarde vers +v, ou vers -v si de_dos) ou le long de v (miroir : il regarde vers +u / -u).
@@ -178,6 +300,7 @@ func _reverberes() -> void:
 				continue
 			var d: float = vo["decalage"] + cote * (vo["ecart"] / 2.0 + 0.010)
 			var p := pa.lerp(pb, 0.32 if cote < 0 else 0.68) + (Vector2(0, d) if selon_u else Vector2(d, 0))
+			_quartier = String(_ville.urbain[c].get("quartier", ""))
 			_poser("reverbere", p)
 
 
@@ -185,6 +308,7 @@ func _reverberes() -> void:
 func _digue() -> void:
 	for r: Rect2 in _ville.digues:
 		var v := r.position.y + 0.20
+		_quartier = "touristique"
 		while v < r.end.y:
 			_poser("reverbere", Vector2(r.end.x - 0.03, v))
 			v += 0.55

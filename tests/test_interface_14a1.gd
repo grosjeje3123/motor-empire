@@ -225,7 +225,7 @@ func _essai() -> void:
 	var cc: Dictionary = carte.compte_circulation()
 	_verifier(carte._an_film == 1950 and carte.avancement_film() < 0.1 and carte.anciennes_du_quartier("centre", carte.annee_montree()) > carte.anciennes_du_quartier("centre", 1960.0),
 			"le film commence en 1950 pour la circulation aussi (année %.1f)" % carte.annee_montree())
-	_verifier(cc["actifs"] <= 10 and garees_film * 2 >= carte._garees.size() and garees_1960 * 4 <= maxi(total_1960, 1),
+	_verifier(cc["actifs"] <= 16 and garees_film * 2 >= carte._garees.size() and garees_1960 * 4 <= maxi(total_1960, 1),
 			"les rues se vident au début du film et les parkings reviennent à 1950 (%d d'avant-guerre sur %d, contre %d sur %d en 1960 ; %d voitures en route)" % [garees_film, carte._garees.size(), garees_1960, total_1960, cc["actifs"]])
 	p.contempler(false)
 	await _attendre(8)

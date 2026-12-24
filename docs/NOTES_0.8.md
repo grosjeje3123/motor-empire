@@ -1,6 +1,6 @@
 # Motor Empire 0.8 et 0.9 — notes pour la relecture et la session de test
 
-État au 24 décembre 2026, version 0.14-alpha2. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
+État au 25 décembre 2026, version 0.14-alpha3. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
 
 ## Ce que la 0.8 ajoute
 
@@ -18,6 +18,65 @@ partie de onze ans.
 | Transfert de technologie | ingénieur en chef | à partir de 1952, recherche en cours sans brevet | 150 % de ce qui reste à financer ; acquis tout de suite |
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
+
+## Ce que la 0.14a3 apporte : la décennie qui passe
+
+Neuf planches de GPT (`outils/epoque/planches`), découpées et branchées sur le calendrier d'époque. La ville de 1960
+n'est plus celle de 1950 avec des antennes : son mobilier, ses boutiques, ses rues et ses quartiers neufs ont changé.
+Rien ne touche à l'économie ni au moteur.
+
+**Le mobilier par époque** (`jeu/mobilier.gd`, `vieillir`). Chaque objet peut n'exister qu'entre deux années ; une
+partie reprise plus tôt remet tout en arrière.
+
+| Quoi | Quand |
+|---|---|
+| Réverbères modernes à crosse, à la place des lanternes | le centre à partir de 1955, puis le bord de mer (1956), les quartiers bourgeois et résidentiel (1957), la zone industrielle (1958), les corons (1958,5) ; chaque quartier s'étale sur trois ans. 7 sur 404 à l'été 1955, 326 en 1960 |
+| Sens interdits (7) | 1953 |
+| Feux tricolores au centre (4) | 1955 |
+| Cabines téléphoniques (7) | 1956 |
+| Abribus (15) | 1958 |
+| Vespasiennes (4) | jusqu'en 1957 |
+| Flèches émaillées (7) | jusqu'en 1958 |
+| Pompe à essence devant l'atelier de mécanique | à bras jusqu'en 1955, électrique ensuite |
+| Horloge et corbeille sur la place, kiosques à journaux sur les parvis (4) | toute la décennie |
+
+La lueur d'un réverbère moderne suit sa lanterne, au bout de la crosse.
+
+**Quatre commerces refont leur devanture** (`jeu/vieillir.gd`). Un café d'angle, une boulangerie, une épicerie et
+un atelier de mécanique tiennent l'angle de quatre îlots de corons (la rangée de maisons leur cède la place). Chacun
+a deux images de même emprise : bois peint et store en 1950, devanture claire et néon en 1960. L'atelier change en
+1955, l'épicerie en 1956, le café en 1957, la boulangerie en 1958.
+
+**Les deux-roues** (`jeu/carte.gd`, `DEUX_ROUES`). Cyclistes, facteur, triporteur, charrette du charbonnier,
+vélomoteur, scooter : huit sujets, chacun en deux vues (de trois quarts avant, de trois quarts arrière ; retournées,
+elles font les quatre sens de la rue). Ils roulent avec les voitures, plus lentement, et prennent leur place dans le
+plafond de circulation : pas un véhicule de plus à dessiner. Un véhicule sur quatre en 1950, un sur six en 1960 ; le
+vélomoteur arrive en 1953, le scooter en 1956, la charrette disparaît et le triporteur se fait rare. Relevé en 1950 :
+26 deux-roues sur 120 véhicules.
+
+**Les îlots bâtis en cours de partie ont l'âge de leur année** (`jeu/croissance.gd`, `ville/ville.gd`).
+- Six immeubles neufs (Reconstruction en brique et béton, logements sociaux à toit plat, barres à balcons) et deux
+  immeubles d'angle. Un îlot du centre bâti à partir de 1952 en est fait.
+- Un îlot ouvrier bâti à partir de 1954 n'est plus un îlot de corons : c'est une cité de logements, deux rangées
+  d'immeubles et des jardins entre les deux.
+- Sept commerces et services nouveaux, un par îlot neuf, chacun à partir de son année : cinéma (1953), groupe
+  scolaire (1954), magasin de radio et de télévision (1955), bureau de poste (1956), café-tabac (1957),
+  station-service moderne (1957), libre-service (1958).
+
+**La découpe** (`outils/epoque/decouper.py`, `outils/epoque/batiments.py`). Détourage sur le fond gris, fond retiré
+à travers les roues et les vitres ; les morceaux vont à la case où tombe leur centre. Pour les bâtiments, le coin
+avant et les deux lignes de sol sont mesurés automatiquement, puis chaque face est ramenée à la pente de la ville ;
+les toits plats ont leur propre pièce, sans quoi ils se plient le long de l'arête du coin. Les paires de 1950 et
+de 1960 reçoivent la même transformation. L'atlas de la vue lointaine passe de 112 à 153 images (4096 × 2324 au
+lieu de 2048 × 3964) ; les toits neufs sont dans `toits.json`, donc dans les ombres.
+
+Ce qui est découpé mais pas encore dans le jeu : les affiches et les enseignes (il leur faut des murs et des
+panneaux où les poser), les quatre chaussées (les rues ne changent pas encore de revêtement), les poteaux
+électriques (les routes de campagne sont des courbes redessinées, pas la grille des rues), le panneau d'affichage,
+les deux pavillons modernes (le quartier résidentiel est dessiné par îlot entier) et le second groupe scolaire.
+Les immeubles neufs n'ont ni antenne ni planches de chantier à eux : ils montent par le bas.
+
+Outil : `outils/vues_014a3.gd`. Test : `tests/test_interface_14a3.gd`.
 
 ## Ce que la 0.14a2 apporte : les ombres
 

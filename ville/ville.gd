@@ -54,6 +54,13 @@ const CENTRE := {
 	"b5": [Vector2(153.9, 454.5), 151.9, 104.1],
 	"b6": [Vector2(175.7, 473.1), 173.7, 114.3],
 	"a7": [Vector2(220.1, 478.5), 218.1, 74.9],     # bureau de poste (planche 2), une seule fois
+	# 0.14a3 : les immeubles neufs de la décennie (outils/epoque/batiments.py), pour les îlots bâtis en cours de partie
+	"r1": [Vector2(153.6, 416.7), 151.9, 94.9],       # Reconstruction, brique et bandeaux de béton, toit de zinc
+	"r2": [Vector2(188.3, 454.5), 186.6, 102.4],       # logements sociaux, enduit clair, toit plat
+	"r3": [Vector2(226.5, 499.3), 224.0, 97.5],       # barre à balcons filants
+	"r4": [Vector2(156.4, 388.2), 154.4, 109.1],
+	"r5": [Vector2(168.0, 384.5), 165.7, 91.2],
+	"r6": [Vector2(201.1, 438.4), 198.4, 105.2],
 }
 const ECHELLE_CENTRE := 0.6
 ## Maisons de corons (planche 4, reprojetées par faces) : ancre = coin avant au sol, largeurs au sol en pixels.
@@ -75,6 +82,8 @@ const CORONS := {
 const ECHELLE_CORONS := 0.6
 ## Bâtiments emblématiques (planche 2) : ancre = coin avant au sol, largeurs au sol en pixels (face gauche, face droite).
 const MONUMENTS := {
+	"recon_angle": [Vector2(134.2, 377.4), 132.2, 125.3],        # 0.14a3 : immeubles d'angle de la Reconstruction
+	"recon_angle_b": [Vector2(147.4, 371.6), 144.8, 102.4],
 	"eglise": [Vector2(134.1, 649.5), 132.1, 173.9],
 	"mairie": [Vector2(210.0, 648.5), 208.0, 69.0],
 	"halle": [Vector2(157.8, 466.4), 155.8, 170.2],
@@ -142,7 +151,22 @@ const EQUIPEMENTS := {
 	"ecole": [Vector2(227.0, 440.2), 225.0, 249.0, 1.3],
 	"garage": [Vector2(139.0, 381.0), 137.0, 282.0, 1.0],
 	"station_service": [Vector2(96.0, 312.7), 94.0, 315.0, 1.0],
+	# 0.14a3 (outils/epoque/batiments.py) : quatre commerces de 1950 qui se modernisent (equip_<nom>_1960.png, même
+	# emprise ; jeu/vieillir.gd), puis les commerces et services nouveaux, posés sur les îlots bâtis en cours de partie
+	"cafe": [Vector2(112.4, 288.7), 110.4, 73.3, 0.68],
+	"boulangerie": [Vector2(106.1, 292.5), 104.4, 65.3, 0.63],
+	"epicerie": [Vector2(124.6, 324.4), 122.7, 76.7, 0.75],
+	"atelier": [Vector2(96.6, 173.6), 94.8, 59.2, 0.57],
+	"radio": [Vector2(117.1, 304.3), 115.3, 72.0, 0.70],
+	"cine": [Vector2(172.0, 342.9), 170.4, 106.5, 0.90],
+	"libre_service": [Vector2(120.9, 216.6), 119.2, 74.5, 0.63],
+	"station_moderne": [Vector2(112.2, 154.5), 110.7, 69.2, 0.58],
+	"poste": [Vector2(142.1, 292.5), 139.7, 87.3, 0.73],
+	"cafe_tabac": [Vector2(138.9, 321.9), 137.3, 85.8, 0.83],
+	"groupe_scolaire": [Vector2(204.9, 280.2), 203.3, 127.1, 1.07],
 }
+## Les ancres des mêmes commerces en 1960 (l'image n'a pas tout à fait la même taille : store, antenne).
+const EQUIPEMENTS_1960 := {"cafe": Vector2(110.2, 308.7), "boulangerie": Vector2(107.1, 291.5), "epicerie": Vector2(125.1, 323.5), "atelier": Vector2(96.0, 174.1)}
 ## 0.10a12 : le circuit d'essai (planche GPT, outils/batiments/circuit/decouper.py) : ancre = coin avant au sol, largeurs
 ## au sol des faces gauche et droite ; le portail est vu de face (ancre au milieu du pied, largeur totale).
 const CIRCUIT := {
@@ -176,6 +200,9 @@ var voies: Array = []             # [{"a": Vector2i, "b": Vector2i, "route": boo
 var urbain := {}                  # Vector2i -> parcelle
 var lieux_cases := {}             # 0.10a3 : case -> bâtiment d'interlocuteur (LIEUX) posé à son angle
 var equip_cases := {}             # 0.10a11 : case -> équipement de quartier (EQUIPEMENTS) posé à son angle
+## 0.14a3 : l'époque de l'îlot qu'on pose. "" : la ville d'avant-guerre (toute la ville de 1950). "reconstruction" :
+## un îlot bâti en cours de partie (jeu/croissance.gd) — immeubles de la Reconstruction, logements sociaux, barres.
+var epoque_ilot := ""
 var circuit := {}                 # 0.10a12 : le circuit d'essai (parcelle, rectangle, piste, tribunes…), vide s'il n'a pas de place
 var lieux := {}                   # 0.10a3 : personnage -> son bâtiment (Sprite2D) ; le maire, la mairie ; le banquier, la banque
 var manques := {}                 # relevé des dessins manquants : libellé -> nombre
@@ -1244,7 +1271,34 @@ func _corons(a: Dictionary, x: int, y: int) -> void:
 	var derriere := _rangee_corons(r, "b")
 	var p1: Array
 	var p2: Array
-	if selon_u:
+	# 0.14a3 : une boutique à l'angle avant (equip_cases) : la rangée de devant lui cède la place, on retire des maisons
+	# au bout jusqu'à tenir dans ce qui reste
+	var ta := Vector2.ZERO
+	var equip: String = equip_cases.get(Vector2i(x, y), "")
+	if equip != "":
+		ta = _equip_taille(equip)
+		var pied_e := ecran(bloc_u(x) + 1.0, bloc_v(y) + 1.0)
+		_image("res://assets/batiments/equip_%s.png" % equip, pied_e, pied_e, EQUIPEMENTS[equip][0], _echelle_equip(equip), false,
+				Vector2(EQUIPEMENTS[equip][1], EQUIPEMENTS[equip][2]))
+		var reste := 1.0 - (ta.x if selon_u else ta.y)
+		var noms: Array = devant["noms"].duplicate()
+		var long := func(l: Array) -> float:
+			var t := 0.0
+			for n in l:
+				t += CORONS["coron_" + n][1] * ECHELLE_CORONS * 2.0 / L
+			return t
+		while noms.size() > 1 and long.call(noms) * 0.92 > reste:
+			noms.pop_back()
+		devant = {"noms": noms, "f": clampf(reste / long.call(noms), 0.85, 1.08)}
+	if selon_u and equip != "":
+		p1 = _poser_corons(devant, x, y, Vector2(1.0 - ta.x, 1), Vector2(-1, 0), Vector2.ZERO, false)
+		p2 = _poser_corons(derriere, x, y, Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), false)
+		potagers[Vector2i(x, y)] = [Rect2(0.03, p2[0], 0.94, 1.0 - p1[0] - p2[0]), true]
+	elif equip != "":
+		p1 = _poser_corons(devant, x, y, Vector2(1, 1.0 - ta.y), Vector2(0, -1), Vector2.ZERO, true)
+		p2 = _poser_corons(derriere, x, y, Vector2(0, 1), Vector2(0, -1), Vector2(1, 0), true)
+		potagers[Vector2i(x, y)] = [Rect2(p2[0], 0.03, 1.0 - p1[0] - p2[0], 0.94), false]
+	elif selon_u:
 		p1 = _poser_corons(devant, x, y, Vector2(1, 1), Vector2(-1, 0), Vector2.ZERO, false)
 		p2 = _poser_corons(derriere, x, y, Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), false)
 		potagers[Vector2i(x, y)] = [Rect2(0.03, p2[0], 0.94, 1.0 - p1[0] - p2[0]), true]
@@ -1257,6 +1311,30 @@ func _corons(a: Dictionary, x: int, y: int) -> void:
 		var jr: Rect2 = potagers[Vector2i(x, y)][0]
 		_arbre(Vector2(bloc_u(x), bloc_v(y)) + jr.position + jr.size * Vector2(r.randf_range(0.2, 0.8), r.randf_range(0.3, 0.7)),
 				r.randi_range(1, 6), 0.55, "verger")
+
+
+## 0.14a3 : une cité de logements des années cinquante, à la place des corons quand l'îlot ouvrier est bâti en cours
+## de partie : deux rangées d'immeubles neufs le long des deux rues, des jardins entre les deux, et à l'angle avant
+## l'équipement de la case s'il y en a un (equip_cases).
+func _cite(a: Dictionary, x: int, y: int) -> void:
+	_noter("cité de logements (0.14a3)")
+	var r := RandomNumberGenerator.new()
+	r.seed = _graine(a["id"]) + x * 7349 + y * 131
+	var ta := Vector2.ZERO
+	var equip: String = equip_cases.get(Vector2i(x, y), "")
+	if equip != "":
+		ta = _equip_taille(equip)
+		var pied := ecran(bloc_u(x) + 1.0, bloc_v(y) + 1.0)
+		_image("res://assets/batiments/equip_%s.png" % equip, pied, pied, EQUIPEMENTS[equip][0], _echelle_equip(equip), false,
+				Vector2(EQUIPEMENTS[equip][1], EQUIPEMENTS[equip][2]))
+	var devant := _rangee(r, "a", 0.94 - ta.x)
+	var derriere := _rangee(r, "b", 0.94)
+	var p1 := _poser_rangee(devant, x, y, Vector2(0.97 - ta.x, 1), Vector2(-1, 0), Vector2.ZERO, false)
+	var p2 := _poser_rangee(derriere, x, y, Vector2(0.97, 0), Vector2(-1, 0), Vector2(0, 1), false)
+	potagers[Vector2i(x, y)] = [Rect2(0.03, p2[2], 0.94, 1.0 - p1[2] - p2[2]), true]
+	for k in r.randi_range(2, 4):
+		_arbre(Vector2(bloc_u(x) + r.randf_range(0.12, 0.88), bloc_v(y) + p2[2] + (1.0 - p1[2] - p2[2]) * r.randf_range(0.3, 0.7)),
+				r.randi_range(1, 6), r.randf_range(0.5, 0.65), "cour")
 
 
 ## Suite de maisons qui remplit un côté d'îlot (facteur d'échelle commun entre 0,92 et 1,08). Les commerces
@@ -1363,6 +1441,8 @@ func _ilot_ferme(r: RandomNumberGenerator, x: int, y: int) -> void:
 ## Bâtiment d'angle tiré au sort (ou rien) : café et immeuble d'angle courants, banque et magasin Art déco
 ## limités à deux chacun.
 func _angle(r: RandomNumberGenerator) -> String:
+	if epoque_ilot == "reconstruction":
+		return "" if r.randf() > 0.7 else ("recon_angle" if r.randf() < 0.5 else "recon_angle_b")
 	if r.randf() > 0.65:
 		return ""
 	var t := r.randf()
@@ -1385,6 +1465,11 @@ func _rangee(r: RandomNumberGenerator, vue: String, longueur: float) -> Dictiona
 		while total < longueur * 0.95:
 			var n := ""
 			while true:
+				if epoque_ilot == "reconstruction":          # 0.14a3 : les six immeubles neufs, jamais deux pareils côte à côte
+					n = "r%d" % r.randi_range(1, 6)
+					if n != avant:
+						break
+					continue
 				n = "%s%d" % [vue, r.randi_range(1, 7 if vue == "a" else 6)]
 				# la boulangerie reste rare, la poste unique, et jamais deux fois le même immeuble côte à côte
 				if n == "a7" and (_uniques.get("a7", 0) > 0 or noms.has("a7") or r.randf() < 0.6):
@@ -1693,6 +1778,17 @@ func _choisir_lieux() -> void:
 	var loin := libres.duplicate()
 	loin.reverse()
 	poser_e.call("station_service", loin)
+	# 0.14a3 : quatre commerces de 1950 qui se moderniseront (jeu/vieillir.gd), à l'angle avant de quatre îlots de
+	# corons répartis dans le quartier ouvrier (toujours les mêmes : la ville ne change pas d'une partie à l'autre)
+	var ouv: Array = []
+	for c: Vector2i in urbain:
+		if urbain[c].get("famille", "") == "ouvrier" and not urbain[c].has("usage") and not decors.has(c) and not lieux_cases.has(c):
+			ouv.append(c)
+	ouv.sort()
+	var boutiques := ["cafe", "boulangerie", "epicerie", "atelier"]
+	if ouv.size() >= 8:
+		for k in boutiques.size():
+			equip_cases[ouv[(2 * k + 1) * ouv.size() / 8]] = boutiques[k]
 
 
 func _echelle_equip(nom: String) -> float:

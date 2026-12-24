@@ -13,12 +13,12 @@ extends RefCounted
 const D = preload("res://moteur/D.gd")
 
 const CALENDRIER := {
-	1950: {"antennes": 0.00, "anciennes": 0.30, "garees_anciennes": 0.85, "garees": 0.18},
-	1951: {"antennes": 0.01, "anciennes": 0.28, "garees_anciennes": 0.75, "garees": 0.20},
-	1953: {"antennes": 0.05, "anciennes": 0.21, "garees_anciennes": 0.55, "garees": 0.24},
-	1955: {"antennes": 0.13, "anciennes": 0.14, "garees_anciennes": 0.35, "garees": 0.28},
-	1957: {"antennes": 0.24, "anciennes": 0.08, "garees_anciennes": 0.20, "garees": 0.32},
-	1960: {"antennes": 0.40, "anciennes": 0.03, "garees_anciennes": 0.08, "garees": 0.36},
+	1950: {"antennes": 0.00, "anciennes": 0.30, "garees_anciennes": 0.85, "garees": 0.18, "deux_roues": 0.24},
+	1951: {"antennes": 0.01, "anciennes": 0.28, "garees_anciennes": 0.75, "garees": 0.20, "deux_roues": 0.24},
+	1953: {"antennes": 0.05, "anciennes": 0.21, "garees_anciennes": 0.55, "garees": 0.24, "deux_roues": 0.22},
+	1955: {"antennes": 0.13, "anciennes": 0.14, "garees_anciennes": 0.35, "garees": 0.28, "deux_roues": 0.20},
+	1957: {"antennes": 0.24, "anciennes": 0.08, "garees_anciennes": 0.20, "garees": 0.32, "deux_roues": 0.18},
+	1960: {"antennes": 0.40, "anciennes": 0.03, "garees_anciennes": 0.08, "garees": 0.36, "deux_roues": 0.16},
 }
 
 

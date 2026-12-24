@@ -201,7 +201,17 @@ func planifier(graine: int) -> Array:
 	return out
 
 
+## 0.14a3 : les commerces et services nouveaux de la décennie, et l'année à partir de laquelle un îlot neuf peut en
+## recevoir un (assets/batiments/equip_<nom>.png, outils/epoque/batiments.py).
+const COMMERCES_NEUFS := [["cine", 1953], ["groupe_scolaire", 1954], ["radio", 1955], ["poste", 1956], ["cafe_tabac", 1957],
+		["station_moderne", 1957], ["libre_service", 1958]]
+var _commerces_poses := {}           # nom -> case
+
+
 func _remettre() -> void:
+	for c in _commerces_poses.values():
+		_ville.equip_cases.erase(c)
+	_commerces_poses.clear()
 	for s in sites:
 		for n in s.get("noeuds", []):
 			if is_instance_valid(n):
@@ -269,14 +279,32 @@ func _ouvrir(s: Dictionary) -> void:
 	var a := {"id": "croissance_%d_%d" % [c.x, c.y], "i": c.x, "j": c.y, "l": 1, "h": 1, "famille": s["fam"], "variante": 1}
 	_ville._courante = a["id"]
 	var pointe := Ville.ecran(Ville.bloc_u(c.x) + 1.0, Ville.bloc_v(c.y) + 1.0)
+	# 0.14a3 : ce qu'on bâtit dépend de l'année. À partir de 1952, les îlots du centre reçoivent les immeubles de la
+	# Reconstruction ; à partir de 1954, un îlot ouvrier est une cité de logements, plus des corons ; et chaque îlot
+	# neuf du centre ou ouvrier amène à son angle le commerce ou le service nouveau de son année, une fois chacun.
+	var annee: int = 1950 + int(s["t0"]) / 4
+	var neuf: bool = annee >= 1952 and String(s["fam"]) in ["ouvrier", "centre"]
+	_ville.epoque_ilot = "reconstruction" if neuf else ""
+	_ville.equip_cases.erase(c)
+	if neuf and (String(s["fam"]) == "centre" or annee >= 1954):
+		for e in COMMERCES_NEUFS:
+			if int(e[1]) <= annee and not _commerces_poses.has(e[0]):
+				_commerces_poses[e[0]] = c
+				_ville.equip_cases[c] = e[0]
+				break
+	s["annee"] = annee
 	match String(s["fam"]):
 		"ouvrier":
-			_ville._corons(a, c.x, c.y)
+			if annee >= 1954:
+				_ville._cite(a, c.x, c.y)
+			else:
+				_ville._corons(a, c.x, c.y)
 		"pavillons":
 			_ville._image(Ville.ILOTS["pavillons"]["tex"], pointe, pointe, Ville.ILOTS["pavillons"]["bas"], 1.0, (c.x + c.y) % 2 == 1)
 		_:
 			_ville._composer(a, c.x, c.y)
 	_ville._courante = ""
+	_ville.epoque_ilot = ""
 	var noeuds := []
 	for k in range(avant, _ville.objets.get_child_count()):
 		var n: Node = _ville.objets.get_child(k)
@@ -352,6 +380,8 @@ static func etapes_de(nom: String) -> Array:
 	if nom.begins_with("coron_"):
 		var col: int = {"1": 1, "2": 2, "3": 3, "4": 2, "5": 1, "6": 2}.get(nom.right(1), 1)
 		return ["coron_%d_1" % col, "coron_%d_2" % col, "coron_%d_3" % col, "coron_%d_4" % col]
+	if nom.begins_with("centre_r"):
+		return []                          # 0.14a3 : les immeubles neufs n'ont pas de planches de chantier, ils montent par le bas
 	if nom.begins_with("centre_") or nom in ["angle_artdeco", "banque", "cafe_angle", "immeuble_angle"]:
 		var col := 2 if nom.right(1) in ["4", "5", "6", "7"] else 1
 		return ["centre_%d_1" % col, "centre_%d_2" % col, "centre_%d_3" % col]

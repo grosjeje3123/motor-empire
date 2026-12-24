@@ -87,6 +87,7 @@ var _chantiers                      # jeu/chantiers.gd : concessions qui ouvrent
 var _calendrier                     # jeu/calendrier.gd : 14 Juillet, Noël, carnaval, braderie, muguet
 var _train                          # jeu/train.gd : le train de la gare
 var _economie := false              # mode économie appliqué
+var _vieillir                       # jeu/vieillir.gd : les commerces qui refont leur devanture (0.14a3)
 var _nuages                         # jeu/nuages.gd : les ombres des nuages, par beau temps (0.14a2)
 var _ombres_on := true              # réglage « Ombres » appliqué
 var _soleil_vu := "?"               # saison pour laquelle le soleil est réglé
@@ -850,6 +851,12 @@ func _process(delta: float) -> void:
 		if Jeu.en_cours() and Jeu.fondee():
 			_garer()
 	_antennes.regler(Epoque.valeur("antennes", annee_montree()) if Jeu.fondee() else 0.0)
+	# 0.14a3 : le mobilier et les commerces prennent l'âge de l'année montrée
+	var an_v: float = snappedf(annee_montree(), 0.25) if Jeu.fondee() else 1950.0
+	_mobilier.vieillir(an_v)
+	if _vieillir == null:
+		_vieillir = preload("res://jeu/vieillir.gd").new(ville)
+	_vieillir.regler(an_v)
 	_chantiers.avancer(delta)
 	if Jeu.en_cours() and Jeu.fondee() and Sons.saisons:
 		_calendrier.regler(Jeu.mois_annee(), self)
@@ -1013,13 +1020,19 @@ func _circuler(q: String, delta: float) -> void:
 	var fiche := ""
 	var livree = null
 	var ancienne := false
+	var deux := ""                     # 0.14a3 : un deux-roues ou un attelage (DEUX_ROUES) au lieu d'une voiture
+	var an_c := annee_montree()
 	if poids <= 0:
 		if n >= 2 + vieilles:
 			return
-		ancienne = _rng.randf() < float(vieilles) / float(vieilles + 2)
+		if _rng.randf() < 0.35:
+			deux = _deux_roues(q, an_c)
+		ancienne = deux == "" and _rng.randf() < float(vieilles) / float(vieilles + 2)
 		chemin = _utilitaire(q)
 	elif n >= maxi:
 		return
+	elif _rng.randf() < Epoque.valeur("deux_roues", an_c):
+		deux = _deux_roues(q, an_c)
 	elif _rng.randf() < float(vieilles) / maxf(1.0, float(maxi)):
 		ancienne = true
 	elif _porte_voitures(q):
@@ -1053,7 +1066,7 @@ func _circuler(q: String, delta: float) -> void:
 	if ancienne:
 		chemin = _ancienne(_rng)
 		marque = null
-	var sp := _sprite_vehicule(chemin)
+	var sp := _sprite_deux_roues(deux) if deux != "" else _sprite_vehicule(chemin)
 	sp.modulate.a = 0.0
 	if ancienne:
 		_habiller_ancienne(sp, chemin, _rng)
@@ -1068,8 +1081,79 @@ func _circuler(q: String, delta: float) -> void:
 	var vu := Rect2()
 	if zoom >= 0.3:
 		vu = Rect2(-monde.position / zoom, size / zoom)
+	if deux != "":
+		if _circulation.lancer(v, sp, q, true, vu):          # tous les trajets lui sont ouverts : il a une vue de dos
+			var a: Dictionary = _circulation.autos[-1]
+			a["deux"] = true
+			a["vmax"] = float(a["vmax"]) * float(DEUX_ROUES[deux][3])
+		else:
+			sp.queue_free()
+		return
 	if not _circulation.lancer(v, sp, q, sp.hframes > 1, vu):
 		sp.queue_free()
+
+
+# ----------------------------------------------------------------------------- deux-roues (0.14a3)
+## Les deux-roues et les petits attelages de la rue (planche de GPT, outils/epoque/decouper.py) : nom -> [largeur
+## d'une vue, pied dans la vue, ce qu'on lit en le touchant, allure par rapport à une voiture]. Deux vues par
+## image : de trois quarts avant, de trois quarts arrière ; les deux autres directions sont les mêmes retournées.
+const DEUX_ROUES := {
+	"cycliste": [108, Vector2(54.0, 152.8), "Un cycliste", 0.42],
+	"cycliste_femme": [108, Vector2(54.0, 152.8), "Une cycliste, son panier au guidon", 0.38],
+	"cycliste_ouvrier": [108, Vector2(54.0, 152.8), "Un ouvrier à vélo, sa musette en bandoulière", 0.42],
+	"facteur": [116, Vector2(58.0, 152.8), "Le facteur en tournée", 0.36],
+	"velomoteur": [102, Vector2(51.0, 152.8), "Un vélomoteur : le moteur est sur la roue avant", 0.6],
+	"scooter": [103, Vector2(51.5, 145.6), "Un scooter", 0.8],
+	"triporteur": [133, Vector2(66.5, 149.2), "Un triporteur de livraison", 0.34],
+	"charrette": [205, Vector2(102.5, 174.4), "Le charbonnier et sa charrette", 0.26],
+}
+## Ce qu'on croise selon l'année : [nom, poids en 1950, poids en 1960, première année]. La charrette et le triporteur
+## s'effacent, le vélomoteur (1953) et le scooter (1956) arrivent.
+const DEUX_ROUES_EPOQUE := [["cycliste", 3.0, 2.2, 0], ["cycliste_femme", 2.2, 1.8, 0], ["cycliste_ouvrier", 3.0, 2.0, 0],
+		["facteur", 0.8, 0.8, 0], ["triporteur", 1.6, 0.4, 0], ["charrette", 1.3, 0.0, 0],
+		["velomoteur", 0.0, 3.0, 1953], ["scooter", 0.0, 2.2, 1956]]
+
+
+## Tire un deux-roues pour ce quartier et cette année.
+func _deux_roues(q: String, an: float) -> String:
+	var t := clampf((an - 1950.0) / 10.0, 0.0, 1.0)
+	var noms := []
+	var poids := []
+	var total := 0.0
+	for d in DEUX_ROUES_EPOQUE:
+		if an < float(d[3]):
+			continue
+		var p: float = lerpf(d[1], d[2], t)
+		if d[0] == "cycliste_ouvrier" and not q in ["ouvrier", "industriel"]:
+			p *= 0.3
+		elif d[0] == "scooter" and q in ["ouvrier", "industriel"]:
+			p *= 0.4
+		elif d[0] == "charrette" and q in ["bourgeois", "touristique"]:
+			p *= 0.3
+		if p > 0.0:
+			noms.append(d[0])
+			poids.append(p)
+			total += p
+	var r := _rng.randf() * total
+	for i in noms.size():
+		r -= poids[i]
+		if r <= 0.0:
+			return noms[i]
+	return noms[-1] if not noms.is_empty() else ""
+
+
+func _sprite_deux_roues(nom: String) -> Sprite2D:
+	var d: Array = DEUX_ROUES[nom]
+	var sp := Sprite2D.new()
+	sp.texture = _texture("res://assets/deux_roues/%s.png" % nom)
+	sp.hframes = 2
+	sp.centered = false
+	sp.offset = -(d[1] as Vector2)
+	sp.scale = Vector2.ONE * 0.5
+	sp.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	sp.set_meta("deux_roues", nom)
+	sp.set_meta("fiche", d[2])
+	return sp
 
 
 ## Les voitures du joueur sortent des planches vertes (lignes Moderne et Élégance) et sont repeintes à sa couleur.
@@ -1204,7 +1288,10 @@ func _circuler_campagne(delta: float) -> void:
 					p += a["decal"] * maxf(0.0, 1.0 - a["s"] / 0.6)
 				a["vu"] = p
 				sp.position = Ville.ecran(p.x, p.y)
-				if sp.hframes > 1:
+				if sp.has_meta("deux_roues"):          # 0.14a3 : deux vues, comme en ville (jeu/circulation.gd)
+					sp.frame = 0 if dir.x + dir.y > 0.0 else 1
+					sp.flip_h = absf(dir.x) > absf(dir.y)
+				elif sp.hframes > 1:
 					sp.frame = posmod(int(round(atan2(dir.y, dir.x) / (TAU / 16.0))), 16)
 				else:
 					sp.flip_h = Ville.ecran(dir.x, dir.y).x > 0

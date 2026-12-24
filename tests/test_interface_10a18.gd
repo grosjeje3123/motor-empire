@@ -77,6 +77,8 @@ func _essai() -> void:
 	carte.meteo._force = 0.999
 	await _attendre(5)
 	_verifier(carte.meteo._mm.instance_count == 920 and carte.meteo._mmi.visible, "grand froid : 920 flocons dans un seul MultiMesh")
+	carte.set_process(false)             # 0.14a3 : la ville arrêtée pendant la mesure (la circulation fait varier le compte)
+	await _attendre(3)
 	var mn := 0.0
 	for i in 4:
 		await process_frame
@@ -86,6 +88,7 @@ func _essai() -> void:
 	for i in 4:
 		await process_frame
 		ms += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
+	carte.set_process(true)
 	_verifier((mn - ms) / 4.0 <= 3.0, "la neige coûte %d appel(s) de dessin (le voile et les flocons)" % int(round((mn - ms) / 4.0)))
 	carte.meteo.regler("pluie")
 	await _attendre(3)

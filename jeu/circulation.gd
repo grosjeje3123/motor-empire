@@ -188,6 +188,8 @@ func lancer(v: Dictionary, sp: Sprite2D, q: String, omni := false, vu := Rect2()
 	tr["sp"] = sp
 	tr["q"] = q
 	tr["omni"] = omni
+	if sp.has_meta("deux_roues"):       # 0.14a3 : deux vues seulement (voir _placer) — à savoir avant la première pose
+		tr["deux"] = true
 	tr["s"] = 0.0
 	tr["v"] = 0.0
 	tr["vmax"] = 0.32 * rng.randf_range(0.85, 1.15)
@@ -605,7 +607,10 @@ func _placer(a: Dictionary, affiche := -1.0) -> void:
 			a["ombre"] = o
 			var c := 1.0 - 0.27 * o
 			sp.modulate = Color(c, c, minf(1.0, c + 0.03 * o), sp.modulate.a)
-	if a["omni"]:
+	if a.has("deux"):                  # 0.14a3 : deux-roues, deux vues — il vient vers nous (+u, +v) ou il s'éloigne
+		sp.frame = 0 if dir.x + dir.y > 0.0 else 1
+		sp.flip_h = absf(dir.x) > absf(dir.y)
+	elif a["omni"]:
 		sp.frame = posmod(int(round(atan2(dir.y, dir.x) / (TAU / 16.0))), 16)
 	else:
 		sp.flip_h = absf(dir.x) > absf(dir.y)
