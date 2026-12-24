@@ -97,8 +97,8 @@ for f in sorted(glob.glob(src + "/*.png")):
     im = Image.open(f).convert("RGBA")
     a = np.array(im)[..., 3]
     pts = sommets(a)
-    if not nom.startswith(("coron_", "centre_", "immeuble_angle")):
-        pts = pts[:1]                                # une maison, une antenne ; deux pour les immeubles et les rangées
+    if not nom.startswith(("coron_", "immeuble_angle")):
+        pts = pts[:1]                                # une maison, une antenne ; deux pour le grand immeuble et les rangées de corons
     if not pts:
         print(nom, "pas de sommet")
         continue
