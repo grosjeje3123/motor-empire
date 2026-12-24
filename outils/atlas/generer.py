@@ -1,6 +1,7 @@
 """L'atlas de la vue lointaine (0.11a4) : tous les dessins fixes de la ville (bâtiments, campagne, îlots), réduits de
 moitié et réunis dans une seule image, pour que la carte graphique les dessine par paquets (ville/echelles.gd).
-Les feuillages (arbre_*, bosquet_*) occupent le haut : le shader des saisons les reconnaît à leur hauteur dans l'atlas.
+Les feuillages (arbre_*, bosquet_*) occupent le haut, les passants et le mobilier le bas : le shader des saisons
+reconnaît chaque zone à sa hauteur dans l'atlas (feuillage teinté, toits enneigés, ou image telle quelle).
 À relancer quand une image de ces dossiers change (tests/test_echelles.gd le vérifie).
     python3 -I outils/atlas/generer.py"""
 import glob
@@ -25,7 +26,11 @@ def reduire(im):
     return np.dstack([np.clip(rgb, 0, 255), r[..., 3]]).round().astype(np.uint8)
 
 
-groupes = {True: [], False: []}
+groupes = {True: [], False: [], "nu": []}
+for d in ("pietons", "mobilier"):        # 0.11a6 : passants et mobilier, en bas de l'atlas, zone sans neige ni teinte
+    for f in sorted(glob.glob("%s/assets/%s/*.png" % (RACINE, d))):
+        im = cv2.imread(f, cv2.IMREAD_UNCHANGED)
+        groupes["nu"].append(("res://" + os.path.relpath(f, RACINE), im.shape[1], im.shape[0], reduire(im)))
 for d in ("batiments", "campagne", "ilots"):
     for f in sorted(glob.glob("%s/assets/%s/*.png" % (RACINE, d))):
         im = cv2.imread(f, cv2.IMREAD_UNCHANGED)
@@ -33,8 +38,10 @@ for d in ("batiments", "campagne", "ilots"):
         groupes[nom.startswith(("arbre_", "bosquet_"))].append(("res://" + os.path.relpath(f, RACINE), im.shape[1], im.shape[0], reduire(im)))
 
 toile = np.zeros((8192, LARGEUR, 4), np.uint8)
-places, y, limite = {}, MARGE, 0
-for feuillage in (True, False):
+places, y, limite, limite_nu = {}, MARGE, 0, 0
+for feuillage in (True, False, "nu"):
+    if feuillage == "nu":
+        limite_nu = y - MARGE // 2
     x, rang = MARGE // 2, 0
     for chemin, w, h, r in sorted(groupes[feuillage], key=lambda t: -t[3].shape[0]):
         rh, rw = r.shape[:2]
@@ -45,9 +52,9 @@ for feuillage in (True, False):
         x += rw + MARGE // 2
         rang = max(rang, rh)
     y += rang + MARGE
-    if feuillage:
+    if feuillage is True:
         limite = y - MARGE + 1
 haut = (y + 3) // 4 * 4
 cv2.imwrite(RACINE + "/assets/atlas/loin.png", toile[:haut])
-json.dump({"echelle": 0.5, "hauteur": haut, "limite": limite, "places": places}, open(RACINE + "/assets/atlas/loin.json", "w"), indent=0)
+json.dump({"echelle": 0.5, "hauteur": haut, "limite": limite, "limite_nu": limite_nu, "places": places}, open(RACINE + "/assets/atlas/loin.json", "w"), indent=0)
 print(len(places), "images,", LARGEUR, "x", haut, ", feuillages jusqu'à", limite)

@@ -18,6 +18,7 @@ var _atlas: Texture2D
 var _places := {}
 var _echelle := 0.5
 var _limite := 1.0
+var _limite_nu := 2.0
 
 
 func _init(objets: Node2D) -> void:
@@ -29,6 +30,7 @@ func _init(objets: Node2D) -> void:
 	_places = d["places"]
 	_echelle = float(d["echelle"])
 	_limite = float(d["limite"]) / float(d["hauteur"])
+	_limite_nu = float(d.get("limite_nu", d["hauteur"] * 2)) / float(d["hauteur"])
 	objets.child_entered_tree.connect(_suivre)
 
 
@@ -56,6 +58,7 @@ func matieres() -> void:
 		return
 	if materiau != null:
 		materiau.set_shader_parameter("limite", _limite if loin else 1.0)
+		materiau.set_shader_parameter("limite_nu", _limite_nu if loin else 2.0)
 		materiau.set_shader_parameter("epaisseur", 42.0 * (_echelle if loin else 1.0))
 	for n in _objets.get_children():
 		if n is Sprite2D:
@@ -63,11 +66,13 @@ func matieres() -> void:
 
 
 func _matiere(n) -> void:
-	if not is_instance_valid(n) or n.texture == null or not n.has_meta("decor") or not _places.has(n.texture.resource_path):
+	if not is_instance_valid(n) or n.texture == null or not _places.has(n.texture.resource_path):
 		return
+	if not n.has_meta("decor") and n.material != null and not n.has_meta("lueur"):
+		return                          # passants et mobilier (0.11a6) : seulement ceux qui n'ont pas de matière à eux
 	n.queue_redraw()                    # la teinte des arbres a pu changer avec la saison ou le mode économie
 	var m: Material = n.material
-	if loin and not economie and materiau != null and not n.region_enabled and (m == null or m in connues):
+	if loin and not economie and materiau != null and not n.region_enabled and (m == null or m in connues or n.has_meta("lueur")):
 		m = materiau
 	RenderingServer.canvas_item_set_material(n.get_canvas_item(), m.get_rid() if m != null else RID())
 
@@ -75,7 +80,7 @@ func _matiere(n) -> void:
 ## Après le dessin ordinaire d'un sprite : de loin, on le remplace par sa copie de l'atlas (mêmes bords à l'écran).
 func _dessiner(n: Sprite2D) -> void:
 	var ci := n.get_canvas_item()
-	var p = _places.get(n.texture.resource_path) if loin and n.texture != null and not n.region_enabled and n.hframes == 1 and n.vframes == 1 else null
+	var p = _places.get(n.texture.resource_path) if loin and n.texture != null and not n.region_enabled else null
 	if p == null:
 		if n.has_meta("teinte_passee"):                # de retour près : le nœud reprend sa teinte
 			n.remove_meta("teinte_passee")
@@ -88,8 +93,10 @@ func _dessiner(n: Sprite2D) -> void:
 		n.set_meta("teinte_passee", true)
 		RenderingServer.canvas_item_set_self_modulate(ci, Color.WHITE)
 		RenderingServer.canvas_item_set_modulate(ci, Color.WHITE)
-	var t := Vector2(p[2], p[3])
+	# une planche d'images (les passants : 8 × 8 poses) : on prend la case de la pose en cours
+	var t := Vector2(p[2], p[3]) / Vector2(n.hframes, n.vframes)
+	var case := Vector2(n.frame % n.hframes, n.frame / n.hframes) * t
 	var coin := n.offset - (t / 2.0 if n.centered else Vector2.ZERO)
 	RenderingServer.canvas_item_clear(ci)
 	RenderingServer.canvas_item_add_texture_rect_region(ci, Rect2(coin, Vector2(-t.x if n.flip_h else t.x, -t.y if n.flip_v else t.y)),
-			_atlas.get_rid(), Rect2(Vector2(p[0], p[1]), t * _echelle), teinte, false, true)
+			_atlas.get_rid(), Rect2(Vector2(p[0], p[1]) + case * _echelle, t * _echelle), teinte, false, true)

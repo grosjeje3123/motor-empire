@@ -63,7 +63,7 @@ void fragment() {
 		int couche = g == 1 ? cultures.x : (g == 2 ? cultures.y : (g == 3 ? cultures.z : g - 4));
 		c.rgb *= texture(champs, vec3(uv, float(couche))).rgb * (0.35 + 0.75 * texture(grain, uv * 0.31).r);
 	} else if (genre > -0.5 && UV.y > 150.0) {    // 0.11a4 : sols de rue (macadam, pavés, dalles, terre battue)
-		float rue = floor((UV.y + 150.0) / 300.0); // rangé dans les trois-centaines de l'UV vertical : 1 à 4
+		float rue = floor((UV.y + 150.0) / 300.0); // rangé dans les trois-centaines de l'UV vertical : 1 à 8
 		vec2 uv = vec2(UV.x, UV.y - rue * 300.0);
 		// la texture est centrée sur 0,5 : elle module la couleur de la palette sans la changer. 1,67 et non 2 : le
 		// grain ordinaire assombrit les surfaces de 13 % environ, et la ville doit garder sa clarté d'avant
@@ -92,7 +92,14 @@ const MACADAM := 1
 const PAVES := 2
 const DALLES := 3
 const TERRE_BATTUE := 4
-const MAILLE_RUE := [1.0, 0.30, 0.23, 0.20, 0.30]
+## 0.11a6 : les sols végétaux, à la suite (couches 8 à 11, outils/sols/preparer.py) : gazon tondu des parcs et des
+## jardins, pré de la campagne, herbe rase des bas-côtés et des terrains vagues, terre nue des potagers.
+const VEGETAL := ["gazon", "pre", "herbe_rase", "terre_nue"]
+const GAZON := 5
+const PRE := 6
+const HERBE_RASE := 7
+const TERRE_NUE := 8
+const MAILLE_RUE := [1.0, 0.30, 0.23, 0.20, 0.30, 0.60, 0.90, 0.60, 0.50]
 const CULTURES := {"printemps": [1, 1, 0], "ete": [2, 1, 2], "automne": [3, 0, 1], "hiver": [0, 1, 3]}
 const TEINTES_CULTURES := [Color(1, 1, 1), Color(0.93, 0.98, 0.9), Color(0.97, 0.94, 0.88)]
 static var _champs: Texture2DArray
@@ -130,6 +137,8 @@ static func textures_champs() -> Texture2DArray:
 			chemins.append("res://assets/champs/%s.png" % n)
 		for n in RUES:
 			chemins.append("res://assets/rues/%s.png" % n)
+		for n in VEGETAL:
+			chemins.append("res://assets/sols/%s.png" % n)
 		for ch in chemins:
 			var im: Image = load(ch).get_image() if ResourceLoader.exists(ch) else null
 			if im == null or im.is_empty():          # sans affichage (tests), les images n'existent pas
@@ -332,7 +341,8 @@ func _texture_grain() -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
 
-## `rue` (0.11a4) : 0 pour le grain ordinaire, sinon un sol de rue (MACADAM, PAVES, DALLES, TERRE_BATTUE).
+## `rue` (0.11a4) : 0 pour le grain ordinaire, sinon un sol de rue (MACADAM, PAVES, DALLES, TERRE_BATTUE) ou, depuis
+## la 0.11a6, un sol végétal (GAZON, PRE, HERBE_RASE, TERRE_NUE).
 func _poly(points: PackedVector2Array, couleur: Color, maille := 3.0, rue := 0) -> void:
 	if points.size() < 3:
 		return
@@ -387,7 +397,7 @@ func _draw() -> void:
 func _formes() -> void:
 	var m := 0.6
 	var tout := Rect2(-m, -m, V.axe_u(ville.gw) + 2.0 * m, V.axe_v(ville.gh) + 2.0 * m)
-	_rect(tout, HERBE, 5.0)
+	_rect(tout, HERBE, 5.0, PRE)
 	_campagne()
 	_circuit()
 	_eau(tout)
@@ -417,9 +427,9 @@ func _campagne() -> void:
 		var hach: int = absi((i * 73856093) ^ (j * 19349663))
 		match a["sous_type"]:
 			"bois":
-				_poly(poly, SOUS_BOIS)
+				_poly(poly, SOUS_BOIS, 3.0, PRE)
 			"ferme":
-				_poly(poly, HERBE.darkened(0.03))
+				_poly(poly, HERBE.darkened(0.03), 3.0, PRE)
 				var c := Vector2(V.bloc_u(i) + 0.5, V.bloc_v(j) + 0.5)
 				_poly(PackedVector2Array([c + Vector2(-0.42, -0.42), c + Vector2(0.42, -0.40), c + Vector2(0.40, 0.42), c + Vector2(-0.44, 0.40)]), COUR_FERME, 1.5, TERRE_BATTUE)
 			"champ":
@@ -469,7 +479,7 @@ func _circuit() -> void:
 	if c.is_empty():
 		return
 	var r: Rect2 = c["rect"]
-	_rect(r.grow(0.08), PELOUSE_RASE, 2.0)
+	_rect(r.grow(0.08), PELOUSE_RASE, 2.0, GAZON)
 	# bandes de tonte, dans le sens de la grande ligne droite
 	var selon_v: bool = c["selon_v"]
 	var larg := 0.16
@@ -479,7 +489,7 @@ func _circuit() -> void:
 	while x < fin:
 		if k % 2 == 1:
 			var x2 := minf(x + larg, fin)
-			_rect(Rect2(r.position.x, x, r.size.x, x2 - x) if selon_v else Rect2(x, r.position.y, x2 - x, r.size.y), PELOUSE_RASE.lightened(0.07), 2.0)
+			_rect(Rect2(r.position.x, x, r.size.x, x2 - x) if selon_v else Rect2(x, r.position.y, x2 - x, r.size.y), PELOUSE_RASE.lightened(0.07), 2.0, GAZON)
 		x += larg
 		k += 1
 	# allée du portail : du carrefour à la piste
@@ -612,7 +622,7 @@ func _parcelles() -> void:
 		elif usage != "":
 			_rect(r, BETON, 1.5)
 		elif fam == "parc":
-			_rect(r, PELOUSE, 2.0)
+			_rect(r, PELOUSE, 2.0, GAZON)
 			var c := r.get_center()
 			_d_line(Vector2(r.position.x, c.y), Vector2(r.end.x, c.y), ALLEE, 0.07)
 			_d_line(Vector2(c.x, r.position.y), Vector2(c.x, r.end.y), ALLEE, 0.07)
@@ -620,7 +630,7 @@ func _parcelles() -> void:
 			_d_circle(c, 0.22, ALLEE)
 			_d_circle(c, 0.15, RIVIERE)
 		elif fam in ["bourgeois", "touristique"]:
-			_rect(r, JARDIN_PRIVE, 2.0)
+			_rect(r, JARDIN_PRIVE, 2.0, GAZON)
 			_d_rect(r.grow(-0.02), HAIE, false, 0.035)
 		elif fam == "centre":
 			_rect(r, COUR, 1.5, TERRE_BATTUE)
@@ -655,9 +665,9 @@ func _decor(d: String, r: Rect2) -> void:
 			_d_rect(r.grow(-0.06), PLACE.darkened(0.2), false, 0.02)
 			_d_circle(r.get_center() + Vector2(-0.22, -0.22), 0.07, PLACE.darkened(0.25))
 		"eglise":
-			_rect(r, PELOUSE, 1.5)
+			_rect(r, PELOUSE, 1.5, GAZON)
 		"square", "jardin":
-			_rect(r, PELOUSE, 2.0)
+			_rect(r, PELOUSE, 2.0, GAZON)
 			var c := r.get_center()
 			_d_line(r.position + Vector2(0.05, 0.05), r.end - Vector2(0.05, 0.05), ALLEE, 0.05)
 			_d_line(Vector2(r.end.x - 0.05, r.position.y + 0.05), Vector2(r.position.x + 0.05, r.end.y - 0.05), ALLEE, 0.05)
@@ -667,17 +677,17 @@ func _decor(d: String, r: Rect2) -> void:
 					_d_circle(c + Vector2(cos(k * PI / 2), sin(k * PI / 2)) * 0.25, 0.06, Color("c06a5a"))
 			_d_rect(r.grow(-0.015), HAIE, false, 0.03)
 		"jardins":
-			_rect(r, TERRE, 1.5)
+			_rect(r, TERRE, 1.5, TERRE_NUE)
 			var couleurs := [Color("7c9a5a"), Color("8a6f52"), Color("98ad6a"), Color("6f8c52")]
 			var n := 6
 			for k in n:
 				var bande := Rect2(r.position.x + 0.05, r.position.y + 0.05 + k * 0.9 / n, 0.9, 0.9 / n - 0.03)
-				_rect(bande, couleurs[k % 4], 1.0)
+				_rect(bande, couleurs[k % 4], 1.0, TERRE_NUE)
 				for s in 4:
 					var yy := bande.position.y + (s + 0.5) * bande.size.y / 4
 					_d_line(Vector2(bande.position.x + 0.02, yy), Vector2(bande.end.x - 0.02, yy), couleurs[k % 4].darkened(0.15), 0.01)
 		"terrain_vague":
-			_rect(r, TERRE.lerp(HERBE, 0.35), 1.5)
+			_rect(r, TERRE.lerp(HERBE, 0.35), 1.5, HERBE_RASE)
 			for k in 7:
 				var p := r.position + Vector2(fmod(k * 0.37, 0.9) + 0.05, fmod(k * 0.53, 0.9) + 0.05)
 				_d_circle(p, 0.05 + 0.02 * (k % 3), HERBE.darkened(0.1))
@@ -742,12 +752,14 @@ func _voies() -> void:
 			matiere = DALLES
 		elif couleur == CONTRE_ALLEE or couleur == RUELLE:
 			matiere = TERRE_BATTUE
+		elif couleur == BAS_COTE:
+			matiere = HERBE_RASE
 		_rect(_bande(s, vo["ecart"], 0.0), couleur, 1.0, matiere)
 		if vo["type"] == "boulevard" and s[7]:
 			# bandes plantées de part et d'autre de la chaussée
 			var off: float = (vo["chaussee"] / 2.0 + vo["ecart"] / 2.0) / 2.0
-			_rect(_bande(s, 0.07, off), BANDE_VERTE, 1.0)
-			_rect(_bande(s, 0.07, -off), BANDE_VERTE, 1.0)
+			_rect(_bande(s, 0.07, off), BANDE_VERTE, 1.0, GAZON)
+			_rect(_bande(s, 0.07, -off), BANDE_VERTE, 1.0, GAZON)
 	# 2. chaussées, les plus étroites d'abord ; les grandes voies passent par-dessus aux carrefours
 	var ordre := ["ruelle", "rue", "rurale", "avenue", "promenade", "boulevard"]
 	for typ in ordre:
@@ -819,7 +831,7 @@ func _potagers(info: Array, case: Rect2, graine: int) -> void:
 	var lr: Rect2 = info[0]
 	var selon_u: bool = info[1]
 	var j := Rect2(case.position + lr.position * case.size, lr.size * case.size)
-	_rect(j, TERRE, 1.0)
+	_rect(j, TERRE, 1.0, TERRE_NUE)
 	var couleurs := [Color("7c9a5a"), Color("8a6f52"), Color("98ad6a"), Color("6f8c52"), Color("a39060")]
 	var n := 7
 	for k in n:
@@ -847,7 +859,7 @@ func _potagers(info: Array, case: Rect2, graine: int) -> void:
 func _amenagement(type: String, r: Rect2, detail) -> void:
 	match type:
 		"pelouse":
-			_rect(r, PELOUSE, 1.0)
+			_rect(r, PELOUSE, 1.0, GAZON)
 			var k := r.position.x + 0.05
 			var clair := true
 			while k < r.end.x:
@@ -862,7 +874,7 @@ func _amenagement(type: String, r: Rect2, detail) -> void:
 			_pave(r, PLACE, PLACE.darkened(0.10), 0.04)
 			_d_rect(r, BORDURE, false, 0.01)
 		"parterre":
-			_rect(r, PELOUSE.darkened(0.04), 1.0)
+			_rect(r, PELOUSE.darkened(0.04), 1.0, GAZON)
 			_d_rect(r.grow(-0.012), HAIE.darkened(0.15), false, 0.022)
 			var fleurs := [Color("b8463c"), Color("e8dcc0"), Color("d8a840"), Color("8a5a9a")]
 			var c := r.get_center()

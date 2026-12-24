@@ -1,7 +1,8 @@
 {
 "echelle": 0.5,
-"hauteur": 3112,
+"hauteur": 3964,
 "limite": 652,
+"limite_nu": 3090,
 "places": {
 "res://assets/campagne/bosquet_1.png": [
 21,
@@ -53,6 +54,12 @@
 ],
 "res://assets/campagne/arbre_6.png": [
 142,
+521,
+200,
+260
+],
+"res://assets/campagne/arbre_buisson.png": [
+263,
 521,
 200,
 260
@@ -578,6 +585,96 @@
 2927,
 207,
 131
+],
+"res://assets/pietons/enfant.png": [
+21,
+3111,
+512,
+768
+],
+"res://assets/pietons/femme_beige.png": [
+298,
+3111,
+512,
+768
+],
+"res://assets/pietons/femme_rouge.png": [
+575,
+3111,
+512,
+768
+],
+"res://assets/pietons/femme_verte.png": [
+852,
+3111,
+512,
+768
+],
+"res://assets/pietons/homme_beret.png": [
+1129,
+3111,
+512,
+768
+],
+"res://assets/pietons/homme_brun.png": [
+1406,
+3111,
+512,
+768
+],
+"res://assets/pietons/homme_gris.png": [
+1683,
+3111,
+512,
+768
+],
+"res://assets/pietons/ouvrier.png": [
+21,
+3537,
+512,
+768
+],
+"res://assets/mobilier/reverbere.png": [
+298,
+3537,
+120,
+295
+],
+"res://assets/mobilier/colonne.png": [
+379,
+3537,
+165,
+256
+],
+"res://assets/mobilier/banc_dos.png": [
+483,
+3537,
+146,
+123
+],
+"res://assets/mobilier/banc_face.png": [
+577,
+3537,
+146,
+123
+],
+"res://assets/mobilier/boite_lettres.png": [
+671,
+3537,
+68,
+112
+],
+"res://assets/mobilier/fontaine.png": [
+726,
+3537,
+81,
+112
+],
+"res://assets/mobilier/lueur.png": [
+788,
+3537,
+96,
+96
 ]
 }
 }

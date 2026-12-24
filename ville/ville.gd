@@ -862,7 +862,7 @@ func _corons(a: Dictionary, x: int, y: int) -> void:
 	if r.randf() < 0.5:
 		var jr: Rect2 = potagers[Vector2i(x, y)][0]
 		_arbre(Vector2(bloc_u(x), bloc_v(y)) + jr.position + jr.size * Vector2(r.randf_range(0.2, 0.8), r.randf_range(0.3, 0.7)),
-				r.randi_range(1, 6), 0.55)
+				r.randi_range(1, 6), 0.55, "verger")
 
 
 ## Suite de maisons qui remplit un côté d'îlot (facteur d'échelle commun entre 0,92 et 1,08). Les commerces
@@ -963,7 +963,7 @@ func _ilot_ferme(r: RandomNumberGenerator, x: int, y: int) -> void:
 		for k in r.randi_range(1, 3):
 			var q := cour.grow(-0.09)
 			_arbre(Vector2(bloc_u(x), bloc_v(y)) + q.position + Vector2(r.randf() * q.size.x, r.randf() * q.size.y),
-					r.randi_range(1, 6), r.randf_range(0.5, 0.65))
+					r.randi_range(1, 6), r.randf_range(0.5, 0.65), "cour")
 
 
 ## Bâtiment d'angle tiré au sort (ou rien) : café et immeuble d'angle courants, banque et magasin Art déco
@@ -1128,7 +1128,7 @@ func _arbres_hors(r: RandomNumberGenerator, x: int, y: int, occupe: Array[Rect2]
 			if o.grow(0.06).has_point(p):
 				libre = false
 		if libre:
-			_arbre(Vector2(bloc_u(x), bloc_v(y)) + p, r.randi_range(1, 6), r.randf_range(0.6, 0.85))
+			_arbre(Vector2(bloc_u(x), bloc_v(y)) + p, r.randi_range(1, 6), r.randf_range(0.6, 0.85), "jardin")
 			poses += 1
 
 
@@ -1139,11 +1139,32 @@ func _arbres_dans(x: int, y: int, lu: float, lv: float, n: int, graine: int) -> 
 	for k in n:
 		var u := bloc_u(x) + r.randf_range(0.10, lu - 0.10)
 		var v := bloc_v(y) + r.randf_range(0.10, lv - 0.10)
-		_arbre(Vector2(u, v), r.randi_range(1, 6), r.randf_range(0.65, 0.95))
+		_arbre(Vector2(u, v), r.randi_range(1, 6), r.randf_range(0.65, 0.95), "parc")
 
 
-func _arbre(p: Vector2, k: int, echelle: float) -> void:
+## 0.11a6 : les arbres viennent d'une planche de GPT (outils/arbres/decouper.py) — 1 tilleul, 2 platane, 3 marronnier,
+## 4 peuplier, 5 pommier, 6 bouleau — et chaque lieu a ses essences : des platanes le long des boulevards, des tilleuls
+## le long des avenues, des pommiers au fond des jardins ouvriers. Le tirage `k` (1 à 6) ne change pas : la ville reste
+## la même, seul le choix de l'image suit le lieu. En petite échelle, c'est un massif d'arbustes.
+const ESSENCES := {
+	"": [1, 2, 3, 4, 5, 6],
+	"parc": [1, 2, 3, 3, 1, 6],
+	"jardin": [1, 6, 3, 4, 5, 6],
+	"cour": [1, 6, 5, 6, 5, 1],
+	"verger": [5, 5, 5, 5, 5, 5],
+	"boulevard": [2, 2, 2, 2, 2, 2],
+	"avenue": [1, 1, 1, 1, 1, 1],
+	"place": [2, 2, 2, 2, 2, 2],
+}
+
+
+func _arbre(p: Vector2, k: int, echelle: float, lieu := "") -> void:
 	var pied := ecran(p.x, p.y)
+	if echelle <= 0.35:
+		_image("res://assets/campagne/arbre_buisson.png", pied, pied, Vector2(100, 248), echelle * 1.35)
+		_ombre_ronde(pied, 62.0 * echelle)
+		return
+	k = ESSENCES.get(lieu, ESSENCES[""])[clampi(k, 1, 6) - 1]
 	_image("res://assets/campagne/arbre_%d.png" % k, pied, pied, Vector2(100, 248), echelle)
 	_ombre_ronde(pied, 62.0 * echelle)
 
@@ -1316,7 +1337,7 @@ func _marquer(sp: Sprite2D, perso: String) -> void:
 func _arbre_local(x: int, y: int, p: Vector2, rot: bool, k: int, echelle: float) -> void:
 	if rot:
 		p = Vector2(p.y, p.x)
-	_arbre(Vector2(bloc_u(x), bloc_v(y)) + p, k, echelle)
+	_arbre(Vector2(bloc_u(x), bloc_v(y)) + p, k, echelle, "parc")
 
 
 ## Aménagement dessiné au sol (allée, pelouse, parterre, haie, parvis, parking), rectangle en coordonnées de case.
@@ -1373,7 +1394,7 @@ func _poser_decor(decor: String, x: int, y: int) -> void:
 		"place":
 			_noter("place du marché : halle et monument aux morts (planche 2)")
 			for coin in [Vector2(0.10, 0.10), Vector2(0.90, 0.10), Vector2(0.10, 0.90), Vector2(0.5, 0.08), Vector2(0.08, 0.5)]:
-				_arbre(Vector2(bloc_u(x), bloc_v(y)) + coin, r.randi_range(1, 6), 0.75)
+				_arbre(Vector2(bloc_u(x), bloc_v(y)) + coin, r.randi_range(1, 6), 0.75, "place")
 				obstacles.append(Rect2(Vector2(bloc_u(x), bloc_v(y)) + coin - Vector2(0.035, 0.035), Vector2(0.07, 0.07)))
 			# la colonne d'affichage que jeu/mobilier.gd pose sur la place
 			obstacles.append(Rect2(Vector2(bloc_u(x), bloc_v(y)) + Vector2(0.86, 0.62) - Vector2(0.03, 0.03), Vector2(0.06, 0.06)))
@@ -1400,7 +1421,7 @@ func _poser_decor(decor: String, x: int, y: int) -> void:
 			_amenager("haie", x, y, Rect2(0.03, 0.03, 0.025, av - 0.02))
 			_amenager("haie", x, y, Rect2(0.945, 0.03, 0.025, av - 0.02))
 			for coin in [Vector2(0.10, 0.10), Vector2(0.90, 0.10), Vector2(0.10, 0.92), Vector2(0.90, 0.92)]:
-				_arbre(Vector2(bloc_u(x), bloc_v(y)) + coin, r.randi_range(1, 6), 0.7)
+				_arbre(Vector2(bloc_u(x), bloc_v(y)) + coin, r.randi_range(1, 6), 0.7, "parc")
 			for p in [Vector2(b0 - 0.10, av - 0.05), Vector2(b1 + 0.10, av - 0.05), Vector2(0.10, 0.45), Vector2(0.90, 0.45),
 					Vector2(b0 - 0.10, 0.30), Vector2(b1 + 0.10, 0.30)]:
 				_arbre(Vector2(bloc_u(x), bloc_v(y)) + p, r.randi_range(1, 6), 0.3)
@@ -2004,7 +2025,7 @@ func _alignements() -> void:
 		while t < lon - marge + 0.01:
 			for c in cotes:
 				var h := absi(int((pa.x + t) * 1000) * 31 + int(pa.y * 1000))
-				_arbre(pa + dir * t + c, 1 + h % 6, 0.62 if vo["type"] == "boulevard" else 0.55)
+				_arbre(pa + dir * t + c, 1 + h % 6, 0.62 if vo["type"] == "boulevard" else 0.55, vo["type"])
 			t += pas
 
 

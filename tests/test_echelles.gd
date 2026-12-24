@@ -195,6 +195,26 @@ func _essai() -> void:
 	_verifier(absi(int(round(ch._cycle * ch.periode() * 60.0)) - 60) < 40 and ch._attente < 1.0 / 24.0, "la chaîne avance à la même vitesse, dessinée 24 fois par seconde au plus")
 	await _attendre(1)
 	_verifier(ch.dessins >= d0 and ch._fond != null, "son décor est un calque à part, dessiné une fois")
+	# 0.11a6 : le décor est l'image de l'atelier, les voitures des rendus 3D de profil, peints à la teinte de la marque
+	ch.file = ["break", "berline"]
+	ch.series = ["elegance", "moderne"]
+	ch._cycle = 4.65
+	var vs: Array = ch.voitures()
+	_verifier(ch._decor != null and vs.size() == 8 and vs[1]["planche"] != null and vs[2]["planche"] != null and vs[1]["planche"] != vs[2]["planche"],
+			"le décor de l'atelier et une planche par modèle (%d voitures sur la chaîne)" % vs.size())
+	_verifier(ch._etat(vs[2]).x == 1.0 and ch._etat(vs[2]).y == 0.0 and ch._etat(vs[3]).y > 0.0 and ch._etat(vs[3]).y < 1.0 and ch._etat(vs[4]).y == 1.0
+			and ch._etat(vs[4]).z == 0.0 and ch._etat(vs[5]).z == 1.0,
+			"caisse en blanc à la soudure, en cours de peinture au troisième poste, sans roues au quatrième, finie au cinquième")
+	_verifier(ch._laque.material is CanvasItemMaterial and (ch._laque.material as CanvasItemMaterial).blend_mode == CanvasItemMaterial.BLEND_MODE_ADD
+			and absf(ch.custom_minimum_size.y - roundf(1000.0 * 350.0 / 1536.0)) <= 1.0, "la peinture est un calque en addition ; la hauteur suit la largeur (%d)" % int(ch.custom_minimum_size.y))
+	var Sol = load("res://ville/sol.gd")
+	_verifier(Sol.textures_champs().get_layers() == 12 and Sol.MAILLE_RUE.size() == 9, "douze textures de sol : quatre champs, quatre rues, quatre sols végétaux")
+	var essences := {}
+	for sp in v.objets.get_children():
+		if sp is Sprite2D and sp.texture != null and "arbre_" in sp.texture.resource_path:
+			essences[sp.texture.resource_path.get_file()] = int(essences.get(sp.texture.resource_path.get_file(), 0)) + 1
+	_verifier(essences.size() >= 6 and essences.has("arbre_buisson.png") and int(essences.get("arbre_2.png", 0)) > 20,
+			"les arbres de la planche : %d images, des platanes le long des boulevards (%d), des massifs d'arbustes (%d)" % [essences.size(), int(essences.get("arbre_2.png", 0)), int(essences.get("arbre_buisson.png", 0))])
 	print("TOUT BON" if echecs == 0 else "%d ÉCHEC(S)" % echecs)
 	quit(echecs)
 

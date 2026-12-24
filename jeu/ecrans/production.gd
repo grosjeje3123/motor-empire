@@ -131,6 +131,8 @@ func _proposition(c: T.Company, w: T.World, prevu: float) -> Array:
 	if util > 0.0 and util < 0.5 and c.capacity > 100:
 		return ["L'usine tourne à moins de la moitié : ses frais fixes nous coûtent cher. On pourrait céder 50 places.",
 				"Céder 50 places (récupère %s)" % Fmt.money(0.3 * 50 * D.CAPEX_UNIT), func(): Jeu.commande({"cmd": "change_capacity", "delta": -50})]
+	if util <= 0.0:
+		return ["La chaîne démarre : les premières voitures sortiront ce trimestre.", "", Callable()]
 	return ["Tout tourne : %d %% de l'usine occupée au dernier trimestre." % int(round(util * 100)), "", Callable()]
 
 
@@ -289,6 +291,7 @@ func _chaine(c: T.Company, w: T.World) -> Control:
 	var ch := Chaine.new()
 	ch.couleur = Jeu.peinture()
 	var file := []
+	var series := []                 # 0.11a6 : la ligne de chaque voiture de la file (rendus 3D de profil)
 	var total := 0.0
 	var parts := []
 	var units: Dictionary = E.forecast(w, c)[0]
@@ -296,11 +299,12 @@ func _chaine(c: T.Company, w: T.World) -> Control:
 		var n: float = float(m.last.get("prod", 0)) if m.last.has("prod") else units.get(m, 0.0)
 		if not m.auto_prod:
 			n = maxf(n, float(m.target))
-		parts.append([m.spec.body, maxf(n, 0.0)])
+		parts.append([m.spec.body, maxf(n, 0.0), Jeu.serie_ligne(Jeu.ligne_de(m))])
 		total += maxf(n, 0.0)
 	if total <= 0.0:
 		for m in c.active_models():
 			file.append(m.spec.body)
+			series.append(Jeu.serie_ligne(Jeu.ligne_de(m)))
 	else:
 		# fabrication par séries : un modèle occupe toute la chaîne un moment (au moins six voitures de suite, assez
 		# pour la remplir), puis le suivant ; la longueur des séries suit la production
@@ -309,9 +313,12 @@ func _chaine(c: T.Company, w: T.World) -> Control:
 				continue
 			for k in maxi(6, int(round(24.0 * p[1] / total))):
 				file.append(p[0])
+				series.append(p[2])
 	if file.is_empty():
 		file = ["berline"]
+		series = ["moderne"]
 	ch.file = file
+	ch.series = series
 	var util: float = c.last.get("util", 0.6) if c.last.has("util") else 0.6
 	ch.cadence = clampf(util, 0.0, 1.0) if not c.active_models().is_empty() else 0.0
 	if c.active_models().is_empty():

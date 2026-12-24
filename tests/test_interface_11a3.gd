@@ -80,6 +80,7 @@ func _essai() -> void:
 	_verifier(jeu.world.visage == "" and jeu.phrase_visage() == "", "une graine imposée garde la ville de référence")
 	p._fondation_usine()
 	_verifier(jeu.world.visage != "" and jeu.phrase_visage() != "", "une partie ordinaire reçoit un visage (%s)" % jeu.world.visage)
+	_verifier("Terrain " in jeu.phrase_visage(), "et la fondation dit ce que vaut le terrain (0.11a6)")
 	jeu.nouvelle_partie("Minerva", 7, "balneaire")
 	p._fondation_quartiers()
 	await _attendre(8)
@@ -109,8 +110,9 @@ func _essai() -> void:
 	_verifier(om != null and om.get_child_count() >= 1 and om.get_child(0) is MeshInstance2D and om.get_child(0).mesh.get_surface_count() == 1
 			and om.get_index() < ville.carte.ville.objets.get_index(), "les ombres de contact : un seul maillage, sous les dessins")
 	var Sol = load("res://ville/sol.gd")
-	_verifier(Sol.textures_champs().get_layers() == Sol.COUCHES.size() + Sol.RUES.size() and Sol.RUES.all(func(n): return ResourceLoader.exists("res://assets/rues/%s.png" % n)),
-			"les quatre sols de rue sont chargés à la suite des champs (0.11a4)")
+	_verifier(Sol.textures_champs().get_layers() == Sol.COUCHES.size() + Sol.RUES.size() + Sol.VEGETAL.size() and Sol.RUES.all(func(n): return ResourceLoader.exists("res://assets/rues/%s.png" % n))
+			and Sol.VEGETAL.all(func(n): return ResourceLoader.exists("res://assets/sols/%s.png" % n)),
+			"les quatre sols de rue (0.11a4) et les quatre sols végétaux (0.11a6) sont chargés à la suite des champs")
 	p.vitrine()
 	await _attendre(6)
 	var fen: Node = p.calque_fenetres.get_child(p.calque_fenetres.get_child_count() - 1)

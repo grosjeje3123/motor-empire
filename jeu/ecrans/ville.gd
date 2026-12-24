@@ -56,11 +56,23 @@ func _ready() -> void:
 	nouvelles.add_theme_stylebox_override("panel", S.boite(Color(0.16, 0.14, 0.12, 0.88), Color("4a3d33"), 1, 6, 10))
 	bandeau = U.texte("", 15)
 	bandeau.add_theme_color_override("default_color", S.PAPIER_FONCE)
-	bandeau.custom_minimum_size = Vector2(470, 62)
+	# 0.11a6 : une seule ligne, centrée au-dessus de la barre des bâtiments. En bas à gauche, le bandeau était coincé
+	# entre la colonne et la barre, et ses phrases coupées.
+	bandeau.fit_content = false
+	bandeau.autowrap_mode = TextServer.AUTOWRAP_OFF
+	bandeau.scroll_active = false
+	bandeau.clip_contents = true
+	bandeau.custom_minimum_size = Vector2(0, 26)
+	nouvelles.clip_contents = true
 	nouvelles.add_child(bandeau)
-	nouvelles.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	nouvelles.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	nouvelles.position = Vector2(12, -116)        # 0.10a23 : au-dessus de la barre des métiers, qui coupait la phrase
+	nouvelles.anchor_left = 0.5
+	nouvelles.anchor_right = 0.5
+	nouvelles.anchor_top = 1.0
+	nouvelles.anchor_bottom = 1.0
+	nouvelles.offset_left = -565
+	nouvelles.offset_right = 565
+	nouvelles.offset_top = -158
+	nouvelles.offset_bottom = -112
 	nouvelles.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bandeau.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(nouvelles)
@@ -225,11 +237,11 @@ func rafraichir() -> void:
 func _bandeau() -> void:
 	var j: Array = Jeu.world.journal
 	var lignes := []
-	for i in range(maxi(0, j.size() - 3), j.size()):
+	for i in range(j.size() - 1, maxi(0, j.size() - 3) - 1, -1):        # la plus récente d'abord ; la suite au Journal
 		lignes.append("[color=#b08a3e]%s[/color]  %s" % [j[i][0], j[i][1]])
 	if lignes.is_empty():
 		lignes.append("[i]Les nouvelles du marché automobile s'afficheront ici à chaque trimestre.[/i]")
-	bandeau.text = "\n".join(lignes)
+	bandeau.text = "     ·     ".join(lignes)
 
 
 # ----------------------------------------------------------------------------- vue d'ensemble de la marque

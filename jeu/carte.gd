@@ -33,6 +33,7 @@ var _points := _Points.new()         # 0.11a4 : les voitures vues de loin ont le
 var rendu                            # 0.11a4 : le rendu de la ville (jeu/rendu_ville.gd), à comparer dans les options
 var _points_t := 0.0
 var _passage                         # jeu/passage_niveau.gd
+var colonne := Rect2()              # 0.11a6 : la colonne de gauche de l'interface, en coordonnées de la carte (vide : repliée)
 var allure := 1.0                    # 0.11a5 : vitesse des animations de la ville (0 : tout s'arrête) ; réglée par principal.gd
 var _points_vue := Vector3.ZERO      # la vue au dernier dessin des points (position, zoom)
 var zoom := 0.1
@@ -472,14 +473,17 @@ func zoom_mini() -> float:
 	var r: Rect2 = ville.emprise_ville()
 	if r.size.x <= 0.0 or size.x < 100.0 or size.y < 100.0:
 		return ZOOM_MIN
-	return maxf(ZOOM_MIN, minf(size.x / r.size.x, size.y / r.size.y) * 0.8)
+	var libre := maxf(size.x - (colonne.end.x if colonne.size.x > 0.0 else 0.0), 200.0)
+	return maxf(ZOOM_MIN, minf(libre / r.size.x, size.y / r.size.y) * 0.8)
 
 
 func ajuster() -> void:
 	var r: Rect2 = ville.emprise_ville()
-	zoom = clampf(minf(size.x / r.size.x, size.y / r.size.y) * 0.98, ZOOM_MIN, ZOOM_MAX)
+	var marge := colonne.end.x if colonne.size.x > 0.0 else 0.0     # la ville se cadre dans ce que la colonne laisse voir
+	var libre := maxf(size.x - marge, 200.0)
+	zoom = clampf(minf(libre / r.size.x, size.y / r.size.y) * 0.98, ZOOM_MIN, ZOOM_MAX)
 	monde.scale = Vector2.ONE * zoom
-	monde.position = size / 2 - r.get_center() * zoom
+	monde.position = Vector2(marge + libre / 2.0, size.y / 2.0) - r.get_center() * zoom
 	ville.regler_detail(zoom)
 	calque.queue_redraw()
 
@@ -764,6 +768,7 @@ func _process(delta: float) -> void:
 	_calendrier.avancer(delta, zoom)
 	_train.avancer(delta, zoom)
 	_passage.avancer(delta, _train, zoom)
+	meteo.allure = allure
 	if is_instance_valid(_fumees):
 		_fumees.avancer(delta, zoom)
 	_greve.avancer(delta)
@@ -1229,6 +1234,9 @@ class _Calque:
 		var w2 := f2.get_string_size(l2, HORIZONTAL_ALIGNMENT_LEFT, -1, fs2).x if l2 != "" else 0.0
 		var lw := maxf(w, w2) + 20
 		var lh := fs + 10 + (fs2 + 4 if l2 != "" else 0)
+		var col: Rect2 = carte.colonne           # une étiquette qui tomberait sous la colonne de gauche glisse à sa droite
+		if col.size.x > 0.0 and p.y > col.position.y - lh and p.y < col.end.y + lh and p.x - lw / 2 < col.end.x + 6.0 and p.x + lw / 2 > col.position.x:
+			p.x = col.end.x + 8.0 + lw / 2
 		var r := Rect2(p.x - lw / 2, p.y - lh / 2, lw, lh)
 		var libre := false
 		while not libre:

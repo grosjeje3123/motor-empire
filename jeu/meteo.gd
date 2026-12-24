@@ -14,12 +14,13 @@ shader_type canvas_item;
 uniform vec2 taille = vec2(1920.0, 1080.0);
 uniform float force = 0.0;
 uniform bool pluie = false;
+uniform float temps = 0.0;            // 0.11a6 : le temps de la ville, arrêté en pause (TIME ne s'arrêtait pas)
 uniform vec4 couleur : source_color = vec4(1.0);
 varying vec2 local;
 void vertex() {
 	vec4 d = INSTANCE_CUSTOM;                 // départ x, départ y (0 à 1), vitesse / 2000, taille / 40
 	float vitesse = d.z * 2000.0;
-	float t = TIME;
+	float t = temps;
 	vec2 p;
 	local = VERTEX;
 	if (pluie) {
@@ -110,7 +111,14 @@ func regler(g: String, forte := false) -> void:
 	_mat.set_shader_parameter("couleur", Color(0.88, 0.92, 1.0, 0.42) if pluie else Color(1, 1, 1, 0.88))
 
 
+var allure := 1.0                    # réglée par la carte : 0 en pause
+var _temps := 0.0
+
+
 func _process(delta: float) -> void:
+	if allure > 0.0 and _mmi.visible:
+		_temps = fmod(_temps + delta, 3600.0)
+		_mat.set_shader_parameter("temps", _temps)
 	var cible := 1.0 if genre != "" else 0.0
 	if _force == cible:
 		if _force <= 0.0 and _mmi.visible:

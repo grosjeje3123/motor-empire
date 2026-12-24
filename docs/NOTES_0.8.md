@@ -1,6 +1,6 @@
 # Motor Empire 0.8 et 0.9 — notes pour la relecture et la session de test
 
-État au 22 décembre 2026, version 0.11-alpha5. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
+État au 24 décembre 2026, version 0.11-alpha6. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
 
 ## Ce que la 0.8 ajoute
 
@@ -18,6 +18,86 @@ partie de onze ans.
 | Transfert de technologie | ingénieur en chef | à partir de 1952, recherche en cours sans brevet | 150 % de ce qui reste à financer ; acquis tout de suite |
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
+
+## Ce que la 0.11a6 apporte : les corrections de l'audit, et trois planches d'images
+
+Aucune mécanique nouvelle. Cette version reprend un à un les défauts du résumé `docs/AUDIT_011a5.md`, puis pose
+les trois planches de GPT reçues le 24 décembre (arbres, atelier de l'usine, sols végétaux).
+
+**Arbres** (`outils/arbres/decouper.py`, planche gardée dans `outils/arbres`). Les six arbres dessinés par le code
+(des boules vertes) laissent la place à six essences détourées de la planche, dans le même gabarit de 200 × 260
+pixels : tilleul, platane, marronnier, peuplier, pommier, bouleau. Chaque lieu a les siennes (`ESSENCES` dans
+`ville/ville.gd`) : platanes le long des boulevards et sur la place, tilleuls le long des avenues, pommiers au fond
+des jardins ouvriers. Les arbustes sont un massif de la planche. Les trois bosquets de la campagne sont recomposés
+avec ces arbres. Le tirage ne change pas : la ville reste la même, seules les images changent. L'ombre du dessin
+est retirée (le jeu pose la sienne), et le feuillage est ramené à la clarté des anciens arbres, que le shader des
+saisons suppose. La haie de la planche est détourée mais pas encore posée en ville (`outils/arbres/haie.png`).
+
+**Sols végétaux** (`outils/sols/preparer.py`, `assets/sols`). Quatre textures raccordables, ramenées à une moyenne
+de 0,5 comme les sols de rue : gazon (parcs, jardins, bandes des boulevards, stade), pré (campagne, sous-bois,
+fermes), herbe rase (bas-côtés, terrains vagues), terre nue (potagers). Elles modulent la couleur de la palette
+sans la remplacer : les saisons et la neige passent comme avant.
+
+**Chaîne de l'usine** (`jeu/chaine.gd`, réécrite). Le décor est l'image de l'atelier, recadrée sur les cinq postes
+(`assets/usine/atelier.png`) ; les voitures sont les dix modèles 3D du joueur rendus de profil
+(`outils/vehicules3d/rendre_chaine.sh`) : caisse en blanc à l'emboutissage et à la soudure, peinture qui la
+recouvre au troisième poste, roues au quatrième, phares à la finition. La peinture de la marque est posée en
+addition sur un rendu noir : une planche par modèle sert les huit teintes. Les deux lignes (Moderne, Élégance)
+ont chacune leurs rendus. La chaîne est plus haute (sa hauteur suit sa largeur : 383 unités sur la tablette au
+lieu de 250). **Les ouvriers dessinés au trait ont disparu** : ils juraient sur ce décor ; il faudra une planche
+d'ouvriers de profil pour les remettre. Le moteur suspendu du décor ne descend pas.
+
+**Écrans.**
+- La fenêtre **Options en cours de partie** tient dans l'écran : le titre, « Reprendre la partie » et la rangée du bas
+  restent fixes, le milieu défile. Mesuré : 0 unité de dépassement en 1920 × 1200 et en 1920 × 1080, Grand texte compris
+  (elle dépassait de 23, 44 et 83 unités).
+- Le **fil des nouvelles** tient sur une ligne, centrée au-dessus de la barre des bâtiments ; la nouvelle la plus
+  récente vient en premier. Il ne passe plus sous la colonne de gauche.
+- La **vue d'ensemble** cadre la ville dans la zone libre, à droite de la colonne « Votre cap » ; une étiquette de
+  quartier ou d'usine qui tomberait sous la colonne glisse à sa droite.
+- **Pause** : la pluie et la neige s'arrêtent avec le reste (le shader de météo suit l'horloge de la ville et non plus
+  celle de l'écran), et elles suivent la vitesse choisie.
+- Usine au premier trimestre : le directeur dit « La chaîne démarre : les premières voitures sortiront ce
+  trimestre. » au lieu de commenter une utilisation de 0 %.
+- **Rendu de la ville** : il reste quatre profils — Original, Miniature, Cathodique doux, Cathodique marqué. Les trois
+  « rétro » intermédiaires, qu'on ne distinguait pas sur la tablette, sont retirés. En cathodique, la trame s'affine
+  quand on dézoome (720 lignes sous le zoom 0,2 au lieu de 480) : la vue d'ensemble ne s'empâte plus.
+
+**Fluidité au zoom intermédiaire.** L'atlas de la vue lointaine (`ville/echelles.gd`) reçoit aussi les piétons, le
+mobilier de rue et la lueur des réverbères (`outils/atlas/generer.py`, troisième zone « nu », sans neige). Appels de
+dessin, rendu Original, sur le banc de l'audit (`outils/audit_011a5.gd banc`) : 552 au zoom 0,35 (1 345 avant, le
+pire cas relevé) et 602 au zoom 0,22 (1 051 avant). Le plus lourd est maintenant le zoom 0,60, où l'atlas ne sert
+pas : 972 appels, comme avant. En rendu Miniature, 1 075 au zoom 0,35 (1 582 avant).
+
+**Villes.** Les visages qui donnaient la victoire d'avance sont adoucis, et la fondation annonce ce que vaut le
+terrain : favorable, équilibré ou rude (`terrain` dans `moteur/donnees.json`, sans effet sur le calcul).
+Mesure : 42 carrières automatiques (`tests/diag_auto.gd`, sept villes, deux styles, graines 31 à 33).
+
+| Ville | Avant (0.11a5) | Après | Terrain affiché |
+|---|---|---|---|
+| Ville de familles | première 10 fois sur 10 | rangs 2, 3, 3, 2, 2, 4 | équilibré |
+| Ville ouvrière | première 7 fois sur 8 | rangs 2, 3, 2, 3, 4, 2 | rude |
+| Ville d'artisans | première 1 fois sur 8 | rangs 2, 2, 2, 3, 2 et une faillite | équilibré |
+| Ville de notables | première 1 fois sur 8 | rangs 2, 3, 2, 3, 1, 2 | favorable |
+| Station balnéaire | première 1 fois sur 8 | rangs 2, 3, 2, 1, 3, 3 | favorable |
+| Ville de commerce | jamais première | rangs 2, 3, 2, 2, 2, 2 | équilibré |
+
+Limite connue : le joueur automatique réagit par seuils. Entre + 12 % et + 15 % d'acheteurs dans le quartier
+résidentiel, la ville de familles passe de « rang 2 ou 3 » à « première à tous les coups » ; il n'y a pas de réglage
+intermédiaire stable. La ville ouvrière est devenue la plus dure des six (valeur finale d'environ 4,4 MF pour un
+joueur prudent, contre 6,4 MF dans la ville de référence). Ces chiffres valent pour un automate, pas pour un humain.
+
+**Concurrents.** Montclair ne restait pas les bras croisés que face à un joueur expansionniste. Deux déclencheurs
+de plus (`moteur/caracteres.gd`, `caracteres.montclair` dans les données) :
+- « seuil » 0,75 : il baisse son prix dès que la voiture du joueur atteint les trois quarts des ventes de la sienne
+  deux trimestres de suite, sans attendre d'être devancé ;
+- « recul » 0,08 : il défend aussi une voiture dont les ventes reculent d'au moins 8 % deux trimestres de suite,
+  si le joueur vend la même carrosserie.
+
+Mesure face à un joueur prudent : Montclair agit dans 13 carrières sur 21 (3 sur 21 avec le seul seuil). Le total
+médian reste de 3 coups par partie (7 face à un expansionniste). **Bellandi reste inactif face à un joueur
+prudent** (0 coup sur 21 carrières) : il n'ouvre « en face » que dans un quartier du joueur où il n'est pas déjà,
+et un joueur à deux concessions ne lui en laisse pas. Non corrigé dans cette version.
 
 ## Ce que la 0.11a5 ajoute : une rue qui se tient, un écran cathodique, des bâtiments qui ont vécu
 

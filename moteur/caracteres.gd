@@ -50,21 +50,35 @@ static func baisse(world: T.World, c: T.Company, joueur: T.Company, p: Dictionar
 		for jm in joueur.active_models():
 			if jm.spec.body == m.spec.body:
 				sien += int(jm.last.get("sold", 0))
-		if leur > 0 and sien > leur:
+		if leur > 0 and float(sien) >= float(p.get("seuil", 1.0)) * float(leur) and (sien > leur or p.has("seuil")):
 			mem[cle] = int(mem.get(cle, 0)) + 1
 		else:
 			mem.erase(cle)
+		# 0.11a6 : il défend aussi une voiture dont les ventes reculent deux trimestres de suite, si le joueur vend
+		# la même carrosserie — face à un joueur prudent, il ne bougeait jamais (audit 0.11a5 : 17 carrières sur 27)
+		var recul: String = "recul_" + m.name
+		var avant: String = "vendues_" + m.name
+		var defend := false
+		if p.has("recul") and sien > 0:
+			if mem.has(avant) and float(leur) < float(mem[avant]) * (1.0 - float(p["recul"])):
+				mem[recul] = int(mem.get(recul, 0)) + 1
+			else:
+				mem.erase(recul)
+			defend = int(mem.get(recul, 0)) >= 2
+		mem[avant] = leur
 		var faites: String = "baisses_" + m.name
-		if pret and int(mem.get(cle, 0)) >= 2 and int(mem.get(faites, 0)) < int(p.get("par_modele", 99)):
+		if pret and (int(mem.get(cle, 0)) >= 2 or defend) and int(mem.get(faites, 0)) < int(p.get("par_modele", 99)):
 			var plancher: float = E.unit_cost(m.spec, c, world) * float(p["marge_mini"]) / (1.0 - D.SALES_RATE)
 			var nouveau: float = maxf(plancher, D.rnd10(m.price * (1.0 - float(p["baisse"]))))
 			if nouveau <= m.price * 0.97:
-				world.news.append("Montclair baisse de %d %% le prix de sa %s : %s au lieu de %s. La vôtre se vendait mieux." % [
-						int(round(100.0 * (1.0 - nouveau / m.price))), m.name, Fmt.money(nouveau), Fmt.money(m.price)])
+				world.news.append("Montclair baisse de %d %% le prix de sa %s : %s au lieu de %s. %s" % [
+						int(round(100.0 * (1.0 - nouveau / m.price))), m.name, Fmt.money(nouveau), Fmt.money(m.price),
+						"La vôtre se vendait mieux." if sien > leur else ("La vôtre le talonnait." if int(mem.get(cle, 0)) >= 2 else "Ses ventes reculaient, et vous êtes sur le même créneau.")])
 				m.price = nouveau
 				mem["baisse_t"] = world.t
 				mem[faites] = int(mem.get(faites, 0)) + 1
 				mem.erase(cle)
+				mem.erase(recul)
 				return true
 	return false
 

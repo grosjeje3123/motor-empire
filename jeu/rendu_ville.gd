@@ -7,13 +7,12 @@ extends RefCounted
 ## Un « gros pixel » a une taille d'écran, pas un nombre de points : environ 480 lignes sur la hauteur, comme en 2001.
 ## (0.11a5 : en 0.11a4 il faisait toujours deux points, invisibles sur la dalle très fine de la tablette.)
 const LIGNES := 480.0
+const LIGNES_LOIN := 720.0
+const ZOOM_FIN := 0.2
 
 ## clé -> nom, pixellisation (0 à 1), finesse imposée (0 : celle des options ; -1 : un point par gros pixel), couleurs (0 ou 1), ombres portées
 const PROFILS := {
 	"original": {"nom": "Original", "pixels": 0.0, "finesse": 0.0, "couleurs": 0.0, "ombres": false},
-	"leger": {"nom": "Rétro léger (35 %)", "pixels": 0.35, "finesse": 0.0, "couleurs": 0.0, "ombres": false},
-	"moyen": {"nom": "Rétro intermédiaire (65 %)", "pixels": 0.65, "finesse": 0.0, "couleurs": 0.0, "ombres": false},
-	"integral": {"nom": "Rétro intégral (gros pixels)", "pixels": 0.0, "finesse": -1.0, "couleurs": 0.0, "ombres": false},
 	"miniature": {"nom": "Rétro miniature", "pixels": 0.55, "finesse": 0.0, "couleurs": 1.0, "ombres": true},
 	"crt": {"nom": "Écran cathodique doux", "pixels": 0.0, "finesse": -1.0, "couleurs": 1.0, "ombres": true, "crt": 0.75},
 	"crt_fort": {"nom": "Écran cathodique marqué", "pixels": 0.0, "finesse": -1.0, "couleurs": 1.0, "ombres": true, "crt": 1.35},
@@ -83,6 +82,7 @@ void fragment() {
 
 var carte: Control
 var profil := "original"
+var _fin := false
 var finesse := 1.0
 var fenetre: SubViewport = null
 var image: TextureRect = null
@@ -129,7 +129,10 @@ func resolution() -> float:
 ## Côté d'un gros pixel, en points de l'écran : 2 en 1080 lignes, 3 sur la tablette (1440 lignes).
 func cellule() -> float:
 	var h: float = carte.get_viewport().get_final_transform().get_scale().x * carte.get_viewport_rect().size.y if carte.is_inside_tree() else 1080.0
-	return maxf(2.0, round(h / LIGNES))
+	# 0.11a6 : en vue d'ensemble, des pixels plus fins (720 lignes) : à 480, les bâtiments devenaient des taches
+	var loin: bool = carte.zoom < (ZOOM_FIN * 1.08 if _fin else ZOOM_FIN)
+	_fin = loin
+	return maxf(2.0, round(h / (LIGNES_LOIN if loin else LIGNES)))
 
 
 func _ouvrir() -> void:

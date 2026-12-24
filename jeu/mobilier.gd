@@ -92,6 +92,8 @@ func allumer(oui: bool) -> void:
 		tex.height = 96
 		var mat := CanvasItemMaterial.new()
 		mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		# la même lueur en image : elle a sa place dans l'atlas de la vue lointaine
+		var lueur: Texture2D = load("res://assets/mobilier/lueur.png") if ResourceLoader.exists("res://assets/mobilier/lueur.png") else null
 		# 0.10a18 : les flaques de lumière au pied des réverbères vont sur une couche du sol, sous les objets : mêmes
 		# texture et matériau, à la suite, la carte graphique les trace d'un coup (rangées en profondeur, chacune coûtait
 		# un appel de dessin). Les lueurs des lanternes restent rangées avec leur réverbère, qu'un immeuble devant cache.
@@ -103,8 +105,10 @@ func allumer(oui: bool) -> void:
 			# la lanterne est à 113 unités au-dessus du pied ; la flaque de lumière, au pied, aplatie par la perspective
 			for forme in [[Vector2(0.5, -113.5), Vector2(0.95, 0.95), 1.0], [Vector2(0.0, -4.0), Vector2(2.6, 1.3), 0.32]]:
 				var h := Sprite2D.new()
-				h.texture = tex
+				h.texture = lueur if lueur != null else tex
 				h.material = mat
+				if forme[2] >= 1.0:
+					h.set_meta("lueur", true)    # 0.11a6 : de loin, la lanterne passe par l'atlas commun (ville/echelles.gd)
 				h.scale = forme[1]
 				h.position = sp.position + Vector2(0, 0.1)
 				h.offset = (forme[0] - Vector2(0, 0.1)) / forme[1]

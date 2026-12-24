@@ -352,6 +352,45 @@ func _initialize() -> void:
 	var prix2_k: float = mm_k.price
 	_verifier(not Caracteres.baisse(wc_k, mont_k, jc_k, pc_k["montclair"]) and mm_k.price == prix2_k, "un modèle déjà baissé deux fois ne l'est plus")
 	mont_k.ai_mem.erase("baisses_" + mm_k.name)
+	print("Montclair face à un joueur prudent (0.11a6)")
+	var pm6_k: Dictionary = pc_k["montclair"]
+	mont_k.ai_mem.erase("devance_" + mm_k.spec.body)
+	mont_k.ai_mem.erase("recul_" + mm_k.name)
+	mont_k.ai_mem.erase("vendues_" + mm_k.name)
+	jc_k.models[0].last["sold"] = 80         # le joueur talonne : 80 % des ventes de Montclair
+	mm_k.last["sold"] = 100
+	var prix6_k: float = mm_k.price
+	_verifier(float(pm6_k.get("seuil", 1.0)) < 0.8 and not Caracteres.baisse(wc_k, mont_k, jc_k, pm6_k) and mm_k.price == prix6_k, "talonné un trimestre : il attend")
+	wc_k.news.clear()
+	_verifier(Caracteres.baisse(wc_k, mont_k, jc_k, pm6_k) and mm_k.price < prix6_k and not wc_k.news.is_empty() and "talonnait" in wc_k.news[0],
+			"talonné deux trimestres : il baisse son prix sans attendre d'être devancé")
+	mont_k.ai_mem.erase("baisse_t")
+	mont_k.ai_mem.erase("baisses_" + mm_k.name)
+	mont_k.ai_mem.erase("devance_" + mm_k.spec.body)
+	jc_k.models[0].last["sold"] = 30         # loin derrière, mais sur le même créneau
+	mm_k.last["sold"] = 100
+	var prix7_k: float = mm_k.price
+	Caracteres.baisse(wc_k, mont_k, jc_k, pm6_k)
+	mm_k.last["sold"] = 90
+	var un_k: bool = Caracteres.baisse(wc_k, mont_k, jc_k, pm6_k)
+	mm_k.last["sold"] = 80
+	wc_k.news.clear()
+	_verifier(not un_k and Caracteres.baisse(wc_k, mont_k, jc_k, pm6_k) and mm_k.price < prix7_k and "reculaient" in wc_k.news[0],
+			"ses ventes reculent deux trimestres de suite : il défend sa voiture (%d → %d)" % [prix7_k, mm_k.price])
+	mont_k.ai_mem.erase("baisse_t")
+	mont_k.ai_mem.erase("baisses_" + mm_k.name)
+	var prix8_k: float = mm_k.price
+	mm_k.last["sold"] = 79
+	Caracteres.baisse(wc_k, mont_k, jc_k, pm6_k)
+	mm_k.last["sold"] = 78
+	_verifier(not Caracteres.baisse(wc_k, mont_k, jc_k, pm6_k) and mm_k.price == prix8_k, "un recul de un ou deux pour cent ne compte pas")
+	mont_k.ai_mem.erase("baisse_t")
+	mont_k.ai_mem.erase("baisses_" + mm_k.name)
+	mont_k.ai_mem.erase("recul_" + mm_k.name)
+	jc_k.models[0].last["sold"] = 200
+	mm_k.last["sold"] = 100
+	prix1_k = mm_k.price
+	wc_k.news.clear()
 	print("Pas de coup avant que le joueur soit installé (0.11a3)")
 	wc_k.regles = "0.10"
 	wc_k.t = 3

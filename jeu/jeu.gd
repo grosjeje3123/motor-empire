@@ -74,7 +74,18 @@ func phrase_visage() -> String:
 		out += " Plus d'acheteurs qu'ailleurs : %s." % ", ".join(plus.map(func(x): return x[1]))
 	if not moins.is_empty():
 		out += " Moins : %s." % ", ".join(moins.map(func(x): return x[1]))
+	var terrain: String = TERRAINS.get(v.get("terrain", ""), "")   # 0.11a6 : les villes ne se valent pas, autant le dire
+	if terrain != "":
+		out += " " + terrain
 	return out
+
+
+## Ce que vaut le terrain de chaque visage, mesuré sur des carrières automatiques (moteur/donnees.json, « terrain »).
+const TERRAINS := {
+	"favorable": "[i]Terrain favorable : une clientèle aisée, des marges confortables.[/i]",
+	"equilibre": "[i]Terrain équilibré.[/i]",
+	"rude": "[i]Terrain rude : des clients nombreux mais regardants, peu de marge pour l'erreur.[/i]",
+}
 
 
 var difficulte := "normal"

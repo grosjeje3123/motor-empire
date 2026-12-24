@@ -70,6 +70,7 @@ uniform float avance = 1.0;
 uniform float neige = 0.0;
 uniform float epaisseur = 42.0;
 uniform float froid = 0.0;
+uniform float limite_nu = 2.0;       // 0.11a6 : plus bas encore, passants et mobilier : l'image telle quelle, sans neige
 uniform float limite = 1.0;          // 0.11a4 : dans l'atlas de loin, les feuillages sont au-dessus de cette hauteur
 varying vec4 v;
 void vertex() {
@@ -92,7 +93,7 @@ void fragment() {
 		c = tex.rgb * v.rgb;
 		gel = 1.0 + 0.9 * froid;
 	}
-	if (tex.a > 0.05 && neige > 0.0) {
+	if (tex.a > 0.05 && neige > 0.0 && UV.y < limite_nu) {
 		float ep = epaisseur * gel * TEXTURE_PIXEL_SIZE.y;      // deux lectures au lieu de cinq (0.10a18), comme SHADER_DECOR
 		float y1 = UV.y - ep * 0.6;
 		float k = 0.0;

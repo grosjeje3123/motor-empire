@@ -163,6 +163,10 @@ func _essai() -> void:
 	p.fermer_fenetres()
 	p.vitesse = 0
 	await _scene("09_ville")
+	p._options()                       # 0.11a6 : les Options en cours de partie, plus longues que celles de l'écran titre
+	await _attendre(6)
+	await _scene("09b_options_en_partie")
+	p.fermer_fenetres()
 	var o: Array = jeu.world.offres.filter(func(x): return x["company"] == jeu.joueur.name)
 	print("offres : ", o.map(func(x): return x.get("type", "?")))
 	if not o.is_empty():

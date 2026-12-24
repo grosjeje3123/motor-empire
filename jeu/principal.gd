@@ -531,7 +531,15 @@ func _process(delta: float) -> void:
 	_promenade(delta)
 	_temps(delta)
 	if ecrans.has("ville") and ecrans["ville"].carte != null:
-		ecrans["ville"].carte.allure = allure_ville()
+		var ct = ecrans["ville"].carte
+		ct.allure = allure_ville()
+		# 0.11a6 : la colonne de gauche cache un bout de carte : la vue d'ensemble et les étiquettes en tiennent compte
+		var col := Rect2()
+		if cote_defile != null and cote_defile.is_visible_in_tree():
+			col = Rect2(cote_defile.global_position - ct.global_position, Vector2(cote_defile.size.x, minf(cote_defile.size.y, cote.size.y)))
+		if col != ct.colonne:
+			ct.colonne = col
+			ct.calque.queue_redraw()
 	if Jeu.guide_etape < 0 and not Jeu.lecons and not bandeau_guide.visible:
 		return
 	_guide_horloge += delta
@@ -1632,14 +1640,16 @@ func _options() -> void:
 	var en_partie := etape == "jeu"
 	var v := U.vbox(12)
 	v.add_child(U.titre("Options", 30, S.BORDEAUX))
+	# 0.11a6 : le milieu défile — la fenêtre dépassait de l'écran (1 247 unités pour 1 200, et 1 080 sur PC)
+	var corps := U.vbox(12)
 	if en_partie:
 		v.add_child(U.bouton_fort("Reprendre la partie", fermer_fenetres, S.VERT, 19))
-		v.add_child(U.titre("Partie", 20))
+		corps.add_child(U.titre("Partie", 20))
 		var etat := U.label("", 15, S.ENCRE_DOUCE, 500)
 		var sauve := U.bouton("Sauvegarder la partie", func():
 			if Jeu.sauver():
 				etat.text = "Partie sauvegardée : %s." % Jeu.world.date(), "Garde la partie dans votre sauvegarde ; une sauvegarde automatique est faite à chaque trimestre.", 18)
-		v.add_child(sauve)
+		corps.add_child(sauve)
 		var charge := U.bouton("Charger votre sauvegarde", Callable(), "Reprend la partie telle que vous l'avez sauvegardée.", 18)
 		charge.disabled = not Jeu.sauvegarde_manuelle_existe()
 		var confirme := [false]
@@ -1650,14 +1660,15 @@ func _options() -> void:
 				etat.text = "Ce qui n'est pas sauvegardé sera perdu."
 				return
 			_charger())
-		v.add_child(charge)
-		v.add_child(U.bouton("Toutes les sauvegardes…", _sauvegardes, "Trois emplacements, les derniers trimestres et le début de chaque décennie de chaque partie.", 18))
-		v.add_child(U.bouton("Musée automobile", musee, "Toutes vos marques, partie après partie : leurs voitures, leurs records, leurs unes.", 18))
+		corps.add_child(charge)
+		corps.add_child(U.bouton("Toutes les sauvegardes…", _sauvegardes, "Trois emplacements, les derniers trimestres et le début de chaque décennie de chaque partie.", 18))
+		corps.add_child(U.bouton("Musée automobile", musee, "Toutes vos marques, partie après partie : leurs voitures, leurs records, leurs unes.", 18))
 		if Jeu.en_cours() and Jeu.fondee():
-			v.add_child(U.bouton("La ville au fil des ans", film_ville, "La ville depuis 1950 en une demi-minute : les îlots sortent de terre dans l'ordre où ils ont été bâtis.", 18))
-		v.add_child(etat)
-	v.add_child(U.titre("Son et affichage", 20))
-	_reglages(v)
+			corps.add_child(U.bouton("La ville au fil des ans", film_ville, "La ville depuis 1950 en une demi-minute : les îlots sortent de terre dans l'ordre où ils ont été bâtis.", 18))
+		corps.add_child(etat)
+	corps.add_child(U.titre("Son et affichage", 20))
+	_reglages(corps)
+	v.add_child(_defilant(corps, size.y - 400.0))
 	v.add_child(U.separateur())
 	var bas := U.hbox(10)
 	if en_partie:
