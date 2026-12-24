@@ -1,6 +1,6 @@
 # Motor Empire 0.8 et 0.9 — notes pour la relecture et la session de test
 
-État au 24 décembre 2026, version 0.14-alpha1. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
+État au 24 décembre 2026, version 0.14-alpha2. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
 
 ## Ce que la 0.8 ajoute
 
@@ -19,11 +19,70 @@ partie de onze ans.
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
 
+## Ce que la 0.14a2 apporte : les ombres
+
+Jusqu'ici la ville n'avait que des ombres de contact, et, dans les rendus rétro seulement, une ombre courte dont la
+longueur ne dépendait pas de la hauteur du bâtiment. Cette version donne à la ville de vraies ombres portées, dans
+tous les rendus, sans rien changer à l'économie ni au moteur.
+
+**Chaque bâtiment jette l'ombre de sa hauteur** (`ville/ville.gd`, `outils/ombres/toits.py`). Un outil relève une
+fois pour toutes la ligne du toit des 84 images de bâtiments (`assets/batiments/toits.json`, 9 ko). À la pose, le
+bâtiment est découpé en six bandes au plus, de hauteurs à peu près égales : l'ombre garde la forme du toit — le
+pignon d'un coron, le beffroi de la mairie, la flèche de l'église (nef à 163 pixels, clocher à 494), la cheminée de
+l'usine. Les arbres jettent l'ombre de leur couronne, les concessions celle de leur hall.
+
+**Une seule image pour toute la ville.** Les 952 ombres sont cuites dans une texture (3050 × 2547 points, un octet
+par point, environ 10 Mo en mémoire vidéo), dans le repère du plan comme le sol : deux ombres qui se recouvrent
+n'en font qu'une, les bords sont adoucis par le filtrage, et l'écran n'a qu'un dessin de plus à faire. Le
+déplacement de l'ombre est fait par la carte graphique : changer de saison ne refait aucun maillage. Mesuré ici
+(deux cœurs, sans carte graphique) : 14 ms pour mailler toute la ville une fois, 45 ms par cuisson. On recuit quand
+un îlot est fini de bâtir, quand une usine change de stade (son groupe d'ombres à elle : la cheminée au deuxième, la
+chaufferie et le pont roulant au troisième), quand une concession ouvre ou ferme, et à chaque saison. Un îlot en
+chantier, un atelier pas encore bâti, une usine montrée en transparence ne jettent pas d'ombre. Pendant le film de
+la ville, une cuisson au plus toutes les 1,2 seconde.
+
+**Le soleil des saisons** (`jeu/carte.gd`, `SOLEILS`). La lumière des dessins vient du haut à gauche : l'ombre part
+vers la droite, un peu vers le bas.
+
+| Saison | Longueur de l'ombre (pour une hauteur de 1) | Opacité | Sol à l'ombre | Ombres de nuages |
+|---|---|---|---|---|
+| Printemps | 1,0 | 0,44 | 8,0 % de la carte | oui |
+| Été | 0,6 | 0,50 | 6,7 % | oui |
+| Automne (pluie) | 1,2 | 0,22 | — | non |
+| Hiver (neige) | 1,6 | 0,28, bleue | 9,8 % | non |
+
+Sous la pluie et la neige le ciel est couvert : l'ombre pâlit, en fondu, sans disparaître (la ville garde son
+relief). Le vrai soleil de midi à Lille en décembre donnerait une ombre de plus de trois fois la hauteur : les rues
+seraient noires, on s'arrête à 1,6.
+
+**Voitures et passants à l'ombre.** La même carte, en petit, dit si un point du plan est à l'ombre
+(`ville.ombre_au_plan`). Une voiture qui longe une façade s'assombrit (jusqu'à 27 %), un passant aussi (30 %), et
+retrouve sa couleur au soleil ; les voitures garées prennent l'ombre de leur place.
+
+**Les ombres des nuages** (`jeu/nuages.gd`). Au printemps et en été, de grandes ombres douces glissent sur la
+ville, toits compris, poussées vers la droite comme les fumées. Un dessin de plus, par-dessus la ville. Elles
+s'arrêtent en pause ; rien en automne ni en hiver, ni en mode économie.
+
+**Le réglage « Ombres »** (Options) coupe les ombres portées et celles des nuages ; les ombres de contact restent.
+Les profils de rendu n'ont plus d'avis là-dessus : les ombres sont les mêmes dans les quatre.
+
+Ce que cette version ne fait pas : une ombre ne tombe que sur le sol, pas sur les murs ni les toits d'en face ; les
+pavillons du quartier résidentiel, dessinés par îlot entier, n'en ont pas ; les voitures et les passants n'en
+jettent pas (les voitures ont celle de leur dessin) ; quatre bâtiments sur dix sont des images retournées, éclairées
+de l'autre côté — c'était déjà le cas, l'ombre le souligne un peu ; le coût sur la tablette n'est pas mesuré.
+
+Un piège de Godot 4.4 trouvé en route (rendu Compatibility) : un shader posé sur un dessin avant d'avoir son code
+n'est jamais appliqué, sans message. Il faut donner le code au shader, le shader à la matière, puis la matière au
+dessin.
+
+Outil : `outils/vues_ombres.gd` (le même cadrage aux quatre saisons, avec et sans). Test :
+`tests/test_interface_14a2.gd`.
+
 ## Ce que la 0.14a1 apporte : des conseils honnêtes à la fondation, et une mesure des ouvertures
 
 Première version de la 0.14, consacrée au plaisir de gestion (audit de la 0.13a1). Elle traite ce qui trompait le
-joueur à la fondation et les anomalies relevées ; le bilan trimestriel expliqué et les moments de satisfaction sont
-pour la 0.14a2.
+joueur à la fondation et les anomalies relevées ; le bilan trimestriel expliqué et les moments de satisfaction
+restent à faire (la 0.14a2 a été prise par les ombres).
 
 **L'accroche des projets de départ** (`jeu/projets.gd`, `jeu/ecrans/conception.gd`). Le premier projet portait « Le
 plus rentable » en vert, même quand il perdait de l'argent. Il porte maintenant « Meilleur résultat estimé après

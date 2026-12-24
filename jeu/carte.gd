@@ -87,6 +87,10 @@ var _chantiers                      # jeu/chantiers.gd : concessions qui ouvrent
 var _calendrier                     # jeu/calendrier.gd : 14 Juillet, Noël, carnaval, braderie, muguet
 var _train                          # jeu/train.gd : le train de la gare
 var _economie := false              # mode économie appliqué
+var _nuages                         # jeu/nuages.gd : les ombres des nuages, par beau temps (0.14a2)
+var _ombres_on := true              # réglage « Ombres » appliqué
+var _soleil_vu := "?"               # saison pour laquelle le soleil est réglé
+var _force_ombres := 0.42           # opacité montrée des ombres portées : elle suit le temps qu'il fait, en fondu
 var _pub_t := 0.0
 var _trafic := 1.0                  # part de la circulation qui roule (essence rationnée : 0,4)
 var _fondu_saison: Tween
@@ -132,6 +136,9 @@ func _ready() -> void:
 		lieux.append(d)
 	_pietons = preload("res://jeu/pietons.gd").new(_rues, ville.objets, lieux, ville.obstacles)
 	_pietons.circulation = _circulation
+	_circulation.ombre = ville.ombre_au_plan           # 0.14a2 : voitures et passants s'assombrissent à l'ombre
+	_pietons.ombre = ville.ombre_au_plan
+	ville.ombres_cuites.connect(_ombrer_garees)
 	_circulation.passants = _pietons._engages
 	_mobilier = preload("res://jeu/mobilier.gd").new(ville)
 	_mobilier.regler(zoom)
@@ -487,6 +494,7 @@ func _garer() -> void:
 		sp.position = Ville.ecran(s["p"].x, s["p"].y)
 		ville.objets.add_child(sp)
 		_garees.append(sp)
+	_ombrer_garees()
 
 
 # ----------------------------------------------------------------------------- caméra
@@ -714,6 +722,54 @@ func cliquer(p: Vector2) -> void:
 	calque.queue_redraw()
 
 
+# ----------------------------------------------------------------------------- ombres (0.14a2)
+## Le soleil de chaque saison : longueur de l'ombre pour une hauteur de 1, opacité, teinte, opacité des ombres de
+## nuages. Le soleil du Nord à midi : haut en été (l'ombre fait 0,6 fois la hauteur), plus bas au printemps (1) et
+## en automne (1,2), rasant en hiver (1,6 ; le vrai, à Lille, donnerait plus de 3 : les rues seraient noires). Sous
+## la pluie et la neige le ciel est couvert : l'ombre pâlit sans disparaître (la ville garde son relief) et les
+## nuages ne se détachent plus ; en hiver elle est bleue sur la neige.
+const SOLEILS := {
+	"": [0.95, 0.44, Color(0.06, 0.07, 0.13), 0.14],
+	"printemps": [1.0, 0.44, Color(0.06, 0.07, 0.13), 0.16],
+	"ete": [0.6, 0.50, Color(0.07, 0.06, 0.11), 0.18],
+	"automne": [1.2, 0.22, Color(0.07, 0.08, 0.12), 0.0],
+	"hiver": [1.6, 0.28, Color(0.10, 0.17, 0.36), 0.0],
+}
+
+
+## Règle le soleil sur la saison montrée et fait suivre l'opacité des ombres, en fondu ; applique le réglage « Ombres ».
+func _soleil(delta: float) -> void:
+	if _nuages == null:
+		_nuages = preload("res://jeu/nuages.gd").new()
+		ville.add_child(_nuages)
+		_nuages.couvrir(ville.emprise().grow(400.0))
+	var d: Array = SOLEILS.get(saison, SOLEILS[""])
+	if Sons.ombres != _ombres_on or _soleil_vu == "?":
+		_ombres_on = Sons.ombres
+		ville.montrer_ombres_portees(_ombres_on)
+		if _soleil_vu == "?":
+			_force_ombres = d[1]
+		_soleil_vu = "??"
+	if saison != _soleil_vu:
+		_soleil_vu = saison
+		ville.regler_soleil(d[0], _force_ombres, d[2])
+	if _force_ombres != d[1]:
+		_force_ombres = move_toward(_force_ombres, d[1], delta * 0.05)
+		ville.regler_soleil(d[0], _force_ombres, d[2])
+	ville.intervalle_ombres = 1.2 if _croissance != null and _croissance.tau_force >= 0.0 else 0.0     # le film de la ville
+	_nuages.allure = allure
+	_nuages.regler(d[3] if _ombres_on and not Sons.economie else 0.0)
+	_nuages.avancer(delta)
+
+
+## Les voitures garées prennent l'ombre de l'endroit où elles sont (à chaque cuisson des ombres, et quand on les gare).
+func _ombrer_garees() -> void:
+	for sp in _garees:
+		if is_instance_valid(sp):
+			var c: float = 1.0 - 0.27 * ville.ombre_au_plan(Ville.plan(sp.position))
+			sp.modulate = Color(c, c, minf(1.0, c + 0.02), sp.modulate.a)
+
+
 # ----------------------------------------------------------------------------- circulation
 ## La saison du trimestre en cours, ou "" (pas de partie fondée, réglage coupé).
 static func saison_de(w) -> String:
@@ -806,6 +862,7 @@ func _process(delta: float) -> void:
 	if is_instance_valid(_fumees):
 		_fumees.avancer(delta, zoom)
 	_greve.avancer(delta)
+	_soleil(delta)
 	if Sons.economie != _economie:
 		_economie = Sons.economie
 		_pietons.economiser(_economie)

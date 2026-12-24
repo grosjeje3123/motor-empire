@@ -185,9 +185,35 @@ var sol_cuit: Sprite2D            # le même sol cuit en texture, lisse de loin
 signal sol_pret
 var objets: Node2D
 var echelle_ecran := 0.0            # pixels dessinés par unité, quand la ville a sa propre fenêtre de rendu (jeu/rendu_ville.gd)
-var ombres_portees := false         # profil « Rétro miniature » : ombres courtes vers le bas à droite
-var _portees: Array = []            # leurs maillages
-var _portees_attente: Array = []
+## 0.14a2 : les ombres portées. Chaque bâtiment jette sur le sol une ombre de la longueur de sa hauteur (profil du
+## toit : assets/batiments/toits.json), chaque arbre celle de sa couronne. Elles sont cuites ensemble dans une seule
+## texture, dans le repère du plan comme le sol : deux ombres qui se recouvrent n'en font qu'une, et l'écran n'a
+## qu'un dessin de plus à faire. On recuit quand la ville change (îlot bâti, usine agrandie) ou quand le soleil
+## change de hauteur (saison).
+var ombres_portees := true          # réglage « Ombres » des options
+var soleil := Vector2(0.976, 0.22) * 0.95   # l'ombre à l'écran, par pixel de hauteur : vers la droite, un peu vers le bas
+var force_portees := 0.42           # opacité de l'ombre en plein soleil
+var teinte_portees := Color(0.07, 0.08, 0.14)
+var ombre_portee: Sprite2D
+var portees_cuites := 0             # nombre de cuissons faites (contrôles)
+var portees_comptees := 0           # nombre d'ombres dans la dernière
+var portees_maillage_max := 0       # le plus long maillage (le premier : toute la ville), en millisecondes
+var intervalle_ombres := 0.0        # secondes au moins entre deux cuissons (le film de la ville bâtit vingt îlots à la suite)
+var _derniere_cuisson := -100000
+var _portees_signe := 0             # ce qui a été cuit : le soleil, les îlots montrés, leurs dessins visibles
+var portees_ms := [0, 0]            # durée de la dernière : [maillages, lecture et mise en texture], en millisecondes
+signal ombres_cuites
+var _groupes_portees: Array = []    # un par îlot : {"noeud" (son ombre de contact), "ombres", "arbres", "batis" (maillages), "vus"}
+var _portees_attente: Array = []    # ["pied", coin, gauche, droite, bandes, dessin] ou ["rond", pied, rayon]
+var _mat_cuisson: ShaderMaterial
+var _portees_demandees := false
+var _portees_en_cours := false
+var _portees_octets := PackedByteArray()    # la même carte en petit, pour savoir si un point du plan est à l'ombre
+var _portees_carte := Vector2i.ZERO
+var _portees_res := 1.0
+var _portees_origine := Vector2.ZERO
+var _toits := {}                    # nom de l'image -> [largeur, hauteur, profil du toit]
+var _force_montree := -1.0
 var echelles                        # 0.11a4 : de loin, les dessins fixes passent par un atlas commun (ville/echelles.gd)
 ## 0.11a3 (patine) : les ombres de contact, entre le sol et les dessins. Un seul maillage pour toute la ville (un
 ## appel de dessin), plus un petit maillage par îlot sorti de terre en cours de partie (jeu/croissance.gd).
@@ -503,9 +529,24 @@ func _construire() -> void:
 	sol_cuit.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	add_child(sol_cuit)
 	_cuire_sol()
+	# 0.14a2 : les ombres portées, une seule image sous les ombres de contact
+	ombre_portee = Sprite2D.new()
+	ombre_portee.centered = false
+	ombre_portee.visible = false
+	ombre_portee.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	var sh_p := Shader.new()               # le code d'abord, la matière ensuite : posé sur un dessin avant d'avoir
+	sh_p.code = SHADER_PORTEES             # son code, un shader n'est jamais appliqué (Godot 4.4, rendu Compatibility)
+	var mat_p := ShaderMaterial.new()
+	mat_p.shader = sh_p
+	ombre_portee.material = mat_p
+	add_child(ombre_portee)
+	_regler_matiere_portees()
 	ombres = Node2D.new()
 	add_child(ombres)
 	_ombres_attente.clear()
+	_portees_attente.clear()
+	_groupes_portees.clear()
+	_portees_signe = 0
 	objets = Node2D.new()
 	objets.y_sort_enabled = true
 	add_child(objets)
@@ -524,7 +565,9 @@ func _construire() -> void:
 		_courante = a["id"]
 		var usage: String = a.get("usage", "")
 		if usage in USAGES_USINE:
+			poser_ombres()                # 0.14a2 : l'usine a son groupe d'ombres ; agrandie, on ne recuit que le sien
 			_poser_usine(a)
+			poser_ombres()
 		elif usage == "concession":
 			if occupes.has(a["id"]):
 				_poser_concession(a, occupes[a["id"]])
@@ -569,7 +612,6 @@ func poser_ombres() -> MeshInstance2D:
 			indices.append_array([base + 1 + k, base + 1 + n + k, base + 1 + n + k2])
 			indices.append_array([base + 1 + k, base + 1 + n + k2, base + 1 + k2])
 	_ombres_attente.clear()
-	var portee: ArrayMesh = _mailler_portees()
 	var tab := []
 	tab.resize(Mesh.ARRAY_MAX)
 	tab[Mesh.ARRAY_VERTEX] = sommets
@@ -580,73 +622,424 @@ func poser_ombres() -> MeshInstance2D:
 	var mi := MeshInstance2D.new()
 	mi.mesh = m
 	ombres.add_child(mi)
-	if portee != null:                   # sous l'ombre de contact du même îlot : montrée et cachée avec elle
-		var mp := MeshInstance2D.new()
-		mp.mesh = portee
-		mp.visible = ombres_portees
-		mi.add_child(mp)
-		_portees.append(mp)
+	if not _portees_attente.is_empty():          # les ombres portées du même îlot : cuites tant qu'il est montré
+		_groupes_portees.append({"noeud": mi, "ombres": _portees_attente.duplicate(), "vus": "?"})
+		_portees_attente.clear()
+		mi.visibility_changed.connect(demander_ombres)
+		mi.tree_exiting.connect(demander_ombres)       # partie reprise plus tôt : l'îlot s'en va, son ombre aussi
+		demander_ombres()
 	return mi
 
 
-## Les ombres portées (0.11a4) : le pied de chaque bâtiment, étiré vers le bas à droite ; plein au pied, éteint au bout.
-## Deux ombres qui se croisent s'ajoutent : les cours fermées sont naturellement plus sombres.
-func _mailler_portees() -> ArrayMesh:
-	if _portees_attente.is_empty():
-		return null
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for o in _portees_attente:
-		var pts: PackedVector2Array = o[0]
-		var dir: Vector2 = o[1]
-		var a: float = o[2]
-		# trois couches de plus en plus longues : la pénombre s'étale au bout de l'ombre
-		for couche in 3:
-			var d := dir * (0.55 + 0.3 * couche)
-			var pieces := pts.duplicate()
-			for q in pts:
-				pieces.append(q + d)
-			var env := Geometry2D.convex_hull(pieces)
-			st.set_color(Color(0.09, 0.075, 0.07, a / 3.0))
-			for k in range(1, env.size() - 2):
-				for q in [env[0], env[k], env[k + 1]]:
-					st.add_vertex(Vector3(q.x, q.y, 0.0))
-	_portees_attente.clear()
-	return st.commit()
+# ----------------------------------------------------------------------------- ombres portées (0.14a2)
+const SHADER_PORTEES := """
+shader_type canvas_item;
+uniform vec3 teinte = vec3(0.07, 0.08, 0.14);
+uniform float force = 0.3;
+void fragment() {
+	COLOR = vec4(teinte, texture(TEXTURE, UV).r * force);
+}
+"""
 
 
+func _regler_matiere_portees() -> void:
+	if ombre_portee == null:
+		return
+	ombre_portee.material.set_shader_parameter("teinte", Vector3(teinte_portees.r, teinte_portees.g, teinte_portees.b))
+	ombre_portee.material.set_shader_parameter("force", force_portees)
+
+
+## Le réglage des options : montre ou cache les ombres portées (celles de contact restent).
 func montrer_ombres_portees(oui: bool) -> void:
 	ombres_portees = oui
-	for m in _portees:
-		if is_instance_valid(m):
-			m.visible = oui
+	if ombre_portee != null:
+		ombre_portee.visible = oui and ombre_portee.texture != null
+
+
+## Le soleil de la saison : la longueur de l'ombre par pixel de hauteur (LONGUEUR_MAXI au plus), son opacité, sa
+## teinte. Recuit si la longueur change ; l'opacité et la teinte ne coûtent rien.
+func regler_soleil(longueur: float, force: float, teinte := Color(0.07, 0.08, 0.14)) -> void:
+	force_portees = force
+	teinte_portees = teinte
+	_regler_matiere_portees()
+	var s := Vector2(0.976, 0.22) * minf(longueur, LONGUEUR_MAXI)
+	if not s.is_equal_approx(soleil):
+		soleil = s
+		demander_ombres()
+
+
+## Demande une cuisson des ombres portées ; plusieurs demandes dans la même image n'en font qu'une.
+func demander_ombres() -> void:
+	if _portees_demandees or not is_inside_tree() or is_queued_for_deletion():
+		return
+	_portees_demandees = true
+	_cuire_portees.call_deferred()
+
+
+## Le bord arrière de l'emprise d'un bâtiment, en hauteur au-dessus de son coin avant, à l'abscisse dx (à l'écran).
+static func _arriere(dx: float, g: float, d: float) -> float:
+	return (g + (dx + g)) * K if dx <= d - g else (d + (d - dx)) * K
+
+
+## Découpe un bâtiment en bandes verticales de hauteur à peu près égale, d'après le profil de son toit : [dx de
+## gauche, dx de droite, hauteur], à l'écran, depuis son coin avant. La hauteur d'une bande est la distance entre la
+## ligne du toit et le bord arrière de l'emprise. L'ombre garde ainsi la forme du toit : un pignon, un clocher, une
+## cheminée d'usine. Six bandes au plus.
+func _bandes_batiment(chemin: String, ancre: Vector2, faces: Vector2, miroir: bool, echelle: float) -> Array:
+	if _toits.is_empty():
+		_toits = {"": []}
+		if FileAccess.file_exists("res://assets/batiments/toits.json"):
+			var dd = JSON.parse_string(FileAccess.get_file_as_string("res://assets/batiments/toits.json"))
+			if dd is Dictionary:
+				_toits = dd
+	var g := faces.x
+	var d := faces.y
+	var secours := [[-g * echelle, d * echelle, maxf(0.0, ancre.y - (g + d) * K * 0.8) * echelle]]
+	var t: Array = _toits.get(chemin.get_file().get_basename(), [])
+	if t.size() < 3:
+		return secours
+	var prof: Array = t[2]
+	var n := prof.size()
+	var points := []                       # [dx, hauteur], de gauche à droite
+	for k in n:
+		if prof[k] < 0:
+			continue
+		var dx := (float(k) + 0.5) * float(t[0]) / float(n) - ancre.x
+		if miroir:
+			dx = -dx                        # l'image est retournée autour de son ancre
+		if dx < -g or dx > d:
+			continue
+		points.append([dx, maxf(0.0, ancre.y - float(prof[k]) - _arriere(dx, g, d))])
+	if points.is_empty():
+		return secours
+	points.sort_custom(func(a, b): return a[0] < b[0])
+	# une bande par colonne, puis on réunit les deux voisines les plus proches en hauteur jusqu'à n'en garder que six
+	# au plus, et tant que deux voisines se valent (à 12 % ou 8 pixels près) : un clocher, une cheminée gardent leur pointe
+	var bandes := []                       # [première colonne, après la dernière, hauteur moyenne]
+	for k in points.size():
+		bandes.append([k, k + 1, float(points[k][1])])
+	while bandes.size() > 1:
+		var meilleur := -1
+		var ecart := INF
+		for k in bandes.size() - 1:
+			var e: float = absf(bandes[k][2] - bandes[k + 1][2])
+			if e < ecart:
+				ecart = e
+				meilleur = k
+		var a: Array = bandes[meilleur]
+		var b: Array = bandes[meilleur + 1]
+		if bandes.size() <= 6 and ecart > maxf(8.0, 0.12 * maxf(a[2], b[2])):
+			break
+		var na: int = a[1] - a[0]
+		var nb: int = b[1] - b[0]
+		bandes[meilleur] = [a[0], b[1], (a[2] * na + b[2] * nb) / float(na + nb)]
+		bandes.remove_at(meilleur + 1)
+	var out := []
+	for b in bandes:
+		var x0: float = -g if b[0] == 0 else (points[b[0] - 1][0] + points[b[0]][0]) / 2.0
+		var x1: float = d if b[1] == points.size() else (points[b[1] - 1][0] + points[b[1]][0]) / 2.0
+		out.append([x0 * echelle, x1 * echelle, float(b[2]) * echelle])
+	return out
+
+
+## Le morceau de l'emprise (losange de coin avant « coin », de faces g et d) entre deux abscisses, dans le plan.
+static func _bande_au_plan(coin: Vector2, g: float, d: float, x0: float, x1: float) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	pts.append(plan(coin + Vector2(x0, -absf(x0) * K)))
+	if x0 < 0.0 and x1 > 0.0:
+		pts.append(plan(coin))
+	pts.append(plan(coin + Vector2(x1, -absf(x1) * K)))
+	pts.append(plan(coin + Vector2(x1, -_arriere(x1, g, d))))
+	if x0 < d - g and x1 > d - g:
+		pts.append(plan(coin + Vector2(d - g, -(g + d) * K)))
+	pts.append(plan(coin + Vector2(x0, -_arriere(x0, g, d))))
+	return pts
+
+
+## Ajoute aux tableaux l'ombre d'un polygone convexe du plan haut de h pixels : le polygone déplacé, et le balayage
+## de chacun de ses côtés. Le déplacement est fait par la carte graphique (SHADER_CUISSON) : chaque sommet porte sa
+## hauteur, et changer de saison ne refait aucun maillage.
+static func _ajouter_ombre(sommets: PackedVector2Array, hauteurs: PackedVector2Array, pts: PackedVector2Array, h: float) -> void:
+	var n := pts.size()
+	var haut := Vector2(h, 0.0)
+	for k in range(1, n - 1):
+		sommets.append(pts[0])
+		sommets.append(pts[k])
+		sommets.append(pts[k + 1])
+		hauteurs.append(haut)
+		hauteurs.append(haut)
+		hauteurs.append(haut)
+	for k in n:
+		var a := pts[k]
+		var b := pts[(k + 1) % n]
+		sommets.append(a)
+		sommets.append(b)
+		sommets.append(b)
+		sommets.append(a)
+		sommets.append(b)
+		sommets.append(a)
+		hauteurs.append(Vector2.ZERO)
+		hauteurs.append(Vector2.ZERO)
+		hauteurs.append(haut)
+		hauteurs.append(Vector2.ZERO)
+		hauteurs.append(haut)
+		hauteurs.append(haut)
+
+
+static func _maille_ombres(sommets: PackedVector2Array, hauteurs: PackedVector2Array, valeur: float) -> ArrayMesh:
+	if sommets.is_empty():
+		return null
+	var couleurs := PackedColorArray()
+	couleurs.resize(sommets.size())
+	couleurs.fill(Color(valeur, valeur, valeur, 1.0))
+	var tab := []
+	tab.resize(Mesh.ARRAY_MAX)
+	tab[Mesh.ARRAY_VERTEX] = sommets
+	tab[Mesh.ARRAY_TEX_UV] = hauteurs
+	tab[Mesh.ARRAY_COLOR] = couleurs
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, tab)
+	return m
+
+
+## Un dessin encore dans la ville (ni libéré, ni en train de partir).
+static func _en_place(n) -> bool:
+	return is_instance_valid(n) and n.is_inside_tree() and not n.is_queued_for_deletion()
+
+
+## Les deux maillages d'un groupe d'ombres (arbres, bâtiments), refaits seulement si un de ses dessins est apparu ou
+## a disparu : un dessin caché (atelier pas encore bâti, usine montrée en transparence) ne jette pas d'ombre.
+func _mailler_groupe(g: Dictionary) -> void:
+	var vus := ""
+	for o in g["ombres"]:
+		if o[0] == "pied":
+			var sp = o[5] if o.size() > 5 else null
+			vus += "1" if sp == null or (_en_place(sp) and sp.visible and sp.modulate.a >= 0.5) else "0"
+	if vus == g["vus"]:
+		return
+	g["vus"] = vus
+	var sa := PackedVector2Array()
+	var ha := PackedVector2Array()
+	var sb := PackedVector2Array()
+	var hb := PackedVector2Array()
+	var boite := Rect2()
+	var premier := true
+	var plus_long := Vector2(0.976, 0.22) * LONGUEUR_MAXI
+	var k_b := 0
+	var compte := 0
+	for o in g["ombres"]:
+		var pied: Vector2 = o[1]
+		var haut := 0.0
+		var large := 0.0
+		if o[0] == "rond":
+			var r: float = o[2]
+			haut = 2.2 * r
+			large = r
+			var pts := PackedVector2Array()
+			for k in 10:
+				var a := TAU * float(k) / 10.0
+				pts.append(plan(pied + Vector2(cos(a), sin(a) * K) * r * 0.95))
+			# la couronne : le même ovale, tout entier déplacé (les balayages de _ajouter_ombre ne servent pas ici)
+			for k in range(1, 9):
+				sa.append(pts[0])
+				sa.append(pts[k])
+				sa.append(pts[k + 1])
+				for q in 3:
+					ha.append(Vector2(haut, 0.0))
+			var t := Vector2(-0.22, 0.976) * maxf(1.5, r * 0.07)             # le tronc : un trait du pied à la couronne
+			var q0 := plan(pied - t)
+			var q1 := plan(pied + t)
+			sa.append_array(PackedVector2Array([q0, q1, q1, q0, q1, q0]))
+			ha.append_array(PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2(haut, 0), Vector2.ZERO, Vector2(haut, 0), Vector2(haut, 0)]))
+			compte += 1
+		else:
+			var montre := vus[k_b] == "1"
+			k_b += 1
+			if not montre:
+				continue
+			large = float(o[2]) + float(o[3])
+			for b in o[4]:
+				if b[2] < 2.0:
+					continue
+				haut = maxf(haut, b[2])
+				_ajouter_ombre(sb, hb, _bande_au_plan(pied, o[2], o[3], b[0], b[1]), b[2])
+			compte += 1
+		for q in [pied + Vector2(-large, large), pied + Vector2(large, -large * 1.3) + plus_long * haut, pied + Vector2(-large, -large * 1.3), pied + Vector2(large, large) + plus_long * haut]:
+			var qp := plan(q)
+			boite = Rect2(qp, Vector2.ZERO) if premier else boite.expand(qp)
+			premier = false
+	g["arbres"] = _maille_ombres(sa, ha, 0.8)
+	g["batis"] = _maille_ombres(sb, hb, 1.0)
+	g["boite"] = boite
+	g["compte"] = compte
+
+
+const LONGUEUR_MAXI := 1.6              # la plus longue ombre de l'année (hiver), pour l'étendue de la texture
+const SHADER_CUISSON := """
+shader_type canvas_item;
+uniform vec2 soleil = vec2(0.0);
+void vertex() {
+	VERTEX += soleil * UV.x;
+}
+"""
+
+
+## Cuit toutes les ombres portées de la ville dans une texture, dans le repère du plan. Les arbres d'abord, les
+## bâtiments par-dessus : rien ne s'additionne. Un îlot en chantier ne jette pas d'ombre.
+func _cuire_portees() -> void:
+	_portees_demandees = false
+	if _portees_en_cours:
+		_portees_demandees = true          # recommencer à la fin de la cuisson en cours
+		return
+	_portees_en_cours = true
+	var attente := intervalle_ombres - float(Time.get_ticks_msec() - _derniere_cuisson) / 1000.0
+	if attente > 0.0:
+		await get_tree().create_timer(attente).timeout
+		_portees_demandees = false         # les demandes arrivées pendant l'attente sont servies par cette cuisson
+	_derniere_cuisson = Time.get_ticks_msec()
+	var t0 := Time.get_ticks_msec()
+	var boite := Rect2()
+	var premier := true
+	var compte := 0
+	var vivants := []
+	var montres := []
+	for g in _groupes_portees:
+		if g["noeud"] != null and not _en_place(g["noeud"]):
+			continue
+		if g["noeud"] == null and g["ombres"].all(func(o): return o.size() > 5 and not _en_place(o[5])):
+			continue                           # une concession fermée
+		vivants.append(g)
+		if g["noeud"] != null and not g["noeud"].visible:
+			continue
+		_mailler_groupe(g)
+		if g["compte"] == 0:
+			continue
+		montres.append(g)
+		compte += g["compte"]
+		boite = g["boite"] if premier else boite.merge(g["boite"])
+		premier = false
+	_groupes_portees = vivants
+	# rien de changé depuis la dernière cuisson (un îlot posé caché, en attente de son chantier) : rien à refaire
+	var signe := [soleil]
+	for g in montres:
+		signe.append(g["noeud"].get_instance_id() if g["noeud"] != null else 0)
+		signe.append(g["vus"])
+	if signe.hash() == _portees_signe and compte == portees_comptees and ombre_portee.texture != null:
+		_portees_en_cours = false
+		if _portees_demandees:
+			_portees_demandees = false
+			demander_ombres()
+		return
+	_portees_signe = signe.hash()
+	portees_comptees = compte
+	portees_ms[0] = Time.get_ticks_msec() - t0
+	portees_maillage_max = maxi(portees_maillage_max, portees_ms[0])
+	if compte == 0 or boite.size.x <= 0.0 or boite.size.y <= 0.0:
+		ombre_portee.texture = null
+		ombre_portee.visible = false
+		_portees_octets = PackedByteArray()
+		_fin_cuisson()
+		return
+	# l'étendue est celle de toute la ville, îlots à venir compris : la texture ne change pas de taille en cours de partie
+	boite = boite.merge(Rect2(-0.6, -0.6, axe_u(gw) + 1.2, axe_v(gh) + 1.2))
+	var r_px: float = floorf(minf(128.0, 3072.0 / maxf(boite.size.x, boite.size.y)))
+	if _mat_cuisson == null:
+		var sh := Shader.new()
+		sh.code = SHADER_CUISSON
+		_mat_cuisson = ShaderMaterial.new()
+		_mat_cuisson.shader = sh
+	_mat_cuisson.set_shader_parameter("soleil", Vector2(soleil.x / L + soleil.y / (L * K), soleil.y / (L * K) - soleil.x / L))
+	var vp := SubViewport.new()
+	vp.size = Vector2i(ceili(boite.size.x * r_px), ceili(boite.size.y * r_px))
+	vp.disable_3d = true
+	vp.transparent_bg = false
+	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	var fond := ColorRect.new()
+	fond.color = Color.BLACK
+	fond.size = Vector2(vp.size)
+	vp.add_child(fond)
+	for cle in ["arbres", "batis"]:
+		for g in montres:
+			if g[cle] == null:
+				continue
+			var mi := MeshInstance2D.new()
+			mi.mesh = g[cle]
+			mi.material = _mat_cuisson
+			mi.transform = Transform2D(Vector2(r_px, 0), Vector2(0, r_px), -boite.position * r_px)
+			vp.add_child(mi)
+	add_child(vp)
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	if not is_instance_valid(vp):
+		_portees_en_cours = false
+		return
+	var t1 := Time.get_ticks_msec()
+	var img: Image = vp.get_texture().get_image()
+	vp.queue_free()
+	if img == null or img.is_empty():
+		_fin_cuisson()
+		return
+	img.convert(Image.FORMAT_R8)
+	var petit: Image = img.duplicate()
+	petit.resize(maxi(1, img.get_width() / 2), maxi(1, img.get_height() / 2), Image.INTERPOLATE_BILINEAR)
+	_portees_octets = petit.get_data()
+	_portees_carte = Vector2i(petit.get_width(), petit.get_height())
+	_portees_res = r_px / 2.0
+	_portees_origine = boite.position
+	img.generate_mipmaps()
+	ombre_portee.texture = ImageTexture.create_from_image(img)
+	ombre_portee.transform = Transform2D(Vector2(L / 2.0, L * K / 2.0) / r_px, Vector2(-L / 2.0, L * K / 2.0) / r_px,
+			ecran(boite.position.x, boite.position.y))
+	ombre_portee.visible = ombres_portees
+	ombre_portee.set_meta("resolution", r_px)
+	portees_ms[1] = Time.get_ticks_msec() - t1
+	_fin_cuisson()
+
+
+func _fin_cuisson() -> void:
+	_portees_en_cours = false
+	portees_cuites += 1
+	ombres_cuites.emit()
+	if _portees_demandees:
+		_portees_demandees = false
+		demander_ombres()
+
+
+## À quel point un point du plan est à l'ombre d'un bâtiment ou d'un arbre : de 0 (au soleil) à 1. Lu par les
+## voitures et les passants, qui s'assombrissent en passant à l'ombre. 0 quand les ombres sont coupées.
+func ombre_au_plan(q: Vector2) -> float:
+	if not ombres_portees or _portees_octets.is_empty():
+		return 0.0
+	var x := int((q.x - _portees_origine.x) * _portees_res)
+	var y := int((q.y - _portees_origine.y) * _portees_res)
+	if x < 0 or y < 0 or x >= _portees_carte.x or y >= _portees_carte.y:
+		return 0.0
+	return float(_portees_octets[y * _portees_carte.x + x]) / 255.0
 
 
 ## Note l'ombre de contact d'un bâtiment : le losange de son pied (coin avant, largeurs des deux faces à l'écran),
-## un peu décalé vers la droite — la lumière des dessins vient du haut à gauche.
-func _ombre_pied(coin: Vector2, gauche: float, droite: float) -> void:
+## un peu décalé vers la droite — la lumière des dessins vient du haut à gauche. Et son ombre portée (0.14a2) : le
+## même losange, découpé en bandes de hauteurs connues (_bandes_batiment).
+func _ombre_pied(coin: Vector2, gauche: float, droite: float, bandes: Array = []) -> void:
 	if gauche <= 2.0 or droite <= 2.0:
 		return
 	var dec := Vector2(clampf(0.05 * (gauche + droite), 2.0, 9.0), 1.0)
 	var f := coin + dec
 	var pts := PackedVector2Array([f, f + Vector2(droite, -droite * K), f + Vector2(droite - gauche, -(droite + gauche) * K), f + Vector2(-gauche, -gauche * K)])
 	_ombres_attente.append([pts, clampf(0.11 * (gauche + droite), 6.0, 20.0), 0.40])
-	var l := clampf(0.42 * (gauche + droite), 22.0, 74.0)
-	_portees_attente.append([PackedVector2Array([coin, coin + Vector2(droite, -droite * K), coin + Vector2(droite - gauche, -(droite + gauche) * K),
-			coin + Vector2(-gauche, -gauche * K)]), Vector2(l, l * 0.22), 0.36])
+	if bandes.is_empty():
+		bandes = [[-gauche, droite, 0.6 * (gauche + droite)]]
+	_portees_attente.append(["pied", coin, gauche, droite, bandes])
 
 
-## Note l'ombre d'un arbre ou d'un objet rond : une ellipse aplatie sous son pied.
+## Note l'ombre d'un arbre ou d'un objet rond : une ellipse aplatie sous son pied, et l'ombre portée de sa couronne.
 func _ombre_ronde(pied: Vector2, rayon: float) -> void:
 	var pts := PackedVector2Array()
 	for k in 10:
 		var a := TAU * float(k) / 10.0
 		pts.append(pied + Vector2(rayon * 0.28, 0.0) + Vector2(cos(a), sin(a) * K) * rayon * 0.45)
 	_ombres_attente.append([pts, rayon * 0.6, 0.30])
-	var bout := PackedVector2Array()
-	for k in 8:
-		bout.append(pied + Vector2(cos(TAU * k / 8.0), sin(TAU * k / 8.0) * K) * rayon * 0.5)
-	_portees_attente.append([bout, Vector2(rayon * 0.9, rayon * 0.2), 0.32])
+	_portees_attente.append(["rond", pied, rayon])
 
 
 func parcelle(id: String) -> Dictionary:
@@ -744,7 +1137,8 @@ func _image(chemin: String, pos_profondeur: Vector2, pos_dessin: Vector2, ancre:
 		var h: float = faces.y * echelle * 2.0 / L
 		pos_profondeur += Vector2((h - w) * L / 2.0, -(w + h) * L * K / 2.0) / 2.0
 		if ombre:
-			_ombre_pied(pos_dessin, faces.x * echelle, faces.y * echelle)
+			_ombre_pied(pos_dessin, faces.x * echelle, faces.y * echelle, _bandes_batiment(chemin, ancre, faces, miroir, echelle))
+			_portees_attente[-1].append(sp)       # le dessin qui la jette : caché, il n'a pas d'ombre
 	sp.centered = false
 	sp.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	sp.scale = Vector2.ONE * echelle
@@ -1536,6 +1930,12 @@ func poser_concession(a: Dictionary, couleur: Color, nom: String, tex: Texture2D
 	_courante = a["id"]
 	var sp := _image(CONC["tex"], centre, centre, CONC["ancre"], e)       # 0.10a18 : rangée par son centre (passants)
 	_courante = avant
+	# 0.14a2 : son ombre portée — le hall, pris pour une boîte de 150 pixels de côté et 105 de haut dans son image ;
+	# un groupe à elle (elle s'ouvre et se ferme en cours de partie)
+	var cote: float = 150.0 * e
+	_groupes_portees.append({"noeud": null, "vus": "?", "ombres": [["pied", centre + Vector2(0.0, cote * K), cote, cote, [[-cote, cote, 105.0 * e]], sp]]})
+	sp.tree_exiting.connect(demander_ombres)
+	demander_ombres()
 	if tex != null:
 		var v := Sprite2D.new()
 		v.texture = tex
@@ -2331,6 +2731,8 @@ func _poser_usine(a: Dictionary) -> void:
 func regler_ateliers(usage: String, liste: Array) -> void:
 	var at: Dictionary = ateliers_usine.get(usage, {})
 	for k in at:
+		if at[k].visible != liste.has(k):
+			demander_ombres()
 		at[k].visible = liste.has(k)
 
 
@@ -2341,8 +2743,12 @@ func regler_usine(usage: String, f: float, visible_: bool) -> void:
 		stade = 1
 	for m in usines.get(usage, []):
 		var sp: Sprite2D = m[0]
-		sp.visible = stade in m[1]
-		sp.modulate = Color(1, 1, 1, 1) if visible_ else Color(1, 1, 1, 0.28)
+		var montre: bool = stade in m[1]
+		var teinte_u := Color(1, 1, 1, 1) if visible_ else Color(1, 1, 1, 0.28)
+		if sp.visible != montre or sp.modulate != teinte_u:
+			demander_ombres()
+		sp.visible = montre
+		sp.modulate = teinte_u
 
 
 # ----------------------------------------------------------------------------- circuit d'essai (0.10a12)

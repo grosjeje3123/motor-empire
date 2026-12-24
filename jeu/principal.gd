@@ -1640,6 +1640,14 @@ func _reglages(v: VBoxContainer) -> void:
 	cs.button_pressed = Sons.saisons
 	cs.toggled.connect(func(on): Sons.saisons = on; Sons.enregistrer(); _maj())
 	v.add_child(cs)
+	var co := CheckBox.new()                  # 0.14a2
+	co.text = "Ombres : celles des bâtiments et des arbres, celles des nuages par beau temps"
+	co.tooltip_text = "Les ombres s'allongent en hiver et pâlissent sous la pluie. Les voitures et les passants s'assombrissent en passant à l'ombre."
+	co.focus_mode = Control.FOCUS_NONE
+	co.button_pressed = Sons.ombres
+	co.set_meta("option_ombres", true)
+	co.toggled.connect(func(on): Sons.ombres = on; Sons.enregistrer())
+	v.add_child(co)
 	# 0.11a4 : les rendus de la ville, à comparer ; le changement est immédiat
 	var Rendu := preload("res://jeu/rendu_ville.gd")
 	var hr := U.hbox(10)

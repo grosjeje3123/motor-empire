@@ -27,6 +27,7 @@ var sorties_prises := 0             # voitures parties par une route de sortie, 
 var entrees := 0                    # voitures arrivées par une route
 var passants := {}                  # passants sur la chaussée, par case (jeu/pietons.gd les tient à jour)
 var passage = null                  # jeu/passage_niveau.gd : barrières baissées, on s'arrête
+var ombre := Callable()             # 0.14a2 : (point du plan) -> 0 à 1, l'ombre portée à cet endroit (ville/ville.gd)
 var arrets := 0                     # pas où une voiture a cédé à un passant, pour les contrôles
 var autos: Array = []               # toutes les voitures, tous quartiers confondus
 var rng := RandomNumberGenerator.new()
@@ -598,6 +599,12 @@ func _placer(a: Dictionary, affiche := -1.0) -> void:
 		elif plein:
 			a.erase("decal")
 	sp.position = Ville.ecran(vu.x, vu.y)
+	if ombre.is_valid():                # 0.14a2 : la voiture s'assombrit en passant à l'ombre d'un bâtiment
+		var o: float = lerpf(a.get("ombre", 0.0), ombre.call(vu), 0.35)
+		if absf(o - a.get("ombre", 0.0)) > 0.004:
+			a["ombre"] = o
+			var c := 1.0 - 0.27 * o
+			sp.modulate = Color(c, c, minf(1.0, c + 0.03 * o), sp.modulate.a)
 	if a["omni"]:
 		sp.frame = posmod(int(round(atan2(dir.y, dir.x) / (TAU / 16.0))), 16)
 	else:

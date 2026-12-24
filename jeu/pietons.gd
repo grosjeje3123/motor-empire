@@ -22,6 +22,7 @@ var textures := {}
 var objets: Node2D
 var visibles := true
 var circulation = null             # jeu/circulation.gd : les voitures et les passants se voient (0.11a5)
+var ombre := Callable()            # 0.14a2 : (point du plan) -> 0 à 1, l'ombre portée à cet endroit (ville/ville.gd)
 var _engages := {}                 # passants sur la chaussée en ce moment, par case de 0,5 (lu par la circulation)
 var economie := false               # un passant sur deux seulement
 
@@ -323,6 +324,12 @@ func _poser(g: Dictionary, dir: Vector2) -> void:
 	var sp: Sprite2D = g["sp"]
 	var p: Vector2 = g["p"]
 	sp.position = Ville.ecran(p.x, p.y)
+	if ombre.is_valid():               # 0.14a2 : le passant s'assombrit à l'ombre
+		var o: float = ombre.call(p)
+		if absf(o - g.get("ombre", 0.0)) > 0.02:
+			g["ombre"] = o
+			var c := 1.0 - 0.30 * o
+			sp.modulate = Color(c, c, minf(1.0, c + 0.03 * o), sp.modulate.a)
 	if dir != Vector2.ZERO:
 		g["d"] = posmod(int(round(atan2(dir.y, dir.x) / (PI / 4.0))), 8)
 	var image := int(g["pas"] / 0.022) % 8

@@ -103,7 +103,7 @@ func regler(p: String, f: float) -> void:
 	profil = p
 	finesse = clampf(f, 0.4, 1.0)
 	var d: Dictionary = PROFILS[p]
-	carte.ville.montrer_ombres_portees(d["ombres"])
+	carte.ville.montrer_ombres_portees(Sons.ombres)      # 0.14a2 : dans tous les rendus, au choix du joueur
 	if _a_part(p, f):
 		if fenetre == null:
 			_ouvrir()

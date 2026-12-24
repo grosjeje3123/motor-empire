@@ -30,6 +30,8 @@ var _horloge := 0.0
 var guide := true
 ## Saisons sur la ville : lumière, pluie, neige, réverbères allumés (0.9a5). À couper si la tablette peine.
 var saisons := true
+## Ombres portées des bâtiments et des arbres, ombres des nuages par beau temps (0.14a2).
+var ombres := true
 var economie := false            # mode économie : moins de passants et de voitures, effets de saison allégés
 var economie_proposee := false    # déjà proposé une fois, sur un appareil qui peinait
 # 0.10a18 : 30 images par seconde au plus. Une cadence régulière plutôt qu'une cadence haute qui varie (et la tablette
@@ -50,6 +52,7 @@ func _ready() -> void:
 		coupe = bool(cf.get_value("son", "coupe", false))
 		guide = bool(cf.get_value("jeu", "guide", true))
 		saisons = bool(cf.get_value("jeu", "saisons", true))
+		ombres = bool(cf.get_value("jeu", "ombres", true))
 		fps = bool(cf.get_value("jeu", "fps", false))
 		rendu = String(cf.get_value("jeu", "rendu", "original"))
 		finesse = float(cf.get_value("jeu", "finesse", 1.0))
@@ -104,6 +107,7 @@ func enregistrer() -> void:
 	cf.set_value("son", "coupe", coupe)
 	cf.set_value("jeu", "guide", guide)
 	cf.set_value("jeu", "saisons", saisons)
+	cf.set_value("jeu", "ombres", ombres)
 	cf.set_value("jeu", "fps", fps)
 	cf.set_value("jeu", "rendu", rendu)
 	cf.set_value("jeu", "finesse", finesse)
