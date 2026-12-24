@@ -9,6 +9,7 @@
 # voitures sont les modèles 3D du joueur rendus de profil (outils/vehicules3d/rendre_chaine.sh) : une caisse en
 # blanc, une caisse peinte sans roues, une voiture finie. La peinture de la marque est posée en addition sur un
 # rendu noir (« laque »), ce qui sert les huit teintes avec une seule planche par modèle.
+# 0.11a7 : les ouvriers reviennent, en figurines de profil (planche de GPT), chacun à son poste.
 extends Control
 
 const S = preload("res://jeu/style.gd")
@@ -34,6 +35,28 @@ const LAQUE := 4
 const CLAIR := 0.7                                # la laque a été rendue en gris clair : la teinte est divisée d'autant
 ## Longueur de chaque carrosserie, en mètres (pour poser le chariot, les étincelles et les phares).
 const LONGUEUR := {"berline": 4.3, "break": 4.5, "coupe": 4.25, "citadine": 3.25, "utilitaire": 4.25}
+## Écart des essieux au milieu de la voiture, en mètres (arrière, avant) : le monteur serre la roue arrière.
+const ESSIEUX := {"berline": [-1.31, 1.37], "break": [-1.38, 1.45], "coupe": [-1.29, 1.23], "citadine": [-0.93, 0.98], "utilitaire": [-1.29, 1.35]}
+## 0.11a7 : les ouvriers, figurines de profil d'une planche de GPT (outils/usine/decouper_ouvriers.py) : huit cases de
+## 160 × 176, les pieds en (56, 170). Ils se tiennent devant le convoyeur ; les voitures passent derrière eux.
+const OUVRIERS := "res://assets/usine/ouvriers.png"
+const CASE_OUVRIER := Vector2(160.0, 176.0)
+const ANCRE_OUVRIER := Vector2(56.0, 170.0)
+const REDUCTION_OUVRIER := 0.709              # un homme de 1,75 m fait 112 pixels du décor
+const PIEDS := SOL + 4.0
+const DEBOUT := 0
+const SOUDEUR := 1
+const PEINTRE := 2
+const MONTEUR := 3
+const PENCHE := 4
+const CONTROLEUR := 5
+const PORTEUR := 6
+## Où tombe l'outil de chacun, depuis ses pieds, en pixels du décor (tourné vers la droite) : le bout de la pince à
+## souder, la buse du pistolet, le bout de la clé, les mains de l'ouvrier penché.
+const PINCE := Vector2(58.0, -73.0)
+const BUSE := Vector2(43.0, -82.0)
+const CLE := Vector2(51.0, -29.0)
+const MAINS := Vector2(52.0, -50.0)
 const MOUVEMENT := 0.3             # part du cycle où la chaîne avance ; le reste, les postes travaillent
 
 var cadence := 1.0                 # 0 : chaîne à l'arrêt ; 1 : usine à plein
@@ -58,12 +81,14 @@ var _attente := 0.0
 var dessins := 0                   # nombre de dessins faits (pour les tests)
 var _planches := {}
 var _decor: Texture2D
+var _ouvriers: Texture2D
 
 
 func _ready() -> void:
 	custom_minimum_size.y = 250
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_decor = load(ATELIER) if ResourceLoader.exists(ATELIER) else null
+	_ouvriers = load(OUVRIERS) if ResourceLoader.exists(OUVRIERS) else null
 	_fond = _calque(_dessiner_fond)
 	_fond.show_behind_parent = true
 	_laque = _calque(_dessiner_laque)
@@ -253,13 +278,66 @@ func _dessiner_fond() -> void:
 		f.draw_string(police, Vector2(PLACES[i + 2] * e - lw / 2.0, h - 8.0), nom, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("f1e9d8"))
 
 
-## Ce qui passe devant les voitures : le travail des postes, la légende, l'arrêt.
+## Les ouvriers à leur poste : [pose, x des pieds (pixels du décor), tourné vers la droite]. En grève, ils ont quitté
+## la chaîne : trois d'entre eux tiennent le piquet devant la presse. Chaîne arrêtée, ils attendent, les bras ballants.
+func ouvriers() -> Array:
+	var out := []
+	if greve:
+		return [[DEBOUT, PLACES[2] - 62.0, true], [DEBOUT, PLACES[2] + 48.0, false], [DEBOUT, PLACES[2] + 92.0, false]]
+	if cadence <= 0.02:
+		for i in POSTES.size():
+			out.append([DEBOUT, PLACES[i + 2] - 95.0, i % 2 == 0])
+		return out
+	for v in voitures():
+		var rang: int = v["rang"]
+		if rang < 0 or rang >= POSTES.size():
+			continue
+		var x: float = PLACES[rang + 2]
+		var long: float = LONGUEUR.get(v["genre"], 4.3) * METRE
+		var essieux: Array = ESSIEUX.get(v["genre"], ESSIEUX["berline"])
+		match rang:
+			0:
+				out.append([PORTEUR, x - long * 0.25 - 40.0, true])
+			1:
+				out.append([SOUDEUR, x - long * 0.22 - PINCE.x, true])
+				out.append([SOUDEUR, x + long * 0.22 + PINCE.x, false])
+			2:
+				# l'arrière d'abord, puis l'avant
+				if v["travail"] < 0.5:
+					out.append([PEINTRE, x - long * 0.5 + 16.0, true])
+				else:
+					out.append([PEINTRE, x + long * 0.5 - 16.0, false])
+			3:
+				out.append([MONTEUR, x + essieux[0] * METRE - CLE.x, true])
+				out.append([PENCHE, x + essieux[1] * METRE - MAINS.x, true])
+			4:
+				out.append([CONTROLEUR, x - 34.0, true])
+				out.append([DEBOUT, x + long * 0.5 - 6.0, false])
+	return out
+
+
+func _ouvrier(pose: int, x: float, vers_droite: bool) -> void:
+	if _ouvriers == null:
+		return
+	var e := _e()
+	var g := e * REDUCTION_OUVRIER
+	_devant.draw_set_transform(Vector2(x * e, PIEDS * e), 0.0, Vector2(g if vers_droite else -g, g))
+	_devant.draw_texture_rect_region(_ouvriers, Rect2(-ANCRE_OUVRIER, CASE_OUVRIER), Rect2(pose * CASE_OUVRIER.x, 0.0, CASE_OUVRIER.x, CASE_OUVRIER.y))
+	_devant.draw_set_transform(Vector2.ZERO)
+
+
+## Ce qui passe devant les voitures : les ouvriers, le travail des postes, la légende, l'arrêt.
 func _dessiner_devant() -> void:
 	var d := _devant
 	var e := _e()
 	var w := size.x
 	var h := size.y
 	var police := S.police("SourceSans3", 600)
+	var equipe := ouvriers()
+	if greve:
+		_piquet(PLACES[2] * e, SOL * e)
+	for o in equipe:
+		_ouvrier(o[0], o[1], o[2])
 	if not greve:
 		for v in voitures():
 			var rang: int = v["rang"]
@@ -279,7 +357,7 @@ func _dessiner_devant() -> void:
 					for cote: float in [-1.0, 1.0]:
 						if int(_t * 6.0 + cote) % 3 == 0:
 							continue
-						var c := Vector2((x + cote * long * 0.22) * e, (SOL - 78.0) * e)
+						var c := Vector2((x + cote * long * 0.22) * e, (PIEDS + PINCE.y) * e)
 						d.draw_circle(c, (9.0 + 5.0 * absf(sin(_t * 20.0))) * e, Color(1.0, 0.93, 0.7, 0.35))
 						d.draw_circle(c, (3.0 + 2.0 * absf(sin(_t * 20.0))) * e, Color(1.0, 0.97, 0.85, 0.95))
 						for s in 6:
@@ -287,10 +365,11 @@ func _dessiner_devant() -> void:
 							var lg := (9.0 + 10.0 * fposmod(_t * 3.0 + s * 0.37, 1.0)) * e
 							d.draw_line(c, c + Vector2(cos(a) * lg, absf(sin(a)) * lg * 0.9), Color(1.0, 0.75, 0.28, 0.85), maxf(1.0, 1.4 * e), true)
 				2:
-					# le pistolet passe de l'arrière à l'avant : un nuage à la couleur de la marque
-					var px := x + lerpf(-0.42, 0.42, fposmod(tr * 2.0, 1.0)) * long
+					# le peintre fait l'arrière puis l'avant : un nuage à la couleur de la marque, devant sa buse
+					var sens := 1.0 if tr < 0.5 else -1.0
+					var px := x - sens * (long * 0.5 - 16.0 - BUSE.x - 34.0)
 					for s in 5:
-						var p := Vector2((px + sin(_t * 3.0 + s * 2.1) * 16.0) * e, (SOL - 62.0 + cos(_t * 2.3 + s * 1.7) * 30.0) * e)
+						var p := Vector2((px + sin(_t * 3.0 + s * 2.1) * 20.0) * e, (PIEDS + BUSE.y + 12.0 + cos(_t * 2.3 + s * 1.7) * 24.0) * e)
 						d.draw_circle(p, (26.0 + 6.0 * s) * e, Color(couleur.r, couleur.g, couleur.b, 0.07))
 				4:
 					# dernier contrôle : les phares s'allument
@@ -298,8 +377,6 @@ func _dessiner_devant() -> void:
 						var phare := Vector2((x + long * 0.49) * e, (SOL - 50.0) * e)
 						d.draw_circle(phare, 9.0 * e, Color(1.0, 0.95, 0.72, 0.55))
 						d.draw_colored_polygon(PackedVector2Array([phare, phare + Vector2(70.0, -14.0) * e, phare + Vector2(70.0, 18.0) * e]), Color(1.0, 0.95, 0.7, 0.20))
-	else:
-		_piquet(PLACES[2] * e, SOL * e)
 	if legende != "":
 		var lw2 := police.get_string_size(legende, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
 		d.draw_rect(Rect2(w - lw2 - 26, 10, lw2 + 18, 26), Color(0.17, 0.15, 0.13, 0.78))

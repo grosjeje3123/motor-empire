@@ -1,6 +1,6 @@
 # Motor Empire 0.8 et 0.9 — notes pour la relecture et la session de test
 
-État au 24 décembre 2026, version 0.11-alpha6. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
+État au 24 décembre 2026, version 0.11-alpha7. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
 
 ## Ce que la 0.8 ajoute
 
@@ -18,6 +18,22 @@ partie de onze ans.
 | Transfert de technologie | ingénieur en chef | à partir de 1952, recherche en cours sans brevet | 150 % de ce qui reste à financer ; acquis tout de suite |
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
+
+## Ce que la 0.11a7 apporte : les ouvriers de la chaîne
+
+La chaîne de l'usine retrouve ses ouvriers, en figurines de profil détourées d'une planche de GPT
+(`outils/usine/decouper_ouvriers.py`, `assets/usine/ouvriers.png`). Ils se tiennent devant le convoyeur et les voitures
+passent derrière eux (`ouvriers()` dans `jeu/chaine.gd`) :
+- emboutissage : un ouvrier apporte une tôle ;
+- soudure : deux soudeurs face à face, les étincelles au bout de leurs pinces ;
+- peinture : le peintre fait l'arrière puis l'avant, le nuage sort de sa buse ;
+- moteur et roues : le monteur serre la roue arrière (sa clé tombe sur l'essieu de chaque modèle), un ouvrier se
+  penche sur la roue avant ;
+- finition : le contrôleur note, un ouvrier regarde les phares.
+
+En grève, trois ouvriers tiennent le piquet devant la presse ; chaîne arrêtée, un ouvrier attend à chaque poste.
+Le pneu que tenait le monteur sur la planche est retiré : c'est la roue de la voiture qu'il serre. Le huitième
+personnage de la planche (l'ouvrier en marche) n'est pas encore utilisé. Les figurines ne bougent pas.
 
 ## Ce que la 0.11a6 apporte : les corrections de l'audit, et trois planches d'images
 

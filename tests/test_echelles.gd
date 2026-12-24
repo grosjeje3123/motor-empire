@@ -207,6 +207,22 @@ func _essai() -> void:
 			"caisse en blanc à la soudure, en cours de peinture au troisième poste, sans roues au quatrième, finie au cinquième")
 	_verifier(ch._laque.material is CanvasItemMaterial and (ch._laque.material as CanvasItemMaterial).blend_mode == CanvasItemMaterial.BLEND_MODE_ADD
 			and absf(ch.custom_minimum_size.y - roundf(1000.0 * 350.0 / 1536.0)) <= 1.0, "la peinture est un calque en addition ; la hauteur suit la largeur (%d)" % int(ch.custom_minimum_size.y))
+	# 0.11a7 : les ouvriers, figurines de profil, chacun à son poste
+	var eq: Array = ch.ouvriers()
+	var soudeurs := eq.filter(func(o): return o[0] == ch.SOUDEUR)
+	_verifier(ch._ouvriers != null and eq.size() == 8 and soudeurs.size() == 2 and soudeurs[0][2] != soudeurs[1][2]
+			and absf((soudeurs[0][1] + soudeurs[1][1]) / 2.0 - ch.PLACES[3]) < 0.01,
+			"huit ouvriers sur la chaîne qui tourne, deux soudeurs face à face de part et d'autre de la caisse")
+	var monteur: Array = eq.filter(func(o): return o[0] == ch.MONTEUR)[0]
+	_verifier(absf(monteur[1] + ch.CLE.x - (ch.PLACES[5] + ch.ESSIEUX[vs[4]["genre"]][0] * ch.METRE)) < 0.01, "la clé du monteur tombe sur la roue arrière de la voiture (%s)" % vs[4]["genre"])
+	ch.greve = true
+	var piquet: Array = ch.ouvriers()
+	ch.greve = false
+	ch.cadence = 0.0
+	var attente: Array = ch.ouvriers()
+	ch.cadence = 1.0
+	_verifier(piquet.size() == 3 and piquet.all(func(o): return o[0] == ch.DEBOUT) and attente.size() == 5 and attente.all(func(o): return o[0] == ch.DEBOUT),
+			"en grève, trois ouvriers au piquet ; chaîne arrêtée, un ouvrier attend à chaque poste")
 	var Sol = load("res://ville/sol.gd")
 	_verifier(Sol.textures_champs().get_layers() == 12 and Sol.MAILLE_RUE.size() == 9, "douze textures de sol : quatre champs, quatre rues, quatre sols végétaux")
 	var essences := {}
