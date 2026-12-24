@@ -114,6 +114,8 @@ static func world_to_dict(world: T.World, extra: Dictionary = {}) -> Dictionary:
 	if world.visage != "":
 		state["visage"] = world.visage
 		state["clienteles"] = world.clienteles.duplicate(true)
+	if not world.poids.is_empty():
+		state["poids"] = world.poids.duplicate(true)
 	return {"format": FORMAT, "version": VERSION, "jeu": D.RAW["version_donnees"], "monde": state, "interface": extra}
 
 
@@ -230,6 +232,9 @@ static func world_from_dict(doc) -> Array:
 	world.offre_seq = int(state.get("offre_seq", 0))
 	world.visage = String(state.get("visage", ""))
 	world.clienteles = (state.get("clienteles", {}) as Dictionary).duplicate(true)
+	world.poids = {}
+	for k in (state.get("poids", {}) as Dictionary):
+		world.poids[k] = Array(state["poids"][k]).map(func(x): return float(x))
 	for cd in state["companies"]:
 		var c := T.Company.new(cd["name"])
 		_set_fields(c, cd, COMPANY_FIELDS)

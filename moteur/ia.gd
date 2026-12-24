@@ -705,6 +705,16 @@ static func donner_visage(world: T.World, cle: String) -> void:
 		m[k] = [snappedf(m[k][0] * base / somme, 0.001), snappedf(m[k][1], 0.001)]
 	world.visage = String(v["cle"])
 	world.clienteles = m
+	# 0.14a1 : les goûts — ce que le visage ajoute aux poids des attributs dans certains quartiers
+	world.poids = {}
+	for d in D.DISTRICTS:
+		var g: Dictionary = v.get("gouts", {}).get(d.key, {})
+		if g.is_empty():
+			continue
+		var w := []
+		for i in D.ATTRS.size():
+			w.append(snappedf(maxf(0.0, d.w[i] + float(g.get(D.ATTRS[i], 0.0))), 0.001))   # arrondi : la sauvegarde le rend tel quel
+		world.poids[d.key] = w
 
 
 ## Le visage de la ville d'une partie : {"cle", "nom", "mot"}, ou {} pour la ville de référence.

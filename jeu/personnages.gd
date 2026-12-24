@@ -277,13 +277,14 @@ static func _routine_concessionnaire(c: T.Company, w: T.World, memoire: Dictiona
 	var evolution := ""
 	if m.get("cle", "") == "ventes:" + q:
 		evolution = " (%s de %d points depuis mon dernier point)" % ["en hausse" if part > float(m["val"]) else "en baisse", int(round(absf(part - float(m["val"]))))]
-	return [10, "concessionnaire", "Quartier %s : %d voitures vendues, %d %% du marché%s. Ici, les clients regardent d'abord [b]%s[/b]." % [d.name.to_lower(), int(round(mk.get(c.name, 0.0))), int(round(part)), evolution, _critere(d)], "ventes:" + q, part, true]
+	return [10, "concessionnaire", "Quartier %s : %d voitures vendues, %d %% du marché%s. Ici, les clients regardent d'abord [b]%s[/b]." % [d.name.to_lower(), int(round(mk.get(c.name, 0.0))), int(round(part)), evolution, _critere(d, w)], "ventes:" + q, part, true]
 
 
-static func _critere(d: D.District) -> String:
+static func _critere(d: D.District, w: T.World = null) -> String:
+	var pds: Array = w.poids_de(d) if w != null else d.w       # 0.14a1 : les goûts de la ville
 	var i_max := 0
-	for i in d.w.size():
-		if d.w[i] > d.w[i_max]:
+	for i in pds.size():
+		if pds[i] > pds[i_max]:
 			i_max = i
 	return D.ATTR_LABEL[D.ATTRS[i_max]].to_lower()
 

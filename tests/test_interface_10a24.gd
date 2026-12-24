@@ -88,12 +88,12 @@ func _essai() -> void:
 	var pr: Array = conc.projets
 	for x in pr:
 		print("    ", x["ligne"]["body"], " ", x["mot"], " — ventes ", int(x["plan"]["rode"]), ", ", x["plan"]["nom"], ", rodée ", int(x["plan"]["net_rode"]), ", caisse ", int(x["plan"]["caisse"]))
-	_verifier(pr.size() >= 1 and pr[0]["mot"] == "Le plus rentable" and conc.body == pr[0]["ligne"]["body"], "le projet le plus rentable est proposé d'abord (%s)" % conc.body)
+	_verifier(pr.size() >= 1 and (pr[0]["mot"] == "Meilleur résultat estimé après rodage") == (pr[0]["plan"]["net_rode"] >= 0) and pr[0]["mot"] != "" and conc.body == pr[0]["ligne"]["body"], "le projet le plus rentable est proposé d'abord (%s)" % conc.body)
 	_verifier(pr.size() == 2 and pr[1]["ligne"]["body"] != pr[0]["ligne"]["body"], "un second projet, d'une autre carrosserie")
 	if pr.size() == 2:
 		_verifier(pr[1]["plan"]["rode"] > pr[0]["plan"]["rode"] or pr[1]["plan"]["caisse"] > pr[0]["plan"]["caisse"], "il fait mieux que le premier sur un point : « %s »" % pr[1]["mot"])
 		_verifier(pr[1]["plan"]["net_rode"] <= pr[0]["plan"]["net_rode"], "et il rapporte moins : c'est un arbitrage")
-	_verifier("deux projets" in _textes(conc) and "Le plus rentable" in _textes(conc), "les deux cartes sont au bureau d'études")
+	_verifier("deux projets" in _textes(conc) and pr[0]["mot"] in _textes(conc), "les deux cartes sont au bureau d'études")
 	await _photo("1_projets")
 	if pr.size() == 2:
 		var cartes: Array = conc.choix.get_child(1).get_children()

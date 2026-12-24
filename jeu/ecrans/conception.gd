@@ -10,6 +10,7 @@ const S = preload("res://jeu/style.gd")
 const U = preload("res://jeu/ui.gd")
 const P = preload("res://jeu/personnages.gd")
 const Fmt = preload("res://moteur/fmt.gd")
+const Projets = preload("res://jeu/projets.gd")
 
 const NOMS := {"citadine": "Junior", "berline": "Berline", "break": "Familiale", "coupe": "Grand Sport", "utilitaire": "Fourgonnette"}
 const NOTES := [["eco", "Économie"], ["fiab", "Fiabilité"], ["confort", "Confort"], ["perf", "Performances"], ["prestige", "Prestige"], ["utilite", "Utilité"]]
@@ -176,29 +177,7 @@ func premiere_voiture() -> void:
 var projets: Array = []
 
 func projets_depart() -> Array:
-	var tous := []
-	for r in Jeu.etude:
-		var spec := E.make_spec(r["body"], r["engine"], r["finish"], D.ordered_options(r["options"]), Jeu.joueur.passive_techs(),
-				ligne if Jeu.world.lignes_actives() else "")
-		tous.append({"ligne": r, "plan": plans_usine(spec, float(r["price"]))["conseil"], "mot": ""})
-	if tous.is_empty():
-		return []
-	tous.sort_custom(func(a, b): return a["plan"]["net_rode"] > b["plan"]["net_rode"])
-	var premier: Dictionary = tous[0]
-	premier["mot"] = "Le plus rentable"
-	var second := {}
-	for x in tous.slice(1):
-		var plus_de_clients: bool = x["plan"]["rode"] > premier["plan"]["rode"] * 1.15
-		var moins_de_mise: bool = x["plan"]["caisse"] > premier["plan"]["caisse"] + 50000.0
-		var sacrifice: float = premier["plan"]["net_rode"] - x["plan"]["net_rode"]
-		if not (plus_de_clients or moins_de_mise) or sacrifice > 80000.0:      # trop cher payé : ce ne serait pas un vrai choix
-			continue
-		if second.is_empty() or x["plan"]["net_rode"] > second["plan"]["net_rode"]:
-			x["mot"] = (("Plus de clients : %d ventes de plus" % int(round(x["plan"]["rode"] - premier["plan"]["rode"]))) if plus_de_clients \
-					else ("Moins d'argent engagé : %s de plus en caisse" % Fmt.money(x["plan"]["caisse"] - premier["plan"]["caisse"]))) \
-					+ ", pour %s de moins par trimestre" % Fmt.money(sacrifice)
-			second = x
-	return [premier, second] if not second.is_empty() else [premier]
+	return Projets.projets_depart(Jeu.world, Jeu.joueur, Jeu.etude, ligne)
 
 
 func _carte_projet(pr: Dictionary) -> Button:
@@ -220,8 +199,10 @@ func _carte_projet(pr: Dictionary) -> Button:
 	t.add_child(U.label("%s · %s · %s" % [D.ENGINES[r["engine"]].name, D.FINISHES[r["finish"]].name.to_lower(), Fmt.money(r["price"])], 16, S.ENCRE_DOUCE))
 	h.add_child(t)
 	v.add_child(h)
-	var lm := U.label(pr["mot"], 16, S.POSITIF, 700)
+	# 0.14a1 : vert seulement si le projet tient l'équilibre une fois rodé
+	var lm := U.label(pr["mot"], 16, S.POSITIF if pr.get("equilibre", true) else S.NEGATIF, 700)
 	lm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lm.set_meta("mot_projet", pr.get("equilibre", true))
 	v.add_child(lm)
 	var g := U.grille(2)
 	g.add_theme_constant_override("h_separation", 26)
@@ -233,7 +214,43 @@ func _carte_projet(pr: Dictionary) -> Button:
 	v.add_child(g)
 	b.add_child(m)
 	_transparent(m)
+	# 0.14a1 (audit de la 0.13a1) : la carte prend la hauteur de son contenu (190 unités réservées, 194 demandées
+	# pour une berline dans une colonne étroite, davantage en grand texte) ; un mot sur deux lignes ne déborde plus
+	var ajuster := func():
+		if is_instance_valid(b) and is_instance_valid(v):
+			b.custom_minimum_size.y = maxf(190.0, v.get_combined_minimum_size().y + 26.0)
+	v.minimum_size_changed.connect(ajuster)
+	lm.resized.connect(ajuster)
+	ajuster.call_deferred()
 	return b
+
+
+## 0.14a1 (audit de la 0.13a1) : le joueur choisissait ses deux terrains avant de voir ce qu'ils valaient. Ici, au
+## moment où l'étude chiffre les projets, il peut encore changer l'un des deux en gardant l'autre ; et si aucun projet
+## ne tient l'équilibre, c'est dit en rouge, avec le montant.
+func _revoir_terrains(alerte: bool, meilleur: float) -> Control:
+	var v := U.vbox(6)
+	var c := Jeu.joueur
+	if alerte:
+		var t := U.texte("[color=#a33a2a][b]Avec ces deux terrains, aucune des voitures étudiées n'atteint l'équilibre une fois rodée[/b] : la meilleure perd encore %s par trimestre. " % Fmt.money(-meilleur)
+				+ "Vous pouvez tenter quand même — un autre prix, une autre usine, la publicité — ou changer un terrain.[/color]", 16)
+		t.set_meta("alerte_equilibre", true)
+		v.add_child(t)
+	else:
+		v.add_child(U.label("Vos deux terrains ne vous conviennent plus ? Il est encore temps d'en changer un.", 15, S.ENCRE_DOUCE))
+	var h := U.hbox(8)
+	for q in c.dealers:
+		var autre: Array = c.dealers.filter(func(x): return x != q)
+		if autre.is_empty():
+			continue
+		var b := U.bouton("Changer le terrain « %s »" % D.DISTRICT[q].name, func(): get_tree().call_group("principal", "revoir_terrains", autre[0]),
+				"Revient au choix des terrains en gardant « %s ». Rien n'est perdu : la partie n'a pas commencé." % D.DISTRICT[autre[0]].name, 15)
+		b.custom_minimum_size.y = 60
+		b.mouse_filter = Control.MOUSE_FILTER_PASS
+		b.set_meta("changer_terrain", q)
+		h.add_child(b)
+	v.add_child(h)
+	return v
 
 
 func _appliquer_etude(r: Dictionary) -> void:
@@ -387,6 +404,7 @@ func _choix(spec: T.Spec) -> void:
 			for pr in projets:
 				hp.add_child(_carte_projet(pr))
 			choix.add_child(hp)
+			choix.add_child(_revoir_terrains(not projets[0].get("equilibre", true), float(projets[0]["plan"]["net_rode"])))
 	_section("carrosserie", "Carrosserie")
 	var g := U.hbox(6)
 	for k in D.BODIES:
@@ -515,6 +533,21 @@ func _fiche(spec: T.Spec) -> void:
 	if not en_face:
 		choix.add_child(U.texte("[b]Aucun concurrent n'a de %s au catalogue.[/b] Le segment est libre." % D.BODIES[body].name.to_lower(), 16))
 
+	# 0.14a1 : l'étude de marché se commande aussi d'ici (elle n'était que dans les Finances), avec sa date
+	if not premiere:
+		var he := U.hbox(10)
+		var le := U.label(("Étude de marché du %s." % Jeu.etude_date) if Jeu.etude_date != "" else "Aucune étude de marché récente.", 16, S.ENCRE_DOUCE, 600)
+		le.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		he.add_child(le)
+		var be := U.bouton("Commander une étude — %s" % Fmt.money(D.STUDY_COST), func():
+			if Jeu.commande({"cmd": "market_study"})["ok"]:
+				_modifie(), "Pour chaque carrosserie, la voiture que le marché récompenserait le mieux aujourd'hui, face aux gammes de vos concurrents.", 15)
+		be.disabled = c.cash < D.STUDY_COST
+		be.custom_minimum_size.y = 60
+		be.mouse_filter = Control.MOUSE_FILTER_PASS
+		be.set_meta("commander_etude", true)
+		he.add_child(be)
+		choix.add_child(he)
 	var e := _ligne_etude()
 	if not e.is_empty():
 		var local: bool = e.get("reseau", "local") == "local"
@@ -556,26 +589,7 @@ func _voiture() -> void:
 ## 0.10a23 : ce que donnerait chaque taille d'usine avec la voiture dessinée, et celle que Lucien conseille (le
 ## meilleur résultat une fois la voiture rodée ; à égalité, la plus petite). {"plans": [...], "conseil": plan}
 func plans_usine(spec: T.Spec, au_prix: float = -1.0) -> Dictionary:
-	var w := Jeu.world
-	var c := Jeu.joueur
-	if au_prix < 0.0:
-		au_prix = prix
-	var marge := au_prix * (1 - D.SALES_RATE) - E.unit_cost(spec, c, w) - E.warranty_cost(spec, c)
-	var debut: float = E.forecast(w, c, null, null, [[spec, au_prix]], [], 0)[0].get("x0", 0.0)
-	var rode: float = E.forecast(w, c, null, null, [[spec, au_prix]])[0].get("x0", 0.0)
-	var dev := spec.dev_cost(w.t)
-	var plans := []
-	var conseil := {}
-	for tier in D.FACTORY_TIERS:
-		var cap: int = tier[1]
-		var fixes: float = E.fixed_charges_at(w, c, cap) + minf(dev, dev / D.DEV_AMORT_Q)
-		var pl := {"nom": tier[0], "cap": cap, "usage": tier[2], "fixes": fixes, "debut": debut, "rode": rode, "marge": marge, "dev": dev,
-				"ventes1": minf(debut, cap), "net1": minf(debut, cap) * marge - fixes, "net_rode": minf(rode, cap) * marge - fixes,
-				"caisse": c.cash + c.factory_book - cap * D.FOUNDING_UNIT - dev}
-		plans.append(pl)
-		if conseil.is_empty() or pl["net_rode"] > conseil["net_rode"] + 1.0:
-			conseil = pl
-	return {"plans": plans, "conseil": conseil}
+	return Projets.plans_usine(Jeu.world, Jeu.joueur, spec, au_prix if au_prix >= 0.0 else prix)
 
 
 func _alerte(texte: String, couleur := "a33a2a") -> void:

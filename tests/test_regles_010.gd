@@ -434,6 +434,32 @@ func _initialize() -> void:
 	var w09_v = IA.new_world(9, false, null, true, 1960, true, "0.9g", 1.0, 1.0, "hasard")
 	_verifier(w09_v.visage == "", "en règles 0.9g, pas de visage")
 
+	print("Les goûts de la ville (0.14a1)")
+	var ind_g = D.DISTRICT["industriel"]
+	_verifier(w_ref.poids.is_empty() and w_ref.poids_de(ind_g) == ind_g.w and wbal_v.poids_de(D.DISTRICT["ouvrier"]) == D.DISTRICT["ouvrier"].w,
+			"sans visage, ou dans un quartier que le visage ne retouche pas : les poids du quartier, tels quels")
+	var wat_g = IA.new_world(9, false, null, true, 1960, true, "0.10", 1.0, 1.0, "ateliers")
+	var i_ut: int = D.ATTRS.find("utilite")
+	var i_co: int = D.ATTRS.find("confort")
+	_verifier(wat_g.poids.has("industriel") and wat_g.poids_de(ind_g)[i_ut] > ind_g.w[i_ut] + 0.5 and is_equal_approx(wat_g.poids_de(ind_g)[i_co], ind_g.w[i_co]),
+			"ville d'ateliers : l'utilité pèse plus dans le quartier industriel (%.1f contre %.1f), le confort n'a pas bougé" % [wat_g.poids_de(ind_g)[i_ut], ind_g.w[i_ut]])
+	var util_g := E.make_spec("utilitaire", "4s", "eco", [])
+	var coupe_g := E.make_spec("coupe", "4s", "eco", [])
+	var cg = T.Company.new("Essai", false)
+	var gain_util: float = E.utility_base(util_g, cg, ind_g, wat_g) - E.utility_base(util_g, cg, ind_g, w_ref)
+	var gain_coupe: float = E.utility_base(coupe_g, cg, ind_g, wat_g) - E.utility_base(coupe_g, cg, ind_g, w_ref)
+	_verifier(gain_util > gain_coupe and gain_util > 0.0, "l'utilitaire y gagne plus que le coupé (%.2f contre %.2f)" % [gain_util, gain_coupe])
+	var lu_g: Array = SV.world_from_dict(JSON.parse_string(JSON.stringify(SV.world_to_dict(wat_g))))
+	_verifier(lu_g[0] is T.World and JSON.stringify(lu_g[0].poids_de(ind_g)) == JSON.stringify(wat_g.poids_de(ind_g)) and lu_g[0].poids.size() == wat_g.poids.size(), "les goûts sont gardés par la sauvegarde")
+	_verifier(not ("poids" in SV.world_to_dict(w_ref)["monde"]), "une partie sans goûts n'a aucun champ de plus")
+	var d13: Dictionary = SV.world_to_dict(wat_g)
+	d13["monde"].erase("poids")
+	var lu13: Array = SV.world_from_dict(JSON.parse_string(JSON.stringify(d13)))
+	_verifier(lu13[0] is T.World and lu13[0].visage == "ateliers" and lu13[0].poids.is_empty() and lu13[0].poids_de(ind_g) == ind_g.w, "une partie de la 0.13 (un visage, pas de goûts) garde les poids d'origine")
+	for cle_g in ["ouvriere", "commerce", "familles"]:
+		var w_sans = IA.new_world(9, false, null, true, 1960, true, "0.10", 1.0, 1.0, cle_g)
+		_verifier(w_sans.visage == cle_g and w_sans.poids.is_empty(), "%s : pas de goûts, la ville de la 0.13" % cle_g)
+
 	print("Sauvegarde")
 	w = _monde(11)
 	p = w.companies[0]

@@ -293,7 +293,7 @@ func _detail_quartier(k: String) -> void:
 	panneau.add_child(U.titre("Ce qui compte pour eux", 18))
 	var poids := []
 	for i in D.ATTRS.size():
-		poids.append([d.w[i], D.ATTR_LABEL[D.ATTRS[i]]])
+		poids.append([Jeu.world.poids_de(d)[i], D.ATTR_LABEL[D.ATTRS[i]]])
 	poids.sort_custom(func(a, b): return a[0] > b[0])
 	for p in poids:
 		var h := U.hbox(8)

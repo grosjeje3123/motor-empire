@@ -214,7 +214,7 @@ static func exclusives_in(world: T.World, comp: T.Company, spec: T.Spec) -> Arra
 ## q_style < 0 tient lieu du None de Python : l'âge se compte alors depuis q_mature.
 static func utility_base(spec: T.Spec, comp: T.Company, d: D.District, world: T.World, q_mature: int = 8, q_style: int = -1) -> float:
 	var s := scores(spec, comp, world, q_mature)
-	var w := d.w
+	var w: Array = world.poids_de(d)          # 0.14a1 : les goûts de la ville (visage), sinon les poids du quartier
 	var u: float = (w[0] * world.eco_mult * s["eco"] + w[1] * chronique(world, "fiab") * s["fiab"] + w[2] * s["confort"]
 			+ w[3] * s["perf"] + w[4] * s["prestige"] + w[5] * s["utilite"]) / 100
 	for pair in [["confort", 2], ["perf", 3]]:       # exigences qui montent avec les années

@@ -1,6 +1,6 @@
 # Motor Empire 0.8 et 0.9 — notes pour la relecture et la session de test
 
-État au 24 décembre 2026, version 0.13-alpha1. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
+État au 24 décembre 2026, version 0.14-alpha1. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
 
 ## Ce que la 0.8 ajoute
 
@@ -18,6 +18,102 @@ partie de onze ans.
 | Transfert de technologie | ingénieur en chef | à partir de 1952, recherche en cours sans brevet | 150 % de ce qui reste à financer ; acquis tout de suite |
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
+
+## Ce que la 0.14a1 apporte : des conseils honnêtes à la fondation, et une mesure des ouvertures
+
+Première version de la 0.14, consacrée au plaisir de gestion (audit de la 0.13a1). Elle traite ce qui trompait le
+joueur à la fondation et les anomalies relevées ; le bilan trimestriel expliqué et les moments de satisfaction sont
+pour la 0.14a2.
+
+**L'accroche des projets de départ** (`jeu/projets.gd`, `jeu/ecrans/conception.gd`). Le premier projet portait « Le
+plus rentable » en vert, même quand il perdait de l'argent. Il porte maintenant « Meilleur résultat estimé après
+rodage » si son résultat rodé est positif ; sinon « Aucun projet proposé à l'équilibre : celui-ci perd le moins », en
+rouge, avec une alerte au-dessus des choix (« Avec ces deux terrains, aucune des voitures étudiées n'atteint
+l'équilibre une fois rodée : la meilleure perd encore 11 455 F par trimestre »). Le second projet garde son avantage
+chiffré (« Plus de clients : 24 ventes de plus, pour 20 130 F de moins par trimestre »). Chaque carte prend la
+hauteur de son contenu.
+
+**Changer un terrain avant de lancer.** Sous les projets, deux boutons : « Changer le terrain « Ouvrier » » et
+« Changer le terrain « Résidentiel » ». La partie est refondée dans la même ville (même graine, même visage), on
+revient au choix des terrains et celui qu'on garde est déjà choisi. Seulement avant le lancement de la première
+voiture.
+
+**L'étude de marché depuis le bureau d'études.** Elle ne se commandait que dans les Finances. Le bureau d'études
+affiche la date de la dernière (« Étude de marché du T1 1950 ») et un bouton « Commander une étude — 30 000 F ».
+
+**Les lectures de la carte** portent le nom de ce qu'on y lit : Ville, Ventes, Production, Parts de marché (avant :
+Commerce, Industrie, Concurrence, qui étaient aussi des noms de fenêtres).
+
+**La rue.** En mode économie, les voitures d'avant-guerre gardaient leur quota entier dans un plafond réduit : elles
+prenaient les deux tiers des rues. La réduction porte maintenant sur les deux populations (25 % d'anciennes en 1950
+dans les deux modes, mesuré sur les quotas des six quartiers). La berline de 1936 a sa fiche (elle partageait
+l'image de celle de 1938 et n'était jamais tirée). Pendant le film de la ville, la circulation et les parkings
+suivent l'année du film : les rues se vident au début, les voitures des constructeurs se multiplient avec les îlots.
+`carte.compte_circulation()` sépare les voitures en route (d'avant-guerre, de marque, de la ville) de celles qui
+sortent ; `carte.quota_circulation()` donne ce que chaque quartier vise.
+
+### La mesure des ouvertures, et ce qu'elle a donné
+
+L'audit disait : le coupé gagne avec le quartier bourgeois, la citadine partout ailleurs, et ce sont toujours les
+mêmes sept paires de terrains qui gagnent de l'argent. `tests/diag_ouvertures.gd` le mesure : pour chaque paire de
+quartiers, il fonde, prend le premier projet proposé avec son usine conseillée, joue huit trimestres sans rien
+toucher, puis recommence avec le second projet (ajouter `projets` pour ne lister que les projets, sans jouer).
+
+Sur la 0.13a1, graines 7 et 23, sept villes, 210 ouvertures :
+
+| Ville | Premier projet (sur 30) | Ouvertures bénéficiaires en 1950 |
+|---|---|---|
+| Référence | citadine 20, coupé 10 | 14 |
+| Ouvrière | citadine 22, coupé 8 | 7 |
+| Notables | citadine 15, coupé 13, berline 2 | 16 |
+| Commerce | citadine 20, coupé 9, berline 1 | 15 |
+| Balnéaire | citadine 14, coupé 15, berline 1 | 20 |
+| Familles | citadine 21, coupé 9 | 16 |
+| Ateliers | citadine 21, coupé 8, berline 1 | 15 |
+
+L'audit a raison, visages compris : ils changent le volume et la difficulté, pas la voiture. Le break et
+l'utilitaire ne sont jamais proposés en premier. Le second projet fait mieux que le premier sur deux ans dans la
+moitié des duels.
+
+**Les goûts de la ville** (`World.poids`, `World.poids_de`, `IA.donner_visage`, « gouts » dans
+`moteur/donnees.json`). Un visage peut maintenant déplacer les six poids avec lesquels un quartier juge une voiture.
+Fixés à la création de la partie, écrits dans la sauvegarde seulement s'il y en a : la ville de référence, les
+scénarios de référence et les parties de la 0.13 gardent les poids d'origine, au chiffre près. La fondation le dit
+(« Les artisans veulent du volume : l'utilité compte bien plus dans les quartiers industriel et ouvrier, et au
+centre ») et la fiche de chaque quartier montre ses poids du jour.
+
+Essayés forts (jusqu'à +1,6 sur l'utilité), ils font ce qu'on attend d'eux à la fondation : en ville de familles, le
+break devient le premier projet dans 5 ouvertures sur 15 et rapporte 240 000 à 534 000 F en deux ans. Mais les
+carrières automatiques (`tests/diag_auto.gd`, graines 31 à 33, deux styles de joueur) basculent :
+
+| Ville | Avant : rangs, valeur finale | Goûts forts |
+|---|---|---|
+| Familles | 2 à 4, de −0,2 à 9,2 MF | 1er six fois sur six, 13,3 à 16,6 MF ; Montclair tombe de 19 à 7 MF |
+| Commerce | 2 à 3, de 5,1 à 8,1 MF | 1er six fois sur six, 11,6 à 17,5 MF ; Montclair à 7 MF |
+
+La raison : le joueur se retrouve seul sur un segment que la ville réclame, et aucun concurrent ne vient l'y
+rejoindre. Affaiblis ou compensés par moins d'acheteurs, les goûts de ces deux villes donnent des carrières en tout
+ou rien (5 MF ou 11 MF selon la graine) pendant que le break cesse d'être le meilleur départ.
+
+Ce qui est livré : des goûts dans les trois villes où les carrières ne bougent pas.
+
+| Ville | Goûts | Premier projet, graine 7 (sur 15) : avant → après | Carrières : avant → après |
+|---|---|---|---|
+| Notables | confort et prestige au centre et en résidentiel, l'économie un peu moins | citadine 7, coupé 7, berline 1 → citadine 6, coupé 7, berline 2 | rangs 2, 3, 2, 3, 1, 2 → 2, 3, 2, 1, 3, 1 ; 9,4 à 12,9 MF → 10,2 à 12,7 |
+| Balnéaire | performances et prestige jusqu'au centre et en résidentiel | citadine 6, coupé 8, berline 1 → citadine 6, coupé 9 | rangs 2, 3, 2, 1, 3, 3 → 2, 3, 3, 3, 3, 2 ; 6,9 à 10,1 MF → 7,0 à 10,1 |
+| Ateliers | utilité en industriel, en ouvrier et au centre | citadine 11, coupé 4 → citadine 7, coupé 4, utilitaire 3, berline 1 | rangs 2, 2, 2, 3, 2, faillite → 2, 3, 2, 2, 2, faillite ; 4,6 à 7,8 MF → 4,9 à 7,8 |
+
+La ville ouvrière, la ville de commerce et la ville de familles sont celles de la 0.13, sans goûts.
+
+**Le point 3 du P0 de l'audit n'est donc pas réglé.** Six ouvertures sur 45 changent de premier projet dans les
+trois villes retouchées, aucune dans les quatre autres. Et là où le premier projet est maintenant une berline ou un
+utilitaire (six ouvertures), il ne fait mieux sur deux ans que la citadine proposée en second que trois fois. La
+citadine et le coupé restent le bon départ presque partout.
+Pour aller plus loin sans rendre la partie trop facile, il faut que les concurrents suivent le joueur sur un segment
+qui rapporte ; c'est une règle du moteur à écrire et à mesurer, pas un réglage.
+
+Fichiers : `jeu/projets.gd`, `tests/diag_ouvertures.gd`, `tests/test_interface_14a1.gd`, et les goûts dans
+`tests/test_regles_010.gd`.
 
 ## Ce que la 0.13a1 apporte : le temps qui passe dans la ville
 

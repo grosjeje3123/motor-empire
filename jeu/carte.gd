@@ -82,6 +82,7 @@ var _incidents                      # jeu/incidents_circuit.gd : fumée des pann
 var _coups                          # jeu/coups_ville.gd : usine sabotée en feu, espion devant le circuit
 var _croissance                     # jeu/croissance.gd : la ville s'étend sur la campagne, un an de chantier par îlot
 var _antennes                       # jeu/antennes.gd : les antennes de télévision gagnent les toits (0.13a1)
+var _an_film := -1                  # l'année que montre le film de la ville (-1 : pas de film)
 var _chantiers                      # jeu/chantiers.gd : concessions qui ouvrent, usines qui s'agrandissent
 var _calendrier                     # jeu/calendrier.gd : 14 Juillet, Noël, carnaval, braderie, muguet
 var _train                          # jeu/train.gd : le train de la gare
@@ -424,8 +425,10 @@ func _garer() -> void:
 			sp.queue_free()
 	_garees.clear()
 	var r := RandomNumberGenerator.new()
-	r.seed = 7919 + Jeu.world.t       # mêmes voitures garées tant que le trimestre ne change pas
-	var an_g := Epoque.annee_de(Jeu.world)
+	var film: bool = _croissance != null and _croissance.tau_force >= 0.0
+	r.seed = 7919 + (int(_croissance.tau_force) if film else Jeu.world.t)       # mêmes voitures garées tant que le trimestre ne change pas
+	var an_g := annee_montree() if film else Epoque.annee_de(Jeu.world)       # 0.14a1 : pendant le film, l'année du film
+	var av_g := avancement_film()
 	var flottes := {}
 	for s in ville.stationnements:
 		var q: String = s["q"]
@@ -439,7 +442,7 @@ func _garer() -> void:
 		var poids: float = flottes[q][1]
 		# 0.13a1 : des voitures d'avant-guerre sur les parkings, même avant les premières ventes
 		var vieille: bool = r.randf() < Epoque.valeur("garees_anciennes", an_g) or fl.is_empty() or poids <= 0.0
-		var taux := clampf(0.2 + poids / 600.0, 0.2, 0.85) if not Jeu.parc.get(q, {}).is_empty() else 0.15
+		var taux := clampf(0.2 + poids * av_g / 600.0, 0.2, 0.85) if not Jeu.parc.get(q, {}).is_empty() else 0.15
 		if r.randf() > maxf(taux, Epoque.valeur("garees", an_g)):
 			continue
 		if vieille:
@@ -780,6 +783,16 @@ func _process(delta: float) -> void:
 	_chronique.avancer(delta, zoom)
 	_tracteurs.avancer(delta, zoom)
 	_croissance.avancer(delta, zoom)
+	# 0.14a1 : le film de la ville vide les rues en commençant (les voitures de 1960 n'ont rien à faire en 1950) et
+	# refait les parkings à chaque année qu'il traverse ; à la fin, la circulation et les parkings du jour reviennent
+	var an_film := int(annee_montree()) if _croissance.tau_force >= 0.0 else -1
+	if an_film != _an_film:
+		if _an_film < 0 or an_film < 0:
+			for q in _rues:
+				_circulation.reduire(q, 0)
+		_an_film = an_film
+		if Jeu.en_cours() and Jeu.fondee():
+			_garer()
 	_antennes.regler(Epoque.valeur("antennes", annee_montree()) if Jeu.fondee() else 0.0)
 	_chantiers.avancer(delta)
 	if Jeu.en_cours() and Jeu.fondee() and Sons.saisons:
@@ -898,6 +911,30 @@ func anciennes_du_quartier(q: String, annee: float) -> int:
 	return int(round(plafond_autos(q) * Epoque.valeur("anciennes", annee)))
 
 
+## Combien de véhicules un quartier fait rouler en ce moment ("maxi", anciennes comprises) et combien d'entre eux
+## sont des voitures d'avant-guerre ("vieilles"), selon le poids de sa flotte, l'année montrée, le film de la ville
+## et le rationnement (mode économie). Lu par _circuler et par les tests.
+func quota_circulation(q: String, poids: float) -> Dictionary:
+	# 0.8a14 : des rues plus pleines (la circulation ne compare plus chaque voiture qu'à ses voisines)
+	var plafond := plafond_autos(q)
+	var maxi := clampi(int(densite["base"]) + int(sqrt(poids) * densite["racine"]), mini(int(densite["base"]), plafond), plafond) if not Jeu.parc.get(q, {}).is_empty() else 8
+	# 0.14a1 : pendant le film de la ville, la circulation suit l'année du film (les voitures des constructeurs se
+	# multiplient avec elle), comme les îlots et les antennes
+	var an := annee_montree()
+	if _croissance != null and _croissance.tau_force >= 0.0:
+		maxi = int(round(lerpf(8.0, float(maxi), avancement_film())))
+	# 0.13a1 : les voitures d'avant-guerre, qui roulent encore en 1950 et que la décennie fait disparaître
+	var vieilles := anciennes_du_quartier(q, an)
+	var part := _trafic * (0.55 if Sons.economie else 1.0)          # rationnement, mode économie
+	if part < 1.0:
+		# 0.14a1 (audit de la 0.13a1) : la réduction porte sur les deux populations. Avant, le quota d'anciennes restait
+		# entier dans un plafond réduit : en mode économie, elles prenaient les deux tiers des rues
+		vieilles = int(round(vieilles * part))
+		maxi = clampi(int(maxi * part), 3, maxi)
+	maxi += vieilles
+	return {"maxi": maxi, "vieilles": vieilles}
+
+
 func _circuler(q: String, delta: float) -> void:
 	_attente[q] -= delta
 	if _attente[q] > 0 or _rues[q].is_empty():
@@ -906,15 +943,9 @@ func _circuler(q: String, delta: float) -> void:
 	var poids := 0.0
 	for f in flotte:
 		poids += f[1]
-	# 0.8a14 : des rues plus pleines (la circulation ne compare plus chaque voiture qu'à ses voisines)
-	var plafond := plafond_autos(q)
-	var maxi := clampi(int(densite["base"]) + int(sqrt(poids) * densite["racine"]), mini(int(densite["base"]), plafond), plafond) if not Jeu.parc.get(q, {}).is_empty() else 8
-	# 0.13a1 : les voitures d'avant-guerre, qui roulent encore en 1950 et que la décennie fait disparaître
-	var vieilles := anciennes_du_quartier(q, Epoque.annee_de(Jeu.world, Jeu.mois))
-	maxi += vieilles
-	var part := _trafic * (0.55 if Sons.economie else 1.0)          # rationnement, mode économie
-	if part < 1.0:
-		maxi = clampi(int(maxi * part), 3, maxi)
+	var quota := quota_circulation(q, poids)
+	var maxi: int = quota["maxi"]
+	var vieilles: int = quota["vieilles"]
 	_attente[q] = _rng.randf_range(0.4, 1.2) * 4.0 / maxi
 	_circulation.reduire(q, maxi)
 	var n: int = _circulation.nombre(q)
@@ -1007,6 +1038,13 @@ func annee_montree() -> float:
 	return Epoque.annee_de(Jeu.world, Jeu.mois) if Jeu.en_cours() else float(D.START_YEAR)
 
 
+## Où en est le film de la ville, de 0 (1950) à 1 (la date de la partie).
+func avancement_film() -> float:
+	if _croissance == null or _croissance.tau_force < 0.0 or not Jeu.en_cours():
+		return 1.0
+	return clampf(_croissance.tau_force / maxf(1.0, float(Jeu.world.t) + float(Jeu.mois) / 3.0), 0.0, 1.0)
+
+
 func _ancienne(r: RandomNumberGenerator) -> String:
 	return "res://assets/voitures/%s.png" % ANCIENNES[r.randi_range(0, ANCIENNES.size() - 1)][0]
 
@@ -1014,10 +1052,31 @@ func _ancienne(r: RandomNumberGenerator) -> String:
 func _habiller_ancienne(sp: Sprite2D, chemin: String, r: RandomNumberGenerator) -> void:
 	sp.material = _teinte_epoque(chemin, TEINTES_ANCIENNES[r.randi_range(0, TEINTES_ANCIENNES.size() - 1)])
 	sp.set_meta("ancienne", true)
-	for a in ANCIENNES:
-		if a[0] == chemin.get_file().get_basename():
-			sp.set_meta("fiche", a[1])
-			break
+	# 0.14a1 : deux fiches partagent l'image de la berline ; la première l'emportait toujours (jamais de « 1936 »)
+	var fiches: Array = ANCIENNES.filter(func(a): return a[0] == chemin.get_file().get_basename())
+	if not fiches.is_empty():
+		sp.set_meta("fiche", fiches[r.randi_range(0, fiches.size() - 1)][1])
+
+
+## Ce qui roule, compté à part (0.14a1, pour les mesures) : les voitures qui restent dans leur quartier (« actifs »),
+## celles qui s'en vont (« sortants », encore à l'écran), et parmi les actives les voitures des constructeurs, celles
+## d'avant-guerre et les véhicules de ville.
+func compte_circulation() -> Dictionary:
+	var out := {"actifs": 0, "sortants": 0, "marque": 0, "anciennes": 0, "ville": 0}
+	for a in _circulation.autos:
+		if not is_instance_valid(a["sp"]):
+			continue
+		if a.get("partir", false) or a.get("sortir", false) or a.has("vers_sortie"):
+			out["sortants"] += 1
+			continue
+		out["actifs"] += 1
+		if a["sp"].has_meta("ancienne"):
+			out["anciennes"] += 1
+		elif a["sp"].has_meta("marque"):
+			out["marque"] += 1
+		else:
+			out["ville"] += 1
+	return out
 
 
 ## Couleurs de carrosserie des années cinquante, pour les voitures garées.

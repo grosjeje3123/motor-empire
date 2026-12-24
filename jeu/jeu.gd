@@ -74,6 +74,8 @@ func phrase_visage() -> String:
 		out += " Plus d'acheteurs qu'ailleurs : %s." % ", ".join(plus.map(func(x): return x[1]))
 	if not moins.is_empty():
 		out += " Moins : %s." % ", ".join(moins.map(func(x): return x[1]))
+	if String(v.get("gout", "")) != "" and not world.poids.is_empty():   # 0.14a1 : ce que la ville attend d'une voiture
+		out += " " + String(v["gout"])
 	var terrain: String = TERRAINS.get(v.get("terrain", ""), "")   # 0.11a6 : les villes ne se valent pas, autant le dire
 	if terrain != "":
 		out += " " + terrain

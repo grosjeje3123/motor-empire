@@ -247,6 +247,15 @@ class World:
 	## [multiplicateur du nombre d'acheteurs, multiplicateur du prix jugé normal]. Fixé à la création (IA.new_world).
 	var visage: String = ""
 	var clienteles: Dictionary = {}
+	## 0.14a1 : les goûts de la ville. Vide : chaque quartier juge une voiture avec les poids de donnees.json (toutes
+	## les parties jusqu'à la 0.13, et les scénarios de référence). Sinon, pour les quartiers que le visage retouche,
+	## leurs six poids (dans l'ordre de D.ATTRS). Fixé à la création d'une partie (IA.donner_visage, « gouts »).
+	var poids: Dictionary = {}
+
+	func poids_de(d) -> Array:
+		if poids.is_empty():
+			return d.w
+		return poids.get(d.key, d.w)
 	var offres: Array = []           # règles 0.8 : offres en attente de réponse (voir moteur/offres.gd)
 	var offre_seq: int = 0
 

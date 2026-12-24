@@ -41,11 +41,13 @@ const FENETRES := [
 	["finances", "Finances", "Banque et comptes", ["finances"]],
 ]
 ## 0.12a1 : les quatre lectures de la carte. [clef, nom, explication]
+## 0.14a1 (audit de la 0.13a1) : elles portent le nom de ce qu'on y lit — Ventes, Production, Parts de marché — et plus
+## celui des services de la barre (Commerce était à la fois un bouton de la barre et une lecture de la carte).
 const LECTURES := [
 	["ville", "Ville", "La ville telle qu'elle est : les quartiers, les usines, les concessions."],
-	["commerce", "Commerce", "Vos ventes quartier par quartier, vos concessions, les terrains à vendre."],
-	["industrie", "Industrie", "Les usines : capacité, utilisation, ateliers, stock."],
-	["concurrence", "Concurrence", "Qui vend quoi dans chaque quartier, et qui tient chaque quartier."],
+	["commerce", "Ventes", "Vos ventes quartier par quartier, vos concessions, les terrains à vendre."],
+	["industrie", "Production", "Les usines : capacité, utilisation, ateliers, stock."],
+	["concurrence", "Parts de marché", "Qui vend quoi dans chaque quartier, et qui tient chaque quartier."],
 ]
 
 var barre: PanelContainer
@@ -739,7 +741,7 @@ func _lectures() -> void:
 	for l in LECTURES:
 		var b := U.bouton(l[1], lire_carte.bind(l[0]), l[2], 16)
 		b.toggle_mode = true
-		b.custom_minimum_size = Vector2(136, 62)
+		b.custom_minimum_size = Vector2(150, 62)
 		lectures.add_child(b)
 		boutons_lecture[l[0]] = b
 	stats["contempler"] = U.bouton("Contempler", contempler.bind(true), "Masquer toute l'interface pour regarder la ville vivre (Échap pour revenir).", 16)
@@ -1851,7 +1853,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 ## Guide du joueur : ce que chaque espace permet, et ce que la démonstration ne fait pas (encore).
 const GUIDE := [
 	["Le principe", "Vous dirigez un constructeur automobile de 1950 à 1960, dans une ville de six quartiers, face à [b]Montclair[/b] (bleu, populaire) et [b]Adler[/b] (prune, prestige). Le jeu avance [b]trimestre par trimestre[/b] : vous réglez ce que vous voulez, puis « Trimestre suivant ». « Un an » joue quatre trimestres ; « Décision » avance jusqu'à ce que quelque chose demande votre attention. À la fin de 1960, on compare la [b]valeur des entreprises[/b], et un [b]palmarès[/b] de six titres est décerné (le plus de voitures vendues, de technologies, de concessions, la meilleure réputation, le plus de trimestres en bénéfice) : la vitrine du bureau dit à tout moment qui les tient. Une trésorerie à sec ne suffit pas à vous couler : le découvert devient une dette ; c'est [b]plusieurs trimestres de suite au-delà de votre ligne de crédit[/b] qui mènent à la faillite : quatre en normal, huit en facile, deux en difficile."],
-	["La ville et la barre des bâtiments", "La ville reste toujours à l'écran. En bas, la [b]barre[/b] : Ville, Direction, Études, Usine, Commerce, Catalogue, Finances, Journal. En haut de la ville, quatre [b]lectures de la carte[/b] : Ville, Commerce, Industrie, Concurrence. Chaque bâtiment s'ouvre en fenêtre par-dessus la ville ; « Retour à la ville », ou toucher la ville autour de la fenêtre, la referme. À gauche, ce que votre équipe a à vous dire et les offres [b]à décider[/b] ; « Replier » range cette colonne dans un bouton qui compte les offres. En haut, « Journal » ouvre [b]L'Écho de l'Automobile[/b] (une une par trimestre, anciens numéros compris) et « Contempler » masque toute l'interface pour regarder la ville vivre."],
+	["La ville et la barre des bâtiments", "La ville reste toujours à l'écran. En bas, la [b]barre[/b] : Ville, Direction, Études, Usine, Commerce, Catalogue, Finances, Journal. En haut de la ville, quatre [b]lectures de la carte[/b] : Ville, Ventes, Production, Parts de marché. Chaque bâtiment s'ouvre en fenêtre par-dessus la ville ; « Retour à la ville », ou toucher la ville autour de la fenêtre, la referme. À gauche, ce que votre équipe a à vous dire et les offres [b]à décider[/b] ; « Replier » range cette colonne dans un bouton qui compte les offres. En haut, « Journal » ouvre [b]L'Écho de l'Automobile[/b] (une une par trimestre, anciens numéros compris) et « Contempler » masque toute l'interface pour regarder la ville vivre."],
 	["Dans la ville", "· Toucher un [b]quartier[/b] : ses acheteurs, ce qu'ils attendent d'une voiture, qui leur en vend.\n· Toucher un [b]terrain à vendre[/b] : son adresse, sa portée (les quartiers d'où l'on vient jusqu'à lui), son prix, la prévision de ventes ; vous y ouvrez une concession. Une seule concession par quartier et par marque.\n· Toucher une [b]concession[/b] (la vôtre ou celle d'un concurrent) : ce qu'elle expose, ce qu'elle a vendu au dernier trimestre, ce qu'elle coûte ; vous pouvez fermer la vôtre. Une concession qui vient d'ouvrir donne son premier bilan au trimestre suivant.\n· Toucher votre [b]usine[/b] : on y entre, ou on monte au bureau d'études.\n· Les voitures qui roulent sont celles qui ont été vendues, à la couleur de leur marque : la rue montre qui gagne le quartier.\n· [b]La ville change de visage d'une partie à l'autre[/b] : ville ouvrière, ville de notables, station balnéaire… La carte reste la même, mais les quartiers n'ont pas le même nombre d'acheteurs ni tout à fait les mêmes moyens. La fenêtre de la fondation le dit, et la fiche de chaque quartier donne ses chiffres : la voiture et les adresses qui gagnaient la dernière fois ne sont pas forcément les bonnes."],
 	["Votre marque", "À la fondation, vous choisissez un [b]nom[/b], une [b]couleur[/b] parmi huit teintes d'époque et un [b]emblème[/b]. La couleur est celle de vos voitures, de vos concessions et des drapeaux de votre usine ; elle ne change plus en cours de partie."],
 	["L'usine", "En haut, [b]la chaîne[/b] : vos modèles y avancent de poste en poste, au rythme de la production. Par modèle : production [b]automatique[/b] (elle suit les ventes) ou [b]objectif[/b] fixé à la main ; le stock. Pour l'usine : [b]agrandir ou réduire[/b] la capacité (l'agrandissement arrive au trimestre suivant ; [b]trois agrandissements au plus[/b], de 100 à 300 places, pour vous comme pour les concurrents : ensuite le terrain est plein). Une usine pleine laisse partir des clients ; une usine à moitié vide coûte ses frais fixes."],
@@ -2073,6 +2075,22 @@ func _fondation_quartiers() -> void:
 	var vue := U.bouton("Voir toute la ville", func(): ville.carte.ajuster(); ville.carte.calque.queue_redraw())
 	v.add_child(vue)
 	fenetre(v, 620, false, Vector2(0.42, 0.02))
+
+
+## 0.14a1 : depuis le choix de la première voiture, revenir au choix des terrains en gardant celui du quartier
+## `garder`. La partie n'a pas commencé : on la refonde à l'identique (même graine, même visage de ville, même
+## marque), et le terrain gardé est déjà choisi.
+func revoir_terrains(garder: String) -> void:
+	if etape != "fondation_voiture" or not Jeu.en_cours():
+		return
+	var graine: int = Jeu.world.seed
+	var visage: String = Jeu.world.visage
+	var lot: String = Jeu.lot_de(Jeu.joueur, garder)
+	Jeu.nouvelle_partie(_nom_marque, graine, visage)
+	_reconstruire_ecrans()
+	_fondation_quartiers()
+	if lot != "":
+		ecrans["ville"].choisir_terrain(lot)
 
 
 func _fondation_voiture() -> void:
