@@ -188,8 +188,8 @@ func _essai() -> void:
 	txt = _textes(p.ecrans["reseau"])
 	_verifier(p.fenetre_ouverte == "reseau" and "Vos concessions" in txt and "Publicité" in txt and "Quartiers sans concession" in txt,
 			"fenêtre des concessions : réseau, et la publicité à un clic")
-	# 0.10a18 : trois onglets, la publicité et les concurrents à part
-	_verifier(p.onglets.get_child_count() == 3, "trois onglets : concessions, publicité, concurrents")
+	# 0.10a18 : la publicité et les concurrents à part ; 0.12a1 : les concurrents sont passés à la Direction
+	_verifier(p.onglets.get_child_count() == 2, "deux onglets : concessions, publicité (les concurrents sont à la Direction)")
 	p.aller("publicite")
 	await _attendre()
 	var tp := _textes(p.ecrans["publicite"])

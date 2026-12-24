@@ -1,6 +1,6 @@
 # Motor Empire 0.8 et 0.9 — notes pour la relecture et la session de test
 
-État au 24 décembre 2026, version 0.11-alpha7. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
+État au 24 décembre 2026, version 0.12-alpha1. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
 
 ## Ce que la 0.8 ajoute
 
@@ -18,6 +18,41 @@ partie de onze ans.
 | Transfert de technologie | ingénieur en chef | à partir de 1952, recherche en cours sans brevet | 150 % de ce qui reste à financer ; acquis tout de suite |
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
+
+## Ce que la 0.12a1 apporte : la barre regroupée et les lectures de la carte
+
+Aucune mécanique nouvelle, aucun changement du moteur : cette version range l'interface.
+
+**Huit entrées, dans l'ordre où l'on dirige** (`FENETRES` dans `jeu/principal.gd`) : Ville, Direction, Études,
+Usine, Commerce, Catalogue, Finances, Journal.
+- **Direction** est nouvelle et réunit ce qui était épars. Onglet « Votre cap » (`jeu/ecrans/cap.gd`) : la prochaine
+  étape de carrière, les ambitions, les étapes franchies, le classement des constructeurs par valeur et le palmarès.
+  Onglet « Votre équipe » (`jeu/ecrans/equipe.gd`) : l'annuaire, qui était un bouton à part de la barre. Onglet
+  « Concurrents et ville » : il était rangé dans les concessions.
+- **Commerce** (ex-Concessions) garde deux onglets : vos concessions, publicité et image.
+- **Études** (ex-Bureau d'études) et **Finances** (ex-Banque) changent de nom sur la barre ; leurs fenêtres sont
+  les mêmes.
+- Le guide du joueur, la première année guidée et les répliques des personnages nomment les nouvelles entrées.
+
+**Barre du haut allégée.** La valeur de l'entreprise et celle du concurrent de tête laissent la place à une seule
+case, « Classement » (« 2e sur 3 ») ; la toucher ouvre la Direction, où se trouve le détail. « Contempler » quitte
+la barre et rejoint les lectures de la carte.
+
+**Quatre lectures de la carte** (`LECTURES`, `lire_carte()` ; `lecture` dans `jeu/carte.gd`), en haut de la ville,
+à droite de la colonne des conseils. La ville dessinée ne change pas : seul le calque des étiquettes dit autre
+chose.
+
+| Lecture | Quartiers | Usines | Concessions | Contours |
+|---|---|---|---|---|
+| Ville | le nom seul | le nom seul | toutes | aucun |
+| Commerce | vos ventes et votre part de marché, « sans concession ici » | cachées | les vôtres ; celles des autres en petit | du rouge au vert selon votre part (vert à 40 %), terrains à vendre encadrés partout |
+| Industrie | cachés | capacité, ateliers ; la vôtre avec son utilisation et son stock | cachées | aucun |
+| Concurrence | la part de chaque marque | capacité | toutes | à la couleur de la marque en tête |
+
+Les chiffres sont ceux du marché du dernier trimestre (`world.market`). La lecture « Ville » est donc plus dépouillée
+qu'avant : les parts de marché qu'on lisait sous chaque nom de quartier sont passées en lecture « Concurrence ».
+
+Outils : `outils/vues_012.gd` (captures). Test : `tests/test_interface_12a1.gd`.
 
 ## Ce que la 0.11a7 apporte : les ouvriers de la chaîne
 

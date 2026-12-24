@@ -24,15 +24,28 @@ const ECRANS := [
 	["reseau", "Vos concessions", "res://jeu/ecrans/reseau.gd"],
 	["publicite", "Publicité et image", "res://jeu/ecrans/publicite.gd"],
 	["concurrents", "Concurrents et ville", "res://jeu/ecrans/concurrents.gd"],
+	["cap", "Votre cap", "res://jeu/ecrans/cap.gd"],
+	["equipe", "Votre équipe", "res://jeu/ecrans/equipe.gd"],
 ]
 ## La ville reste à l'écran ; chaque bâtiment s'ouvre en fenêtre par-dessus, avec ses onglets.
 ## [clef, nom sur la barre, titre de la fenêtre, onglets (clefs d'ECRANS)]
+## 0.12a1 : huit entrées sur la barre, dans l'ordre où l'on dirige — Ville, Direction, Études, Usine, Commerce,
+## Catalogue, Finances, Journal. « Direction » réunit ce qui était épars : le cap de la carrière et le classement,
+## l'équipe (c'était un bouton à part), les concurrents (c'était un onglet des concessions).
 const FENETRES := [
+	["direction", "Direction", "Direction %s", ["cap", "equipe", "concurrents"]],
+	["etudes", "Études", "Bureau d'études", ["conception", "recherche"]],
 	["usine", "Usine", "Usine %s", ["production"]],
-	["etudes", "Bureau d'études", "Bureau d'études", ["conception", "recherche"]],
-	["reseau", "Concessions", "Concessions %s", ["reseau", "publicite", "concurrents"]],
+	["reseau", "Commerce", "Commerce %s", ["reseau", "publicite"]],
 	["catalogue", "Catalogue", "Catalogue et musée", ["catalogue"]],
-	["finances", "Banque", "Banque et comptes", ["finances"]],
+	["finances", "Finances", "Banque et comptes", ["finances"]],
+]
+## 0.12a1 : les quatre lectures de la carte. [clef, nom, explication]
+const LECTURES := [
+	["ville", "Ville", "La ville telle qu'elle est : les quartiers, les usines, les concessions."],
+	["commerce", "Commerce", "Vos ventes quartier par quartier, vos concessions, les terrains à vendre."],
+	["industrie", "Industrie", "Les usines : capacité, utilisation, ateliers, stock."],
+	["concurrence", "Concurrence", "Qui vend quoi dans chaque quartier, et qui tient chaque quartier."],
 ]
 
 var barre: PanelContainer
@@ -49,6 +62,8 @@ var pastille_cadre: Control
 var onglets: HBoxContainer
 var retour_ville: Button
 var barre_bas: PanelContainer
+var lectures: HBoxContainer       # 0.12a1 : les lectures de la carte, en haut de la ville
+var boutons_lecture := {}
 var cote: VBoxContainer           # à gauche de la ville : « À décider » et l'équipe
 var cote_defile: ScrollContainer
 var cote_replie: Button           # colonne repliée : un bouton qui dit ce qu'elle contient
@@ -219,7 +234,9 @@ func _barre() -> PanelContainer:
 	date.custom_minimum_size.x = 160
 	h.add_child(date)
 	# 0.10a23 : libellés courts et lisibles ; la dette ne s'affiche que s'il y en a, le concurrent s'il reste la place
-	for k in [["cash", "Trésorerie"], ["debt", "Dette"], ["profit", "Résultat"], ["value", "Valeur"], ["rival", "En tête"]]:
+	# 0.12a1 : barre allégée — la valeur de l'entreprise et celle du concurrent de tête laissent la place au classement
+	# (un toucher ouvre la Direction, où tout le détail se trouve) ; « Contempler » a rejoint les lectures de la carte
+	for k in [["cash", "Trésorerie"], ["debt", "Dette"], ["profit", "Résultat"], ["rang", "Classement"], ["value", "Valeur"], ["rival", "En tête"]]:
 		var v := U.vbox(0)
 		stats[k[0] + "_l"] = U.label(k[1], 14, Color("c9b994"))
 		v.add_child(stats[k[0] + "_l"])
@@ -230,9 +247,15 @@ func _barre() -> PanelContainer:
 		h.add_child(v)
 	stats["profit_l"].tooltip_text = "Le résultat net du dernier trimestre."
 	stats["value_l"].tooltip_text = "La valeur de l'entreprise : c'est elle qui vous classe face aux concurrents."
+	stats["value_col"].visible = false
+	stats["rival_col"].visible = false
+	var col_rang: Control = stats["rang_col"]
+	col_rang.mouse_filter = Control.MOUSE_FILTER_STOP
+	col_rang.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	col_rang.gui_input.connect(func(ev):
+		if (ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT) or (ev is InputEventScreenTouch and ev.pressed):
+			aller("cap"))
 	h.add_child(U.etire())
-	stats["contempler"] = U.bouton("Contempler", contempler.bind(true), "Masquer toute l'interface pour regarder la ville vivre (Échap pour revenir).", 16)
-	h.add_child(stats["contempler"])
 	var options := U.bouton("☰", _options, "Sauvegarder, charger, son, saisons, guide, menu principal (touche Échap).", 17)
 	options.custom_minimum_size = Vector2(84, 62)
 	h.add_child(options)
@@ -292,6 +315,9 @@ func _maj() -> void:
 	stats["rival"].text = Fmt.money(r.value()) if (r and j) else "—"
 	stats["rival_l"].text = r.name if (r and j) else "En tête"
 	stats["rival_l"].tooltip_text = "Le concurrent le mieux valorisé."
+	var rg := rang_joueur() if j else [0, 0]
+	stats["rang"].text = ("%s sur %d" % [_rang_court(rg[0]), rg[1]]) if j and rg[1] > 0 else "—"
+	stats["rang_col"].tooltip_text = ("Votre valeur : %s. %s : %s. Touchez pour ouvrir la Direction." % [Fmt.money(c.value()), r.name, Fmt.money(r.value())]) if (r and j) else ""
 	bouton_suivant.disabled = not j or Jeu.finie()
 	bouton_annee.disabled = bouton_suivant.disabled
 	bouton_decision.disabled = bouton_suivant.disabled
@@ -316,8 +342,8 @@ func _etapes_guide() -> Array:
 				[], w.t >= 1],
 		["directrice", "Lire le bilan : le catalogue", "Premier bilan. Dans le [b]Catalogue[/b] : les ventes de chaque voiture, sa marge, son stock, et son [b]prix[/b], qui vaut pour toutes vos concessions. Trop cher, on n'achète pas ; trop bas, vous ne gagnez rien.",
 				["Ouvrir le catalogue", "catalogue"], _guide_vu.has("catalogue")],
-		["banquier", "Lire le bilan : la banque", "À la [b]Banque[/b] : le compte de résultat, la trésorerie et le [b]point mort[/b], c'est-à-dire le nombre de ventes qui couvre vos charges fixes. Les premières années se jouent souvent à perte : surveillez la trésorerie.",
-				["Ouvrir la banque", "finances"], _guide_vu.has("finances")],
+		["banquier", "Lire le bilan : la banque", "Dans [b]Finances[/b], à la banque : le compte de résultat, la trésorerie et le [b]point mort[/b], c'est-à-dire le nombre de ventes qui couvre vos charges fixes. Les premières années se jouent souvent à perte : surveillez la trésorerie.",
+				["Ouvrir les finances", "finances"], _guide_vu.has("finances")],
 		["maire", "La ville", "Voici la ville : six quartiers, six clientèles. [b]Touchez un quartier[/b] pour voir ses acheteurs, ce qu'ils attendent d'une voiture et qui leur en vend. Glissez pour vous déplacer, pincez ou tournez la molette pour zoomer.",
 				[], D.DISTRICT.has(sel) or _guide_vu.has("quartier")],
 		["concessionnaire", "Vos concessions", "Vos voitures se vendent dans vos concessions, à la couleur de votre marque. [b]Touchez l'une des vôtres[/b] sur la carte : sa vitrine, ce qu'elle vend, ce qu'elle coûte.",
@@ -326,7 +352,7 @@ func _etapes_guide() -> Array:
 				["Entrer dans l'usine", "usine"], _guide_vu.has("usine")],
 		["ingenieur", "La recherche", "Sans recherche, vos concurrents déposeront les brevets avant vous. Au [b]bureau d'études[/b], onglet Recherche : [b]lancez un programme[/b] et donnez-lui un budget par trimestre.",
 				["Ouvrir la recherche", "recherche"], c.research != null and c.rd_budget > 0],
-		["directrice", "La publicité et le réseau", "On n'achète pas une marque qu'on ne connaît pas. Dans la fenêtre [b]Concessions[/b], onglet [b]Publicité et image[/b] : votre notoriété et le [b]budget de publicité[/b] ; les autres onglets : vos points de vente, vos concurrents.",
+		["directrice", "La publicité et le réseau", "On n'achète pas une marque qu'on ne connaît pas. Dans la fenêtre [b]Commerce[/b], onglet [b]Publicité et image[/b] : votre notoriété et le [b]budget de publicité[/b] ; l'autre onglet : vos points de vente.",
 				["Régler la publicité", "publicite"], _guide_vu.has("reseau") or _guide_vu.has("publicite")],
 		["maire", "Deuxième trimestre", "Ajustez ce que vous voulez (prix, publicité, recherche) : le temps s'est arrêté pour le bilan, [b]▶[/b] le relance.",
 				[], w.t >= 2],
@@ -338,7 +364,7 @@ func _etapes_guide() -> Array:
 				[], w.t >= 3],
 		["journaliste", "Les occasions et les décisions", "De temps en temps, quelqu'un vient avec une [b]occasion[/b] (commande de flotte, terrain, devis d'outillage…) : elle s'affiche à gauche, « À décider », avec ses chiffres et son revers ; deux trimestres pour répondre. Moderniser l'outillage (usine), acheter un savoir-faire (recherche) ou faire essayer une voiture par la presse (catalogue) se décident aussi [b]à tout moment[/b], mais plus cher.",
 				["J'ai compris", "guide:ok"], _guide_vu.has("ok")],
-		["maire", "Aller plus vite", "Le temps s'arrête de lui-même quand quelque chose demande votre attention (une offre, un modèle prêt, des pertes) ; la barre d'espace le met en pause ou le relance. L'[b]Équipe[/b], en bas, vous dit où regarder ; le guide du joueur est dans le Menu. Bonne route : rendez-vous fin 1960.",
+		["maire", "Aller plus vite", "Le temps s'arrête de lui-même quand quelque chose demande votre attention (une offre, un modèle prêt, des pertes) ; la barre d'espace le met en pause ou le relance. La [b]Direction[/b], en bas, réunit votre cap, votre équipe et vos concurrents ; le guide du joueur est dans le Menu. Bonne route : rendez-vous fin 1960.",
 				["Terminer", "guide:fin"], _guide_vu.has("fin") or w.t >= 5],
 	]
 
@@ -399,7 +425,7 @@ func _lecon_en_cours() -> Array:
 					return _lecon
 	if w.coups_actifs() and w.t >= 8 and not vues.has("securite") and not c.securite and rival != null and c.value() > rival.value():
 		_lecon = ["securite", "banquier", "En tête, donc visé",
-				"Vous voilà le constructeur le mieux valorisé de la ville : c'est vous que viseront les coups bas. Un [b]service de sécurité[/b] (fenêtre Concessions) les fait échouer bien plus souvent, pour %s par trimestre." % Fmt.money(K.cout_securite(w)),
+				"Vous voilà le constructeur le mieux valorisé de la ville : c'est vous que viseront les coups bas. Un [b]service de sécurité[/b] (Direction, onglet Concurrents et ville) les fait échouer bien plus souvent, pour %s par trimestre." % Fmt.money(K.cout_securite(w)),
 				["Ouvrir les concessions", "lecon:securite"]]
 	return _lecon
 
@@ -679,15 +705,14 @@ func _barre_bas() -> void:
 	var liste := [["ville", "Ville"]]
 	for f in FENETRES:
 		liste.append([f[0], f[1]])
-	liste.append(["equipe", "Équipe"])
 	liste.append(["journal", "Journal"])
 	for e in liste:
 		var cle: String = e[0]
 		var b := Button.new()
-		b.toggle_mode = not cle in ["equipe", "journal"]
+		b.toggle_mode = cle != "journal"
 		b.focus_mode = Control.FOCUS_NONE
 		b.custom_minimum_size = Vector2(134, 84)
-		b.pressed.connect(_annuaire if cle == "equipe" else (journal.bind(-1) if cle == "journal" else aller.bind(cle)))
+		b.pressed.connect(journal.bind(-1) if cle == "journal" else aller.bind(cle))
 		var v := U.vbox(4)
 		v.set_anchors_preset(Control.PRESET_FULL_RECT)
 		v.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -702,6 +727,45 @@ func _barre_bas() -> void:
 		b.add_child(v)
 		h.add_child(b)
 		boutons_nav[cle] = b
+	_lectures()
+
+
+## 0.12a1 : les lectures de la carte (Ville, Commerce, Industrie, Concurrence) et « Contempler », en haut de la ville,
+## à droite de la colonne des conseils. La carte ne change pas : seules ses étiquettes disent autre chose.
+func _lectures() -> void:
+	lectures = U.hbox(8)
+	lectures.position = Vector2(12 + 330 + 14, 12)
+	zone.add_child(lectures)
+	for l in LECTURES:
+		var b := U.bouton(l[1], lire_carte.bind(l[0]), l[2], 16)
+		b.toggle_mode = true
+		b.custom_minimum_size = Vector2(136, 62)
+		lectures.add_child(b)
+		boutons_lecture[l[0]] = b
+	stats["contempler"] = U.bouton("Contempler", contempler.bind(true), "Masquer toute l'interface pour regarder la ville vivre (Échap pour revenir).", 16)
+	stats["contempler"].custom_minimum_size = Vector2(136, 62)
+	lectures.add_child(stats["contempler"])
+	_maj_lectures()
+
+
+## Change la lecture de la carte.
+func lire_carte(cle: String) -> void:
+	var v = ecrans.get("ville")
+	if v == null or v.carte == null:
+		return
+	v.carte.lecture = cle
+	v.carte.calque.queue_redraw()
+	_maj_lectures()
+
+
+func _maj_lectures() -> void:
+	if lectures == null:
+		return
+	var v = ecrans.get("ville")
+	var courante: String = v.carte.lecture if v != null and v.carte != null else "ville"
+	for k in boutons_lecture:
+		boutons_lecture[k].set_pressed_no_signal(k == courante)
+	lectures.visible = etape == "jeu" and Jeu.en_cours() and not contemplation and fenetre_ouverte == ""
 
 
 ## Fenêtre qui contient un écran : clef de FENETRES, ou "" pour la ville.
@@ -755,6 +819,7 @@ func aller(nom: String) -> void:
 	courant = nom
 	_entete_cadre()
 	_boutons_bas()
+	_maj_lectures()
 	if ecrans[nom].has_method("rafraichir"):
 		ecrans[nom].rafraichir()
 	_conseil()
@@ -780,12 +845,15 @@ func _entete_cadre() -> void:
 	pastille_cadre.queue_redraw()
 	var sous := ""
 	match fenetre_ouverte:
+		"direction":
+			var rg := rang_joueur()
+			sous = "%s sur %d · valeur %s" % [_rang_court(rg[0]), rg[1], Fmt.money(c.value())]
 		"usine":
 			sous = "%d voitures par trimestre" % c.capacity + (" · utilisée à %d %%" % int(round(100 * c.last["util"])) if c.last.has("util") else "")
 		"etudes":
 			sous = "%s, %s" % [P.nom(P.pour_ecran("recherche")), P.fonction(P.pour_ecran("recherche")).to_lower()]
 		"reseau":
-			sous = "%d concession%s sur 6 quartiers" % [c.dealers.size(), "s" if c.dealers.size() > 1 else ""]
+			sous = "%d concession%s sur 6 quartiers · notoriété %d %%" % [c.dealers.size(), "s" if c.dealers.size() > 1 else "", int(round(c.awareness * 100))]
 		"catalogue":
 			sous = "%d modèle%s en vente" % [c.active_models().size(), "s" if c.active_models().size() > 1 else ""]
 		"finances":
@@ -1117,9 +1185,6 @@ func _maj_vitesses() -> void:
 	if bouton_reprendre != null:
 		bouton_reprendre.visible = pause_de_reglage and vitesse == 0 and not bouton_suivant.disabled
 		bouton_reprendre.text = "Reprendre " + VITESSES[clampi(_vitesse_avant, 1, 3)][0]
-		# la barre ne déborde jamais : « Reprendre » prend la place de « Contempler », le concurrent cède la sienne
-		stats["contempler"].visible = not bouton_reprendre.visible
-		stats["rival_col"].visible = not (bouton_reprendre.visible or S.echelle_texte > 1.05 or stats["debt_col"].visible)
 
 
 ## 0.10a21 (audit 0.10a20) : un réglage en cours (brouillon du bureau d'études, prix, production, prêt…) met le
@@ -1786,20 +1851,20 @@ func _unhandled_input(ev: InputEvent) -> void:
 ## Guide du joueur : ce que chaque espace permet, et ce que la démonstration ne fait pas (encore).
 const GUIDE := [
 	["Le principe", "Vous dirigez un constructeur automobile de 1950 à 1960, dans une ville de six quartiers, face à [b]Montclair[/b] (bleu, populaire) et [b]Adler[/b] (prune, prestige). Le jeu avance [b]trimestre par trimestre[/b] : vous réglez ce que vous voulez, puis « Trimestre suivant ». « Un an » joue quatre trimestres ; « Décision » avance jusqu'à ce que quelque chose demande votre attention. À la fin de 1960, on compare la [b]valeur des entreprises[/b], et un [b]palmarès[/b] de six titres est décerné (le plus de voitures vendues, de technologies, de concessions, la meilleure réputation, le plus de trimestres en bénéfice) : la vitrine du bureau dit à tout moment qui les tient. Une trésorerie à sec ne suffit pas à vous couler : le découvert devient une dette ; c'est [b]plusieurs trimestres de suite au-delà de votre ligne de crédit[/b] qui mènent à la faillite : quatre en normal, huit en facile, deux en difficile."],
-	["La ville et la barre des bâtiments", "La ville reste toujours à l'écran. En bas, la [b]barre des bâtiments[/b] : Usine, Bureau d'études, Concessions, Catalogue, Banque, Équipe. Chaque bâtiment s'ouvre en fenêtre par-dessus la ville ; « Retour à la ville », ou toucher la ville autour de la fenêtre, la referme. À gauche, ce que votre équipe a à vous dire et les offres [b]à décider[/b] ; « Replier » range cette colonne dans un bouton qui compte les offres. En haut, « Journal » ouvre [b]L'Écho de l'Automobile[/b] (une une par trimestre, anciens numéros compris) et « Contempler » masque toute l'interface pour regarder la ville vivre."],
+	["La ville et la barre des bâtiments", "La ville reste toujours à l'écran. En bas, la [b]barre[/b] : Ville, Direction, Études, Usine, Commerce, Catalogue, Finances, Journal. En haut de la ville, quatre [b]lectures de la carte[/b] : Ville, Commerce, Industrie, Concurrence. Chaque bâtiment s'ouvre en fenêtre par-dessus la ville ; « Retour à la ville », ou toucher la ville autour de la fenêtre, la referme. À gauche, ce que votre équipe a à vous dire et les offres [b]à décider[/b] ; « Replier » range cette colonne dans un bouton qui compte les offres. En haut, « Journal » ouvre [b]L'Écho de l'Automobile[/b] (une une par trimestre, anciens numéros compris) et « Contempler » masque toute l'interface pour regarder la ville vivre."],
 	["Dans la ville", "· Toucher un [b]quartier[/b] : ses acheteurs, ce qu'ils attendent d'une voiture, qui leur en vend.\n· Toucher un [b]terrain à vendre[/b] : son adresse, sa portée (les quartiers d'où l'on vient jusqu'à lui), son prix, la prévision de ventes ; vous y ouvrez une concession. Une seule concession par quartier et par marque.\n· Toucher une [b]concession[/b] (la vôtre ou celle d'un concurrent) : ce qu'elle expose, ce qu'elle a vendu au dernier trimestre, ce qu'elle coûte ; vous pouvez fermer la vôtre. Une concession qui vient d'ouvrir donne son premier bilan au trimestre suivant.\n· Toucher votre [b]usine[/b] : on y entre, ou on monte au bureau d'études.\n· Les voitures qui roulent sont celles qui ont été vendues, à la couleur de leur marque : la rue montre qui gagne le quartier.\n· [b]La ville change de visage d'une partie à l'autre[/b] : ville ouvrière, ville de notables, station balnéaire… La carte reste la même, mais les quartiers n'ont pas le même nombre d'acheteurs ni tout à fait les mêmes moyens. La fenêtre de la fondation le dit, et la fiche de chaque quartier donne ses chiffres : la voiture et les adresses qui gagnaient la dernière fois ne sont pas forcément les bonnes."],
 	["Votre marque", "À la fondation, vous choisissez un [b]nom[/b], une [b]couleur[/b] parmi huit teintes d'époque et un [b]emblème[/b]. La couleur est celle de vos voitures, de vos concessions et des drapeaux de votre usine ; elle ne change plus en cours de partie."],
 	["L'usine", "En haut, [b]la chaîne[/b] : vos modèles y avancent de poste en poste, au rythme de la production. Par modèle : production [b]automatique[/b] (elle suit les ventes) ou [b]objectif[/b] fixé à la main ; le stock. Pour l'usine : [b]agrandir ou réduire[/b] la capacité (l'agrandissement arrive au trimestre suivant ; [b]trois agrandissements au plus[/b], de 100 à 300 places, pour vous comme pour les concurrents : ensuite le terrain est plein). Une usine pleine laisse partir des clients ; une usine à moitié vide coûte ses frais fixes."],
 	["Le bureau d'études", "Deux onglets.\n· [b]Dessiner une voiture[/b] : type de carrosserie (berline, break, coupé, citadine, utilitaire), [b]ligne[/b] (Moderne ou Élégance : chacune sa silhouette ; selon les règles de la partie, elle change aussi les notes), moteur, finition, options, prix. Le développement prend plusieurs trimestres et coûte cher. Les notes (confort, fiabilité, économie, prestige, performances, utilité) sont celles que comparent les acheteurs de chaque quartier.\n· [b]Recherche[/b] : un budget par trimestre et un programme à la fois, rangés en trois sous-catégories — [b]Conception[/b] (vos prochaines voitures), [b]Fabrication[/b] (l'usine, toute la gamme), [b]Équipements[/b] (des options). Le premier à aboutir dépose un [b]brevet[/b] : six trimestres d'exclusivité, puis les suivants paient une licence."],
-	["Concessions", "Votre marque (notoriété, réputation, image), le [b]budget de publicité[/b], la liste de vos concessions avec leurs ventes et leur marge estimée, les quartiers où vous n'êtes pas, et ce que font vos concurrents."],
+	["Commerce", "Votre marque (notoriété, réputation, image), le [b]budget de publicité[/b], la liste de vos concessions avec leurs ventes et leur marge estimée, les quartiers où vous n'êtes pas, et ce que font vos concurrents."],
 	["Catalogue et musée", "Toutes les voitures en vente, les vôtres et celles des concurrents, avec leurs notes et leurs prix ; et les modèles retirés. C'est ici qu'on change un [b]prix[/b], qu'on [b]modernise[/b] une voiture (retouche de style, autre moteur, autre finition) ou qu'on la [b]retire[/b]."],
 	["La banque", "Le compte de résultat, la trésorerie, la valeur de l'entreprise et son historique. Vous pouvez [b]emprunter[/b] (dans la limite de votre crédit) et commander une [b]étude de marché[/b] qui chiffre ce que chaque quartier pense de chaque voiture."],
 	["Les interventions", "De temps en temps, un personnage vient vous proposer quelque chose : commande de flotte, prêt, modernisation de l'outillage, terrain cédé par la ville, transfert de technologie, match de presse, revendication du personnel. Chaque carte donne ses chiffres et son revers ; vous avez [b]deux trimestres[/b] pour répondre, et ne rien répondre vaut refus. Montclair et Adler reçoivent les mêmes offres."],
 	["Les décisions permanentes", "Trois de ces interventions se décident aussi [b]à tout moment[/b], sans attendre qu'on vous les propose, mais plus cher :\n· [b]Moderniser l'outillage[/b] (fenêtre de l'usine) : coût de revient −4 % sur les places du moment, trois fois au plus ; 25 % de plus que le devis du directeur d'usine.\n· [b]Acheter un savoir-faire[/b] (bureau d'études, Recherche) : une technologie accessible et sans brevet, acquise sur-le-champ pour deux fois ce qui reste à financer (une fois et demie quand l'ingénieur le propose).\n· [b]Faire essayer une voiture par la presse[/b] (Catalogue) : le même match que celui de la journaliste, mais vous payez la réception, et une fois par an au plus.\nQuand une occasion est en attente, la fenêtre la rappelle : c'est la même décision, moins chère."],
-	["Les concessions une par une", "Chaque quartier achète à votre concession [b]la plus proche[/b]. Dans la fenêtre [b]Concessions[/b] (ou sur la concession, dans la ville), « Gérer la concession » ouvre son bilan : ventes par modèle, marge, loyer, résultat.\n· [b]Le hall[/b] n'expose que deux modèles (trois sur un terrain en vue). Les autres s'y vendent sur catalogue, à peu près deux fois moins. Le concessionnaire expose de lui-même ce que ses acheteurs demandent le plus ; vous pouvez choisir à sa place — une berline chère dans le quartier bourgeois rapporte parfois plus que la voiture la plus demandée.\n· [b]Agrandir le hall[/b] : une place de plus, jusqu'à cinq. La fenêtre dit en combien de trimestres elle se paie.\n· [b]Remise locale[/b] : 3, 5, 8 ou 10 % sur tous les modèles, pour les acheteurs de cette concession seulement. Une remise attire moins qu'une baisse de prix affichée du même montant : elle sert à ajuster un quartier, pas à remplacer le bon prix. La fenêtre chiffre les ventes gagnées et la marge, avant de décider.\nSans rien régler, le réseau tourne : les halls sont tenus automatiquement, sans remise. Vos concurrents agrandissent leurs halls et règlent leurs remises une fois par an."],
+	["Les concessions une par une", "Chaque quartier achète à votre concession [b]la plus proche[/b]. Dans la fenêtre [b]Commerce[/b] (ou sur la concession, dans la ville), « Gérer la concession » ouvre son bilan : ventes par modèle, marge, loyer, résultat.\n· [b]Le hall[/b] n'expose que deux modèles (trois sur un terrain en vue). Les autres s'y vendent sur catalogue, à peu près deux fois moins. Le concessionnaire expose de lui-même ce que ses acheteurs demandent le plus ; vous pouvez choisir à sa place — une berline chère dans le quartier bourgeois rapporte parfois plus que la voiture la plus demandée.\n· [b]Agrandir le hall[/b] : une place de plus, jusqu'à cinq. La fenêtre dit en combien de trimestres elle se paie.\n· [b]Remise locale[/b] : 3, 5, 8 ou 10 % sur tous les modèles, pour les acheteurs de cette concession seulement. Une remise attire moins qu'une baisse de prix affichée du même montant : elle sert à ajuster un quartier, pas à remplacer le bon prix. La fenêtre chiffre les ventes gagnées et la marge, avant de décider.\nSans rien régler, le réseau tourne : les halls sont tenus automatiquement, sans remise. Vos concurrents agrandissent leurs halls et règlent leurs remises une fois par an."],
 	["Salon et rallye", "Deux occasions reviennent selon la saison. Au printemps ou à l'été, la directrice commerciale propose un [b]grand stand au Salon de l'automobile[/b] : la notoriété monte tout de suite, puis revient peu à peu vers son niveau habituel ; la carte chiffre ce que le stand rapporterait. En fin d'année, l'ingénieur en chef propose d'engager votre voiture la plus performante dans un [b]rallye[/b] : une victoire de classe fait connaître la marque et grandit sa réputation, un abandon sur panne l'abîme. Les chances sont sur la carte.\nLes occasions tournent : une famille déjà vue revient moins vite, pour laisser la place aux autres."],
 	["Ateliers et après-vente", "Chaque voiture que vous vendez reste des années dans les rues. Une concession peut ouvrir un [b]atelier[/b] (fenêtre « Gérer la concession ») : les voitures de votre marque qui roulent dans ses quartiers y viennent à l'entretien, chaque trimestre.\n· Il coûte son prix d'ouverture et un loyer de mécaniciens : tant que peu de vos voitures roulent dans ces quartiers, il perd de l'argent. La fenêtre chiffre son résultat aujourd'hui et dans deux ans, au rythme de vos ventes.\n· Une marque qu'on peut faire réparer près de chez soi se vend mieux : l'atelier attire aussi des acheteurs.\n· [b]Tarif[/b] : modéré (plus de clients reviennent, plus d'acheteurs attirés), normal, ou élevé (chaque entretien rapporte plus, mais moins de clients reviennent).\nMontclair et Adler ouvrent leurs ateliers quand ils se paient, et règlent leur tarif chaque année."],
-	["Les coups bas", "Depuis la fenêtre [b]Concessions[/b] (ou l'usine d'un concurrent sur la carte), « Ouvrir son dossier » : ce qu'on sait de lui, et trois coups, un seul par trimestre.\n· [b]Espionnage[/b] : ses projets de modèles connus pendant un an, et une part de recherche copiée. Découvert : amende et réputation ternie.\n· [b]Débauchage[/b] : son programme de recherche recule, le vôtre avance. Rien d'illégal ; refusé, il reste les frais.\n· [b]Sabotage[/b] : son usine perd la moitié de sa capacité un trimestre et il paie la remise en état. Fait le plus mal à une usine qui tourne à plein : le dossier le dit. Le plus risqué : découvert, grosse amende et réputation en baisse.\nUn coup ne rapporte que bien visé : le dossier chiffre ce qu'il y a à gagner avant de payer.\nMontclair et Adler en usent aussi, surtout contre le constructeur le mieux valorisé. Un [b]service de sécurité[/b] (fenêtre Concessions) réduit leurs chances de plus de moitié."],
+	["Les coups bas", "Depuis la [b]Direction[/b], onglet Concurrents et ville (ou l'usine d'un concurrent sur la carte), « Ouvrir son dossier » : ce qu'on sait de lui, et trois coups, un seul par trimestre.\n· [b]Espionnage[/b] : ses projets de modèles connus pendant un an, et une part de recherche copiée. Découvert : amende et réputation ternie.\n· [b]Débauchage[/b] : son programme de recherche recule, le vôtre avance. Rien d'illégal ; refusé, il reste les frais.\n· [b]Sabotage[/b] : son usine perd la moitié de sa capacité un trimestre et il paie la remise en état. Fait le plus mal à une usine qui tourne à plein : le dossier le dit. Le plus risqué : découvert, grosse amende et réputation en baisse.\nUn coup ne rapporte que bien visé : le dossier chiffre ce qu'il y a à gagner avant de payer.\nMontclair et Adler en usent aussi, surtout contre le constructeur le mieux valorisé. Un [b]service de sécurité[/b] (Direction, onglet Concurrents et ville) réduit leurs chances de plus de moitié."],
 	["La première année guidée", "À la fondation, une case à cocher : pendant 1950, un bandeau sous la barre du haut vous dit quoi regarder, étape par étape (la ville, vos concessions, l'usine, la recherche, la publicité, le bilan, la banque, les terrains, une deuxième voiture, les occasions). Chaque étape se valide quand c'est fait ; on peut en passer une ou arrêter le guide."],
 	["Ce que la démonstration ne fait pas encore", "· Une seule carte (mais six visages de ville, tirés au sort) et onze années (1950–1960) ; deux concurrents, plus Bellandi à partir de 1958.\n· L'[b]emplacement de l'usine[/b] est imposé ; seules les concessions se placent.\n· Pas d'atelier de réparation ni de service après-vente à gérer : la fiabilité joue sur la réputation et les frais de garantie, sans bâtiment.\n· Les prix sont les mêmes dans toutes vos concessions ; pas de remises ni de promotions.\n· Pas de gestion du personnel au-delà des revendications ; pas d'exportation, de compétition ni de bourse.\n· Deux [b]lignes[/b] de carrosserie par type, proches l'une de l'autre et sans effet sur les ventes ; une seule couleur par marque.\n· Les montants sont en [b]francs[/b], à l'échelle du nouveau franc de 1960 pendant toute la partie : avant 1960, on comptait en anciens francs, cent fois plus (une petite voiture valait alors plus de 400 000 F).\n· Une seule sauvegarde (plus sa copie de secours).\n· Les sons sont synthétisés ; pas encore de musique.\n· Montclair et Adler ne prennent pas de décisions permanentes : ils n'ont que les occasions de leurs personnages. Ils n'engagent pas non plus de service de sécurité."],
 ]
@@ -2958,6 +3023,17 @@ func _annuaire() -> void:
 	var v := U.vbox(12)
 	v.add_child(U.titre("Votre équipe et la ville", 28, S.BORDEAUX))
 	v.add_child(U.texte("[i]Ce que chacun vous dirait aujourd'hui, d'après la situation de l'entreprise et de la ville.[/i]", 15))
+	v.add_child(_defilant(corps_annuaire(), size.y - 280))
+	var b := U.bouton_fort("Fermer", fermer_fenetres, S.VERT, 18)
+	b.custom_minimum_size.x = 220
+	b.size_flags_horizontal = Control.SIZE_SHRINK_END
+	v.add_child(b)
+	fenetre(v, 1000)
+
+
+## Ceux qui travaillent pour vous, vos conseils, ceux de la ville : ce que chacun dirait aujourd'hui. Sert à la fenêtre
+## de l'équipe et, depuis la 0.12a1, à l'onglet « Votre équipe » de la Direction (`colonnes` : portraits par rangée).
+func corps_annuaire(colonnes := 2) -> Control:
 	var corps := U.vbox(14)
 	# ceux qui travaillent pour vous, puis ceux de la ville, qui ne sont pas à vos ordres
 	for groupe in [["Votre équipe", P.presents(P.EQUIPE, Jeu.world)], ["Vos conseils", P.presents(P.CONSEILS, Jeu.world)], ["En ville", P.VILLE]]:
@@ -2965,7 +3041,7 @@ func _annuaire() -> void:
 			continue
 		corps.add_child(U.titre(groupe[0], 21))
 		var grille := GridContainer.new()
-		grille.columns = 2
+		grille.columns = colonnes
 		grille.add_theme_constant_override("h_separation", 26)
 		grille.add_theme_constant_override("v_separation", 16)
 		for id in groupe[1]:
@@ -2985,12 +3061,27 @@ func _annuaire() -> void:
 			else:
 				grille.add_child(pv)
 		corps.add_child(grille)
-	v.add_child(_defilant(corps, size.y - 280))
-	var b := U.bouton_fort("Fermer", fermer_fenetres, S.VERT, 18)
-	b.custom_minimum_size.x = 220
-	b.size_flags_horizontal = Control.SIZE_SHRINK_END
-	v.add_child(b)
-	fenetre(v, 1000)
+	return corps
+
+
+## Le rang du joueur parmi les constructeurs encore debout, par la valeur de l'entreprise : [rang, nombre].
+func rang_joueur() -> Array:
+	if not Jeu.en_cours() or Jeu.joueur == null:
+		return [0, 0]
+	var moi: float = Jeu.joueur.value()
+	var rang := 1
+	var n := 0
+	for c in Jeu.world.companies:
+		if c == null or c.bankrupt or c.capacity <= 0:
+			continue
+		n += 1
+		if c != Jeu.joueur and c.value() > moi:
+			rang += 1
+	return [rang, maxi(n, 1)]
+
+
+func _rang_court(n: int) -> String:
+	return "1er" if n == 1 else "%de" % n
 
 
 # ----------------------------------------------------------------------------- les interlocuteurs en ville (0.10a3)
@@ -4201,6 +4292,7 @@ func contempler(oui: bool, force := false) -> void:
 		c.add_child(_sortie_contemplation)
 	_sortie_contemplation.visible = oui
 	_maj_cote()
+	_maj_lectures()
 
 
 # ----------------------------------------------------------------------------- le film de la ville (0.10a6)

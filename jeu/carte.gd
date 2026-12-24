@@ -37,6 +37,10 @@ var colonne := Rect2()              # 0.11a6 : la colonne de gauche de l'interfa
 var allure := 1.0                    # 0.11a5 : vitesse des animations de la ville (0 : tout s'arrête) ; réglée par principal.gd
 var _points_vue := Vector3.ZERO      # la vue au dernier dessin des points (position, zoom)
 var zoom := 0.1
+## 0.12a1 : la lecture de la carte — « ville » (les noms seulement), « commerce » (vos ventes par quartier, vos
+## concessions, les terrains à vendre), « industrie » (les usines), « concurrence » (les parts de chacun, qui tient quoi).
+## Seul le calque des étiquettes en dépend : la ville dessinée ne change pas.
+var lecture := "ville"
 var survol := ""                   # quartier, usage d'usine ("usine_joueur"...), "lot:<id>" ou ""
 var choix := ""                    # quartier sélectionné
 var lot_choix := ""                # terrain sélectionné
@@ -1109,30 +1113,45 @@ class _Calque:
 	extends Control
 	var carte
 	var dessins := 0                   # pour les tests
+	var ecrits: Array = []             # les étiquettes du dernier dessin : [ligne 1, ligne 2] (pour les tests)
 
 	func _draw() -> void:
 		if carte == null or not Jeu.en_cours():
 			return
 		dessins += 1
+		ecrits = []
 		var f := S.police("Bitter", 700)
 		var f2 := S.police("SourceSans3", 600)
 		var z: float = carte.zoom
 		var lisible := clampf(z / 0.09, 0.75, 1.5)
-		# contours : sélection, survol, fondation
+		var lecture: String = carte.lecture if not carte.fondation else "ville"
+		# contours : sélection, survol, fondation ; et, selon la lecture, la part du joueur ou la marque en tête
 		for q in carte._bords:
 			var col := Color.TRANSPARENT
 			var epais := 0.0
+			if lecture == "commerce" and D.DISTRICT.has(q):
+				var part := _part_joueur(q)
+				col = Color(0.5, 0.5, 0.5, 0.8) if part < 0.0 else Color("b0281c").lerp(Color("2f8a4e"), clampf(part / 0.4, 0.0, 1.0))
+				epais = 3.5
+			elif lecture == "concurrence" and D.DISTRICT.has(q):
+				var tete = _en_tete(q)
+				col = Jeu.couleur(tete) if tete != null else Color(1, 1, 1, 0.45)
+				epais = 3.5
 			if q == carte.choix:
 				col = S.OR
 				epais = 3.5
-			elif carte.surlignes.has(q):
+			elif carte.surlignes.has(q) and epais <= 0.0:
 				col = Color("f3e3a6")
 				epais = 3.0
-			elif q == carte.survol:
+			elif q == carte.survol and epais <= 0.0:
 				col = Color(1, 1, 1, 0.55)
 				epais = 2.0
 			if epais > 0:
+				# en lecture « commerce » ou « concurrence », un liseré clair sous la couleur : elle se lit sur les toits
+				var lisere: bool = lecture in ["commerce", "concurrence"] and D.DISTRICT.has(q) and q != carte.choix
 				for s in carte._bords[q]:
+					if lisere:
+						draw_line(carte.plan_vers_ecran(s[0]), carte.plan_vers_ecran(s[1]), Color(0.98, 0.96, 0.92, 0.75), epais + 3.0, true)
 					draw_line(carte.plan_vers_ecran(s[0]), carte.plan_vers_ecran(s[1]), col, epais, true)
 		# terrains libres du quartier choisi (ou survolé) : « à vendre »
 		if carte.choix != "":
@@ -1142,6 +1161,14 @@ class _Calque:
 				var a: Dictionary = carte.ville.parcelle(t["id"])
 				_cadre_terrain(a, S.OR if t["id"] == carte.lot_choix else Color(1, 1, 1, 0.85), 3.0 if t["id"] == carte.lot_choix else 2.0)
 				_etiquette(carte.vers_ecran(carte.ville.centre_parcelle(a)) - Vector2(0, 8), "À vendre", "", f2, f2, int(13 * lisible), 0, Color("fbf6ea"), S.OR)
+		# lecture « commerce » : tous les terrains à vendre sont encadrés, pas seulement ceux du quartier choisi
+		if lecture == "commerce":
+			for q in Ville.QUARTIERS:
+				if q == carte.choix:
+					continue
+				for t in Jeu.terrains_concession(q):
+					if Jeu.occupant(t["id"]) == null:
+						_cadre_terrain(carte.ville.parcelle(t["id"]), Color(1, 1, 1, 0.8), 2.0)
 		# fondation : tous les terrains libres sont montrés, ceux qu'on a choisis en or
 		if carte.fondation:
 			for q in Ville.QUARTIERS:
@@ -1162,19 +1189,23 @@ class _Calque:
 		# concessions (elles recouvraient leur texte), et passent devant les points de la circulation
 		var poses: Array = []
 		for id in carte._concessions:
-			if Jeu.occupant(id) == null:
+			if Jeu.occupant(id) == null or lecture == "industrie" or (lecture == "commerce" and Jeu.occupant(id) != Jeu.joueur):
 				continue
 			var pc: Vector2 = carte.vers_ecran(carte.ville.centre_parcelle(carte.ville.parcelle(id)) - Vector2(0, Ville.L * 0.42))
 			var rc := clampf(11 * lisible, 8, 18) + 3.0
 			poses.append(Rect2(pc - Vector2(rc, rc), Vector2(rc, rc) * 2.0))
 		for q in Ville.QUARTIERS:
+			if lecture == "industrie":
+				break
 			var p: Vector2 = carte.vers_ecran(carte.ville.centre_quartier(q))
 			var fond := S.PAPIER if q != carte.survol else Color("fbf6ea")
-			poses.append(_etiquette(p, D.DISTRICT[q].name.to_upper(), _parts(q), f, f2, int(15 * lisible * S.echelle_texte), int(14 * lisible * S.echelle_texte),
+			# la ville : le nom seul ; le commerce : vos ventes ; la concurrence : les parts de chacun
+			var detail := "" if lecture == "ville" else (_ventes(q) if lecture == "commerce" else _parts(q))
+			poses.append(_etiquette(p, D.DISTRICT[q].name.to_upper(), detail, f, f2, int(15 * lisible * S.echelle_texte), int(14 * lisible * S.echelle_texte),
 					fond, S.OR if q == carte.choix else S.BORD, poses))
 		for usage in Ville.USAGES_USINE:
 			var c = Jeu.entreprise_usine(usage)
-			if c == null:
+			if c == null or lecture == "commerce":
 				continue
 			var a: Dictionary = {}
 			for t in carte.ville.parcelles:
@@ -1185,17 +1216,30 @@ class _Calque:
 			var l2 := ("%d voitures par trimestre" % c.capacity) if c.capacity > 0 else "usine à construire"
 			if c.capacity > 0 and not c.ateliers.is_empty():         # règles 0.10 : les ateliers de l'usine
 				l2 += " · %d atelier%s" % [c.ateliers.size(), "s" if c.ateliers.size() > 1 else ""]
+			if lecture == "ville" and c.capacity > 0:
+				l2 = ""                                              # 0.12a1 : en lecture « ville », le nom suffit
+			elif lecture == "industrie" and c == Jeu.joueur and c.capacity > 0:
+				if c.last.has("util"):
+					l2 += " · utilisée à %d %%" % int(round(100.0 * float(c.last["util"])))
+				var stock := 0
+				for m in c.active_models():
+					stock += int(m.stock)
+				l2 += " · %d en stock" % stock
 			# étiquette pleine, à la couleur de la marque
 			var col_u: Color = Jeu.couleur(c)
 			poses.append(_etiquette(p, nom, l2, f, f2, int(15 * lisible * S.echelle_texte), int(14 * lisible * S.echelle_texte),
 					col_u.lightened(0.12) if usage == carte.survol else col_u, S.PAPIER_CLAIR, poses, S.PAPIER_CLAIR, Color("e4d8bf")))
-		# pastilles des concessions
+		# pastilles des concessions (aucune en lecture « industrie » ; en « commerce », celles des autres s'effacent)
 		for id in carte._concessions:
 			var c: T.Company = Jeu.occupant(id)
-			if c == null:
+			if c == null or lecture == "industrie":
 				continue
 			var p: Vector2 = carte.vers_ecran(carte.ville.centre_parcelle(carte.ville.parcelle(id)) - Vector2(0, Ville.L * 0.42))
 			var rr := clampf(11 * lisible, 8, 18)
+			if lecture == "commerce" and c != Jeu.joueur:
+				var cc: Color = Jeu.couleur(c)
+				draw_circle(p, rr * 0.55, Color(cc.r, cc.g, cc.b, 0.55))
+				continue
 			draw_circle(p, rr, Jeu.couleur(c))
 			draw_arc(p, rr, 0, TAU, 24, S.PAPIER_CLAIR, 2.0, true)
 			var lettre: String = Jeu.initiale(c)
@@ -1230,6 +1274,7 @@ class _Calque:
 	## Étiquette centrée sous p ; descend tant qu'elle chevauche une étiquette déjà posée. Renvoie son cadre.
 	func _etiquette(p: Vector2, l1: String, l2: String, f: Font, f2: Font, fs: int, fs2: int, fond: Color, bord: Color,
 			poses: Array = [], encre: Color = S.ENCRE, encre2: Color = S.ENCRE_DOUCE) -> Rect2:
+		ecrits.append([l1, l2])
 		var w := f.get_string_size(l1, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		var w2 := f2.get_string_size(l2, HORIZONTAL_ALIGNMENT_LEFT, -1, fs2).x if l2 != "" else 0.0
 		var lw := maxf(w, w2) + 20
@@ -1251,6 +1296,40 @@ class _Calque:
 		if l2 != "":
 			draw_string(f2, Vector2(r.get_center().x - w2 / 2, r.position.y + fs + 5 + fs2), l2, HORIZONTAL_ALIGNMENT_LEFT, -1, fs2, encre2)
 		return r
+
+	## Part du joueur dans les ventes du quartier au dernier trimestre (-1 : aucune vente connue).
+	func _part_joueur(k: String) -> float:
+		var mk: Dictionary = Jeu.world.market.get(k, {})
+		var total := 0.0
+		for c in Jeu.world.companies:
+			if c != null:
+				total += mk.get(c.name, 0.0)
+		if total <= 0.0 or Jeu.joueur == null:
+			return -1.0
+		return float(mk.get(Jeu.joueur.name, 0.0)) / total
+
+	## Le constructeur qui vend le plus dans le quartier (null : aucune vente connue).
+	func _en_tete(k: String):
+		var mk: Dictionary = Jeu.world.market.get(k, {})
+		var tete = null
+		var mieux := 0.0
+		for c in Jeu.world.companies:
+			if c != null and float(mk.get(c.name, 0.0)) > mieux:
+				mieux = float(mk.get(c.name, 0.0))
+				tete = c
+		return tete
+
+	## Lecture « commerce » : ce que le joueur vend dans le quartier, sur combien d'acheteurs.
+	func _ventes(k: String) -> String:
+		var mk: Dictionary = Jeu.world.market.get(k, {})
+		if not mk.has("n") or Jeu.joueur == null:
+			return "pas encore de ventes"
+		var part := _part_joueur(k)
+		var ici: String = "" if Jeu.joueur.dealers.has(k) else " · sans concession ici"
+		if part < 0.0:
+			return "aucune vente" + ici
+		var n := int(round(mk.get(Jeu.joueur.name, 0.0)))
+		return "vous : %d vente%s · %d %% du marché%s" % [n, "s" if n > 1 else "", int(round(100.0 * part)), ici]
 
 	func _parts(k: String) -> String:
 		var mk: Dictionary = Jeu.world.market.get(k, {})

@@ -411,7 +411,7 @@ static func etat(id: String, jeu) -> String:
 		"publicitaire":
 			var t := "Notoriété de la marque : [b]%d %%[/b] des acheteurs la connaissent. Budget de réclame : %s par trimestre." % [int(round(100 * c.awareness)), Fmt.money(c.ad_budget)]
 			if c.campagnes.is_empty():
-				t += " Aucune campagne en cours : une affiche fait connaître la marque, un lancement fait vendre un modèle (fenêtre Concessions)."
+				t += " Aucune campagne en cours : une affiche fait connaître la marque, un lancement fait vendre un modèle (Commerce, onglet Publicité et image)."
 			else:
 				var noms := []
 				for x in c.campagnes:
@@ -468,6 +468,6 @@ static func etat(id: String, jeu) -> String:
 			if int(c.coups_mem.get("_", -99)) == w.t:
 				t += " Un coup a déjà été tenté ce trimestre : le prochain attendra."
 			else:
-				t += " Un coup est possible ce trimestre : ouvrez le dossier d'un concurrent (fenêtre Concessions)."
+				t += " Un coup est possible ce trimestre : ouvrez le dossier d'un concurrent (Direction, onglet Concurrents et ville)."
 			return t
 	return ""
