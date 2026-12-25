@@ -4,6 +4,7 @@ extends Control
 
 const D = preload("res://moteur/D.gd")
 const T = preload("res://moteur/types.gd")
+const Us = preload("res://moteur/usine.gd")
 const E = preload("res://moteur/moteur.gd")
 const S = preload("res://jeu/style.gd")
 const U = preload("res://jeu/ui.gd")
@@ -418,9 +419,34 @@ func _liste_terrains(k: String) -> void:
 		panneau.add_child(boite)
 
 
+# ----------------------------------------------------------------------------- un terrain industriel (0.15a5)
+func _terrain_industriel(cle: String, c: T.Company) -> void:
+	var s: Dictionary = Us.p()["sites"][cle]
+	panneau.add_child(U.titre(s["nom"], 26, Jeu.encre(c) if c != null else S.BORDEAUX))
+	panneau.add_child(U.texte("Terrain industriel %s." % s["ou"], 16))
+	var ouvrir := func():
+		get_tree().call_group("principal", "ouvrir_usines")
+	if c == null:
+		panneau.add_child(U.texte(s["atout"], 16))
+		panneau.add_child(U.ligne("Terrain", Fmt.money(Us.devis(Jeu.world, Jeu.joueur, cle, int(Us.p()["places"][0]), 0.0)["terrain"])))
+		panneau.add_child(U.bouton_fort("Bâtir une usine ici…", ouvrir, S.VERT, 18))
+		return
+	var u := Us.site(c, cle)
+	panneau.add_child(U.ligne("Usine %s" % Jeu.de(c.name), "%d voitures par trimestre" % int(u["places"])))
+	if int(u["reste"]) > 0:
+		panneau.add_child(U.ligne("Chantier", "encore %d trimestre%s" % [int(u["reste"]), "s" if int(u["reste"]) > 1 else ""]))
+	if c == Jeu.joueur:
+		panneau.add_child(U.ligne("Elle fabrique", D.BODIES[u["corps"]].name if String(u.get("corps", "")) != "" else "toute la gamme"))
+		panneau.add_child(U.bouton_fort("Régler cette usine…", ouvrir, S.VERT, 18))
+
+
 # ----------------------------------------------------------------------------- une usine
 func _usine(usage: String) -> void:
 	var c: T.Company = Jeu.entreprise_usine(usage)
+	if usage.begins_with("usine_site_"):
+		if Jeu.world.chaine:
+			_terrain_industriel(usage.substr(11), c)
+		return
 	if c == null:
 		return
 	var du_joueur := c == Jeu.joueur

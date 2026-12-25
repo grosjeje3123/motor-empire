@@ -7,6 +7,7 @@ const Profil = preload("res://jeu/profil.gd")
 const D = preload("res://moteur/D.gd")
 const T = preload("res://moteur/types.gd")
 const E = preload("res://moteur/moteur.gd")
+const Us = preload("res://moteur/usine.gd")
 const IA = preload("res://moteur/ia.gd")
 const O = preload("res://moteur/offres.gd")
 const K = preload("res://moteur/coups.gd")
@@ -108,6 +109,7 @@ func nouvelle_partie(nom: String, graine: int = -1, visage: String = "") -> void
 		if visage == "":
 			visage = "hasard"
 	world = IA.new_world(graine, false, null, false, fin_voulue, true, REGLES, 1.0, 1.0, visage)
+	world.chaine = world.regles_010()          # 0.15a5 : la chaîne, le parc et les autres usines (moteur/usine.gd)
 	joueur = T.Company.new(nom, false)
 	regler_difficulte(difficulte)
 	world.companies.insert(0, joueur)
@@ -567,6 +569,8 @@ func usine_de(c: T.Company) -> String:
 
 
 func entreprise_usine(usage: String) -> T.Company:
+	if usage.begins_with("usine_site_"):             # 0.15a5 : une autre usine, sur un terrain pris à la campagne
+		return Us.occupant(world, usage.substr(11)) if world != null else null
 	var i := USINES.find(usage)
 	if i == 0:
 		return joueur
@@ -616,7 +620,7 @@ func materiau_marque(c: T.Company, chemin: String) -> Material:
 ## partie est gardée en mémoire ; « Annuler » la rétablit, tant qu'aucune autre commande n'a été passée et que le
 ## trimestre n'est pas joué (rien n'est calculé avant la fin du trimestre : annuler ne refait aucun tirage).
 const ANNULABLES := ["change_capacity", "lab_hire", "lab_fire", "market_study", "enlarge_hall", "open_garage", "close_garage",
-		"campaign_start", "set_research", "industrie", "design_model", "modernize_model", "build_workshop", "anniversary", "retire",
+		"campaign_start", "set_research", "industrie", "chaine_machine", "parc_agrandir", "usine_batir", "usine_vendre", "design_model", "modernize_model", "build_workshop", "anniversary", "retire",
 		"dealer_open", "dealer_close", "annex_close", "abandon_dev"]
 var annulable := {}               # {"texte": la partie avant la dernière dépense, "quoi": ce qu'elle a annoncé}
 var _silence := false

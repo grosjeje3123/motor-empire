@@ -7,6 +7,7 @@ const E = preload("res://moteur/moteur.gd")
 const S = preload("res://jeu/style.gd")
 const U = preload("res://jeu/ui.gd")
 const Fmt = preload("res://moteur/fmt.gd")
+const Us = preload("res://moteur/usine.gd")
 const Chaine = preload("res://jeu/chaine.gd")
 const O = preload("res://moteur/offres.gd")
 const P = preload("res://jeu/personnages.gd")
@@ -22,7 +23,9 @@ func _ready() -> void:
 
 
 ## Quatre grands boutons (0.10) : chacun ouvre sa partie de l'usine, sous la chaîne et les chiffres du trimestre.
-const SECTIONS := [["produire", "Produire", "Ce que fabrique chaque modèle, en automatique ou à la main."],
+const SECTIONS := [["produire", "Produire", "Ce que fabrique chaque modèle, en automatique ou à la main, et le parc des voitures neuves."],
+		["chaine", "La chaîne", "Les cinq postes : qui retient les autres, les équipes, les machines, la cadence."],
+		["usines", "Usines", "Agrandir l'usine, ou en bâtir une autre sur un terrain de la ville."],
 		["moderniser", "Moderniser", "L'outillage : coût de revient plus bas, contre un chantier."],
 		["agrandir", "Agrandir", "La capacité de l'usine : extension au trimestre suivant, ou vente de places."],
 		["personnel", "Personnel", "Salaires, grèves, ce que dit le délégué."],
@@ -36,29 +39,41 @@ func rafraichir() -> void:
 	U.vider(liste)
 	var c := Jeu.joueur
 	var w := Jeu.world
-	liste.add_child(U.titre("La chaîne, ce trimestre", 22, S.BORDEAUX))
-	liste.add_child(_chaine(c, w))
+	# 0.15a5 : les boutons d'abord ; l'atelier dessiné n'est là que pour ce qui s'y règle (produire, la chaîne)
+	if not w.chaine and section in ["chaine", "usines"]:
+		section = "produire"
+	elif w.chaine and section == "agrandir":
+		section = "usines"
 	var units: Dictionary = E.forecast(w, c)[0]
 	var prevu := 0.0
 	for m in c.active_models():
 		prevu += units.get(m, 0.0)
-	liste.add_child(_tableau(c, w, prevu))
-	# les quatre boutons
 	var sel := U.hbox(10)
 	for x in SECTIONS:
 		if x[0] == "ateliers" and not w.regles_010():
 			continue
+		if x[0] in ["chaine", "usines"] and not w.chaine or x[0] == "agrandir" and w.chaine:
+			continue                                 # 0.15a5 : « Usines » remplace « Agrandir » (anciennes sauvegardes : comme avant)
 		var b := U.bouton_fort(x[1], func(): section = x[0]; rafraichir(), S.VERT if section == x[0] else S.BARRE, 19)
 		b.tooltip_text = x[2]
-		b.custom_minimum_size = Vector2(200, 66)
+		b.custom_minimum_size = Vector2(160, 66)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		sel.add_child(b)
 	liste.add_child(sel)
+	if section in ["produire", "chaine"] or not w.chaine:
+		liste.add_child(_chaine(c, w))
+	if section != "chaine":
+		liste.add_child(_tableau(c, w, prevu))
 	match section:
 		"moderniser":
 			_section_moderniser(c, w)
 		"agrandir":
 			_section_agrandir(c, w, prevu)
+		"chaine":
+			_section_chaine(c, w, units)
+		"usines":
+			_section_agrandir(c, w, prevu)
+			_section_usines(c, w)
 		"personnel":
 			_section_personnel(c, w)
 		"ateliers":
@@ -80,16 +95,18 @@ func _tableau(c: T.Company, w: T.World, prevu: float) -> Control:
 	var stock := 0
 	for m in c.active_models():
 		stock += m.stock
-	for x in [["Capacité", "%d" % c.capacity + ((" +%d" % c.pending_capacity) if c.pending_capacity else ""), "voitures par trimestre"],
+	var places := Us.places_parc(w, c) if w.chaine else 0
+	var utile := E.capacite_utile(w, c, _volumes(c, w))
+	for x in [["Capacité", "%d" % int(round(utile)) + ((" +%d" % c.pending_capacity) if c.pending_capacity else ""), "voitures par trimestre"],
 			["Demande prévue", "%d" % int(round(prevu)), "voitures ce trimestre"],
 			["Utilisation", "%d %%" % int(round(util * 100)), "au dernier trimestre"],
 			["Coût de revient", Fmt.money(cout / maxi(1, n)) if n > 0 else "—", "moyen par voiture"],
-			["En stock", "%d" % stock, "voitures"]]:
+			["En stock", "%d" % stock, "voitures" if places == 0 else "pour %d places de parc" % places]]:
 		var p := U.panneau(S.PAPIER_CLAIR, 10)
 		var v := U.vbox(0)
 		p.add_child(v)
 		v.add_child(U.label(x[0], 13, S.ENCRE_DOUCE, 600))
-		v.add_child(U.titre(x[1], 24, S.NEGATIF if (x[0] == "Utilisation" and util > 0.97) else S.ENCRE))
+		v.add_child(U.titre(x[1], 24, S.NEGATIF if (x[0] == "Utilisation" and util > 0.97) or (x[0] == "En stock" and places > 0 and stock > places) else S.ENCRE))
 		v.add_child(U.label(x[2], 12, S.ENCRE_DOUCE))
 		p.custom_minimum_size.x = 150
 		cases.add_child(p)
@@ -111,11 +128,21 @@ func _proposition(c: T.Company, w: T.World, prevu: float) -> Array:
 	var util: float = c.last.get("util", 0.0)
 	if c.pending_capacity > 0:
 		return ["Le chantier d'agrandissement avance : %d places de plus au prochain trimestre." % c.pending_capacity, "", Callable()]
+	if w.chaine:
+		var trop := Us.debordement(w, c)
+		if trop["n"] > 0:
+			return ["Le parc déborde : %d voitures dorment dehors, et ça nous coûte %s ce trimestre. Il faut produire moins, vendre moins cher, ou agrandir le parc." % [trop["n"], Fmt.money(trop["cout"])], "Voir le parc", func(): section = "produire"; rafraichir()]
+		var vol := _volumes(c, w)
+		var g := Us.goulot(c, vol)
+		if c.equipes.size() == 5 and Us.rendement(w, c, vol) < 0.95 * Us.cadence(c, "debit", 1.0) and g >= 0:
+			return ["Le poste « %s » retient toute la chaîne : on ne sort que %d %% de ce que l'usine peut donner." % [_nom_poste(g), int(round(100 * Us.rendement(w, c, vol)))], "Régler la chaîne", func(): section = "chaine"; rafraichir()]
 	if prevu * 1.1 > c.capacity:
 		var n := 50 if prevu * 1.1 - c.capacity < 60 else 100
 		if E.agrandissements_restants(w, c) > 0:
 			n = clampi(int(ceil((prevu * 1.1 - c.capacity) / 100.0)) * 100, 100, E.pas_maxi_usine(w))
 		if E.agrandissements_restants(w, c) == 0:
+			if w.chaine:
+				return ["Patron, la demande dépasse l'usine, et le terrain est plein. Il reste des terrains en ville pour en bâtir une autre.", "Voir les terrains", func(): section = "usines"; rafraichir()]
 			return ["Patron, la demande dépasse l'usine, mais le terrain est plein : elle a fait ses trois agrandissements. Il faudra vendre un peu plus cher, ou racheter l'usine d'un concurrent.", "", Callable()]
 		if n * D.CAPEX_UNIT <= c.cash:
 			return ["Patron, avec %d voitures demandées l'usine ne suivra pas. Je peux lancer %d places de plus dès ce trimestre." % [int(round(prevu)), n],
@@ -136,6 +163,322 @@ func _proposition(c: T.Company, w: T.World, prevu: float) -> Array:
 	return ["Tout tourne : %d %% de l'usine occupée au dernier trimestre." % int(round(util * 100)), "", Callable()]
 
 
+# ----------------------------------------------------------------------------- la chaîne (0.15a5)
+static func _nom_poste(i: int) -> String:
+	return Us.p()["noms"][Us.POSTES[i]]
+
+
+## Ce que l'usine va fabriquer : la demande prévue, ou l'objectif réglé à la main. Les postes sont jugés là-dessus.
+func _volumes(c: T.Company, w: T.World) -> Dictionary:
+	var units: Dictionary = E.forecast(w, c)[0]
+	var out := {}
+	for m in c.active_models():
+		out[m] = float(units.get(m, 0.0)) if m.auto_prod else float(m.target)
+	return out if D.psum(out.values()) > 0.0 else {}
+
+
+func _section_chaine(c: T.Company, w: T.World, _units: Dictionary) -> void:
+	var vol := _volumes(c, w)
+	var debits := Us.debits(c, vol)
+	var goulot := Us.goulot(c, vol)
+	var parts := Us.repartition(c, vol)
+	var a_la_main: bool = c.equipes.size() == 5
+	var r := Us.rendement(w, c, vol)
+	var tete := U.hbox(14)
+	var t := U.titre("Cinq postes, %d équipes : le plus lent commande" % int(Us.p()["equipes"]), 22)
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tete.add_child(t)
+	var sortie := U.label("La chaîne sort %d voitures par trimestre (%d %%)" % [int(round(c.capacity * r)), int(round(100 * r))], 18, S.NEGATIF if r < 0.95 * Us.cadence(c, "debit", 1.0) else S.POSITIF, 700)
+	sortie.set_meta("chaine_sortie", true)
+	tete.add_child(sortie)
+	liste.add_child(tete)
+	liste.add_child(U.texte("Un utilitaire demande de la tôle et de la soudure, un coupé de la peinture et de la finition : quand la gamme change, le poste qui retient les autres change aussi.", 15))
+	var h := U.hbox(12)
+	liste.add_child(h)
+	for i in 5:
+		var pn := U.panneau(Color("f6dcd2") if i == goulot and a_la_main else S.PAPIER_CLAIR, 12)
+		pn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pn.custom_minimum_size.x = 190
+		pn.set_meta("poste", i)
+		var v := U.vbox(6)
+		pn.add_child(v)
+		v.add_child(U.titre(_nom_poste(i), 18, S.NEGATIF if i == goulot and a_la_main else S.ENCRE))
+		var d: float = debits[i] * (float(Us.p()["main"]) if a_la_main else 1.0)
+		v.add_child(U.jauge(clampf(d * 66.0, 0.0, 100.0), S.NEGATIF if i == goulot and a_la_main else S.VERT, 66.0, 164, 14))
+		v.add_child(U.label("débit %d %%" % int(round(100 * d)) + (" — il retient les autres" if i == goulot and a_la_main else ""), 14, S.NEGATIF if i == goulot and a_la_main else S.ENCRE_DOUCE))
+		var e := U.hbox(6)
+		var moins := U.bouton("−", _deplacer.bind(i, -1), "", 24)
+		var plus := U.bouton("+", _deplacer.bind(i, 1), "", 24)
+		for b in [moins, plus]:
+			b.custom_minimum_size = Vector2(58, 58)
+		moins.set_meta("equipe_moins", i)
+		plus.set_meta("equipe_plus", i)
+		var n := U.vbox(0)
+		n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var nl := U.label(str(int(parts[i])) if a_la_main else Fmt.fr(parts[i], 1), 24, S.ENCRE, 700)
+		nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var ne := U.label("équipes", 12, S.ENCRE_DOUCE)
+		ne.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		n.add_child(nl)
+		n.add_child(ne)
+		e.add_child(moins)
+		e.add_child(n)
+		e.add_child(plus)
+		v.add_child(e)
+		var cle: String = Us.POSTES[i]
+		if c.machines.has(cle):
+			v.add_child(U.texte("[color=#2f6b3a][b]%s[/b] : +%d %%[/color]" % [Us.p()["machines"][cle], int(round(100 * (float(Us.p()["machine"]["debit"]) - 1.0)))], 14))
+		else:
+			var prix := Us.prix_machine(w, c)
+			var bm := U.bouton("%s\n%s" % [Us.p()["machines"][cle], Fmt.money(prix)], func(): Jeu.commande({"cmd": "chaine_machine", "poste": cle}), "Le poste va %d %% plus vite, pour toujours." % int(round(100 * (float(Us.p()["machine"]["debit"]) - 1.0))), 14)
+			bm.custom_minimum_size = Vector2(0, 58)
+			bm.set_meta("machine", cle)
+			bm.disabled = prix > c.cash + maxf(0.0, c.credit_line() - c.debt)
+			v.add_child(bm)
+		h.add_child(pn)
+	var bas := U.hbox(10)
+	var lucien := P.nom("directeur_usine").get_slice(" ", 0)
+	var auto := U.bouton_fort("%s répartit les équipes" % lucien, func(): Jeu.commande({"cmd": "chaine_equipes"}, false), S.VERT if not a_la_main else S.BARRE, 16)
+	auto.set_meta("chaine_auto", true)
+	var prop := U.bouton("Partir de sa proposition", func(): Jeu.commande({"cmd": "chaine_equipes", "equipes": Us.conseil(c, vol)}, false), "La meilleure répartition pour la gamme d'aujourd'hui ; à vous de la corriger quand elle changera.", 16)
+	prop.set_meta("chaine_conseil", true)
+	for b in [auto, prop]:
+		b.custom_minimum_size.y = 58
+		bas.add_child(b)
+	bas.add_child(U.texte("[color=#6b5d4f]%s[/color]" % ("Réglée à la main, une chaîne équilibrée rend jusqu'à %d %% de mieux ; mal réglée, elle perd bien plus." % int(round(100 * (float(Us.p()["main"]) - 1.0))) if a_la_main
+			else "%s suit la gamme tout seul et sort exactement la capacité. À la main, on peut faire un peu mieux… ou bien pire." % lucien), 15))
+	bas.get_child(2).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	liste.add_child(bas)
+	liste.add_child(U.separateur())
+	liste.add_child(U.titre("La cadence", 20))
+	var hc := U.hbox(12)
+	for x in [["douce", "10 % de voitures en moins, fiabilité +2, prestige +1. L'atelier est content."], ["", "Ni pressée, ni fignolée."], ["forcee", "12 % de voitures en plus, fiabilité −3, prestige −1. Le délégué viendra plus vite réclamer."]]:
+		var nom: String = "Normale" if x[0] == "" else String(Us.p()["cadences"][x[0]]["nom"])
+		var pn := U.vbox(4)
+		pn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var b := U.bouton_fort(nom, func(): Jeu.commande({"cmd": "chaine_cadence", "cadence": x[0]}, false), S.VERT if c.cadence == x[0] else S.BARRE, 17)
+		b.custom_minimum_size.y = 58
+		b.set_meta("cadence", x[0])
+		pn.add_child(b)
+		pn.add_child(U.texte(x[1], 14))
+		hc.add_child(pn)
+	liste.add_child(hc)
+
+
+## Une équipe de plus à un poste, prise à celui qui a le plus d'avance ; une de moins, donnée au plus lent.
+func _deplacer(i: int, sens: int) -> void:
+	var c := Jeu.joueur
+	var vol := _volumes(c, Jeu.world)
+	var e: Array = c.equipes.duplicate() if c.equipes.size() == 5 else Us.conseil(c, vol)
+	var essai := T.Company.new()
+	essai.models = c.models
+	essai.machines = c.machines
+	essai.equipes = e
+	var d := Us.debits(essai, vol)
+	var autre := -1
+	for k in 5:
+		if k == i or (sens > 0 and e[k] <= 1):
+			continue
+		if autre < 0 or (d[k] > d[autre] if sens > 0 else d[k] < d[autre]):
+			autre = k
+	if autre < 0 or (sens < 0 and e[i] <= 1):
+		return
+	e[i] += sens
+	e[autre] -= sens
+	Jeu.commande({"cmd": "chaine_equipes", "equipes": e}, false)
+
+
+# ----------------------------------------------------------------------------- le parc des voitures neuves (0.15a5)
+func _parc(c: T.Company, w: T.World) -> void:
+	if not w.chaine:
+		return
+	var places := Us.places_parc(w, c)
+	var stock := Us.stock_total(c)
+	var pn := U.panneau(S.PAPIER_CLAIR, 12)
+	liste.add_child(pn)
+	var h := U.hbox(18)
+	pn.add_child(h)
+	var dessin := _Parc.new()
+	dessin.places = places
+	dessin.stock = stock
+	for m in c.active_models():
+		if m.stock > 0:
+			dessin.modeles.append([m.stock, Jeu.sprite_marque(c, m.spec.body, m)])
+	dessin.set_meta("parc", true)
+	dessin.garer()
+	h.add_child(dessin)
+	var v := U.vbox(6)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(v)
+	v.add_child(U.titre("Le parc des voitures neuves", 20))
+	v.add_child(U.ligne("Occupé", "%d voitures sur %d places" % [stock, places], S.NEGATIF if stock > places else S.ENCRE))
+	var trop := Us.debordement(w, c)
+	if trop["n"] > 0:
+		v.add_child(U.texte("[color=#a33a2a][b]%d voitures dehors[/b] : %s ce trimestre, entre la location d'un terrain et la décote.[/color]" % [trop["n"], Fmt.money(trop["cout"])], 15))
+	else:
+		v.add_child(U.texte("Le parc grandit avec l'usine : %d %% de sa capacité. Une voiture qui n'y tient pas dort sur un terrain loué et perd de sa valeur." % int(round(100.0 * (float(Us.p()["parc"]["part"]) + float(Us.p()["parc"]["pas"]) * c.parc_plus))), 15))
+	var b := U.hbox(8)
+	var maxi_: int = int(Us.p()["parc"]["maxi"])
+	var prix := Us.prix_parc(w, c)
+	var ba := U.bouton_fort("Agrandir le parc : +%d places (%s)" % [int(D.rnd10(c.capacity * float(Us.p()["parc"]["pas"]))), Fmt.money(prix)] if c.parc_plus < maxi_ else "Le parc a pris toute la place", func(): Jeu.commande({"cmd": "parc_agrandir"}), S.VERT, 16)
+	ba.disabled = c.parc_plus >= maxi_ or prix > c.cash + maxf(0.0, c.credit_line() - c.debt)
+	ba.set_meta("parc_agrandir", true)
+	var bg := U.bouton("Garnir le parc : %s" % ("oui" if c.lisser else "non"), func(): Jeu.commande({"cmd": "parc_garnir", "on": not c.lisser}, false), "Quand la demande faiblit, l'usine continue et remplit le parc ; il se videra au trimestre où elle ne suivra plus.", 16)
+	bg.set_meta("parc_garnir", true)
+	for x in [ba, bg]:
+		x.custom_minimum_size.y = 58
+		b.add_child(x)
+	v.add_child(b)
+	v.add_child(U.texte("[color=#6b5d4f]Garnir le parc : l'hiver, quand la demande faiblit, l'usine continue et stocke pour le printemps. Utile si elle manque de places aux beaux jours ; coûteux sinon.[/color]", 14))
+
+
+## Le parc vu d'en haut : une place dessinée pour quelques vraies ; celles qui débordent sont au-delà de la clôture.
+class _Parc extends Control:
+	const U_ = preload("res://jeu/ui.gd")
+	const COL := 10
+	const RANGS := 3
+	var places := 100
+	var stock := 0
+	var modeles: Array = []          # [nombre, chemin de l'image]
+
+	func _ready() -> void:
+		custom_minimum_size = Vector2(560, 190)
+		size = custom_minimum_size
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+
+	func _draw() -> void:
+		var n := COL * RANGS
+		var l := size.x / (COL + 2.4)
+		var h := size.y / RANGS
+		draw_rect(Rect2(0, 0, l * COL + 6, size.y), Color("8f8a80"))
+		draw_rect(Rect2(l * COL + 14, 0, size.x - l * COL - 14, size.y), Color("9a8a68"))
+		for r in RANGS:
+			for k in COL + 1:
+				draw_line(Vector2(3 + k * l, r * h + 6), Vector2(3 + k * l, r * h + h - 6), Color("e9e2d2"), 2.0)
+		draw_rect(Rect2(1, 1, l * COL + 4, size.y - 2), Color("5a4a38"), false, 3.0)
+
+	## Les voitures, posées une fois : le parc est redessiné à neuf à chaque visite de l'écran.
+	func garer() -> void:
+		var n := COL * RANGS
+		var t := Vector2(560, 190)
+		var l := t.x / (COL + 2.4)
+		var h := t.y / RANGS
+		var pleines := int(round(n * minf(1.0, float(stock) / maxf(1.0, places))))
+		if stock > 0:
+			pleines = maxi(1, pleines)
+		var dehors := clampi(int(ceil(n * float(stock - places) / maxf(1.0, places))), 0, 6) if stock > places else 0
+		var total := 0
+		for m in modeles:
+			total += int(m[0])
+		var suite := []                    # chaque modèle à sa part du parc
+		for m in modeles:
+			for i in int(ceil((pleines + dehors) * float(m[0]) / maxf(1.0, total))):
+				suite.append(m[1])
+		for i in mini(suite.size(), pleines + dehors):
+			var p := Vector2(3 + (i % COL) * l, (i / COL) * h) if i < pleines else Vector2(l * COL + 16 + ((i - pleines) % 2) * l * 1.05, ((i - pleines) / 2) * h)
+			var c := Vector2(l * 1.16, l * 1.05)
+			var at := AtlasTexture.new()
+			at.atlas = load(suite[i])
+			at.region = Rect2(34, 26, 320, 288)
+			var r := TextureRect.new()
+			r.texture = at
+			r.material = Jeu.materiau_marque(Jeu.joueur, suite[i])
+			r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			r.size = c
+			r.position = p + Vector2(l, h) / 2.0 - c / 2.0
+			r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			r.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+			add_child(r)
+
+
+# ----------------------------------------------------------------------------- les autres usines (0.15a5)
+var _taille_site := {}               # terrain -> taille choisie
+
+
+func _section_usines(c: T.Company, w: T.World) -> void:
+	liste.add_child(U.separateur())
+	liste.add_child(U.titre("Bâtir une autre usine", 22))
+	liste.add_child(U.texte("Trois terrains en ville, à prendre avant les autres. Une usine réservée à une seule carrosserie la fabrique en série : %d %% moins cher." % int(round(100 * float(Us.p()["serie"]))), 15))
+	var h := U.hbox(14)
+	liste.add_child(h)
+	for cle in Us.p()["sites"]:
+		h.add_child(_carte_site(c, w, cle))
+
+
+func _carte_site(c: T.Company, w: T.World, cle: String) -> Control:
+	var s: Dictionary = Us.p()["sites"][cle]
+	var pn := U.panneau(S.PAPIER_CLAIR, 12)
+	pn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pn.custom_minimum_size.x = 330
+	pn.set_meta("site", cle)
+	var v := U.vbox(6)
+	pn.add_child(v)
+	var tete := U.hbox(8)
+	var t := U.titre(s["nom"], 20)
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tete.add_child(t)
+	var voir := U.bouton("Voir", func(): get_tree().call_group("principal", "montrer_en_ville", "usine_site_" + cle), "Le terrain sur la carte", 14)
+	voir.custom_minimum_size = Vector2(76, 48)
+	tete.add_child(voir)
+	v.add_child(tete)
+	v.add_child(U.texte("%s. %s" % [String(s["ou"]).left(1).to_upper() + String(s["ou"]).substr(1), s["atout"]], 14))
+	var qui := Us.occupant(w, cle)
+	if qui == c:
+		var u := Us.site(c, cle)
+		v.add_child(U.ligne("Capacité", "%d voitures par trimestre" % int(u["places"]), S.ENCRE, 16))
+		if int(u["reste"]) > 0:
+			v.add_child(U.ligne("Chantier", "encore %d trimestre%s" % [int(u["reste"]), "s" if int(u["reste"]) > 1 else ""], S.POSITIF, 16))
+			return pn
+		v.add_child(U.label("Elle fabrique :", 14, S.ENCRE_DOUCE, 600))
+		var g := GridContainer.new()
+		g.columns = 2
+		g.add_theme_constant_override("h_separation", 6)
+		g.add_theme_constant_override("v_separation", 6)
+		for corps in [""] + D.BODIES.keys():
+			var b := U.bouton("Toute la gamme" if corps == "" else D.BODIES[corps].name, func(): Jeu.commande({"cmd": "usine_corps", "site": cle, "corps": corps}, false), "", 14)
+			b.toggle_mode = true
+			b.set_pressed_no_signal(String(u.get("corps", "")) == corps)
+			b.custom_minimum_size = Vector2(148, 48)
+			b.set_meta("usine_corps", [cle, corps])
+			g.add_child(b)
+		v.add_child(g)
+		if String(u.get("corps", "")) != "" and E.replaced_by(c, u["corps"]) == null:
+			v.add_child(U.texte("[color=#a33a2a]Aucune voiture de ce type en vente : cette usine ne sert à rien.[/color]", 14))
+		var vente := U.bouton("Vendre cette usine", func(): Jeu.commande({"cmd": "usine_vendre", "site": cle}), "Récupère 30 % du prix. « Annuler » la reprend tant que le trimestre n'est pas joué.", 14)
+		vente.custom_minimum_size.y = 48
+		v.add_child(vente)
+		return pn
+	if qui != null:
+		v.add_child(U.texte("[b]%s[/b] y a bâti son usine : %d voitures par trimestre." % [qui.name, int(Us.site(qui, cle)["places"])], 15))
+		return pn
+	var taille: int = int(_taille_site.get(cle, int(Us.p()["places"][0])))
+	var ht := U.hbox(6)
+	for n in Us.p()["places"]:
+		var b := U.bouton("%d places" % int(n), func(): _taille_site[cle] = int(n); rafraichir(), "", 14)
+		b.toggle_mode = true
+		b.set_pressed_no_signal(int(n) == taille)
+		b.custom_minimum_size = Vector2(98, 48)
+		b.set_meta("site_taille", [cle, int(n)])
+		ht.add_child(b)
+	v.add_child(ht)
+	var dv := Us.devis(w, c, cle, taille, E.part_ville(w, c))
+	v.add_child(U.ligne("Terrain et usine", Fmt.money(dv["cout"]), S.ENCRE, 16))
+	v.add_child(U.ligne("Chantier", "%d trimestres" % int(dv["delai"]), S.ENCRE, 16))
+	v.add_child(U.ligne("Frais fixes", "+%s par trimestre" % Fmt.money(dv["frais"]), S.NEGATIF, 16))
+	var trop_cher: bool = dv["possible"] and dv["cout"] > c.cash + maxf(0.0, c.credit_line() - c.debt)
+	var bb := U.bouton_fort("Bâtir ici", func(): Jeu.commande({"cmd": "usine_batir", "site": cle, "places": taille}), S.VERT, 17)
+	bb.set_meta("usine_batir", cle)
+	bb.disabled = not dv["possible"] or trop_cher
+	bb.custom_minimum_size.y = 58
+	v.add_child(bb)
+	if not dv["possible"]:
+		v.add_child(U.texte("[color=#a33a2a]%s[/color]" % dv["raison"], 14))
+	elif trop_cher:
+		v.add_child(U.texte("[color=#a33a2a]Trésorerie et crédit insuffisants.[/color]", 14))
+	return pn
+
+
 func _section_agrandir(c: T.Company, w: T.World, prevu: float) -> void:
 	var haut := U.hbox(24)
 	liste.add_child(haut)
@@ -145,13 +488,13 @@ func _section_agrandir(c: T.Company, w: T.World, prevu: float) -> void:
 	info.custom_minimum_size.x = 500
 	haut.add_child(info)
 	info.add_child(U.titre("Votre usine", 22))
-	info.add_child(U.ligne("Capacité", "%d voitures par trimestre" % c.capacity))
+	info.add_child(U.ligne("Capacité", "%d voitures par trimestre" % (c.capacity - Us.places_sites(c))))
 	if c.pending_capacity:
 		info.add_child(U.ligne("Extension commandée", "+%d au prochain trimestre" % c.pending_capacity, S.POSITIF))
 	var util: float = c.last.get("util", 0.0)
 	info.add_child(U.ligne("Utilisation au dernier trimestre", "%d %%" % int(round(util * 100))))
 	info.add_child(U.jauge(util * 100, S.NEGATIF if util > 0.97 else S.VERT, -1, 480, 14))
-	info.add_child(U.ligne("Frais fixes de l'usine", "%s par trimestre" % Fmt.money(E.frais_usine(w, c))))
+	info.add_child(U.ligne("Frais fixes de l'usine" if c.sites.is_empty() else "Frais fixes de toutes vos usines", "%s par trimestre" % Fmt.money(E.frais_usine(w, c))))
 	info.add_child(U.ligne("Demande prévue ce trimestre", "%d voitures" % int(round(prevu))))
 	if prevu * 1.1 > c.capacity:
 		info.add_child(U.texte("[color=#a33a2a]La demande dépasse ce que l'usine peut fournir : des clients repartiront sans voiture.[/color]", 16))
@@ -175,7 +518,7 @@ func _section_agrandir(c: T.Company, w: T.World, prevu: float) -> void:
 			bt.tooltip_text = "Le terrain de l'usine est plein : elle a fait ses trois agrandissements."
 		b.add_child(bt)
 	var red := U.bouton("−50 (récupère %s)" % Fmt.money(0.3 * 50 * D.CAPEX_UNIT), func(): Jeu.commande({"cmd": "change_capacity", "delta": -50}))
-	red.disabled = c.capacity - 50 < 50
+	red.disabled = c.capacity - Us.places_sites(c) - 50 < 50
 	b.add_child(red)
 	info.add_child(b)
 
@@ -196,10 +539,11 @@ func _choix_industriel(c: T.Company, w: T.World) -> void:
 				else "%d voitures de plus par trimestre." % int(p["seconde"]["places"]))], 16))
 		liste.add_child(U.separateur())
 		return
-	liste.add_child(U.texte("Un seul des deux chantiers, et c'est définitif. Vos concurrents font leur choix aussi.", 16))
+	liste.add_child(U.texte("Rééquiper toute l'usine : un grand chantier, une fois pour toutes. Vos concurrents y pensent aussi." if w.chaine
+			else "Un seul des deux chantiers, et c'est définitif. Vos concurrents font leur choix aussi.", 16))
 	var h := U.hbox(16)
 	liste.add_child(h)
-	for quoi in ["moderne", "seconde"]:
+	for quoi in (["moderne"] if w.chaine else ["moderne", "seconde"]):          # 0.15a5 : les autres usines se bâtissent sur les terrains de la carte
 		var tm := E.industrie_termes(w, c, quoi)
 		var pn := U.panneau(S.PAPIER_CLAIR, 12)
 		pn.custom_minimum_size.x = 470
@@ -289,6 +633,7 @@ func _section_personnel(c: T.Company, w: T.World) -> void:
 
 
 func _section_produire(c: T.Company, w: T.World, units: Dictionary) -> void:
+	_parc(c, w)
 	liste.add_child(U.titre("Fabrication par modèle", 22))
 	liste.add_child(U.texte("En [b]automatique[/b], l'usine fabrique la demande prévue plus 25 % de marge de sécurité, moins le stock. " +
 			"En [b]manuel[/b], vous fixez la quantité. Si l'usine ne suffit pas, chaque modèle est réduit dans la même proportion.", 16))
@@ -370,6 +715,8 @@ func _chaine(c: T.Company, w: T.World) -> Control:
 		series = ["moderne"]
 	ch.file = file
 	ch.series = series
+	if w.chaine and c.equipes.size() == 5:
+		ch.goulot = Us.goulot(c, _volumes(c, w))
 	var util: float = c.last.get("util", 0.6) if c.last.has("util") else 0.6
 	ch.cadence = clampf(util, 0.0, 1.0) if not c.active_models().is_empty() else 0.0
 	if c.active_models().is_empty():

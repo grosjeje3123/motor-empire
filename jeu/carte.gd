@@ -9,6 +9,7 @@ const T = preload("res://moteur/types.gd")
 const S = preload("res://jeu/style.gd")
 const Ville = preload("res://ville/ville.gd")
 const Moteur = preload("res://moteur/moteur.gd")
+const Us = preload("res://moteur/usine.gd")
 const Epoque = preload("res://jeu/epoque.gd")
 
 signal quartier_choisi(key: String)
@@ -83,6 +84,7 @@ var _coups                          # jeu/coups_ville.gd : usine sabotée en feu
 var _croissance                     # jeu/croissance.gd : la ville s'étend sur la campagne, un an de chantier par îlot
 var _antennes                       # jeu/antennes.gd : les antennes de télévision gagnent les toits (0.13a1)
 var _an_film := -1                  # l'année que montre le film de la ville (-1 : pas de film)
+var _usines_ville                   # jeu/usines_ville.gd : les autres usines et les voitures neuves dans les cours (0.15a5)
 var _chantiers                      # jeu/chantiers.gd : concessions qui ouvrent, usines qui s'agrandissent
 var _calendrier                     # jeu/calendrier.gd : 14 Juillet, Noël, carnaval, braderie, muguet
 var _train                          # jeu/train.gd : le train de la gare
@@ -342,13 +344,34 @@ func rafraichir() -> void:
 	# usines : trois stades selon la capacité ; terrain vide tant qu'il n'y a pas d'usine
 	for usage in Ville.USAGES_USINE:
 		var c: T.Company = Jeu.entreprise_usine(usage)
-		var cap: int = c.capacity if c and not c.bankrupt else 0
+		var cap: int = c.capacity - Us.places_sites(c) if c and not c.bankrupt else 0
 		var f := 0.80 if cap <= 150 else (0.90 if cap <= 300 else 1.0)
 		ville.regler_usine(usage, f, cap > 0)
 		ville.regler_ateliers(usage, c.ateliers if c and not c.bankrupt and cap > 0 else [])
+	if _usines_ville == null:
+		_usines_ville = preload("res://jeu/usines_ville.gd").new(ville, _croissance)
+	_usines_ville.regler()
 	_chantiers.noter_concessions(_concessions)
 	_garer()
 	calque.queue_redraw()
+
+
+## Les usages d'usine de la carte : ceux d'origine, puis les terrains où quelqu'un a bâti (0.15a5).
+func usages_usine() -> Array:
+	var out: Array = Ville.USAGES_USINE.duplicate()
+	for cle in ville.terrains_usine:
+		if Jeu.entreprise_usine("usine_site_" + cle) != null:
+			out.append("usine_site_" + cle)
+	return out
+
+
+func parcelle_usine(usage: String) -> Dictionary:
+	if usage.begins_with("usine_site_"):
+		return ville.terrains_usine.get(usage.substr(11), {})
+	for t in ville.parcelles:
+		if t.get("usage", "") == usage:
+			return t
+	return {}
 
 
 ## Couleur des marques sur la carte : un liseré au sol autour de chaque concession et de chaque usine, et deux
@@ -360,14 +383,14 @@ func _marquer(concessions: Dictionary) -> void:
 		var c: T.Company = concessions[id][0]
 		marques.append([ville.parcelle(id), Jeu.couleur(c), false])
 		cle += "%s:%s;" % [id, c.name]
-	for usage in Ville.USAGES_USINE:
+	for usage in usages_usine():
 		var c: T.Company = Jeu.entreprise_usine(usage)
 		if c == null or c.bankrupt or c.capacity <= 0:
 			continue
-		for t in ville.parcelles:
-			if t.get("usage", "") == usage:
-				marques.append([t, Jeu.couleur(c), true])
-				cle += "%s:%s;" % [usage, c.name]
+		var t := parcelle_usine(usage)
+		if not t.is_empty():
+			marques.append([t, Jeu.couleur(c), true])
+			cle += "%s:%s;" % [usage, c.name]
 	if cle == _cle_marques and _liseres != null:
 		return
 	_cle_marques = cle
@@ -676,6 +699,8 @@ func _touche(p: Vector2) -> String:
 	var usage: String = parcelle.get("usage", "")
 	if usage in Ville.USAGES_USINE:
 		return usage if Jeu.en_cours() and Jeu.entreprise_usine(usage) != null else parcelle["quartier"]
+	if usage.begins_with("usine_site_"):
+		return usage if Jeu.en_cours() and Jeu.world.chaine and Jeu.fondee() else parcelle["quartier"]
 	if usage == "concession" and Jeu.en_cours():
 		return "lot:" + parcelle["id"]       # terrain à vendre ou concession : dans les deux cas, sa fiche
 	return parcelle["quartier"]
@@ -1513,17 +1538,31 @@ class _Calque:
 			var detail := "" if lecture == "ville" else (_ventes(q) if lecture == "commerce" else _parts(q))
 			poses.append(_etiquette(p, D.DISTRICT[q].name.to_upper(), detail, f, f2, int(15 * lisible * S.echelle_texte), int(14 * lisible * S.echelle_texte),
 					fond, S.OR if q == carte.choix else S.BORD, poses))
-		for usage in Ville.USAGES_USINE:
+		# 0.15a5 : les terrains industriels à prendre, en lecture « industrie »
+		if lecture == "industrie" and Jeu.world.chaine and Jeu.fondee():
+			for cle in carte.ville.terrains_usine:
+				if Us.occupant(Jeu.world, cle) == null:
+					var pt: Vector2 = carte.vers_ecran(carte.ville.centre_parcelle(carte.ville.terrains_usine[cle]))
+					poses.append(_etiquette(pt, String(Us.p()["sites"][cle]["nom"]).to_upper(), "terrain industriel à vendre", f, f2, int(15 * lisible * S.echelle_texte), int(14 * lisible * S.echelle_texte),
+							S.PAPIER if "usine_site_" + cle != carte.survol else Color("fbf6ea"), S.BORD, poses))
+		for usage in carte.usages_usine():
 			var c = Jeu.entreprise_usine(usage)
 			if c == null or lecture == "commerce":
 				continue
-			var a: Dictionary = {}
-			for t in carte.ville.parcelles:
-				if t.get("usage", "") == usage:
-					a = t
+			var a: Dictionary = carte.parcelle_usine(usage)
 			var p: Vector2 = carte.vers_ecran(carte.ville.centre_parcelle(a) + Vector2(0, Ville.L * 0.45))
 			var nom: String = ("USINE %s" % c.name.to_upper()) if c.capacity > 0 else "TERRAIN INDUSTRIEL"
-			var l2 := ("%d voitures par trimestre" % c.capacity) if c.capacity > 0 else "usine à construire"
+			var l2 := ("%d voitures par trimestre" % (c.capacity - Us.places_sites(c))) if c.capacity > 0 else "usine à construire"
+			if usage.begins_with("usine_site_"):
+				var su: Dictionary = Us.site(c, usage.substr(11))
+				nom = "%s · %s" % [c.name.to_upper(), String(Us.p()["sites"][usage.substr(11)]["nom"]).to_upper()]
+				l2 = ("%d voitures par trimestre" % int(su["places"])) if int(su["reste"]) == 0 else "en chantier, encore %d trimestre%s" % [int(su["reste"]), "s" if int(su["reste"]) > 1 else ""]
+				if lecture == "ville":
+					l2 = ""
+				var cs: Color = Jeu.couleur(c)
+				poses.append(_etiquette(p, nom, l2, f, f2, int(15 * lisible * S.echelle_texte), int(14 * lisible * S.echelle_texte),
+						cs.lightened(0.12) if usage == carte.survol else cs, S.PAPIER_CLAIR, poses, S.PAPIER_CLAIR, Color("e4d8bf")))
+				continue
 			if c.capacity > 0 and not c.ateliers.is_empty():         # règles 0.10 : les ateliers de l'usine
 				l2 += " · %d atelier%s" % [c.ateliers.size(), "s" if c.ateliers.size() > 1 else ""]
 			if lecture == "ville" and c.capacity > 0:

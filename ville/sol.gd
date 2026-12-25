@@ -410,7 +410,7 @@ func _formes() -> void:
 
 # ----------------------------------------------------------------------------- campagne
 func _campagne() -> void:
-	for a in ville.campagne:
+	for a in ville.campagne + ville.terrains_usine.values():      # 0.15a5 : un terrain industriel est un champ tant qu'on n'y bâtit pas
 		var i: int = a["i"]
 		var j: int = a["j"]
 		# contour passant par tous les nœuds du bord : deux champs voisins partagent exactement leur limite

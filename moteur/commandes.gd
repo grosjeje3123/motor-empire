@@ -14,6 +14,7 @@ const O = preload("res://moteur/offres.gd")
 const K = preload("res://moteur/coups.gd")
 const R = preload("res://moteur/reseau.gd")
 const Fmt = preload("res://moteur/fmt.gd")
+const Us = preload("res://moteur/usine.gd")
 
 # arguments obligatoires et facultatifs de chaque commande (pour refuser une commande mal formée)
 const SIGNATURES := {
@@ -40,6 +41,14 @@ const SIGNATURES := {
 	"resize_foundation": [["capacity"], []],
 	"set_research": [["tech"], []],
 	"industrie": [["choix"], []],
+	"chaine_equipes": [[], ["equipes"]],     # 0.15a5 : sans « equipes », le directeur d'usine répartit
+	"chaine_machine": [["poste"], []],
+	"chaine_cadence": [["cadence"], []],
+	"parc_agrandir": [[], []],
+	"parc_garnir": [["on"], []],
+	"usine_batir": [["site", "places"], []],
+	"usine_corps": [["site"], ["corps"]],
+	"usine_vendre": [["site"], []],
 	"set_rd_budget": [["amount"], []],
 	"set_ad_budget": [["amount"], []],
 	"borrow": [["amount"], []],
@@ -126,6 +135,14 @@ static func _execute(world: T.World, comp: T.Company, order: Dictionary) -> Dict
 		"change_capacity": return change_capacity(world, comp, a["delta"])
 		"set_research": return set_research(world, comp, a["tech"])
 		"industrie": return choix_industriel(world, comp, a["choix"])
+		"chaine_equipes": return chaine_equipes(world, comp, a.get("equipes"))
+		"chaine_machine": return chaine_machine(world, comp, a["poste"])
+		"chaine_cadence": return chaine_cadence(world, comp, a["cadence"])
+		"parc_agrandir": return parc_agrandir(world, comp)
+		"parc_garnir": return parc_garnir(world, comp, a["on"])
+		"usine_batir": return usine_batir(world, comp, a["site"], a["places"])
+		"usine_corps": return usine_corps(world, comp, a["site"], a.get("corps", ""))
+		"usine_vendre": return usine_vendre(world, comp, a["site"])
 		"resize_foundation": return resize_foundation(world, comp, a["capacity"])
 		"set_rd_budget": return set_rd_budget(world, comp, a["amount"])
 		"set_ad_budget": return set_ad_budget(world, comp, a["amount"])
@@ -648,7 +665,7 @@ static func change_capacity(world: T.World, comp: T.Company, delta) -> Dictionar
 		if world.regles_010():
 			comp.agrandissements += 1
 		return ok("Extension commandée : +%d voitures/trim. au prochain trimestre." % dl)
-	if comp.capacity + dl < 50:
+	if comp.capacity - Us.places_sites(comp) + dl < 50:
 		return no("L'usine ne peut pas descendre sous 50 voitures par trimestre.")
 	E.sell_capacity(comp, -dl)
 	return ok("Capacité ramenée à %d voitures/trim." % comp.capacity)
@@ -665,6 +682,141 @@ static func choix_industriel(world: T.World, comp: T.Company, choix) -> Dictiona
 		return no("Financement insuffisant : il faut %s." % Fmt.money(tm["cout"]))
 	E.lancer_industrie(world, comp, choix)
 	return ok("%s : %s, %d trimestres de travaux." % [D.REGLES_010["industrie"][choix]["nom"], Fmt.money(tm["cout"]), int(tm["delai"])], {"cost": tm["cout"]})
+
+
+# ----------------------------------------------------------------------------- l'usine (0.15a5, moteur/usine.gd)
+static func _pas_de_chaine(world: T.World, comp: T.Company) -> String:
+	if not world.chaine:
+		return "Cette partie garde l'usine d'avant la 0.15a5."
+	return "Il faut une usine." if comp.capacity <= 0 else ""
+
+
+static func chaine_equipes(world: T.World, comp: T.Company, equipes) -> Dictionary:
+	var refus := _pas_de_chaine(world, comp)
+	if refus != "":
+		return no(refus)
+	if equipes == null:
+		comp.equipes = []
+		return ok("Le directeur d'usine répartit les équipes.")
+	if typeof(equipes) != TYPE_ARRAY or equipes.size() != 5:
+		return no("Il faut un nombre d'équipes pour chacun des cinq postes.")
+	var tot := 0
+	var propre := []
+	for x in equipes:
+		if typeof(x) == TYPE_BOOL or not is_int(x) or int(x) < 1:
+			return no("Il faut au moins une équipe à chaque poste.")
+		propre.append(int(x))
+		tot += int(x)
+	if tot != int(Us.p()["equipes"]):
+		return no("L'usine compte %d équipes, ni plus ni moins." % int(Us.p()["equipes"]))
+	comp.equipes = propre
+	return ok("Équipes réparties.")
+
+
+static func chaine_machine(world: T.World, comp: T.Company, poste) -> Dictionary:
+	var refus := _pas_de_chaine(world, comp)
+	if refus != "":
+		return no(refus)
+	if typeof(poste) != TYPE_STRING or not Us.POSTES.has(poste):
+		return no("Poste inconnu.")
+	if comp.machines.has(poste):
+		return no("Ce poste a déjà sa machine.")
+	var prix := Us.prix_machine(world, comp)
+	if prix > financing(comp):
+		return no("Financement insuffisant : il faut %s." % Fmt.money(prix))
+	comp.cash -= prix
+	comp.factory_book += prix
+	E.book(comp, "capex", prix)
+	comp.machines.append(poste)
+	return ok("%s installé%s : le poste va %d %% plus vite." % [Us.p()["machines"][poste], "e" if poste == "emboutissage" else "", int(round(100 * (float(Us.p()["machine"]["debit"]) - 1.0)))], {"cost": prix})
+
+
+static func chaine_cadence(world: T.World, comp: T.Company, cadence) -> Dictionary:
+	var refus := _pas_de_chaine(world, comp)
+	if refus != "":
+		return no(refus)
+	if typeof(cadence) != TYPE_STRING or not (cadence == "" or Us.p()["cadences"].has(cadence)):
+		return no("Cadence inconnue.")
+	comp.cadence = cadence
+	return ok("Cadence %s." % (String(Us.p()["cadences"][cadence]["nom"]).to_lower() if cadence != "" else "normale"))
+
+
+static func parc_agrandir(world: T.World, comp: T.Company) -> Dictionary:
+	var refus := _pas_de_chaine(world, comp)
+	if refus != "":
+		return no(refus)
+	if comp.parc_plus >= int(Us.p()["parc"]["maxi"]):
+		return no("Le parc a pris toute la place qu'il pouvait.")
+	var prix := Us.prix_parc(world, comp)
+	if prix > financing(comp):
+		return no("Financement insuffisant : il faut %s." % Fmt.money(prix))
+	comp.cash -= prix
+	comp.factory_book += prix
+	E.book(comp, "capex", prix)
+	comp.parc_plus += 1
+	return ok("Le parc passe à %d places." % Us.places_parc(world, comp), {"cost": prix})
+
+
+static func parc_garnir(world: T.World, comp: T.Company, on) -> Dictionary:
+	var refus := _pas_de_chaine(world, comp)
+	if refus != "":
+		return no(refus)
+	comp.lisser = truthy(on)
+	return ok("L'usine garnit le parc quand la demande faiblit." if comp.lisser else "L'usine suit la demande.")
+
+
+static func usine_batir(world: T.World, comp: T.Company, site, places) -> Dictionary:
+	var refus := _pas_de_chaine(world, comp)
+	if refus != "":
+		return no(refus)
+	if typeof(site) != TYPE_STRING or typeof(places) == TYPE_BOOL or not is_int(places):
+		return no("Terrain ou taille inconnus.")
+	var dv := Us.devis(world, comp, site, int(places), E.part_ville(world, comp))
+	if not dv["possible"]:
+		return no(dv["raison"])
+	if dv["cout"] > financing(comp):
+		return no("Financement insuffisant : il faut %s." % Fmt.money(dv["cout"]))
+	comp.cash -= dv["cout"]
+	comp.factory_book += dv["cout"]
+	E.book(comp, "capex", dv["cout"])
+	comp.sites.append({"site": site, "places": int(places), "reste": int(dv["delai"]), "corps": "", "part": 1.0})
+	return ok("Usine de %s commandée : %s, %d trimestres de chantier." % [Us.p()["sites"][site]["nom"], Fmt.money(dv["cout"]), int(dv["delai"])], {"cost": dv["cout"], "ready_in": int(dv["delai"])})
+
+
+static func usine_corps(world: T.World, comp: T.Company, site, corps = "") -> Dictionary:
+	var refus := _pas_de_chaine(world, comp)
+	if refus != "":
+		return no(refus)
+	var s := Us.site(comp, String(site))
+	if s.is_empty() or s.get("ia", false):
+		return no("Vous n'avez pas d'usine sur ce terrain.")
+	if typeof(corps) != TYPE_STRING or not (corps == "" or D.BODIES.has(corps)):
+		return no("Carrosserie inconnue.")
+	s["corps"] = corps
+	s["part"] = 1.0
+	return ok("L'usine de %s fabrique %s." % [Us.p()["sites"][site]["nom"], ("seulement des carrosseries « %s »" % D.BODIES[corps].name.to_lower()) if corps != "" else "toute la gamme"])
+
+
+## Revente d'une usine en service : 30 % du neuf, terrain compris ; l'écart avec sa valeur au bilan passe en résultat.
+static func usine_vendre(world: T.World, comp: T.Company, site) -> Dictionary:
+	var refus := _pas_de_chaine(world, comp)
+	if refus != "":
+		return no(refus)
+	var s := Us.site(comp, String(site))
+	if s.is_empty() or s.get("ia", false):
+		return no("Vous n'avez pas d'usine sur ce terrain.")
+	if s["reste"] > 0:
+		return no("Le chantier n'est pas fini.")
+	var n := int(s["places"])
+	var nbv: float = comp.factory_book * n / comp.capacity
+	var prix: float = round(0.3 * (n * float(Us.p()["cout_place"]) + float(Us.p()["sites"][site]["terrain"])) / 1000.0) * 1000.0
+	comp.capacity -= n
+	comp.factory_book -= nbv
+	comp.cash += prix
+	E.book(comp, "proceeds", prix)
+	E.book(comp, "disposal", prix - nbv)
+	comp.sites.erase(s)
+	return ok("Usine de %s vendue %s." % [Us.p()["sites"][site]["nom"], Fmt.money(prix)])
 
 
 # ----------------------------------------------------------------------------- recherche, publicité, banque

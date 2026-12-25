@@ -65,6 +65,7 @@ var file: Array = ["berline"]      # types de voiture qui se suivent sur la cha�
 var series: Array = []             # 0.11a6 : la ligne de chacune (« moderne » ou « elegance »), dans le même ordre
 var arret := ""                    # raison de l'arrêt, écrite sur la chaîne (« Grève », « Chantier »…)
 var legende := ""                  # en haut à droite : production du trimestre
+var goulot := -1                   # 0.15a5 : le poste qui retient les autres (-1 : aucun), écrit en rouge
 var greve := false                 # les ouvriers ont quitté leur poste
 var _t := 0.0
 var _cycle := 0.0                  # nombre de cycles faits (partie entière) et avancement du cycle en cours
@@ -275,6 +276,8 @@ func _dessiner_fond() -> void:
 	for i in POSTES.size():
 		var nom: String = POSTES[i]
 		var lw := police.get_string_size(nom, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+		if i == goulot:
+			f.draw_rect(Rect2(PLACES[i + 2] * e - lw / 2.0 - 8.0, h - 24.0, lw + 16.0, 22.0), Color("a33a2a"))
 		f.draw_string(police, Vector2(PLACES[i + 2] * e - lw / 2.0, h - 8.0), nom, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("f1e9d8"))
 
 

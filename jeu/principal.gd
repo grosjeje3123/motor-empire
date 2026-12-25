@@ -887,6 +887,12 @@ func _entete_cadre() -> void:
 	retour_ville.visible = etape != "fondation_voiture"
 
 
+## 0.15a5 : l'écran Usine, ouvert sur les terrains et les autres usines.
+func ouvrir_usines() -> void:
+	_ecran("production").section = "usines"
+	aller("production")
+
+
 ## Referme la fenêtre ouverte et montre un quartier (« centre »), un terrain (« lot:<id> ») ou une usine dans la ville.
 func montrer_en_ville(selection: String) -> void:
 	aller("ville")

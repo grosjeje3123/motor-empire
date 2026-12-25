@@ -278,6 +278,7 @@ var _ombres_attente: Array = []   # [polygone du pied (PackedVector2Array), larg
 ## lui-même concessions et circulation d'après la partie.
 var demo := true
 var usines := {}                  # "usine_joueur" / "usine_rival" / "usine_rival_2" -> [[Sprite2D, stade], ...]
+var terrains_usine := {}          # 0.15a5 : clé du terrain (regles_010.chaine.sites) -> parcelle prise à la campagne
 var ateliers_usine := {}          # règles 0.10 : usage -> {atelier: Sprite2D}
 var _courante := ""               # parcelle en cours de pose (pour retrouver la parcelle d'un dessin)
 var _par_id := {}                 # id -> parcelle
@@ -509,6 +510,7 @@ func charger(chemin: String) -> Array:
 	_tracer_rail()
 	_chemins_de_ferme()
 	_choisir_circuit()
+	_choisir_terrains_usine()
 	_construire()
 	return []
 
@@ -628,6 +630,14 @@ func _construire() -> void:
 				_poser_concession(a, occupes[a["id"]])
 		else:
 			_poser_ilot(a)
+	for cle in terrains_usine:             # 0.15a5 : les usines qu'on pourra bâtir ailleurs, cachées
+		var t: Dictionary = terrains_usine[cle]
+		_par_id[t["id"]] = t
+		_courante = t["id"]
+		poser_ombres()
+		_poser_usine(t)
+		poser_ombres()
+		montrer_terrain(cle, 0)
 	_courante = ""
 	_alignements()
 	_front_de_mer()
@@ -638,12 +648,36 @@ func _construire() -> void:
 
 ## Fait un maillage des ombres en attente et le pose sous les dessins. Renvoie son nœud (null s'il n'y avait rien).
 func poser_ombres() -> MeshInstance2D:
-	if _ombres_attente.is_empty() or ombres == null:
+	if (_ombres_attente.is_empty() and _portees_attente.is_empty()) or ombres == null:
 		return null
+	var mi := _maille_contact(_ombres_attente)
+	_ombres_attente.clear()
+	if not _portees_attente.is_empty():          # les ombres portées du même îlot : cuites tant qu'il est montré
+		_groupes_portees.append({"noeud": mi, "ombres": _portees_attente.duplicate(), "vus": "?"})
+		_portees_attente.clear()
+		mi.visibility_changed.connect(demander_ombres)
+		mi.tree_exiting.connect(demander_ombres)       # partie reprise plus tôt : l'îlot s'en va, son ombre aussi
+		demander_ombres()
+	return mi
+
+
+## 0.15a5 : l'ombre de contact des derniers dessins posés (depuis n0) suit le dessin sp : caché, il n'en a pas. Les
+## modules d'usine qu'on n'a pas encore bâtis laissaient leur ombre dans la cour.
+func _ombre_liee(sp: Sprite2D, n0: int) -> void:
+	if _ombres_attente.size() <= n0 or ombres == null:
+		return
+	var mi := _maille_contact(_ombres_attente.slice(n0))
+	_ombres_attente.resize(n0)
+	sp.visibility_changed.connect(func():
+		if is_instance_valid(mi):
+			mi.visible = sp.visible)
+
+
+func _maille_contact(liste: Array) -> MeshInstance2D:
 	var sommets := PackedVector2Array()
 	var couleurs := PackedColorArray()
 	var indices := PackedInt32Array()
-	for o in _ombres_attente:
+	for o in liste:
 		var pts: PackedVector2Array = o[0]
 		var n := pts.size()
 		var centre := Vector2.ZERO
@@ -666,23 +700,17 @@ func poser_ombres() -> MeshInstance2D:
 			indices.append_array([base, base + 1 + k, base + 1 + k2])
 			indices.append_array([base + 1 + k, base + 1 + n + k, base + 1 + n + k2])
 			indices.append_array([base + 1 + k, base + 1 + n + k2, base + 1 + k2])
-	_ombres_attente.clear()
 	var tab := []
 	tab.resize(Mesh.ARRAY_MAX)
 	tab[Mesh.ARRAY_VERTEX] = sommets
 	tab[Mesh.ARRAY_COLOR] = couleurs
 	tab[Mesh.ARRAY_INDEX] = indices
-	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, tab)
 	var mi := MeshInstance2D.new()
-	mi.mesh = m
+	if not sommets.is_empty():
+		var m := ArrayMesh.new()
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, tab)
+		mi.mesh = m
 	ombres.add_child(mi)
-	if not _portees_attente.is_empty():          # les ombres portées du même îlot : cuites tant qu'il est montré
-		_groupes_portees.append({"noeud": mi, "ombres": _portees_attente.duplicate(), "vus": "?"})
-		_portees_attente.clear()
-		mi.visibility_changed.connect(demander_ombres)
-		mi.tree_exiting.connect(demander_ombres)       # partie reprise plus tôt : l'îlot s'en va, son ombre aussi
-		demander_ombres()
 	return mi
 
 
@@ -1112,6 +1140,10 @@ func parcelle_au_sol(p: Vector2) -> Dictionary:
 	var c := Vector2i(_au.bsearch(q.x) - 1, _av.bsearch(q.y) - 1)
 	if _au.is_empty():
 		c = Vector2i(floori((q.x - TROT - RUE / 2.0) / PAS), floori((q.y - TROT - RUE / 2.0) / PAS))
+	for cle in terrains_usine:
+		var t: Dictionary = terrains_usine[cle]
+		if c.x >= t["i"] and c.x < t["i"] + t["l"] and c.y >= t["j"] and c.y < t["j"] + t["h"]:
+			return t
 	return urbain.get(c, {})
 
 
@@ -2834,20 +2866,25 @@ func _poser_usine(a: Dictionary) -> void:
 	var eh := prof * L / 2.0 / float(MONUMENTS["halle_tete"][2])
 	var vf := 0.06 + prof
 	var morceaux := []
+	var module := func(nom: String, coin: Vector2, e: float) -> Sprite2D:
+		var n0 := _ombres_attente.size()
+		var sp := _monument(nom, i, j, coin, e)
+		_ombre_liee(sp, n0)
+		return sp
 	# tête de halle à l'entrée (-u), travées, puis pignon de brique qui ferme la halle au bout visible (+u)
 	var u := 0.04 + _long_u("halle_tete", eh)
-	morceaux.append([_monument("halle_tete", i, j, Vector2(u, vf), eh), [1, 2, 3]])
+	morceaux.append([module.call("halle_tete", Vector2(u, vf), eh), [1, 2, 3]])
 	for n in 3:
 		u += _long_u("halle_travee", et)
 		var stades := [1, 2, 3].filter(func(s): return s > n)
-		morceaux.append([_monument("halle_travee", i, j, Vector2(u, vf), et), stades])
-		var pignon := _monument("halle_pignon", i, j, Vector2(u + _long_u("halle_pignon", ep), vf), ep)
+		morceaux.append([module.call("halle_travee", Vector2(u, vf), et), stades])
+		var pignon: Sprite2D = module.call("halle_pignon", Vector2(u + _long_u("halle_pignon", ep), vf), ep)
 		morceaux.append([pignon, [n + 1]])
-	morceaux.append([_monument("usine_bureaux", i, j, Vector2(lu - 0.05, lv - 0.05), 0.65), [1, 2, 3]])
-	morceaux.append([_monument("cheminee", i, j, Vector2(0.30, vf + 0.16), _echelle_m("cheminee", 7.0)), [2, 3]])
-	morceaux.append([_monument("chaufferie", i, j, Vector2(0.62, lv - 0.08), 0.55), [3]])
-	morceaux.append([_monument("parc_voitures", i, j, Vector2(1.55, lv - 0.03), 1.0), [3]])
-	morceaux.append([_monument("pont_roulant", i, j, Vector2(lu - 0.05, vf + 0.42), 0.55), [3]])
+	morceaux.append([module.call("usine_bureaux", Vector2(lu - 0.05, lv - 0.05), 0.65), [1, 2, 3]])
+	morceaux.append([module.call("cheminee", Vector2(0.30, vf + 0.16), _echelle_m("cheminee", 7.0)), [2, 3]])
+	morceaux.append([module.call("chaufferie", Vector2(0.62, lv - 0.08), 0.55), [3]])
+	morceaux.append([module.call("parc_voitures", Vector2(1.55, lv - 0.03), 1.0), [3]])
+	morceaux.append([module.call("pont_roulant", Vector2(lu - 0.05, vf + 0.42), 0.55), [3]])
 	usines[a["usage"]] = morceaux
 	# règles 0.10 : les ateliers qu'on ajoute à l'usine, cachés tant qu'ils ne sont pas bâtis (regler_ateliers) ; la cour
 	# n'a de place que pour la cantine, à l'angle de la rue ; les autres se lisent sur l'étiquette de l'usine
@@ -2882,6 +2919,60 @@ func regler_usine(usage: String, f: float, visible_: bool) -> void:
 			demander_ombres()
 		sp.visible = montre
 		sp.modulate = teinte_u
+
+
+# ----------------------------------------------------------------------------- les terrains des autres usines (0.15a5)
+## Trois parcelles de deux îlots sur deux, prises à la campagne au bord des rues : l'une près des cités ouvrières, l'autre
+## près du centre, la dernière vers la mer. Elles restent des champs tant que personne n'y bâtit.
+const TERRAINS_USINE := {"corons": "ouvrier", "mer": "touristique", "terril": "industriel"}
+
+
+func _choisir_terrains_usine() -> void:
+	terrains_usine.clear()
+	for cle in TERRAINS_USINE:
+		var vise := _centre_plan(TERRAINS_USINE[cle])
+		if vise == Vector2.ZERO:
+			vise = _centre_plan("centre")
+		var best := {}
+		var score := INF
+		for a in campagne:
+			if a["l"] != 2 or a["h"] != 2 or not a["sous_type"] in ["champ", "pre"]:
+				continue
+			var r := Rect2(bloc_u(a["i"]), bloc_v(a["j"]), fin_u(a["i"], a["l"]) - bloc_u(a["i"]), fin_v(a["j"], a["h"]) - bloc_v(a["j"]))
+			var libre := true
+			for s in 5:
+				for t in 5:
+					if libre and not _loin_des_traces(r.position + r.size * Vector2((s + 0.5) / 5.0, (t + 0.5) / 5.0), 0.2):
+						libre = false
+			if not libre:
+				continue
+			var d: int = 99
+			for n in [Vector2i(a["i"], a["j"]), Vector2i(a["i"] + 2, a["j"]), Vector2i(a["i"], a["j"] + 2), Vector2i(a["i"] + 2, a["j"] + 2)]:
+				d = mini(d, int(_rue_proche(n)[1]))
+			if d > 1:
+				continue
+			var sc: float = r.get_center().distance_to(vise) + 1.5 * d
+			if sc < score:
+				score = sc
+				best = a
+		if best.is_empty():
+			continue
+		campagne.erase(best)
+		var t: Dictionary = best.duplicate()
+		t["usage"] = "usine_site_" + cle
+		t["quartier"] = "industriel"
+		terrains_usine[cle] = t
+
+
+## Ce qu'on voit d'un terrain : 0 rien (un champ), 1 à 3 le stade de l'usine.
+func montrer_terrain(cle: String, stade: int) -> void:
+	for m in usines.get("usine_site_" + cle, []):
+		var sp: Sprite2D = m[0]
+		var montre: bool = stade in m[1]
+		if sp.visible != montre:
+			demander_ombres()
+		sp.visible = montre
+		sp.modulate = Color.WHITE
 
 
 # ----------------------------------------------------------------------------- circuit d'essai (0.10a12)

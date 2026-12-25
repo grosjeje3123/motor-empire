@@ -90,6 +90,9 @@ static func world_to_dict(world: T.World, extra: Dictionary = {}) -> Dictionary:
 		if c.industrie != "":
 			d["industrie"] = c.industrie
 			d["industrie_reste"] = c.industrie_reste
+		if world.chaine:                             # 0.15a5 : l'usine
+			d["usine"] = {"equipes": c.equipes.duplicate(), "machines": c.machines.duplicate(), "cadence": c.cadence,
+					"parc_plus": c.parc_plus, "lisser": c.lisser, "sites": c.sites.duplicate(true)}
 		d["espions"] = c.espions.duplicate(true)
 		d["halls"] = c.halls.duplicate(true)
 		d["parc"] = c.parc.duplicate()
@@ -116,6 +119,8 @@ static func world_to_dict(world: T.World, extra: Dictionary = {}) -> Dictionary:
 	state["regles"] = world.regles
 	state["offres"] = world.offres.duplicate(true)
 	state["offre_seq"] = world.offre_seq
+	if world.chaine:
+		state["chaine"] = true
 	if world.visage != "":
 		state["visage"] = world.visage
 		state["clienteles"] = world.clienteles.duplicate(true)
@@ -236,6 +241,7 @@ static func world_from_dict(doc) -> Array:
 	world.offres = state.get("offres", []).duplicate(true)
 	world.offre_seq = int(state.get("offre_seq", 0))
 	world.visage = String(state.get("visage", ""))
+	world.chaine = bool(state.get("chaine", false)) and world.regles_010()
 	world.clienteles = (state.get("clienteles", {}) as Dictionary).duplicate(true)
 	world.poids = {}
 	for k in (state.get("poids", {}) as Dictionary):
@@ -292,6 +298,8 @@ static func world_from_dict(doc) -> Array:
 		c.dividendes = float(cd.get("dividendes", 0.0))
 		c.industrie = String(cd.get("industrie", "")) if String(cd.get("industrie", "")) in ["moderne", "seconde"] else ""
 		c.industrie_reste = clampi(int(cd.get("industrie_reste", 0)), 0, 12)
+		if world.chaine and cd.get("usine") is Dictionary:
+			_lire_usine(c, cd["usine"])
 		c.agrandissements = clampi(int(cd.get("agrandissements", 0)) if typeof(cd.get("agrandissements", 0)) in [TYPE_INT, TYPE_FLOAT] else 0, 0, 99)
 		c.ateliers = []
 		var at_lus = cd.get("ateliers", [])
@@ -416,3 +424,32 @@ static func _lire(path: String) -> Array:
 		return [null, "Sauvegarde illisible.", {}, ""]
 	var r := world_from_dict(doc)
 	return [r[0], r[1], doc.get("interface", {}) if typeof(doc) == TYPE_DICTIONARY else {}, ""]
+
+
+## 0.15a5 : l'usine d'une entreprise (moteur/usine.gd), relue avec prudence.
+static func _lire_usine(c: T.Company, u: Dictionary) -> void:
+	var r: Dictionary = D.REGLES_010.get("chaine", {})
+	var e = u.get("equipes", [])
+	c.equipes = []
+	if e is Array and e.size() == 5:
+		var tot := 0
+		for x in e:
+			c.equipes.append(clampi(int(x), 0, 99))
+			tot += c.equipes[-1]
+		if tot != int(r.get("equipes", 20)):
+			c.equipes = []
+	c.machines = []
+	for m in (u.get("machines", []) if u.get("machines", []) is Array else []):
+		if r.get("machines", {}).has(String(m)) and not c.machines.has(String(m)):
+			c.machines.append(String(m))
+	c.cadence = String(u.get("cadence", "")) if r.get("cadences", {}).has(String(u.get("cadence", ""))) else ""
+	c.parc_plus = clampi(int(u.get("parc_plus", 0)), 0, 9)
+	c.lisser = bool(u.get("lisser", false))
+	c.sites = []
+	for s in (u.get("sites", []) if u.get("sites", []) is Array else []):
+		if s is Dictionary and r.get("sites", {}).has(String(s.get("site", ""))):
+			var x := {"site": String(s["site"]), "places": clampi(int(s.get("places", 0)), 0, 5000), "reste": clampi(int(s.get("reste", 0)), 0, 20),
+					"corps": String(s.get("corps", "")) if D.BODIES.has(String(s.get("corps", ""))) else "", "part": float(s.get("part", 1.0))}
+			if s.get("ia", false):
+				x["ia"] = true
+			c.sites.append(x)

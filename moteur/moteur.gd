@@ -7,6 +7,7 @@ extends RefCounted
 const D = preload("res://moteur/D.gd")
 const T = preload("res://moteur/types.gd")
 const Fmt = preload("res://moteur/fmt.gd")
+const Us = preload("res://moteur/usine.gd")
 
 static var _spec_cache: Dictionary = {}
 
@@ -174,13 +175,13 @@ static func unit_cost(spec: T.Spec, comp: T.Company, world: T.World, cum: int = 
 	if comp.industrie == "moderne" and comp.industrie_reste == 0:
 		labor *= float(D.REGLES_010["industrie"]["moderne"]["main_oeuvre"])
 	return (spec.mass * D.MAT_COST_KG * world.steel * chronique(world, "steel") + spec.cost_parts + labor) * learning(cum) * comp.cost_mult * comp.outillage_eff() \
-			* (atelier_cout(comp) if not comp.ateliers.is_empty() else 1.0)
+			* (atelier_cout(comp) if not comp.ateliers.is_empty() else 1.0) * (Us.cout_sites(comp, spec.body) if not comp.sites.is_empty() else 1.0)
 
 
 static func effective_fiab(spec: T.Spec, comp: T.Company, q_on_sale: int) -> float:
 	var youth: float = 8 * maxf(0.0, 1 - q_on_sale / 4.0)          # défauts de jeunesse
 	return D.clampx(spec.fiab + (5 if comp.techs.has("qualite") else 0) + (float(D.TECH["corrosion"].effets["fiab"]) if comp.techs.has("corrosion") else 0.0) - youth
-			+ (atelier_note(comp, "fiab") if not comp.ateliers.is_empty() else 0.0))
+			+ (atelier_note(comp, "fiab") if not comp.ateliers.is_empty() else 0.0) + (Us.cadence(comp, "fiab", 0.0) if comp.cadence != "" else 0.0))
 
 
 ## Notes sur 100 telles que les acheteurs les perçoivent ce trimestre.
@@ -191,7 +192,7 @@ static func scores(spec: T.Spec, comp: T.Company, world: T.World, q_on_sale: int
 		"confort": spec.confort,
 		"perf": spec.perf,
 		"prestige": D.clampx(spec.prestige + D.clampx(40 * (comp.image - 1), -20, 20)
-				+ (atelier_note(comp, "prestige") if not comp.ateliers.is_empty() else 0.0)),
+				+ (atelier_note(comp, "prestige") if not comp.ateliers.is_empty() else 0.0) + (Us.cadence(comp, "prestige", 0.0) if comp.cadence != "" else 0.0)),
 		"utilite": spec.utilite,
 	}
 
@@ -302,6 +303,8 @@ static func importateur(world: T.World, comp: T.Company) -> Dictionary:
 ## 0.15a3 : les frais fixes de l'usine (personnel, entretien), avec le choix industriel ou le dépôt d'un importateur.
 static func frais_usine(world: T.World, c: T.Company) -> float:
 	var f: float = c.capacity * D.FACTORY_FIXED * wage(world.t)
+	if not c.sites.is_empty():
+		f += Us.siege(world, c)                      # 0.15a5 : une direction par usine
 	if not world.complet():
 		return f
 	f *= float(importateur(world, c).get("part_usine", 1.0))
@@ -345,6 +348,12 @@ static func industrie_termes(world: T.World, comp: T.Company, quoi: String) -> D
 	elif comp.capacity <= 0:
 		out["possible"] = false
 		out["raison"] = "Il faut une usine."
+	elif quoi == "seconde" and world.chaine and not comp.is_ai:
+		out["possible"] = false
+		out["raison"] = "Vos autres usines se bâtissent sur les terrains de la carte."
+	elif quoi == "seconde" and world.chaine and Us.p()["sites"].keys().all(func(k): return Us.occupant(world, k) != null):
+		out["possible"] = false
+		out["raison"] = "Tous les terrains industriels sont pris."
 	elif quoi == "seconde" and out["part"] > float(p["part_maxi"]):
 		out["possible"] = false
 		out["raison"] = "La préfecture refuse : vous vendez déjà %d %% des voitures de la ville, plus que les %d %% admis." % [int(round(100 * out["part"])), int(round(100 * float(p["part_maxi"])))]
@@ -359,6 +368,11 @@ static func lancer_industrie(world: T.World, comp: T.Company, quoi: String) -> v
 	var tm := industrie_termes(world, comp, quoi)
 	comp.industrie = quoi
 	comp.industrie_reste = int(tm["delai"])
+	if quoi == "seconde" and world.chaine:           # 0.15a5 : elle prend un des terrains de la carte (« ia » : ses places sont comptées par « industrie »)
+		for k in Us.p()["sites"]:
+			if Us.occupant(world, k) == null:
+				comp.sites.append({"site": k, "places": int(tm["places"]), "reste": int(tm["delai"]), "corps": "", "part": 0.0, "ia": true})
+				break
 	comp.cash -= tm["cout"]
 	comp.factory_book += tm["cout"]
 	book(comp, "capex", tm["cout"])
@@ -634,7 +648,7 @@ static func dealer_forecast(world: T.World, c: T.Company, q: String, id: String)
 	var gain_u := D.psum(avec[0].values()) - avant
 	var marge_u: float = avec[1] - base[1]
 	# l'usine plafonne les ventes : la prévision du moteur, elle, n'en tient pas compte
-	var cap := float(c.capacity + c.pending_capacity)
+	var cap := capacite_utile(world, c) + c.pending_capacity
 	var possible := clampf(cap - avant, 0.0, gain_u)
 	if gain_u > 0 and possible < gain_u:
 		marge_u *= possible / gain_u
@@ -653,7 +667,7 @@ static func _annex_forecast(world: T.World, c: T.Company, q: String, id: String)
 	var avant := D.psum(base[0].values())
 	var gain_u := D.psum(avec[0].values()) - avant
 	var marge_u: float = avec[1] - base[1]
-	var cap := float(c.capacity + c.pending_capacity)
+	var cap := capacite_utile(world, c) + c.pending_capacity
 	var possible := clampf(cap - avant, 0.0, gain_u)
 	if gain_u > 0 and possible < gain_u:
 		marge_u *= possible / gain_u
@@ -1190,6 +1204,11 @@ static func retire_model(world: T.World, comp: T.Company, m: T.Model) -> void:
 	m.pending = null
 
 
+## 0.15a5 : ce que l'usine peut sortir en un trimestre : sa capacité, corrigée par la chaîne (postes, machines, cadence).
+static func capacite_utile(world: T.World, comp: T.Company, volumes: Dictionary = {}) -> float:
+	return comp.capacity * Us.rendement(world, comp, volumes) if world.chaine else float(comp.capacity)
+
+
 ## Fabrique les voitures du trimestre, dans la limite de la capacité.
 static func produce(world: T.World, comp: T.Company) -> void:
 	var models := comp.active_models()
@@ -1203,7 +1222,27 @@ static func produce(world: T.World, comp: T.Company) -> void:
 		var mf = fleet_model(comp, k["body"])
 		if mf != null and mf.auto_prod:
 			mf.target += fleet_due(k, world.t)
-	var cap := int(comp.capacity * world.strike)
+	var voulus := {}
+	for m in models:
+		voulus[m] = float(m.target)
+	if world.chaine and comp.lisser and not comp.is_ai:
+		# 0.15a5 : « garnir le parc » — ce que la demande laisse de capacité remplit le parc des voitures neuves, au
+		# prorata des ventes prévues ; il se videra au trimestre où la demande dépassera l'usine
+		var util_: float = capacite_utile(world, comp, voulus) * world.strike
+		var attendu := 0.0
+		var stock_ := 0.0
+		var cible_ := 0.0
+		for m in models:
+			attendu += exp_units.get(m, 0.0)
+			stock_ += m.stock
+			cible_ += m.target
+		var plus: float = minf(util_ - cible_, Us.places_parc(world, comp) - (stock_ + cible_ - attendu))
+		if plus > 0.0 and attendu > 0.0:
+			for m in models:
+				if m.auto_prod:
+					m.target += int(plus * exp_units.get(m, 0.0) / attendu)
+					voulus[m] = float(m.target)
+	var cap := int(capacite_utile(world, comp, voulus) * world.strike)
 	var cap_pleine := cap
 	var greve := 0.0
 	if comp.greve_t == world.t:          # règles 0.8 : grève de l'usine après une revendication refusée
@@ -1219,9 +1258,12 @@ static func produce(world: T.World, comp: T.Company) -> void:
 	for m in models:
 		want += m.target
 	var scale := minf(1.0, float(cap) / want) if want else 0.0
+	var plan := {}
+	if not comp.sites.is_empty():
+		plan = Us.repartir(comp, voulus, cap)        # 0.15a5 : une usine réservée à une carrosserie ne fait qu'elle
 	var spent := 0.0
 	for m in models:
-		var n := int(m.target * scale)
+		var n := int(plan[m]) if not plan.is_empty() else int(m.target * scale)
 		var cost: float = n * unit_cost(m.spec, comp, world, m.cum_prod)
 		m.stock += n
 		m.stock_value += cost
@@ -1595,6 +1637,14 @@ static func run_quarter(world: T.World) -> void:
 			m.q_mature += 1
 			m.q_style += 1
 
+		if world.chaine and not c.is_ai:              # 0.15a5 : les voitures qui ne tiennent pas dans le parc
+			var trop := Us.debordement(world, c)
+			holding += trop["cout"]
+			c.last["trop"] = trop["n"]
+			c.last["trop_cout"] = trop["cout"]
+			if trop["n"] > 0:
+				world.news.append("Le parc de l'usine déborde : %d voitures dehors, %s de location et de décote." % [trop["n"], Fmt.money(trop["cout"])])
+
 		# --- Compte de résultat
 		var factory: float = frais_usine(world, c)
 		var dealers: float = D.psum(frais_concessions(world, c))
@@ -1709,6 +1759,12 @@ static func run_quarter(world: T.World) -> void:
 					finish_modernization(world, c, m)
 		c.capacity += c.pending_capacity
 		c.pending_capacity = 0
+		for s in c.sites:                            # 0.15a5 : les usines en chantier
+			if s["reste"] > 0:
+				s["reste"] -= 1
+				if s["reste"] == 0 and not s.get("ia", false):
+					c.capacity += int(s["places"])
+					world.news.append("%s ouvre son usine de %s : %d voitures de plus par trimestre." % [c.name, Us.p()["sites"][s["site"]]["nom"], int(s["places"])])
 		if c.industrie_reste > 0:                    # 0.15a3 : le chantier industriel avance
 			c.industrie_reste -= 1
 			if c.industrie_reste == 0:

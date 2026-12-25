@@ -129,6 +129,13 @@ class Company:
 	# qui restent (0 : en service)
 	var industrie := ""
 	var industrie_reste := 0
+	# 0.15a5 (World.chaine) : « L'usine », voir moteur/usine.gd
+	var equipes: Array = []          # équipes à chacun des cinq postes ; vide : le directeur d'usine les répartit
+	var machines: Array = []         # postes équipés d'une machine
+	var cadence := ""                # "", "douce" ou "forcee"
+	var parc_plus := 0               # agrandissements du parc des voitures neuves
+	var lisser := false              # l'usine garnit le parc quand la demande faiblit
+	var sites: Array = []            # autres usines : [{"site", "places", "reste" (chantier), "corps", "part"}]
 	var sabotage_part: float = 0.0   # part de la capacité perdue ce trimestre-là
 	var espions: Dictionary = {}     # nom du concurrent -> dernier trimestre où l'on voit ses modèles à l'étude
 	# règles 0.9b : concessions gérées une par une
@@ -255,6 +262,7 @@ class World:
 	var patents: Dictionary = {}     # technologie -> {"holder": Company, "t": trimestre}
 	var journal: Array = []          # [date, message]
 	var closed: bool = false
+	var chaine := false              # 0.15a5 : règles de l'usine (moteur/usine.gd) ; les parties neuves du joueur seulement
 	## "0.6" : concession = quartier, deux constructeurs (scénarios historiques) ;
 	## "0.7" : chaque concession occupe un terrain de la carte, qui fixe sa portée et son prix ;
 	## "0.8" : en plus, offres ponctuelles apportées par les personnages (moteur/offres.gd).

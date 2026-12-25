@@ -651,7 +651,8 @@ static func _revendication(world: T.World, c: T.Company) -> Dictionary:
 	var p: Dictionary = D.OFFRES["revendication"]
 	if world.strike < 1.0 or (c.greve_t >= 0 and world.t - c.greve_t < 8):
 		return {}
-	if c.last.get("util", 0.0) < float(p["util"]) or c.profit_hist.size() < 4 or D.psum_last(c.profit_hist, 4) <= 0.0:
+	# 0.15a5 : une cadence forcée use les hommes (ils réclament plus tôt), une cadence soignée les ménage
+	if c.last.get("util", 0.0) < float(p["util"]) / clampf(E.Us.cadence(c, "humeur", 1.0), 0.75, 1.25) or c.profit_hist.size() < 4 or D.psum_last(c.profit_hist, 4) <= 0.0:
 		return {}
 	if c.ateliers.has("cantine"):
 		# règles 0.10 : la cantine et les vestiaires apaisent l'atelier : une revendication sur deux n'a pas lieu
