@@ -1,6 +1,6 @@
 # Motor Empire 0.8 et 0.9 — notes pour la relecture et la session de test
 
-État au 25 décembre 2026, version 0.15-alpha1. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
+État au 25 décembre 2026, version 0.15-alpha2. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
 
 ## Ce que la 0.8 ajoute
 
@@ -18,6 +18,60 @@ partie de onze ans.
 | Transfert de technologie | ingénieur en chef | à partir de 1952, recherche en cours sans brevet | 150 % de ce qui reste à financer ; acquis tout de suite |
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
+
+## Ce que la 0.15a2 apporte : la Bourse, pour que le classement se rejoue après 1960
+
+Réponse au constat principal de l'audit de la 0.15a1 : dans six carrières de 104 trimestres, le premier de 1955
+l'était encore en 1975. La démonstration 1950–1960 ne change pas.
+
+### Le diagnostic
+
+La valeur qui classait les constructeurs était leur actif net comptable, c'est-à-dire la somme de leurs bénéfices
+depuis 1950. Une avance prise tôt ne pouvait donc plus se perdre, quoi qu'il arrive ensuite. Or il se passait
+quelque chose : sur les mêmes six carrières, le constructeur qui gagne le plus d'argent dans l'année change deux à
+huit fois après 1965, et Adler finit souvent les années 70 devant Montclair. Le classement ne le montrait pas, et
+Montclair terminait assis sur 40 à 63 MF de caisse inutile.
+
+### Ce qui change dans le jeu complet
+
+- **Valeur boursière.** La valeur d'un constructeur est son actif net plus douze années de son bénéfice annuel
+  moyen des trois dernières années (jamais négatif). Classement, palmarès et bilan final suivent.
+- **Actionnaires.** À chaque fin d'année depuis 1961, un constructeur sans dette verse à ses actionnaires la
+  moitié de la caisse qui dépasse sa réserve (six trimestres de frais fixes, au moins 2,5 MF). Pour vous comme pour
+  les concurrents ; une nouvelle vous le dit (« Vos actionnaires se partagent… »).
+- **Où le lire.** Finances : actif net, survaleur, valeur boursière, total versé aux actionnaires. Direction : la
+  règle du classement. Fondation : le texte du jeu complet l'annonce.
+
+### Effet mesuré (six carrières automatiques, graines 31 et 32, référence, notables, ateliers)
+
+| | Avant | Après |
+|---|---|---|
+| Écart final entre le premier et le deuxième | 1,5 à 2,8 fois | 1,0 à 1,8 fois |
+| Carrières où le premier change après 1960 | 0 sur 6 | 2 sur 6 (quatre et sept changements) |
+| Caisse finale de Montclair | 40 à 63 MF | il a versé 35 à 56 MF à ses actionnaires |
+
+**Ce que cela ne règle pas.** Dans quatre carrières sur six, Montclair reste premier de 1950 à 1975 : il y gagne
+réellement plus que les autres chaque année (810 voitures par trimestre sur le marché le plus large). La Bourse
+rend visibles les retournements qui existent ; elle n'en crée pas. Les créer demande du contenu : générations de
+voitures, technologies et moteurs après 1966, choix industriels de 1962, concurrents étrangers des années 70.
+
+### Bellandi : le diagnostic, sans correctif
+
+Tracé trimestre par trimestre (`tests/diag_bellandi.gd`) : il vend 18 à 32 coupés par trimestre à 10 300 F, soit
+45 000 à 85 000 F de marge, pour 250 000 F de frais fixes (concessions, frais généraux, amortissement du modèle).
+Il perd 200 000 F par trimestre dès son arrivée et n'a jamais de quoi lancer sa deuxième voiture. J'ai essayé de
+lui retirer l'usine et de lui donner une marque déjà connue : la demande monte à 25 voitures, la perte reste. Je
+n'ai pas gardé cet essai. Son problème n'est pas un réglage : le marché n'a pas de clientèle prête à payer cher une
+voiture de sport, et c'est à créer avec les nouvelles catégories.
+
+### Aussi
+
+- L'écran d'accueil annonce les deux durées, « en chantier » pour 1975.
+- Les dates des commerces des années 60 sont des dates « à partir de » : le chantier attend qu'un îlot se bâtisse.
+
+Fichiers : `moteur/types.gd`, `moteur/moteur.gd`, `moteur/sauvegarde.gd`, `moteur/donnees.json` (bloc `bourse`),
+`jeu/jeu.gd`, `jeu/ecrans/finances.gd`, `jeu/ecrans/cap.gd`, `jeu/principal.gd`, `tests/test_bourse.gd`,
+`tests/diag_bellandi.gd`, `docs/MOTEUR.md` section 30.
 
 ## Ce que la 0.15a1 apporte : le jeu complet s'ouvre jusqu'en 1975
 

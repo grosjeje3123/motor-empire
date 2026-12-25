@@ -142,6 +142,21 @@ func _essai() -> void:
 		_verifier(vus[100][4] > vus[48][4], "la ville continue de se bâtir après 1962 : %d îlots, puis %d" % [vus[48][4], vus[100][4]])
 		var neufs_70: Array = vus[100][3].filter(func(e): return e in ["supermarche", "college", "agence_bancaire", "station_70", "pharmacie", "mjc"])
 		_verifier(neufs_70.size() >= 2, "des commerces et services des années 60 et 70 ont été bâtis : %s" % str(neufs_70))
+	# 0.15a2 : la valeur boursière et les actionnaires
+	p.aller("finances")
+	await _attendre(10)
+	p.ecrans["finances"].rafraichir()
+	await _attendre(6)
+	var tfi := _textes(p.ecrans["finances"])
+	var versements := 0.0
+	for c in jeu.world.companies:
+		versements += c.dividendes
+	_verifier(jeu.joueur.cote and "Valeur boursière" in tfi and "Actif net" in tfi and _avec_meta(p.ecrans["finances"], "survaleur").size() == 1 and not "Valeur de l'entreprise" in tfi.replace("Valeur de l'entreprise ", ""),
+			"Finances : actif net, survaleur et valeur boursière")
+	_verifier(versements > 1000000.0, "les actionnaires ont reçu leur part au fil de la partie (%d F pour l'ensemble des constructeurs)" % int(versements))
+	await _photo("4_finances_bourse")
+	p.aller("ville")
+	await _attendre(4)
 	p._fin()
 	await _attendre(8)
 	var tf := _textes(p.calque_fenetres)
@@ -223,9 +238,9 @@ func _essai() -> void:
 	jeu.attendre_ecriture()
 	jeu.regler_duree(1960)
 	jeu.nouvelle_partie("Autre", 3)
-	_verifier(jeu.world.end_t == 44, "une partie de démonstration après une partie complète : 44 trimestres")
+	_verifier(jeu.world.end_t == 44 and not jeu.joueur.cote and jeu.joueur.survaleur() == 0.0, "une partie de démonstration après une partie complète : 44 trimestres, valeur comptable")
 	var ok: bool = jeu.charger(chemin)
 	await _attendre(5)
-	_verifier(ok and jeu.world.end_t == 104 and jeu.annee_fin() == 1975, "la partie complète relue garde sa durée")
+	_verifier(ok and jeu.world.end_t == 104 and jeu.annee_fin() == 1975 and jeu.joueur.cote, "la partie complète relue garde sa durée et sa cote")
 	print("TOUT BON" if echecs == 0 else "%d ÉCHEC(S)" % echecs)
 	quit(echecs)

@@ -611,3 +611,27 @@ Bloc `regles_010.suiveurs` de `donnees.json` ; code : `IA.segment_convoite`, `IA
 - **Effet mesuré** (`tests/diag_suiveurs.gd`, joueur automatique ouvrant avec une carrosserie imposée, graines 31 et
   32, quatre villes) : le joueur reste seul 8 trimestres sur une berline, un break ou un utilitaire, au lieu de 10,
   16 et 33 en moyenne. Citadine et coupé, déjà disputés, ne changent pas.
+
+## 30. Règles 0.10, jeu complet : la valeur boursière et les actionnaires (0.15a2, 25 décembre 2026)
+
+Bloc `regles_010.bourse` de `donnees.json` ; code : `T.Company.survaleur` et `value` (types.gd), bloc « 0.15a2 » de
+la fin du trimestre et `E.poser_cote` (moteur.gd). Actif seulement dans une partie de plus de `demo_t` = 44
+trimestres : la démonstration 1950–1960, les règles antérieures et les scénarios de référence gardent la valeur
+comptable.
+
+- **Valeur boursière** : `value()` = actif net comptable (caisse − dettes + usine + concessions + modèles + stocks)
+  + **survaleur** = `multiple` = 12 années du bénéfice annuel moyen des `trimestres` = 12 derniers trimestres, jamais
+  négative ; une entreprise plus jeune est jugée sur les trimestres qu'elle a (annualisés). Tout ce qui se classe
+  ou se décide « à la valeur » (classement, palmarès, coups des concurrents) suit.
+- **Actionnaires** : à chaque fin d'année (dernier trimestre) à partir du trimestre `des_t` = 44 (fin 1961), une
+  entreprise sans dette verse `part` = la moitié de la caisse qui dépasse sa réserve — `reserve_trimestres` = 6
+  trimestres de frais fixes (usine, concessions, frais généraux, recherche, publicité), au moins
+  `reserve_mini` = 2 500 000 F — arrondi au millier, à partir de 10 000 F. Le versement sort de la caisse, pas du
+  résultat ; il s'ajoute à `dividendes` (gardé dans la sauvegarde s'il n'est pas nul) et à `last["dividende"]`.
+- **Pourquoi** : la valeur comptable n'est que la somme des bénéfices depuis 1950. Sur six carrières de 104
+  trimestres, le premier de 1955 l'était encore en 1975 dans les six, alors que le meilleur résultat annuel changeait
+  de mains deux à huit fois après 1965. **Effet mesuré** (mêmes six carrières) : écart final entre le premier et le
+  deuxième de 1,5 à 2,8 fois avant, de 1,0 à 1,8 fois après ; le premier change après 1960 dans deux carrières sur
+  six (quatre et sept fois), aucune avant. Montclair reste devant dans les quatre autres : il y gagne réellement
+  plus que les autres chaque année.
+

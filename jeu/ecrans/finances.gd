@@ -115,7 +115,18 @@ func _gauche() -> void:
 	if prets > 0.5:
 		gauche.add_child(U.ligne("Prêts à rembourser", Fmt.money(-prets), Color("7a4a3a"), 16))
 	gauche.add_child(U.separateur())
-	gauche.add_child(U.ligne("Valeur de l'entreprise", Fmt.money(c.value()), S.ENCRE, 19))
+	if c.cote:                # 0.15a2, jeu complet : la valeur boursière, et ce que les actionnaires ont reçu
+		var sv: float = c.survaleur()
+		gauche.add_child(U.ligne("Actif net", Fmt.money(c.value() - sv), S.ENCRE, 16))
+		var lsv := U.ligne("Survaleur : %d années de bénéfice moyen" % int(c.cote_multiple), Fmt.money(sv), S.ENCRE, 16)
+		lsv.set_meta("survaleur", true)
+		gauche.add_child(lsv)
+		gauche.add_child(U.ligne("Valeur boursière", Fmt.money(c.value()), S.ENCRE, 19))
+		if c.dividendes > 0.0:
+			gauche.add_child(U.ligne("Versé aux actionnaires depuis 1961", Fmt.money(c.dividendes), S.ENCRE_DOUCE, 15))
+		gauche.add_child(U.texte("[color=#6b5d4f]La Bourse vous classe : ce que vous possédez, plus %d années du bénéfice moyen des trois dernières années. Chaque fin d'année, la moitié de la caisse qui dépasse votre réserve va aux actionnaires.[/color]" % int(c.cote_multiple), 13))
+	else:
+		gauche.add_child(U.ligne("Valeur de l'entreprise", Fmt.money(c.value()), S.ENCRE, 19))
 	gauche.add_child(U.espace(6))
 	gauche.add_child(U.titre("Banque", 22, S.BORDEAUX))
 	var ligne := c.credit_line()

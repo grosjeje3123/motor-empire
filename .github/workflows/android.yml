@@ -82,7 +82,7 @@ jobs:
         timeout-minutes: 20
         run: |
           set -o pipefail
-          for t in verifier test_offres test_corrections_08a8 test_decisions test_coups test_reseau test_apres_vente test_variete test_chronique test_foncier test_annexes test_lignes test_labos test_pot_de_vin test_audit_a7 test_suiveurs; do
+          for t in verifier test_offres test_corrections_08a8 test_decisions test_coups test_reseau test_apres_vente test_variete test_chronique test_foncier test_annexes test_lignes test_labos test_pot_de_vin test_audit_a7 test_suiveurs test_bourse; do
             timeout 900 "$GODOT" --headless --path . --script "res://tests/$t.gd" 2>&1 | tail -25 | tee -a journal/tests.txt
           done
 

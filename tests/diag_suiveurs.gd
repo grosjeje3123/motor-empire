@@ -60,6 +60,7 @@ func _init() -> void:
 				var lances := []
 				var seul := 0
 				var profits := []
+				var meneurs := []
 				var marge_seul := 0.0
 				while w.t < w.end_t:
 					C.advance(w)
@@ -79,6 +80,11 @@ func _init() -> void:
 					if rivaux == 0 and not j.bankrupt:
 						seul += 1
 					profits.append(int(j.profit_hist[-1]) if not j.profit_hist.is_empty() else 0)
+					var meneur = null
+					for c in w.companies:
+						if not c.bankrupt and (meneur == null or c.value() > meneur.value()):
+							meneur = c
+					meneurs.append(meneur.name.left(1) if meneur != null else "?")
 				var vals := []
 				for c in w.companies:
 					vals.append([c.name, 0 if c.bankrupt else int(c.value())])
@@ -93,7 +99,8 @@ func _init() -> void:
 					cum += p
 				print("JSON ", JSON.stringify({"graine": int(g), "visage": w.visage, "corps": premier, "quartiers": j.dealers,
 						"seul": seul, "rang": rang, "faillite": j.bankrupt, "cumul": cum, "vals": vals, "lances": lances,
-						"suivis": w.get_meta("suivis", []),
-						"profits": profits, "faillites": w.companies.filter(func(c): return c.bankrupt).map(func(c): return c.name),
+						"suivis": w.get_meta("suivis", []), "meneurs": "".join(meneurs),
+						"dividendes": w.companies.map(func(c): return [c.name, int(c.dividendes)]), "faillite_t": w.companies.map(func(c): return [c.name, c.faillite_t]),
+						"profits": profits, "resultats": w.companies.map(func(c): return [c.name, c.profit_hist.map(func(x): return int(x))]), "faillites": w.companies.filter(func(c): return c.bankrupt).map(func(c): return c.name),
 						"cap": w.companies.map(func(c): return [c.name, c.capacity, c.dealers.size(), c.active_models().size(), int(c.cash), int(c.debt)])}))
 	quit()

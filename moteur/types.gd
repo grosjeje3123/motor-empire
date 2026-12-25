@@ -118,6 +118,13 @@ class Company:
 	var agrandissements := 0         # règles 0.10 : agrandissements de l'usine déjà faits (D.REGLES_010["usine"])
 	var sauvetage_t: int = -1        # règles 0.10 : trimestre du prêt de sauvetage (-1 : jamais ; un seul par partie)
 	var faillite_t: int = -1         # règles 0.10 : trimestre de la faillite (pour l'offre de rachat)
+	# 0.15a2 (règles 0.10, jeu complet) : la valeur boursière. Quand « cote » est vraie, value() ajoute à l'actif net
+	# une survaleur — « cote_multiple » années du bénéfice moyen des « cote_trimestres » derniers trimestres. Posé par le
+	# moteur à chaque trimestre (bloc « bourse » de regles_010) ; jamais dans la démonstration ni les scénarios.
+	var cote: bool = false
+	var cote_multiple: float = 8.0
+	var cote_trimestres: int = 12
+	var dividendes: float = 0.0      # … et le total versé aux actionnaires depuis 1961
 	var sabotage_part: float = 0.0   # part de la capacité perdue ce trimestre-là
 	var espions: Dictionary = {}     # nom du concurrent -> dernier trimestre où l'on voit ses modèles à l'étude
 	# règles 0.9b : concessions gérées une par une
@@ -204,7 +211,18 @@ class Company:
 		var pret := 0.0
 		for p in prets:
 			pret += p["restant"]
-		return cash - debt - pret + factory_book + dealer_book + D.psum(books) + D.psum(stocks)
+		return cash - debt - pret + factory_book + dealer_book + D.psum(books) + D.psum(stocks) + survaleur()
+
+	## 0.15a2 : ce que la Bourse ajoute à l'actif net — tant d'années du bénéfice annuel moyen des derniers trimestres,
+	## jamais négatif. Zéro tant que la cote n'est pas active.
+	func survaleur() -> float:
+		if not cote or bankrupt or profit_hist.is_empty():
+			return 0.0
+		var n := mini(cote_trimestres, profit_hist.size())
+		var somme := 0.0
+		for i in n:
+			somme += float(profit_hist[profit_hist.size() - 1 - i])
+		return maxf(0.0, cote_multiple * somme * 4.0 / float(n))
 
 	func model_id(m) -> int:
 		return models.find(m)

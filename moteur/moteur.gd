@@ -124,6 +124,19 @@ static func warranty_cost(spec: T.Spec, comp: T.Company, q_on_sale: int = 8) -> 
 
 
 ## Marge par voiture, frais commerciaux et garanties déduits.
+## 0.15a2 : pose la cote boursière sur chaque entreprise (jeu complet, règles 0.10). Le trimestre le refait de
+## lui-même ; l'interface l'appelle après une fondation, un changement de durée ou un chargement, pour que la valeur
+## affichée soit la bonne sans attendre le trimestre suivant.
+static func poser_cote(world: T.World) -> void:
+	var pb: Dictionary = D.REGLES_010.get("bourse", {}) if world.regles_010() else {}
+	var oui: bool = not pb.is_empty() and world.end_t > int(pb.get("demo_t", 44))
+	for c in world.companies:
+		c.cote = oui
+		if oui:
+			c.cote_multiple = float(pb.get("multiple", 8.0))
+			c.cote_trimestres = int(pb.get("trimestres", 12))
+
+
 static func unit_margin(price: float, spec: T.Spec, comp: T.Company, world: T.World, cum: int = 0, q_on_sale: int = 8) -> float:
 	return price * (1 - D.SALES_RATE) - unit_cost(spec, comp, world, cum) - warranty_cost(spec, comp, q_on_sale)
 
@@ -1572,6 +1585,29 @@ static func run_quarter(world: T.World) -> void:
 					finish_modernization(world, c, m)
 		c.capacity += c.pending_capacity
 		c.pending_capacity = 0
+
+		# --- 0.15a2 (règles 0.10, jeu complet) : la Bourse et les actionnaires. La valeur de l'entreprise compte une
+		# survaleur (types.gd, survaleur) ; et à chaque fin d'année depuis « des_t », une entreprise sans dette verse à
+		# ses actionnaires « part » de la caisse qui dépasse sa réserve (« reserve_trimestres » de frais fixes, au moins
+		# « reserve_mini »). Rien de tout cela dans la démonstration (« demo_t » trimestres) ni les règles d'avant.
+		if world.regles_010():
+			var pb: Dictionary = D.REGLES_010.get("bourse", {})
+			c.cote = not pb.is_empty() and world.end_t > int(pb.get("demo_t", 44))
+			if c.cote:
+				c.cote_multiple = float(pb.get("multiple", 8.0))
+				c.cote_trimestres = int(pb.get("trimestres", 12))
+				if world.t >= int(pb.get("des_t", 44)) and world.t % 4 == 3 and c.debt <= 0.0 and c.capacity > 0:
+					var fixes: float = float(c.last.get("factory", 0.0)) + float(c.last.get("dealers", 0.0)) + float(c.last.get("overhead", 0.0)) \
+							+ float(c.last.get("rd", 0.0)) + float(c.last.get("ads", 0.0))
+					var reserve: float = maxf(float(pb.get("reserve_mini", 3000000.0)), float(pb.get("reserve_trimestres", 8)) * fixes)
+					var verse: float = float(pb.get("part", 0.5)) * (c.cash - reserve)
+					if verse >= 10000.0:
+						verse = floorf(verse / 1000.0) * 1000.0
+						c.cash -= verse
+						c.dividendes += verse
+						c.last["dividende"] = verse
+						if not c.is_ai:
+							world.news.append("Vos actionnaires se partagent %s : la moitié de la caisse qui dépasse votre réserve de %s." % [Fmt.money(verse), Fmt.money(reserve)])
 
 		# --- Dette et faillite
 		if c.cash < 0:

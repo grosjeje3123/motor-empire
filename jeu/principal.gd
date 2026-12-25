@@ -1521,7 +1521,7 @@ func _ecran_titre() -> void:
 	var t := U.titre("MOTOR EMPIRE", 54, S.BORDEAUX)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(t)
-	var st := U.label("Constructeur automobile, 1950 – 1960", 22, S.ENCRE_DOUCE, 500)
+	var st := U.label("Constructeur automobile · 1950 – 1960, ou jusqu'en 1975 (en chantier)", 20, S.ENCRE_DOUCE, 700)
 	st.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(st)
 	v.add_child(U.separateur())
@@ -2019,7 +2019,7 @@ func _fondation_usine() -> void:
 	var gf := ButtonGroup.new()
 	var aide_f := U.texte("", 16)
 	var textes_f := {Jeu.FIN: "[i]Onze années, de 1950 à la fin de 1960 : la partie équilibrée et vérifiée.[/i]",
-			Jeu.FIN_COMPLET: "[i]Vingt-six années, jusqu'à la fin de 1975. En chantier : la ville, ses rues et ses immeubles continuent de changer, mais après 1960 les voitures, les concurrents et les événements ne sont pas encore étoffés ni équilibrés.[/i]"}
+			Jeu.FIN_COMPLET: "[i]Vingt-six années, jusqu'à la fin de 1975. En chantier : la ville, ses rues et ses immeubles continuent de changer, mais après 1960 les voitures et les événements ne sont pas encore étoffés. Le classement se fait à la valeur boursière : ce que vous possédez, plus douze années de bénéfice moyen ; à partir de 1961 les actionnaires se partagent la caisse qui dort.[/i]"}
 	for an in [Jeu.FIN, Jeu.FIN_COMPLET]:
 		var bf := Button.new()
 		bf.text = "Démonstration : 1950 – %d" % an if an == Jeu.FIN else "Jeu complet : 1950 – %d" % an

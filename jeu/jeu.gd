@@ -111,6 +111,7 @@ func nouvelle_partie(nom: String, graine: int = -1, visage: String = "") -> void
 	joueur = T.Company.new(nom, false)
 	regler_difficulte(difficulte)
 	world.companies.insert(0, joueur)
+	E.poser_cote(world)
 	historique = {}
 	for c in world.companies:
 		historique[c.name] = []
@@ -170,6 +171,7 @@ func regler_duree(an: int) -> void:
 	fin_voulue = an
 	if world != null and world.t == 0:
 		world.end_t = (an - D.START_YEAR + 1) * 4
+		E.poser_cote(world)
 
 
 ## Fin de partie : fin de la dernière année, ou faillite du joueur.
@@ -1099,6 +1101,7 @@ func charger(chemin: String = FICHIER) -> bool:
 		if ligne is Array and ligne.size() > 1:
 			ligne[1] = Fmt.local(String(ligne[1]))
 	joueur = world.companies[int(extra.get("joueur", 0))]
+	E.poser_cote(world)
 	historique = extra.get("historique", {})
 	etude = extra.get("etude", [])
 	etude_date = extra.get("etude_date", "")
