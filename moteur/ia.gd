@@ -310,6 +310,30 @@ static func ai_decide(world: T.World, c: T.Company) -> void:
 	# Nouveau modèle
 	var active := c.active_models()
 	var since: int = world.t - int(mem.get("model_t", -99))
+	# 0.14a4 : un segment que le joueur tient seul et qui lui rapporte ne reste pas sans réponse — le concurrent placé
+	# pour le faire met en chantier une voiture de cette carrosserie sans attendre son rythme habituel de deux ans
+	if world.regles_010() and not en_repli and c.in_dev().is_empty():
+		var ps: Dictionary = D.REGLES_010.get("suiveurs", {})
+		var corps := segment_convoite(world, c)
+		if corps == "":
+			mem.erase("convoite")
+		elif since >= int(ps.get("delai", 4)):
+			# le mieux placé d'abord (celui qui partage le plus de quartiers avec le joueur) ; les autres lui laissent
+			# « patience » trimestres avant de s'y mettre à leur tour
+			mem["convoite"] = int(mem.get("convoite", 0)) + 1
+			var f = best_design(world, c, null, [corps]) \
+					if int(mem["convoite"]) > int(ps.get("patience", 2)) * _rang_suiveur(world, c, int(ps.get("delai", 4))) else null
+			if f != null:
+				var dev_s: float = f[1].dev_cost(world.t)
+				var jeune: bool = f[3] != null and f[3].q_on_sale < 16
+				if f[0] * float(ps.get("retour", 16)) > dev_s and not jeune and c.cash + 0.5 * maxf(0, room) > dev_s + 400000:
+					E.order_model(world, c, ai_name(c, f[1]), f[1], f[2], false, f[3])
+					mem["model_t"] = world.t
+					mem["suivi"] = int(mem.get("suivi", 0)) + 1
+					world.news.append("%s met en chantier %s : votre succès sur ce marché n'est pas passé inaperçu." % [
+							c.name, String(ps.get("noms", {}).get(corps, "une " + corps))])
+					if world.has_meta("joueur_auto"):
+						world.set_meta("suivis", world.get_meta("suivis", []) + [[world.t, c.name, corps]])
 	if c.in_dev().is_empty() and since >= 8:
 		var planned := mem.has("pipeline")
 		var found = next_in_pipeline(world, c) if planned else best_design(world, c)
@@ -416,6 +440,80 @@ static func _decisions_permanentes(world: T.World, c: T.Company) -> void:
 				if c.cash >= 2.0 * E.prix_atelier(world, k) + 600000.0:
 					E.batir_atelier(world, c, k)
 				return
+
+
+## 0.14a4 (règles 0.10) : la carrosserie que le joueur est seul à vendre — aucun concurrent ne l'a au catalogue ni en
+## chantier — et qui lui rapporte : la marge du dernier trimestre sur ses voitures de cette carrosserie atteint
+## « marge », pour une voiture en vente depuis « trimestres » au moins. La plus lucrative, ou "". Paramètres : bloc
+## « suiveurs » de regles_010. Sans joueur en activité, rien (comme les coups de caractère).
+static func segment_convoite(world: T.World, c: T.Company) -> String:
+	var p: Dictionary = D.REGLES_010.get("suiveurs", {})
+	if p.is_empty() or world.t < int(p.get("des_t", 0)):
+		return ""
+	var joueur := _joueur_face_a(world, c)
+	if joueur == null:
+		return ""
+	var marges := {}
+	for m in joueur.active_models():
+		if m.q_on_sale < int(p.get("trimestres", 2)):
+			continue
+		marges[m.spec.body] = float(marges.get(m.spec.body, 0.0)) \
+				+ float(m.last.get("sold", 0)) * E.unit_margin(m.price, m.spec, joueur, world, m.cum_prod, m.q_mature)
+	var meilleur := ""
+	for b in marges:
+		if marges[b] < float(p.get("marge", 150000.0)):
+			continue
+		var pris := false
+		for x in world.active():
+			if x == joueur:
+				continue
+			for m in x.active_models() + x.in_dev():
+				if m.spec.body == b:
+					pris = true
+		if not pris and (meilleur == "" or marges[b] > marges[meilleur]):
+			meilleur = b
+	return meilleur
+
+
+## Le joueur que ce concurrent a en face de lui : l'entreprise menée à la main, ou, pour les mesures
+## (tests/diag_auto.gd), le joueur automatique placé en tête. null s'il n'y en a pas en activité.
+static func _joueur_face_a(world: T.World, c: T.Company) -> T.Company:
+	var joueur: T.Company = null
+	for x in world.companies:
+		if not x.is_ai and x.capacity > 0 and not x.bankrupt:
+			joueur = x
+	if joueur == null and world.has_meta("joueur_auto") and world.companies[0] != c and not world.companies[0].bankrupt:
+		joueur = world.companies[0]
+	return null if joueur == c else joueur
+
+
+## Combien d'autres concurrents sont mieux placés que `c` pour répondre au joueur : en état de lancer une voiture
+## (rien en chantier, pas en repli, « delai » trimestres depuis leur dernier modèle) et installés dans plus de
+## quartiers du joueur — à égalité, le premier de la liste passe devant.
+static func _rang_suiveur(world: T.World, c: T.Company, delai: int) -> int:
+	var joueur := _joueur_face_a(world, c)
+	if joueur == null:
+		return 0
+	var communs := func(x: T.Company) -> int:
+		var n := 0
+		for k in x.dealers:
+			if joueur.dealers.has(k):
+				n += 1
+		return n
+	var moi: int = communs.call(c)
+	var devant := 0
+	var avant_moi := true
+	for x in world.active():
+		if x == c:
+			avant_moi = false
+			continue
+		if x == joueur or not x.is_ai or not x.in_dev().is_empty() or _en_difficulte(x) \
+				or world.t - int(x.ai_mem.get("model_t", -99)) < delai:
+			continue
+		var n: int = communs.call(x)
+		if n > moi or (n == moi and avant_moi):
+			devant += 1
+	return devant
 
 
 ## Pose une décision permanente et l'accepte sur-le-champ (comme la commande « decide » du joueur).

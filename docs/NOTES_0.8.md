@@ -1,6 +1,6 @@
 # Motor Empire 0.8 et 0.9 — notes pour la relecture et la session de test
 
-État au 25 décembre 2026, version 0.14-alpha3. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
+État au 25 décembre 2026, version 0.14-alpha4. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
 
 ## Ce que la 0.8 ajoute
 
@@ -18,6 +18,82 @@ partie de onze ans.
 | Transfert de technologie | ingénieur en chef | à partir de 1952, recherche en cours sans brevet | 150 % de ce qui reste à financer ; acquis tout de suite |
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
+
+## Ce que la 0.14a4 apporte : le bilan expliqué, les records, les concurrents qui suivent
+
+Fin de la 0.14, d'après les points restants de l'audit de la 0.13a1.
+
+### Le bilan expliqué
+
+D'un trimestre à l'autre le résultat bouge ; le jeu dit maintenant de combien et pourquoi. `jeu/explication.gd`
+compare la clôture du trimestre à la précédente :
+
+- **Le pont.** L'écart entre les deux résultats est réparti poste par poste : nombre de voitures vendues, marge par
+  voiture, usine, concessions, frais généraux, recherche, publicité, stockage, amortissements, intérêts, impôt,
+  dépenses exceptionnelles, après-vente. La somme des postes est l'écart, au franc près (vérifié à chaque trimestre
+  d'une partie de trois ans).
+- **Une cause.** Le poste qui pèse le plus dans le sens du mouvement est retenu, et le jeu ne dit que ce que les
+  chiffres montrent : prix changé par vous, voiture arrivée ou retirée, concession ouverte ou fermée, usine pleine
+  et stock vide, modèle concurrent arrivé sur la même carrosserie ou prix baissé en face, conjoncture, aléa du
+  marché (le tirage du trimestre dans vos quartiers, de −6 à +6 %), usine agrandie, impôt de l'année compté d'un
+  coup au premier trimestre, dépense ponctuelle. Quand rien ne ressort, il le dit (« sans cause isolée »).
+- **Un geste.** Quand on peut y faire quelque chose, un bouton mène au bon écran (usine, catalogue, concessions,
+  concurrents, comptes). L'aléa, la conjoncture et l'impôt passé n'ont pas de bouton.
+- **Stable.** Sous 5 000 F ou 2 % du chiffre d'affaires d'écart, le résultat est dit stable et rien n'est expliqué.
+
+Où le lire : dans la fenêtre du bilan (« Par rapport au trimestre dernier : en baisse de 70 000 F. L'usine est passée
+de 150 à 250 voitures… ») ; dans la ligne du trimestre quand le temps passe sans s'arrêter (« En baisse de
+70 000 F : usine agrandie. ») ; dans Finances, sous le compte de résultat, « Depuis le trimestre dernier » : les six
+postes les plus lourds et les causes des six trimestres précédents. Le bilan expliqué n'arrête jamais le temps à lui
+seul. La clôture, l'historique des causes (40 trimestres) et les records partent dans la sauvegarde ; une partie
+d'avant la 0.14a4 retrouve l'explication dès son deuxième trimestre joué.
+
+### Les records de la maison
+
+- Record de ventes et record de résultat d'un trimestre, annoncés avec l'ancien record ; jamais la première année
+  (tout y est record), et une fois par an au plus pour chacun.
+- Premier vendeur de la ville : la première fois que vous vendez plus de voitures en un trimestre que chacun de vos
+  concurrents. La voiture la plus vendue de la ville : la première fois qu'un de vos modèles passe devant tous les
+  leurs.
+
+Ils s'affichent en tête du bilan (★), dans la ligne du trimestre et dans le journal. Ils ne remplacent ni les étapes
+de carrière ni la vitrine.
+
+### Les concurrents suivent le joueur sur un segment qui rapporte
+
+Règle du moteur (règles 0.10, `docs/MOTEUR.md` section 29). Une carrosserie que vous êtes seul à vendre et qui vous
+rapporte 150 000 F de marge par trimestre ne reste plus sans réponse : le concurrent le mieux placé — celui qui
+partage le plus de quartiers avec vous — met en chantier une voiture de cette carrosserie dès que son dernier modèle
+a six trimestres (au lieu de huit), et la nouvelle l'annonce : « Adler met en chantier une berline : votre succès
+sur ce marché n'est pas passé inaperçu. » Les autres lui laissent deux trimestres chacun. Cette nouvelle arrête le
+temps qui passe, comme les autres coups des concurrents : la voiture arrive trois trimestres plus tard.
+
+Mesure (`tests/diag_suiveurs.gd` : joueur automatique ouvrant avec une carrosserie imposée, graines 31 et 32, ville
+de référence, notables, balnéaire, ateliers ; 40 carrières avant, 40 avec un délai de quatre trimestres, 12 avec le
+délai retenu de six) :
+
+| Ouverture | Trimestres seul sur le segment, avant | Avec la règle | Qui répond |
+|---|---|---|---|
+| Berline | 10 | 8 | Adler (beaux quartiers) |
+| Break | 10 à 18 | 8 | Adler, ou Montclair dans la ville d'ateliers |
+| Utilitaire | 18 à 44 (toute la partie dans deux villes) | 8 à 9 | Montclair ou Adler selon les quartiers |
+| Citadine, coupé | 0 ou 1 | inchangé | déjà disputés |
+
+Sur les 12 carrières au délai retenu, la valeur finale du joueur passe de 8,62 à 8,33 MF en moyenne (−3 %), son
+rang ne change dans aucune, aucune faillite. Avec un délai de quatre trimestres la baisse était de 8 % : le pionnier
+garde donc deux ans d'avance.
+Sur les 42 carrières habituelles (`tests/diag_auto.gd` : sept villes, deux styles de joueur, graines 31 à 33),
+11 changent de rang ou de plus de 0,3 MF, dans les deux sens ; la valeur moyenne du joueur automatique reste à
+6,7 MF, une faillite avant comme après, deux premières places avant comme après.
+
+**Ce que cela ne règle pas.** La citadine reste l'ouverture la plus sûre dans la ville de référence et la ville
+d'ateliers (12,6 et 9,8 MF contre 5 à 7 pour les autres carrosseries, hors break dans les ateliers), parce que
+Montclair, privé de ses citadines, ne grandit pas (2,5 à 4 MF au lieu de 16 à 21). Diversifier les ouvertures
+demande maintenant de renforcer les goûts des villes, ce que cette règle rend possible sans monopole ; ce réglage
+n'est pas fait.
+
+Fichiers : `jeu/explication.gd`, `moteur/ia.gd`, `moteur/donnees.json` (bloc `suiveurs`), `tests/test_suiveurs.gd`,
+`tests/test_interface_14a4.gd`, `tests/diag_suiveurs.gd`.
 
 ## Ce que la 0.14a3 apporte : la décennie qui passe
 

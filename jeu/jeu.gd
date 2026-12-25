@@ -14,6 +14,7 @@ const R = preload("res://moteur/reseau.gd")
 const C = preload("res://moteur/commandes.gd")
 const SV = preload("res://moteur/sauvegarde.gd")
 const Carriere = preload("res://jeu/carriere.gd")
+const Explication = preload("res://jeu/explication.gd")
 const Fmt = preload("res://moteur/fmt.gd")
 const S = preload("res://jeu/style.gd")
 const U = preload("res://jeu/ui.gd")
@@ -39,6 +40,9 @@ var etude: Array = []             # dernière étude de marché (lignes)
 var etude_date := ""
 var dernier_rapport := {}
 var parc := {}                    # quartier -> {"entreprise|modèle": voitures en circulation}
+var etat_bilan := {}              # 0.14a4 : la clôture du dernier trimestre (jeu/explication.gd), à comparer au suivant
+var causes := []                 # … et ce qui a fait bouger le résultat, trimestre après trimestre : [date, clé, mot, montant, écart]
+var records := {}                # … et les records de la maison : clé -> [valeur, trimestre, trimestre de l'annonce]
 var bilans := {}                  # entreprise -> bilan des concessions arrêté à la clôture du dernier trimestre
 var rapports_importants := false  # n'ouvrir le rapport que pour les trimestres qui comptent
 ## Depuis la 0.7, le moteur connaît le terrain de chaque concession (Company.lots) : il fixe sa portée et son prix.
@@ -125,6 +129,9 @@ func nouvelle_partie(nom: String, graine: int = -1, visage: String = "") -> void
 	livraisons = {}
 	salons = {}
 	bilans = {}
+	etat_bilan = {}
+	causes = []
+	records = {}
 	voix = {}
 	lignes = {}
 	world.news.clear()
@@ -609,6 +616,7 @@ func trimestre_suivant() -> void:
 				ids.append(mi)
 		en_vente.append(ids)
 	annulable = {}
+	var avant_tour: Dictionary = Explication.avant_tour(self)
 	C.advance(world)
 	# 0.10a21 : un constructeur entré pendant le trimestre (Bellandi en 1958) vend dès ce trimestre-là ; sans
 	# cette ligne, la mise à jour du parc lisait une case de trop et s'interrompait (signalé par l'audit 0.10a20)
@@ -635,6 +643,19 @@ func trimestre_suivant() -> void:
 	dernier_rapport = _rapport(date, nouvelles, en_vente[world.companies.find(joueur)])
 	dernier_rapport["cash_avant"] = caisse_avant
 	dernier_rapport["distinctions"] = Carriere.verifier(self, date)
+	# 0.14a4 : ce qui a fait bouger le résultat depuis le trimestre dernier, et les records de la maison
+	if joueur.capacity > 0 or not joueur.models.is_empty():
+		var cloture: Dictionary = Explication.etat(self, avant_tour)
+		var ex: Dictionary = Explication.comparer(etat_bilan, cloture)
+		dernier_rapport["explication"] = ex
+		if not ex.is_empty() and not (ex["cause"] as Dictionary).is_empty():
+			causes.append([date, ex["cause"]["cle"], ex["cause"]["court"], ex["cause"]["montant"], ex["delta"]])
+			if causes.size() > 40:
+				causes = causes.slice(-40)
+		dernier_rapport["records"] = Explication.records(self, cloture, records)
+		for rec in dernier_rapport["records"]:
+			world.journal.append([date, "%s. %s" % [rec["titre"], rec["texte"]]])
+		etat_bilan = cloture
 	for d in dernier_rapport["distinctions"]:
 		world.journal.append([date, ("Ambition atteinte : %s." % d["titre"]) if d["ambition"] else ("%s : %s." % [d["titre"], d["objet"]])])
 	journaux.append(preload("res://jeu/journal.gd").numero(dernier_rapport, self, journaux[-1] if not journaux.is_empty() else {}))
@@ -732,7 +753,8 @@ func raison(r: Dictionary) -> String:
 			return "finances"
 		if n.begins_with(joueur.name + " lance") or n.begins_with(joueur.name + " présente") or n.begins_with(joueur.name + " maîtrise"):
 			return "votre entreprise"
-		if n.begins_with("Montclair baisse de") or "recrute un ingénieur réputé" in n or "en face de la vôtre" in n:
+		if n.begins_with("Montclair baisse de") or "recrute un ingénieur réputé" in n or "en face de la vôtre" in n \
+				or "n'est pas passé inaperçu" in n:          # 0.14a4 : un concurrent vous suit sur un segment qui rapporte
 			return "coup d'un concurrent"      # 0.11a1 : un concurrent réagit à ce que vous faites
 		if "lance un nouveau modèle" in n:
 			return "nouveau modèle concurrent"
@@ -816,7 +838,8 @@ func _extra() -> Dictionary:
 			"teinte": teinte, "embleme": embleme, "lignes": lignes, "bilans": bilans, "guide_etape": guide_etape,
 			"lecons": lecons, "lecons_vues": lecons_vues,
 			"chantiers": {"debuts": chantiers_debuts, "besoin": croissance_besoin, "cap": cap_vue}, "journaux": journaux,
-			"temps_jeu": temps_jeu, "livraisons": livraisons, "salons": salons, "fer": fer}
+			"temps_jeu": temps_jeu, "livraisons": livraisons, "salons": salons, "fer": fer,
+			"etat_bilan": etat_bilan, "causes": causes, "records": records}
 
 
 # ----------------------------------------------------------------------------- gestionnaire de sauvegardes (0.10)
@@ -1076,6 +1099,9 @@ func charger(chemin: String = FICHIER) -> bool:
 	lecons = bool(extra.get("lecons", false))
 	lecons_vues = extra.get("lecons_vues", {}) if extra.get("lecons_vues", {}) is Dictionary else {}
 	bilans = extra.get("bilans", {}) if extra.get("bilans", {}) is Dictionary else {}
+	etat_bilan = extra.get("etat_bilan", {}) if extra.get("etat_bilan", {}) is Dictionary else {}
+	causes = extra.get("causes", []) if extra.get("causes", []) is Array else []
+	records = extra.get("records", {}) if extra.get("records", {}) is Dictionary else {}
 	journaux = extra.get("journaux", []) if extra.get("journaux", []) is Array else []
 	temps_jeu = float(extra.get("temps_jeu", 0.0))
 	livraisons = extra.get("livraisons", {}) if extra.get("livraisons", {}) is Dictionary else {}

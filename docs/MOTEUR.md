@@ -588,3 +588,26 @@ Scénarios de référence 0.9g : `trio_lignes_1950_1960` et `ia_trio_lignes_1950
 - Valeur des terrains : `Company.livre_lots` (terrain → valeur au bilan), remplie à l'achat (`E.noter_terrain` : prix
   payé ; à la fondation, le seul supplément), amortie au taux des concessions ; une fermeture retire cette valeur
   (bornée par `dealer_book`), la moyenne pour un terrain non suivi (partie reprise d'avant la 0.9g).
+
+## 29. Règles 0.10 : les concurrents suivent le joueur sur un segment qui rapporte (0.14a4, 25 décembre 2026)
+
+Bloc `regles_010.suiveurs` de `donnees.json` ; code : `IA.segment_convoite`, `IA._rang_suiveur` et le bloc
+« 0.14a4 » de `IA.ai_decide`. Rien de tout cela dans les règles antérieures ni dans les scénarios de référence.
+
+- **Segment convoité** : une carrosserie que le joueur vend (voiture en vente depuis `trimestres` = 2 au moins),
+  qu'aucun concurrent n'a au catalogue ni en chantier, et dont la marge du dernier trimestre (ventes × marge
+  unitaire, `E.unit_margin`) atteint `marge` = 150 000 F. S'il y en a plusieurs, la plus lucrative. Rien avant le
+  trimestre `des_t` = 3, ni sans joueur en activité (le joueur automatique des mesures en tient lieu).
+- **Réponse** : un concurrent qui n'a rien en chantier, n'est pas en repli, et dont le dernier modèle date de
+  `delai` = 6 trimestres au moins (au lieu de 8) cherche la meilleure voiture de cette carrosserie
+  (`best_design` limité à elle). Il la met en chantier si elle se rembourse en `retour` = 16 trimestres (au lieu de
+  12), si elle ne remplace pas un modèle de moins de quatre ans et si sa caisse le permet (mêmes conditions que pour
+  un modèle ordinaire). La nouvelle « … met en chantier une berline : votre succès sur ce marché n'est pas passé
+  inaperçu. » l'annonce.
+- **Le mieux placé d'abord** : le concurrent qui partage le plus de quartiers avec le joueur répond le premier ;
+  chaque autre attend `patience` = 2 trimestres de plus par concurrent mieux placé que lui (compteur
+  `ai_mem["convoite"]`, remis à zéro dès que le segment n'est plus à prendre). Une fois une voiture en chantier, le
+  segment n'est plus convoité : une seule réponse.
+- **Effet mesuré** (`tests/diag_suiveurs.gd`, joueur automatique ouvrant avec une carrosserie imposée, graines 31 et
+  32, quatre villes) : le joueur reste seul 8 trimestres sur une berline, un break ou un utilitaire, au lieu de 10,
+  16 et 33 en moyenne. Citadine et coupé, déjà disputés, ne changent pas.

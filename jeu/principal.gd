@@ -2257,6 +2257,12 @@ func _rapport(r: Dictionary) -> void:
 		var une := ""
 		if not Jeu.journaux.is_empty() and Jeu.journaux[-1].get("joueur", false):
 			une = " À la une : « %s »" % String(Jeu.journaux[-1].get("titre", "")).capitalize()
+		# 0.14a4 : la ligne du trimestre dit aussi ce qui a fait bouger le résultat, et les records
+		var ex_l: Dictionary = r.get("explication", {})
+		if not ex_l.is_empty() and not (ex_l["cause"] as Dictionary).is_empty() and String(ex_l["cause"]["court"]) != "":
+			une = " %s de %s : %s." % ["En hausse" if float(ex_l["delta"]) > 0.0 else "En baisse", Fmt.money(absf(float(ex_l["delta"]))), ex_l["cause"]["court"]]
+		for rec in r.get("records", []):
+			une += " ★ %s." % rec["titre"]
 		_message("%s : %d voitures vendues, résultat %s.%s" % [r["date"], r["units"] + r.get("flottes", 0), Fmt.money(r["profit"]), une], true)
 		return
 	_rafale = 0
@@ -2287,6 +2293,12 @@ func _rapport(r: Dictionary) -> void:
 			vo.add_child(_parole(d["qui"], "« %s »" % d["mot"], 16, 72))
 			ho.add_child(vo)
 			corps.add_child(ho)
+	for rec in r.get("records", []):               # 0.14a4 : les records de la maison
+		var lr := U.texte("[color=#8a6d1a][b]★ %s.[/b][/color] %s" % [rec["titre"], rec["texte"]], 17)
+		lr.set_meta("record", rec["cle"])
+		corps.add_child(lr)
+	if not (r.get("records", []) as Array).is_empty() and (r.get("distinctions", []) as Array).is_empty():
+		corps.add_child(U.separateur())
 	if not (r.get("distinctions", []) as Array).is_empty():
 		var bvi := U.bouton("Voir la vitrine", vitrine, "", 16)
 		bvi.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -2320,6 +2332,7 @@ func _rapport(r: Dictionary) -> void:
 	col2.custom_minimum_size.x = 330
 	h.add_child(col2)
 	corps.add_child(h)
+	_bilan_explique(r, corps)
 	var voix: Array = P.paroles(r, Jeu)
 	if not voix.is_empty():
 		corps.add_child(U.separateur())
@@ -2366,6 +2379,35 @@ func _rapport(r: Dictionary) -> void:
 	v.add_child(U.separateur())
 	v.add_child(bas)
 	fenetre(v, 820)
+
+
+## 0.14a4 : ce qui a fait bouger le résultat depuis le trimestre dernier — une cause, celle qui pèse le plus, avec
+## l'écran où l'on peut y faire quelque chose (jeu/explication.gd). Rien si le résultat est stable ou si c'est un
+## bilan d'année (plusieurs trimestres d'un coup).
+func _bilan_explique(r: Dictionary, corps: VBoxContainer) -> void:
+	var ex: Dictionary = r.get("explication", {})
+	if ex.is_empty() or r.has("periode"):
+		return
+	var bloc := U.vbox(6)
+	bloc.set_meta("explication", true)
+	var d: float = ex["delta"]
+	if ex["stable"]:
+		bloc.add_child(U.texte("[color=#6b5d4f]Résultat stable par rapport au trimestre dernier (%s).[/color]" % Fmt.money(ex["avant"]), 15))
+		corps.add_child(bloc)
+		return
+	var cause: Dictionary = ex["cause"]
+	bloc.add_child(U.texte("[b]Par rapport au trimestre dernier : %s de %s.[/b] %s" % ["en hausse" if d > 0.0 else "en baisse", Fmt.money(absf(d)),
+			String(cause.get("texte", ""))], 16))
+	var hb := U.hbox(10)
+	if String(cause.get("ecran", "")) != "":
+		var be := U.bouton(cause["bouton"], func(): fermer_fenetres(); aller(cause["ecran"]), "", 16)
+		be.set_meta("cause_ecran", cause["ecran"])
+		hb.add_child(be)
+	var bc := U.bouton("Le détail, poste par poste", func(): fermer_fenetres(); aller("finances"), "Finances : ce qui a monté et ce qui a baissé depuis le trimestre dernier.", 16)
+	hb.add_child(bc)
+	bloc.add_child(hb)
+	corps.add_child(U.separateur())
+	corps.add_child(bloc)
 
 
 ## 0.10a23 : un résultat en rouge vient avec sa cause et un geste possible. Paul le dit dans le bilan lui-même

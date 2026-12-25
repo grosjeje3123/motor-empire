@@ -94,6 +94,7 @@ func _gauche() -> void:
 		var be := E.break_even(Jeu.world, c)
 		if be[1] > 0 and is_finite(be[2]):
 			gauche.add_child(U.texte("Point mort : environ [b]%d voitures[/b] par trimestre (charges fixes %s, marge moyenne %s par voiture)." % [int(ceil(be[2])), Fmt.money(be[0]), Fmt.money(be[1])], 15))
+	_depuis_le_trimestre_dernier()
 	gauche.add_child(U.espace(6))
 	gauche.add_child(U.titre("Bilan", 22, S.BORDEAUX))
 	var livres := 0.0
@@ -131,6 +132,42 @@ func _gauche() -> void:
 	rb.disabled = c.debt <= 0 or c.cash <= 0
 	h.add_child(rb)
 	gauche.add_child(h)
+
+
+## 0.14a4 : ce qui a monté et ce qui a baissé depuis le trimestre dernier, poste par poste (la somme des lignes est
+## l'écart entre les deux résultats), la cause retenue, et celles des trimestres précédents (jeu/explication.gd).
+func _depuis_le_trimestre_dernier() -> void:
+	var ex: Dictionary = Jeu.dernier_rapport.get("explication", {})
+	if ex.is_empty() and Jeu.causes.is_empty():
+		return
+	gauche.add_child(U.espace(6))
+	var t := U.titre("Depuis le trimestre dernier", 22, S.BORDEAUX)
+	t.set_meta("pont", true)
+	gauche.add_child(t)
+	if not ex.is_empty():
+		var d: float = ex["delta"]
+		gauche.add_child(U.ligne("Résultat", "%s → %s" % [Fmt.money(ex["avant"]), Fmt.money(ex["apres"])], S.ENCRE, 16))
+		if ex["stable"]:
+			gauche.add_child(U.texte("Résultat stable : rien de marquant d'un trimestre à l'autre.", 15))
+		elif not (ex["cause"] as Dictionary).is_empty():
+			gauche.add_child(U.texte("[b]%s de %s.[/b] %s" % ["En hausse" if d > 0.0 else "En baisse", Fmt.money(absf(d)), ex["cause"]["texte"]], 15))
+		var n := 0
+		for p in ex["postes"]:
+			if n >= 6 or absf(p[2]) < 500.0:
+				break
+			gauche.add_child(U.ligne(p[1], ("+" if p[2] > 0.0 else "") + Fmt.money(p[2]), S.POSITIF if p[2] > 0.0 else S.NEGATIF, 15))
+			n += 1
+		if n > 0:
+			gauche.add_child(U.texte("[color=#6b5d4f]Un montant positif a fait monter le résultat ; un montant négatif l'a fait baisser.[/color]", 13))
+	var passes: Array = Jeu.causes.slice(maxi(0, Jeu.causes.size() - 7), Jeu.causes.size())
+	if not ex.is_empty() and not (ex.get("cause", {}) as Dictionary).is_empty() and not passes.is_empty():
+		passes = passes.slice(0, passes.size() - 1)                 # la dernière est celle qu'on vient de lire
+	if not passes.is_empty():
+		gauche.add_child(U.label("les trimestres précédents", 15, S.ENCRE_DOUCE))
+		passes.reverse()
+		for x in passes:
+			gauche.add_child(U.ligne("%s — %s" % [x[0], x[2]], ("+" if float(x[4]) > 0.0 else "") + Fmt.money(float(x[4])),
+					S.POSITIF if float(x[4]) > 0.0 else S.NEGATIF, 15))
 
 
 func _droite() -> void:
