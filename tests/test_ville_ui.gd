@@ -277,7 +277,7 @@ func _essai() -> void:
 	p._guide()
 	await _attendre()
 	txt = _textes(p.calque_fenetres)
-	_verifier("Ce que la démonstration ne fait pas encore" in txt and "Les interventions" in txt, "le guide dit ce qu'on peut faire et ce que la démonstration ne fait pas")
+	_verifier("Ce que le jeu ne fait pas encore" in txt and "Les interventions" in txt, "le guide dit ce qu'on peut faire et ce que la démonstration ne fait pas")
 	p._ecran_titre()
 	await _attendre()
 	_verifier("Revenir à la partie en cours" in _textes(p.calque_fenetres), "retour du guide : on peut toujours revenir à la partie")
