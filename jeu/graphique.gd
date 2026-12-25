@@ -5,6 +5,7 @@ const S = preload("res://jeu/style.gd")
 const Fmt = preload("res://moteur/fmt.gd")
 
 var series: Array = []      # [nom, [valeurs], couleur]
+var aligner_fin := false    # 0.15a1 : une série plus courte finit avec les autres (un concurrent arrivé en cours de partie)
 var titre := ""
 var debut := 1950           # année du premier point
 var barres := false         # histogramme (une seule série) plutôt que courbes
@@ -70,7 +71,7 @@ func _draw() -> void:
 				draw_rect(Rect2(x_de.call(i) - w / 2, minf(y0, y1), w, absf(y1 - y0)), col)
 		else:
 			for i in vals.size():
-				pts.append(Vector2(x_de.call(i), y_de.call(vals[i])))
+				pts.append(Vector2(x_de.call(i + (n - vals.size() if aligner_fin else 0)), y_de.call(vals[i])))
 			if pts.size() >= 2:
 				draw_polyline(pts, s[2], 2.5, true)
 			elif pts.size() == 1:

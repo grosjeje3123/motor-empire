@@ -374,7 +374,7 @@ func _decisions(haut: HBoxContainer, c: T.Company, w: T.World) -> void:
 		var retour: int = int(ceil(ch["retour"]))
 		txt += "Environ %s d'économie par trimestre : remboursé en [b]%d trimestres[/b] ; il en reste %d." % [Fmt.money(round(ch["economie"] / 100.0) * 100.0), retour, reste]
 		if retour > reste:
-			txt += " [color=#a33a2a]Trop tard pour s'y retrouver avant la fin de 1960.[/color]"
+			txt += " [color=#a33a2a]Trop tard pour s'y retrouver avant la fin de %d.[/color]" % Jeu.annee_fin()
 	else:
 		txt += "Au rythme actuel de l'usine, l'économie est trop faible pour rembourser la dépense."
 	v.add_child(U.texte(txt, 15))

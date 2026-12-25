@@ -22,7 +22,9 @@ const U = preload("res://jeu/ui.gd")
 const FICHIER := "user://motor_empire_sauvegarde.json"
 const FICHIER_FIN := "user://motor_empire_fin.json"     # état final (faillite, fin de période) : l'automatique garde le dernier état jouable
 const FICHIER_AUTO := "user://motor_empire_auto.json"   # sauvegarde automatique : chaque trimestre, et quand l'appli passe en arrière-plan
-const FIN := 1960
+const FIN := 1960                  # la démonstration
+const FIN_COMPLET := 1975          # 0.15a1 : le jeu complet (en chantier)
+var fin_voulue := FIN              # la durée de la prochaine partie ; celle de la partie en cours est dans world.end_t
 const REGLES := "0.10"            # règles des parties neuves et reprises : offres, coups bas, concessions une par une, 0.10
 const CARTE := "res://ville/cartes/officielle.json"   # ville gelée (docs/CARTE_OFFICIELLE.md)
 
@@ -105,7 +107,7 @@ func nouvelle_partie(nom: String, graine: int = -1, visage: String = "") -> void
 		graine = randi() % 1000000
 		if visage == "":
 			visage = "hasard"
-	world = IA.new_world(graine, false, null, false, FIN, true, REGLES, 1.0, 1.0, visage)
+	world = IA.new_world(graine, false, null, false, fin_voulue, true, REGLES, 1.0, 1.0, visage)
 	joueur = T.Company.new(nom, false)
 	regler_difficulte(difficulte)
 	world.companies.insert(0, joueur)
@@ -157,7 +159,20 @@ func fondee() -> bool:
 	return joueur != null and joueur.capacity > 0 and not joueur.models.is_empty()
 
 
-## Fin de partie : fin 1960, ou faillite du joueur.
+## La dernière année de la partie en cours : 1960 pour la démonstration, 1975 pour le jeu complet.
+func annee_fin() -> int:
+	return D.START_YEAR + int(world.end_t / 4) - 1 if world != null else fin_voulue
+
+
+## Choisit la durée de la partie qu'on fonde (avant le premier trimestre) : la fenêtre de fondation crée la partie
+## avant qu'on y choisisse quoi que ce soit, comme pour la difficulté.
+func regler_duree(an: int) -> void:
+	fin_voulue = an
+	if world != null and world.t == 0:
+		world.end_t = (an - D.START_YEAR + 1) * 4
+
+
+## Fin de partie : fin de la dernière année, ou faillite du joueur.
 func finie() -> bool:
 	return world != null and (world.t >= world.end_t or (joueur != null and joueur.bankrupt))
 

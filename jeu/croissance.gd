@@ -204,7 +204,9 @@ func planifier(graine: int) -> Array:
 ## 0.14a3 : les commerces et services nouveaux de la décennie, et l'année à partir de laquelle un îlot neuf peut en
 ## recevoir un (assets/batiments/equip_<nom>.png, outils/epoque/batiments.py).
 const COMMERCES_NEUFS := [["cine", 1953], ["groupe_scolaire", 1954], ["radio", 1955], ["poste", 1956], ["cafe_tabac", 1957],
-		["station_moderne", 1957], ["libre_service", 1958]]
+		["station_moderne", 1957], ["libre_service", 1958],
+		# 0.15a1 : ceux des années 60 et 70
+		["supermarche", 1962], ["college", 1963], ["agence_bancaire", 1964], ["station_70", 1965], ["pharmacie", 1966], ["mjc", 1968]]
 var _commerces_poses := {}           # nom -> case
 
 
@@ -284,7 +286,8 @@ func _ouvrir(s: Dictionary) -> void:
 	# neuf du centre ou ouvrier amène à son angle le commerce ou le service nouveau de son année, une fois chacun.
 	var annee: int = 1950 + int(s["t0"]) / 4
 	var neuf: bool = annee >= 1952 and String(s["fam"]) in ["ouvrier", "centre"]
-	_ville.epoque_ilot = "reconstruction" if neuf else ""
+	# 0.15a1 : à partir de 1962, les immeubles des années 60 et 70 (barres, tours, résidences, bureaux)
+	_ville.epoque_ilot = ("moderne" if annee >= 1962 else "reconstruction") if neuf else ""
 	_ville.equip_cases.erase(c)
 	if neuf and (String(s["fam"]) == "centre" or annee >= 1954):
 		for e in COMMERCES_NEUFS:
@@ -380,7 +383,7 @@ static func etapes_de(nom: String) -> Array:
 	if nom.begins_with("coron_"):
 		var col: int = {"1": 1, "2": 2, "3": 3, "4": 2, "5": 1, "6": 2}.get(nom.right(1), 1)
 		return ["coron_%d_1" % col, "coron_%d_2" % col, "coron_%d_3" % col, "coron_%d_4" % col]
-	if nom.begins_with("centre_r"):
+	if nom.begins_with("centre_r") or nom.begins_with("centre_m"):
 		return []                          # 0.14a3 : les immeubles neufs n'ont pas de planches de chantier, ils montent par le bas
 	if nom.begins_with("centre_") or nom in ["angle_artdeco", "banque", "cafe_angle", "immeuble_angle"]:
 		var col := 2 if nom.right(1) in ["4", "5", "6", "7"] else 1

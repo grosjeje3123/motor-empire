@@ -1106,12 +1106,25 @@ const DEUX_ROUES := {
 	"scooter": [103, Vector2(51.5, 145.6), "Un scooter", 0.8],
 	"triporteur": [133, Vector2(66.5, 149.2), "Un triporteur de livraison", 0.34],
 	"charrette": [205, Vector2(102.5, 174.4), "Le charbonnier et sa charrette", 0.26],
+	# 0.15a1 : ceux de 1960–1975 (planche de GPT, outils/epoque/decouper.py … 70)
+	"solex": [88, Vector2(44.0, 152.8), "Un cyclomoteur noir, le moteur sur la roue avant", 0.6],
+	"mobylette": [91, Vector2(45.5, 152.8), "Un jeune sur son cyclomoteur bleu", 0.7],
+	"scooter_60": [90, Vector2(45.0, 145.6), "Un scooter des années soixante", 0.8],
+	"moto": [108, Vector2(54.0, 149.2), "Une grosse moto, casque bol et blouson de cuir", 1.0],
+	"velo_course": [82, Vector2(41.0, 145.6), "Un coureur à l'entraînement", 0.55],
+	"mini_velo": [75, Vector2(37.5, 145.6), "Un mini-vélo pliant, la mode des années soixante-dix", 0.38],
+	"facteur_mobylette": [106, Vector2(53.0, 152.8), "Le facteur, passé au cyclomoteur", 0.6],
+	"triporteur_moteur": [132, Vector2(66.0, 152.8), "Un triporteur à moteur", 0.5],
 }
 ## Ce qu'on croise selon l'année : [nom, poids en 1950, poids en 1960, première année]. La charrette et le triporteur
 ## s'effacent, le vélomoteur (1953) et le scooter (1956) arrivent.
-const DEUX_ROUES_EPOQUE := [["cycliste", 3.0, 2.2, 0], ["cycliste_femme", 2.2, 1.8, 0], ["cycliste_ouvrier", 3.0, 2.0, 0],
-		["facteur", 0.8, 0.8, 0], ["triporteur", 1.6, 0.4, 0], ["charrette", 1.3, 0.0, 0],
-		["velomoteur", 0.0, 3.0, 1953], ["scooter", 0.0, 2.2, 1956]]
+## 0.15a1 : cinquième nombre, le poids en 1975 (interpolé de 1960 à 1975).
+const DEUX_ROUES_EPOQUE := [["cycliste", 3.0, 2.2, 0, 1.0], ["cycliste_femme", 2.2, 1.8, 0, 0.6], ["cycliste_ouvrier", 3.0, 2.0, 0, 0.5],
+		["facteur", 0.8, 0.8, 0, 0.0], ["triporteur", 1.6, 0.4, 0, 0.0], ["charrette", 1.3, 0.0, 0, 0.0],
+		["velomoteur", 0.0, 3.0, 1953, 0.4], ["scooter", 0.0, 2.2, 1956, 0.5],
+		["solex", 0.0, 0.0, 1961, 2.0], ["mobylette", 0.0, 0.0, 1961, 3.2], ["scooter_60", 0.0, 0.0, 1961, 1.4],
+		["moto", 0.0, 0.0, 1968, 1.6], ["velo_course", 0.0, 0.0, 1961, 0.8], ["mini_velo", 0.0, 0.0, 1968, 1.4],
+		["facteur_mobylette", 0.0, 0.0, 1964, 0.8], ["triporteur_moteur", 0.0, 0.0, 1961, 0.5]]
 
 
 ## Tire un deux-roues pour ce quartier et cette année.
@@ -1124,9 +1137,11 @@ func _deux_roues(q: String, an: float) -> String:
 		if an < float(d[3]):
 			continue
 		var p: float = lerpf(d[1], d[2], t)
+		if an > 1960.0:
+			p = lerpf(d[2], d[4], clampf((an - 1960.0) / 15.0, 0.0, 1.0))
 		if d[0] == "cycliste_ouvrier" and not q in ["ouvrier", "industriel"]:
 			p *= 0.3
-		elif d[0] == "scooter" and q in ["ouvrier", "industriel"]:
+		elif d[0] in ["scooter", "scooter_60", "moto"] and q in ["ouvrier", "industriel"]:
 			p *= 0.4
 		elif d[0] == "charrette" and q in ["bourgeois", "touristique"]:
 			p *= 0.3

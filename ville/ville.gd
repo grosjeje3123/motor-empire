@@ -61,6 +61,12 @@ const CENTRE := {
 	"r4": [Vector2(156.4, 388.2), 154.4, 109.1],
 	"r5": [Vector2(168.0, 384.5), 165.7, 91.2],
 	"r6": [Vector2(201.1, 438.4), 198.4, 105.2],
+	# 0.15a1 (outils/epoque/batiments.py, planche de 1960–1975) : les immeubles des années 60 et 70
+	"m1": [Vector2(127.9, 478.5), 125.7, 260.6],       # barre de cinq niveaux, pignon sur rue (cités seulement : elle est profonde)
+	"m2": [Vector2(192.0, 628.0), 190.2, 118.8],       # tour de neuf niveaux
+	"m3": [Vector2(202.2, 460.4), 199.7, 124.8],       # résidence à balcons filants
+	"m4": [Vector2(191.6, 395.7), 190.2, 118.8],       # bureaux, mur-rideau de verre
+	"m5": [Vector2(171.6, 325.3), 171.1, 107.0],       # petit immeuble, commerces au rez-de-chaussée
 }
 const ECHELLE_CENTRE := 0.6
 ## Maisons de corons (planche 4, reprojetées par faces) : ancre = coin avant au sol, largeurs au sol en pixels.
@@ -164,9 +170,18 @@ const EQUIPEMENTS := {
 	"poste": [Vector2(142.1, 292.5), 139.7, 87.3, 0.73],
 	"cafe_tabac": [Vector2(138.9, 321.9), 137.3, 85.8, 0.83],
 	"groupe_scolaire": [Vector2(204.9, 280.2), 203.3, 127.1, 1.07],
+	# 0.15a1 : les commerces et services de 1960–1975
+	"supermarche": [Vector2(192.4, 264.6), 190.2, 118.8, 1.00],
+	"station_70": [Vector2(173.5, 234.9), 171.1, 107.0, 0.90],
+	"college": [Vector2(214.2, 324.5), 211.7, 128.2, 1.10],
+	"agence_bancaire": [Vector2(154.0, 233.4), 152.1, 95.1, 0.80],
+	"pharmacie": [Vector2(145.1, 318.2), 142.6, 89.1, 0.75],
+	"mjc": [Vector2(153.9, 197.0), 152.1, 95.1, 0.80],
 }
 ## Les ancres des mêmes commerces en 1960 (l'image n'a pas tout à fait la même taille : store, antenne).
 const EQUIPEMENTS_1960 := {"cafe": Vector2(110.2, 308.7), "boulangerie": Vector2(107.1, 291.5), "epicerie": Vector2(125.1, 323.5), "atelier": Vector2(96.0, 174.1)}
+## … et en 1975 (0.15a1 : la planche des quatre commerces redessinés, ramenés à la même emprise).
+const EQUIPEMENTS_1975 := {"cafe": Vector2(112.4, 308.1), "boulangerie": Vector2(106.2, 284.7), "epicerie": Vector2(124.3, 320.0), "atelier": Vector2(96.2, 159.7)}
 ## 0.10a12 : le circuit d'essai (planche GPT, outils/batiments/circuit/decouper.py) : ancre = coin avant au sol, largeurs
 ## au sol des faces gauche et droite ; le portail est vu de face (ancre au milieu du pied, largeur totale).
 const CIRCUIT := {
@@ -203,6 +218,7 @@ var equip_cases := {}             # 0.10a11 : case -> équipement de quartier (E
 ## 0.14a3 : l'époque de l'îlot qu'on pose. "" : la ville d'avant-guerre (toute la ville de 1950). "reconstruction" :
 ## un îlot bâti en cours de partie (jeu/croissance.gd) — immeubles de la Reconstruction, logements sociaux, barres.
 var epoque_ilot := ""
+var cite_en_cours := false           # 0.15a1 : on compose une cité de logements (la barre profonde y a sa place)
 var circuit := {}                 # 0.10a12 : le circuit d'essai (parcelle, rectangle, piste, tribunes…), vide s'il n'a pas de place
 var lieux := {}                   # 0.10a3 : personnage -> son bâtiment (Sprite2D) ; le maire, la mairie ; le banquier, la banque
 var manques := {}                 # relevé des dessins manquants : libellé -> nombre
@@ -1327,8 +1343,10 @@ func _cite(a: Dictionary, x: int, y: int) -> void:
 		var pied := ecran(bloc_u(x) + 1.0, bloc_v(y) + 1.0)
 		_image("res://assets/batiments/equip_%s.png" % equip, pied, pied, EQUIPEMENTS[equip][0], _echelle_equip(equip), false,
 				Vector2(EQUIPEMENTS[equip][1], EQUIPEMENTS[equip][2]))
+	cite_en_cours = true
 	var devant := _rangee(r, "a", 0.94 - ta.x)
 	var derriere := _rangee(r, "b", 0.94)
+	cite_en_cours = false
 	var p1 := _poser_rangee(devant, x, y, Vector2(0.97 - ta.x, 1), Vector2(-1, 0), Vector2.ZERO, false)
 	var p2 := _poser_rangee(derriere, x, y, Vector2(0.97, 0), Vector2(-1, 0), Vector2(0, 1), false)
 	potagers[Vector2i(x, y)] = [Rect2(0.03, p2[2], 0.94, 1.0 - p1[2] - p2[2]), true]
@@ -1441,6 +1459,8 @@ func _ilot_ferme(r: RandomNumberGenerator, x: int, y: int) -> void:
 ## Bâtiment d'angle tiré au sort (ou rien) : café et immeuble d'angle courants, banque et magasin Art déco
 ## limités à deux chacun.
 func _angle(r: RandomNumberGenerator) -> String:
+	if epoque_ilot == "moderne":               # 0.15a1 : après 1962, l'angle reste souvent libre, ou reçoit l'immeuble à toit plat
+		return "recon_angle_b" if r.randf() < 0.35 else ""
 	if epoque_ilot == "reconstruction":
 		return "" if r.randf() > 0.7 else ("recon_angle" if r.randf() < 0.5 else "recon_angle_b")
 	if r.randf() > 0.65:
@@ -1465,6 +1485,11 @@ func _rangee(r: RandomNumberGenerator, vue: String, longueur: float) -> Dictiona
 		while total < longueur * 0.95:
 			var n := ""
 			while true:
+				if epoque_ilot == "moderne":                 # 0.15a1 : les immeubles des années 60 et 70 ; la barre, profonde, dans les cités seulement
+					n = "m%d" % r.randi_range(1 if cite_en_cours else 2, 5)
+					if n != avant and not (n == "m4" and cite_en_cours):
+						break
+					continue
 				if epoque_ilot == "reconstruction":          # 0.14a3 : les six immeubles neufs, jamais deux pareils côte à côte
 					n = "r%d" % r.randi_range(1, 6)
 					if n != avant:

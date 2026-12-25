@@ -28,8 +28,9 @@ func _attendre(n: int = 5) -> void:
 
 func _essai() -> void:
 	print("Le calendrier d'époque")
-	_verifier(Epoque.valeur("antennes", 1950.0) == 0.0 and absf(Epoque.valeur("antennes", 1960.0) - 0.40) < 1e-6 and Epoque.valeur("antennes", 1975.0) == Epoque.valeur("antennes", 1960.0)
-			and Epoque.valeur("antennes", 1940.0) == 0.0, "tenu avant 1950 et après 1960")
+	_verifier(Epoque.valeur("antennes", 1950.0) == 0.0 and absf(Epoque.valeur("antennes", 1960.0) - 0.40) < 1e-6 and Epoque.valeur("antennes", 1990.0) == Epoque.valeur("antennes", 1975.0)
+			and Epoque.valeur("antennes", 1975.0) > Epoque.valeur("antennes", 1960.0)
+			and Epoque.valeur("antennes", 1940.0) == 0.0, "tenu avant 1950 et après 1975 (0.15a1 : le calendrier va jusqu'en 1975)")
 	_verifier(absf(Epoque.valeur("antennes", 1954.0) - 0.09) < 1e-6 and absf(Epoque.valeur("anciennes", 1952.0) - 0.245) < 1e-6, "interpolé entre deux années (1954 : %.2f)" % Epoque.valeur("antennes", 1954.0))
 	var mono := true
 	for a in range(1950, 1960):

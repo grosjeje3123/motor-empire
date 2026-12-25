@@ -19,6 +19,11 @@ const CALENDRIER := {
 	1955: {"antennes": 0.13, "anciennes": 0.14, "garees_anciennes": 0.35, "garees": 0.28, "deux_roues": 0.20},
 	1957: {"antennes": 0.24, "anciennes": 0.08, "garees_anciennes": 0.20, "garees": 0.32, "deux_roues": 0.18},
 	1960: {"antennes": 0.40, "anciennes": 0.03, "garees_anciennes": 0.08, "garees": 0.36, "deux_roues": 0.16},
+	# 0.15a1 : le jeu complet va jusqu'en 1975 — la télévision partout, les voitures d'avant-guerre disparues, des
+	# parkings pleins, et les deux-roues qui cèdent la rue aux autos (ce sont des cyclomoteurs plus que des vélos)
+	1965: {"antennes": 0.68, "anciennes": 0.00, "garees_anciennes": 0.02, "garees": 0.46, "deux_roues": 0.13},
+	1970: {"antennes": 0.86, "anciennes": 0.00, "garees_anciennes": 0.00, "garees": 0.56, "deux_roues": 0.10},
+	1975: {"antennes": 0.94, "anciennes": 0.00, "garees_anciennes": 0.00, "garees": 0.64, "deux_roues": 0.08},
 }
 
 

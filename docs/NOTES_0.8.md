@@ -1,6 +1,6 @@
 # Motor Empire 0.8 et 0.9 — notes pour la relecture et la session de test
 
-État au 25 décembre 2026, version 0.14-alpha4. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
+État au 25 décembre 2026, version 0.15-alpha1. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
 
 ## Ce que la 0.8 ajoute
 
@@ -18,6 +18,66 @@ partie de onze ans.
 | Transfert de technologie | ingénieur en chef | à partir de 1952, recherche en cours sans brevet | 150 % de ce qui reste à financer ; acquis tout de suite |
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
+
+## Ce que la 0.15a1 apporte : le jeu complet s'ouvre jusqu'en 1975
+
+Première étape de l'extension à 1975. La démonstration 1950–1960 ne change pas : c'est toujours la durée par
+défaut, et tout ce qui suit ne se voit qu'après 1960.
+
+### La durée se choisit à la fondation
+
+Dans « Fondez votre marque », sous la difficulté : **Démonstration : 1950 – 1960** (onze années, la partie
+équilibrée et vérifiée) ou **Jeu complet : 1950 – 1975** (vingt-six années, 104 trimestres, **en chantier**).
+L'en-tête, le bilan final (« Fin 1975 : le bilan », « Le palmarès de 1975 »), l'avertissement de l'usine et le
+nombre d'années du bilan suivent la durée de la partie, qui est gardée dans la sauvegarde. Le moteur calculait
+déjà jusqu'en 1975 ; il n'a pas été touché.
+
+Au passage, dans le graphique de valeur du bilan final, la courbe d'un concurrent arrivé en cours de partie
+(Bellandi, 1958) commence à son année d'arrivée ; elle partait de 1950.
+
+### La ville des années 60 et 70 (six planches de GPT)
+
+- **Immeubles** (`outils/epoque/batiments.py`) : barre de cinq niveaux, tour de neuf niveaux, résidence à balcons
+  filants, immeuble de bureaux à mur-rideau, petit immeuble à commerces. Les îlots du centre et des quartiers
+  ouvriers bâtis à partir de 1962 les reçoivent ; la barre, profonde, ne se pose que dans les cités.
+- **Commerces et services nouveaux**, un par îlot neuf, une fois chacun : supermarché (1962), collège (1963), agence
+  bancaire (1964), station-service à grand auvent (1965), pharmacie (1966), maison des jeunes (1968).
+- **Les quatre boutiques de 1950 en 1975** : même emprise au sol que leurs états de 1950 et de 1960, elles refont
+  leur devanture une seconde fois — garage (1968), supérette (1970), café (1972), boulangerie (1973).
+- **Mobilier** (seize objets) : boîtes aux lettres jaunes (1962), panneaux de limitation et de priorité (1962–1963),
+  bornes d'incendie, transformateurs, feux sur potence (1964), panneaux d'affichage, corbeilles (1965), parcmètres
+  au centre (1968), abribus neufs (1968), cabines en aluminium (1970), jardinières et lampadaires à boule sur la
+  place (1970). Un réverbère sur deux devient un grand mât à crosse d'acier, quartier par quartier de 1964 à 1973.
+- **Deux-roues** (huit sujets, deux vues chacun) : cyclomoteurs, scooter des années 60, vélo de course, triporteur à
+  moteur (1961), facteur à cyclomoteur (1964), moto et mini-vélo (1968). La charrette, le triporteur à pédales et le
+  facteur à vélo disparaissent ; les deux-roues passent de 16 % de la circulation en 1960 à 8 % en 1975.
+- **Calendrier d'époque** prolongé : antennes sur 94 % des toits en 1975, plus de voitures d'avant-guerre après
+  1965, parkings plus pleins.
+
+Planches rangées mais pas dans le jeu : le pavillon des années 70 (les pavillons sont des îlots entiers), la pompe
+à essence et le banc de béton n'ont qu'un emplacement, sur la place. Les nouveaux immeubles n'ont pas d'étapes de
+chantier (ils montent par le bas, comme ceux de la 0.14a3).
+
+### Ce que montrent les premières carrières de 25 ans
+
+Six carrières automatiques jusqu'en 1975 (graines 31 et 32 ; ville de référence, notables, ateliers), sans erreur du
+moteur, et une partie jouée de bout en bout dans l'interface par le joueur automatique (104 trimestres) :
+
+- Bellandi fait faillite dans les six.
+- Montclair plafonne à 810 voitures par trimestre et finit avec 40 à 63 MF de caisse dont il ne fait rien ; les
+  Montclair et Adler s'arrêtent à quatre ou cinq concessions sur six quartiers.
+- Après 1965, plus rien de neuf à inventer : la dernière technologie date de 1966, le dernier moteur de 1953, et
+  il n'y a que cinq carrosseries.
+- Le joueur automatique finit deuxième ou troisième, avec 9 à 28 MF.
+
+Autrement dit : la partie longue **fonctionne** mais elle est **plate** après 1960–1965. Le contenu (technologies,
+moteurs, carrosseries, événements, nouveaux concurrents, plafonds) et l'équilibre des quinze dernières années sont
+l'objet de la prochaine version. Les voitures de la circulation gardent aussi leur ligne des années 50.
+
+Fichiers : `jeu/jeu.gd` (`fin_voulue`, `regler_duree`, `annee_fin`), `jeu/principal.gd`, `ville/ville.gd`,
+`jeu/croissance.gd`, `jeu/vieillir.gd`, `jeu/mobilier.gd`, `jeu/carte.gd`, `jeu/epoque.gd`, `jeu/graphique.gd`,
+`outils/epoque/decouper.py` (… 70), `outils/epoque/batiments.py`, `outils/vues_015a1.gd`,
+`tests/test_interface_15a1.gd`.
 
 ## Ce que la 0.14a4 apporte : le bilan expliqué, les records, les concurrents qui suivent
 

@@ -26,6 +26,15 @@ DEUX_ROUES = [("cycliste", 84), ("cycliste_femme", 84), ("cycliste_ouvrier", 84)
               ("velomoteur", 84), ("scooter", 80), ("triporteur", 82), ("charrette", 96)]
 
 
+# 0.15a1 : les planches de 1960–1975 (mobilier_70.png, deux_roues_70.png), au même format
+MOBILIER_70 = [("reverbere_crosse", 156), ("reverbere_boule", 112), ("feu_potence", 128), ("panneau_limitation", 96),
+               ("panneau_cedez", 92), ("parcmetre", 60), ("cabine_alu", 104), ("abribus_70", 100),
+               ("boite_jaune", 62), ("corbeille", 44), ("banc_beton", 42), ("panneau_4x3", 112),
+               ("pompe_70", 76), ("borne_incendie", 36), ("jardiniere", 36), ("transformateur", 66)]
+DEUX_ROUES_70 = [("solex", 84), ("mobylette", 84), ("scooter_60", 80), ("moto", 82),
+                 ("velo_course", 80), ("mini_velo", 80), ("facteur_mobylette", 84), ("triporteur_moteur", 84)]
+
+
 def masque(cell, tol=13, trous=9, mini_trou=45):
     """L'objet d'une case : tout ce qui n'est pas le fond relié au bord, moins le fond enfermé (roues, vitres)."""
     c = cell.astype(np.int16)
@@ -100,13 +109,13 @@ def sur_fond(images, larg=1600):
     return out[:y + hmax + 8]
 
 
-def mobilier():
-    im = cv2.imread(os.path.join(ICI, "planches", "mobilier.png"))
+def mobilier(planche="mobilier", liste=MOBILIER):
+    im = cv2.imread(os.path.join(ICI, "planches", planche + ".png"))
     os.makedirs(os.path.join(RACINE, "assets", "mobilier"), exist_ok=True)
     vus = []
     print("# jeu/mobilier.gd, PIEDS :")
     for k, cell, obj, bg in cases(im, 4, 4, trous=7, mini_trou=45):
-        nom, haut = MOBILIER[k]
+        nom, haut = liste[k]
         ys, xs = np.where(obj > 0)
         rgba = detoure(cell, obj, bg)[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
         r = reduire(rgba, 2.0 * haut / rgba.shape[0])
@@ -118,11 +127,11 @@ def mobilier():
         cv2.imwrite(os.path.join(RACINE, "assets", "mobilier", nom + ".png"), r)
         print('\t"%s": Vector2(%.1f, %.1f),' % (nom, pied[0], pied[1]))
         vus.append(r)
-    cv2.imwrite(os.path.join(controle, "mobilier.png"), sur_fond(vus))
+    cv2.imwrite(os.path.join(controle, planche + ".png"), sur_fond(vus))
 
 
-def deux_roues():
-    im = cv2.imread(os.path.join(ICI, "planches", "deux_roues.png"))
+def deux_roues(fichier="deux_roues", liste=DEUX_ROUES):
+    im = cv2.imread(os.path.join(ICI, "planches", fichier + ".png"))
     os.makedirs(os.path.join(RACINE, "assets", "deux_roues"), exist_ok=True)
     vues = {}
     for k, cell, obj, bg in cases(im, 4, 4, tol=12, trous=8, mini_trou=30):
@@ -130,7 +139,7 @@ def deux_roues():
         vues[k] = detoure(cell, obj, bg)[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
     vus = []
     print("# jeu/carte.gd, DEUX_ROUES : nom -> [largeur d'une vue, pied]")
-    for s, (nom, haut) in enumerate(DEUX_ROUES):
+    for s, (nom, haut) in enumerate(liste):
         a, b = vues[2 * s], vues[2 * s + 1]
         f = 2.0 * haut / max(a.shape[0], b.shape[0])
         a, b = reduire(a, f), reduire(b, f)
@@ -143,9 +152,13 @@ def deux_roues():
         cv2.imwrite(os.path.join(RACINE, "assets", "deux_roues", nom + ".png"), planche)
         print('\t"%s": [%d, Vector2(%.1f, %.1f)],' % (nom, w, w / 2.0, h - 2 - 0.10 * h))
         vus.append(planche)
-    cv2.imwrite(os.path.join(controle, "deux_roues.png"), sur_fond(vus))
+    cv2.imwrite(os.path.join(controle, fichier + ".png"), sur_fond(vus))
 
 
 os.makedirs(controle, exist_ok=True)
-mobilier()
-deux_roues()
+if "70" in sys.argv[2:]:
+    mobilier("mobilier_70", MOBILIER_70)
+    deux_roues("deux_roues_70", DEUX_ROUES_70)
+else:
+    mobilier()
+    deux_roues()

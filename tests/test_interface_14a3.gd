@@ -120,7 +120,7 @@ func _essai() -> void:
 		var sp: Sprite2D = c[0]
 		var a50: Vector2 = Ville.EQUIPEMENTS[c[1]][0]
 		var a60: Vector2 = Ville.EQUIPEMENTS_1960[c[1]]
-		if not sp.texture.resource_path.ends_with("equip_%s_1960.png" % c[1]) or not (c[4] + a50).is_equal_approx(sp.offset + a60):
+		if not sp.texture.resource_path.ends_with("equip_%s_1960.png" % c[1]) or not (c[3][0] + a50).is_equal_approx(sp.offset + a60):
 			ok60 = false
 	_verifier(ok60, "chacun montre son image de 1960, le coin avant au même endroit")
 	await _annee(24)                         # janvier 1956
@@ -128,7 +128,7 @@ func _essai() -> void:
 	await _annee(1)
 	var ok50 := true
 	for c in v.commerces:
-		if (c[0] as Sprite2D).texture != c[2] or (c[0] as Sprite2D).offset != c[4]:
+		if (c[0] as Sprite2D).texture != c[2][0] or (c[0] as Sprite2D).offset != c[3][0]:
 			ok50 = false
 	_verifier(v.modernises == 0 and ok50 and mob.compte_modernes() == 0, "partie reprise en 1950 : devantures de bois et lanternes reviennent")
 	var cases_boutiques := 0
@@ -151,7 +151,7 @@ func _essai() -> void:
 		var tex: Texture2D = load("res://assets/deux_roues/%s.png" % nom) if ResourceLoader.exists("res://assets/deux_roues/%s.png" % nom) else null
 		if tex == null or tex.get_width() != 2 * int(carte.DEUX_ROUES[nom][0]):
 			manque.append(nom)
-	_verifier(manque.is_empty() and carte.DEUX_ROUES.size() == 8, "huit sujets, deux vues de même largeur dans chaque image")
+	_verifier(manque.is_empty() and carte.DEUX_ROUES.size() >= 8, "huit sujets au moins, deux vues de même largeur dans chaque image")
 	await create_timer(25.0).timeout
 	var deux := 0
 	var sens := 0                            # ceux dont la vue ne va pas avec le sens de marche (en plein virage, c'est permis)

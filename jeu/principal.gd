@@ -295,7 +295,8 @@ func _maj() -> void:
 	var w := Jeu.world
 	var c := Jeu.joueur
 	stats["nom"].text = c.name if etape != "titre" else "Motor Empire"
-	stats["date"].text = "Faillite" if Jeu.en_faillite() else (_date_mois(w) if not Jeu.finie() else "Fin 1960")
+	stats["sous"].text = "1950 – %d" % Jeu.annee_fin()
+	stats["date"].text = "Faillite" if Jeu.en_faillite() else (_date_mois(w) if not Jeu.finie() else "Fin %d" % Jeu.annee_fin())
 	var sais: String = Carte.saison_de(w)
 	stats["reste"].text = ("%s · " % Carte.NOMS_SAISONS[sais] if sais != "" else "") + "trimestre %d sur %d" % [mini(w.t + 1, w.end_t), w.end_t]
 	stats["pastille"].lettre = Jeu.initiale(c)
@@ -1101,7 +1102,7 @@ func _conseil() -> void:
 	var w := Jeu.world
 	var lignes := []
 	if etape == "titre":
-		lignes.append(["Fondez votre constructeur en 1950 et faites mieux que %s d'ici à la fin de 1960." % Jeu.noms_rivaux(), ""])
+		lignes.append(["Fondez votre constructeur en 1950 et faites mieux que %s d'ici à la fin de %d." % [Jeu.noms_rivaux(), Jeu.annee_fin()], ""])
 	elif etape.begins_with("fondation"):
 		lignes.append(["Suivez les étapes de la fondation. Rien n'est définitif : vous pourrez agrandir l'usine et ouvrir d'autres concessions.", ""])
 	else:
@@ -1860,7 +1861,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 
 ## Guide du joueur : ce que chaque espace permet, et ce que la démonstration ne fait pas (encore).
 const GUIDE := [
-	["Le principe", "Vous dirigez un constructeur automobile de 1950 à 1960, dans une ville de six quartiers, face à [b]Montclair[/b] (bleu, populaire) et [b]Adler[/b] (prune, prestige). Le jeu avance [b]trimestre par trimestre[/b] : vous réglez ce que vous voulez, puis « Trimestre suivant ». « Un an » joue quatre trimestres ; « Décision » avance jusqu'à ce que quelque chose demande votre attention. À la fin de 1960, on compare la [b]valeur des entreprises[/b], et un [b]palmarès[/b] de six titres est décerné (le plus de voitures vendues, de technologies, de concessions, la meilleure réputation, le plus de trimestres en bénéfice) : la vitrine du bureau dit à tout moment qui les tient. Une trésorerie à sec ne suffit pas à vous couler : le découvert devient une dette ; c'est [b]plusieurs trimestres de suite au-delà de votre ligne de crédit[/b] qui mènent à la faillite : quatre en normal, huit en facile, deux en difficile."],
+	["Le principe", "Vous dirigez un constructeur automobile de 1950 à 1960 (ou à 1975 dans le jeu complet, en chantier), dans une ville de six quartiers, face à [b]Montclair[/b] (bleu, populaire) et [b]Adler[/b] (prune, prestige). Le jeu avance [b]trimestre par trimestre[/b] : vous réglez ce que vous voulez, puis « Trimestre suivant ». « Un an » joue quatre trimestres ; « Décision » avance jusqu'à ce que quelque chose demande votre attention. À la fin de 1960, on compare la [b]valeur des entreprises[/b], et un [b]palmarès[/b] de six titres est décerné (le plus de voitures vendues, de technologies, de concessions, la meilleure réputation, le plus de trimestres en bénéfice) : la vitrine du bureau dit à tout moment qui les tient. Une trésorerie à sec ne suffit pas à vous couler : le découvert devient une dette ; c'est [b]plusieurs trimestres de suite au-delà de votre ligne de crédit[/b] qui mènent à la faillite : quatre en normal, huit en facile, deux en difficile."],
 	["La ville et la barre des bâtiments", "La ville reste toujours à l'écran. En bas, la [b]barre[/b] : Ville, Direction, Études, Usine, Commerce, Catalogue, Finances, Journal. En haut de la ville, quatre [b]lectures de la carte[/b] : Ville, Ventes, Production, Parts de marché. Chaque bâtiment s'ouvre en fenêtre par-dessus la ville ; « Retour à la ville », ou toucher la ville autour de la fenêtre, la referme. À gauche, ce que votre équipe a à vous dire et les offres [b]à décider[/b] ; « Replier » range cette colonne dans un bouton qui compte les offres. En haut, « Journal » ouvre [b]L'Écho de l'Automobile[/b] (une une par trimestre, anciens numéros compris) et « Contempler » masque toute l'interface pour regarder la ville vivre."],
 	["Dans la ville", "· Toucher un [b]quartier[/b] : ses acheteurs, ce qu'ils attendent d'une voiture, qui leur en vend.\n· Toucher un [b]terrain à vendre[/b] : son adresse, sa portée (les quartiers d'où l'on vient jusqu'à lui), son prix, la prévision de ventes ; vous y ouvrez une concession. Une seule concession par quartier et par marque.\n· Toucher une [b]concession[/b] (la vôtre ou celle d'un concurrent) : ce qu'elle expose, ce qu'elle a vendu au dernier trimestre, ce qu'elle coûte ; vous pouvez fermer la vôtre. Une concession qui vient d'ouvrir donne son premier bilan au trimestre suivant.\n· Toucher votre [b]usine[/b] : on y entre, ou on monte au bureau d'études.\n· Les voitures qui roulent sont celles qui ont été vendues, à la couleur de leur marque : la rue montre qui gagne le quartier.\n· [b]La ville change de visage d'une partie à l'autre[/b] : ville ouvrière, ville de notables, station balnéaire… La carte reste la même, mais les quartiers n'ont pas le même nombre d'acheteurs ni tout à fait les mêmes moyens. La fenêtre de la fondation le dit, et la fiche de chaque quartier donne ses chiffres : la voiture et les adresses qui gagnaient la dernière fois ne sont pas forcément les bonnes."],
 	["Votre marque", "À la fondation, vous choisissez un [b]nom[/b], une [b]couleur[/b] parmi huit teintes d'époque et un [b]emblème[/b]. La couleur est celle de vos voitures, de vos concessions et des drapeaux de votre usine ; elle ne change plus en cours de partie."],
@@ -2012,6 +2013,30 @@ func _fondation_usine() -> void:
 	v.add_child(hd)
 	aide.text = "[i]%s[/i]" % _desc_difficulte(Jeu.difficulte)
 	v.add_child(aide)
+	# 0.15a1 : la durée — la démonstration s'arrête fin 1960, le jeu complet (en chantier) fin 1975
+	v.add_child(U.titre("Durée", 22))
+	var hf := U.hbox(10)
+	var gf := ButtonGroup.new()
+	var aide_f := U.texte("", 16)
+	var textes_f := {Jeu.FIN: "[i]Onze années, de 1950 à la fin de 1960 : la partie équilibrée et vérifiée.[/i]",
+			Jeu.FIN_COMPLET: "[i]Vingt-six années, jusqu'à la fin de 1975. En chantier : la ville, ses rues et ses immeubles continuent de changer, mais après 1960 les voitures, les concurrents et les événements ne sont pas encore étoffés ni équilibrés.[/i]"}
+	for an in [Jeu.FIN, Jeu.FIN_COMPLET]:
+		var bf := Button.new()
+		bf.text = "Démonstration : 1950 – %d" % an if an == Jeu.FIN else "Jeu complet : 1950 – %d" % an
+		bf.toggle_mode = true
+		bf.button_group = gf
+		bf.focus_mode = Control.FOCUS_NONE
+		bf.custom_minimum_size = Vector2(300, 62)
+		bf.button_pressed = an == Jeu.fin_voulue
+		bf.set_meta("duree", an)
+		bf.pressed.connect(func():
+			Jeu.regler_duree(an)
+			aide_f.text = textes_f[an]
+			_maj())
+		hf.add_child(bf)
+	v.add_child(hf)
+	aide_f.text = textes_f.get(Jeu.fin_voulue, "")
+	v.add_child(aide_f)
 	var cg := CheckBox.new()
 	cg.text = "Première année guidée : on m'explique quoi regarder, étape par étape"
 	cg.focus_mode = Control.FOCUS_NONE
@@ -4096,7 +4121,7 @@ func _fin() -> void:
 				"%s.\n\nLa prochaine fois, surveillez le conseiller et la ligne de crédit (Finances), et réduisez les frais fixes avant que la trésorerie ne s'épuise.")
 				% [c.name, phrase_rivaux], 18))
 	else:
-		v.add_child(U.titre("Fin 1960 : le bilan", 32, S.BORDEAUX))
+		v.add_child(U.titre("Fin %d : le bilan" % Jeu.annee_fin(), 32, S.BORDEAUX))
 		var mes_titres: Array = Carriere.titres(Jeu)
 		var suite := "Vous finissez en tête : bravo." if gagne else "%s reste le premier constructeur de la ville." % (r.name if r else "")
 		if mes_titres.size() > (1 if gagne else 0):
@@ -4104,7 +4129,7 @@ func _fin() -> void:
 		elif not gagne:
 			suite += " Aucun titre au palmarès cette fois-ci : il y en a six, et un seul récompense la valeur."
 		corps.add_child(U.texte("[b]%s[/b] vaut [b]%s[/b] ; %s.\n%s" % [c.name, Fmt.money(c.value()), phrase_rivaux, suite], 19))
-		corps.add_child(U.titre("Le palmarès de 1960", 22, S.BORDEAUX))
+		corps.add_child(U.titre("Le palmarès de %d" % Jeu.annee_fin(), 22, S.BORDEAUX))
 		corps.add_child(tableau_palmares())
 	var G = load("res://jeu/graphique.gd")
 	var gr: Control = G.new()
@@ -4113,11 +4138,12 @@ func _fin() -> void:
 	for x in Jeu.rivaux():
 		gr.series.append([x.name, Jeu.historique.get(x.name, []), Jeu.couleur(x)])
 	gr.titre = "Valeur de l'entreprise"
+	gr.aligner_fin = true                 # Bellandi arrive en 1958 : sa courbe commence en 1958, pas en 1950
 	corps.add_child(gr)
 	var vendues := 0
 	for m in c.models:
 		vendues += m.sold_total
-	corps.add_child(U.ligne("Voitures vendues" + ("" if c.bankrupt else " en onze ans"), Fmt.entier(vendues)))
+	corps.add_child(U.ligne("Voitures vendues" + ("" if c.bankrupt else " en %d ans" % (Jeu.annee_fin() - D.START_YEAR + 1)), Fmt.entier(vendues)))
 	# 0.10a24 : une fin de partie se mesure aussi au chemin parcouru, pas seulement au rang
 	var nbd: Array = Carriere.nombre(Jeu)
 	var franchies: Array = Carriere.ETAPES.filter(func(x): return Carriere.acquis(Jeu, x[0])).map(func(x): return x[1])

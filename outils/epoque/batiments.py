@@ -37,9 +37,21 @@ PLANCHES = [
     ("commerces", 3, 2, [("equip_radio", 3.2, {}), ("equip_cine", 3.6, {}), ("equip_libre_service", 0, {"plat": True, "h": 254, "e": 0.50}),
                          ("equip_station_moderne", 1.6, {"coin": [262, 1062], "sa": 0.20, "sb": 0.62}), ("equip_poste", 0, {"plat": True, "h": 350, "e": 0.60}),
                          ("equip_cafe_tabac", 3.2, {})]),
+    # 0.15a1 : les planches de 1960–1975. Toit plat sans « h » : l'arête du coin est déduite de la silhouette (une
+    # boîte : hauteur à la colonne du coin moins min(gauche, droite) × (sa + sb)). « emprise » : l'image prend
+    # exactement l'emprise au sol d'un bâtiment déjà sorti (le même commerce, redessiné pour 1975).
+    ("immeubles_70_b", 3, 2, [("centre_m1", 0, {"plat": True, "taille": 1.25}), ("centre_m2", 0, {"plat": True, "taille": 1.0}),
+                              ("centre_m3", 0, {"plat": True, "taille": 1.05}), ("centre_m4", 0, {"plat": True, "taille": 1.0}),
+                              ("pavillon_70", 1.7, {}), ("centre_m5", 0, {"plat": True, "taille": 0.9})]),
+    ("commerces_70", 3, 2, [("equip_supermarche", 0, {"plat": True, "taille": 1.0}),
+                            ("equip_station_70", 0, {"coin": [688, 461], "sa": 0.127, "sb": 0.55, "taille": 0.9}),
+                            ("equip_college", 0, {"plat": True, "taille": 1.1}), ("equip_agence_bancaire", 0, {"plat": True, "taille": 0.8}),
+                            ("equip_pharmacie", 0, {"plat": True, "taille": 0.75}), ("equip_mjc", 0, {"taille": 0.8})]),
     ("avant_apres", 4, 2, [("equip_cafe", 3.2, {}), ("equip_boulangerie", 3.2, {}), ("equip_epicerie", 3.2, {}), ("equip_atelier", 2.2, {}),
                            ("equip_cafe_1960", 3.2, {"comme": 0}), ("equip_boulangerie_1960", 3.2, {"comme": 1}),
                            ("equip_epicerie_1960", 3.2, {"comme": 2}), ("equip_atelier_1960", 2.2, {"comme": 3})]),
+    ("commerces_1975", 4, 1, [("equip_cafe_1975", 3.2, {"emprise": "equip_cafe"}), ("equip_boulangerie_1975", 3.2, {"emprise": "equip_boulangerie"}),
+                              ("equip_epicerie_1975", 3.2, {"emprise": "equip_epicerie"}), ("equip_atelier_1975", 2.2, {"emprise": "equip_atelier"})]),
 ]
 
 
@@ -95,6 +107,9 @@ def redresser(im, m, bg, r, niveaux):
     # la hauteur de l'arête du coin : du sol au haut de la silhouette, à la colonne du coin
     xi = int(np.clip(round(xc), cols[0], cols[-1]))
     arete = float(r["h"]) if "h" in r else yc - np.where(m[:, xi])[0].min()     # toit plat : mesurée à la main (« h »)
+    if r.get("plat") and "h" not in r:
+        arete -= min(gauche, droite) * (r["sa"] + r["sb"])                       # … ou déduite de la silhouette (0.15a1)
+        r["h"] = arete
     e = NIVEAU * niveaux / arete if "e" not in r else r["e"]
     C = np.array([xc, yc], float)
     A_g = e * np.array([[1.0, 0.0], [K - r["sa"], 1.0]])
@@ -158,7 +173,18 @@ def main():
         for k, (nom, niveaux, corr) in enumerate(liste):
             m = np.isin(lab, par[k]).astype(np.uint8)
             r = mesurer(m)
-            r.update({c: v for c, v in corr.items() if c != "comme"})
+            r.update({c: v for c, v in corr.items() if c not in ("comme", "emprise", "taille")})
+            if "taille" in corr:
+                # l'emprise voulue, en cases de la ville (gauche + droite = taille × 309), comme les immeubles de 0.14a3
+                cs = np.where(m.any(0))[0]
+                ga, dr = r["coin"][0] - cs[0], cs[-1] - r["coin"][0]
+                r.setdefault("fd", float(np.clip(ga / (1.6 * dr), 1.0, 2.2)))
+                r["e"] = corr["taille"] * 309.0 / (ga + dr * r["fd"])
+            if "emprise" in corr:
+                ref = sortie[corr["emprise"]]
+                cs = np.where(m.any(0))[0]
+                r["e"] = ref[2] / (r["coin"][0] - cs[0])
+                r["fd"] = ref[3] / ((cs[-1] - r["coin"][0]) * r["e"])
             if "comme" in corr:
                 # même transformation que l'état de 1950 ; seul le coin est celui de cette image-ci
                 ref = mesures[corr["comme"]]
@@ -167,6 +193,8 @@ def main():
             res, anc, reglages[k] = redresser(im, m, bg, r, niveaux)
             if "comme" in corr:
                 anc[2], anc[3] = sortie[liste[corr["comme"]][0]][2:4]      # la même emprise, au pixel près
+            if "emprise" in corr:
+                anc[2], anc[3] = sortie[corr["emprise"]][2:4]
             cv2.imwrite(os.path.join(RACINE, "assets", "batiments", nom + ".png"), res)
             sortie[nom] = [round(v, 1) for v in anc]
             print('\t"%s": [Vector2(%.1f, %.1f), %.1f, %.1f, %.2f],     # pentes %.2f / %.2f, face droite x %.2f, échelle %.2f, %d x %d' % (

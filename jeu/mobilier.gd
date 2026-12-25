@@ -33,6 +33,23 @@ const PIEDS := {
 	"poteau_beton": Vector2(64.0, 330.0),
 	"poubelle": Vector2(26.5, 75.2),
 	"panneau_affichage": Vector2(19.5, 218.0),
+	# 0.15a1 : le mobilier de 1960–1975 (planche de GPT, outils/epoque/decouper.py … 70)
+	"reverbere_crosse": Vector2(29.0, 302.9),
+	"reverbere_boule": Vector2(33.5, 218.0),
+	"feu_potence": Vector2(26.5, 248.9),
+	"panneau_limitation": Vector2(43.5, 187.1),
+	"panneau_cedez": Vector2(52.5, 179.4),
+	"parcmetre": Vector2(20.5, 117.7),
+	"cabine_alu": Vector2(58.5, 202.6),
+	"abribus_70": Vector2(217.5, 194.9),
+	"boite_jaune": Vector2(32.0, 121.5),
+	"corbeille": Vector2(30.0, 86.8),
+	"banc_beton": Vector2(91.0, 82.9),
+	"panneau_4x3": Vector2(103.5, 218.0),
+	"pompe_70": Vector2(57.0, 148.5),
+	"borne_incendie": Vector2(21.5, 71.3),
+	"jardiniere": Vector2(72.0, 71.3),
+	"transformateur": Vector2(61.0, 129.2),
 }
 ## 0.14a3 : l'année où le premier réverbère d'un quartier est remplacé par un réverbère moderne à crosse ; les autres
 ## suivent sur trois ans, dans un ordre fixé par leur place. Le centre d'abord, les corons en dernier.
@@ -40,7 +57,14 @@ const MODERNISATION := {"centre": 1955.0, "touristique": 1956.0, "bourgeois": 19
 ## La lanterne du réverbère moderne, depuis son pied, à l'écran.
 const TETE_MODERNE := Vector2(55.5, -121.8)
 
+## 0.15a1 : l'année où un quartier commence à recevoir les grands mâts à crosse d'acier (un réverbère sur deux,
+## étalés sur quatre ans) ; le mât est plus haut, sa lanterne plus loin au-dessus de la chaussée.
+const CROSSE := {"centre": 1964.0, "industriel": 1965.0, "touristique": 1966.0, "bourgeois": 1967.0, "residentiel": 1968.0, "ouvrier": 1969.0}
+const TETE_CROSSE := Vector2(70.0, -141.5)
+
 var sprites: Array = []
+var crosses: Array = []              # réverbère par réverbère : l'année de son mât à crosse (INF : il n'en reçoit pas)
+var _a_crosse: Array = []            # réverbère par réverbère : mât à crosse posé ?
 var reverberes: Array = []           # les seuls réverbères, pour les allumer à la mauvaise saison
 var halos: Array = []                # lueur de la lanterne et flaque de lumière au sol, créées au premier allumage
 var allumes := false
@@ -66,6 +90,8 @@ func _init(ville: Ville) -> void:
 	_epoque()
 	_est_moderne.resize(reverberes.size())
 	_est_moderne.fill(false)
+	_a_crosse.resize(reverberes.size())
+	_a_crosse.fill(false)
 	vieillir(1950.0)
 
 
@@ -182,6 +208,7 @@ func _poser(nom: String, p: Vector2, miroir := false, de := 0.0, a := 9999.0) ->
 		# l'année de son remplacement : celle de son quartier, plus jusqu'à trois ans selon sa place
 		var h := absi(int(p.x * 9176.0) * 73856093 ^ int(p.y * 9176.0) * 19349663)
 		modernes.append(float(MODERNISATION.get(_quartier, 1957.0)) + 3.0 * float(h % 100) / 100.0)
+		crosses.append(float(CROSSE.get(_quartier, 1967.0)) + 4.0 * float((h / 100) % 100) / 100.0 if (h / 7) % 2 == 0 else INF)
 	compte[nom] = compte.get(nom, 0) + 1
 
 
@@ -199,11 +226,13 @@ func vieillir(an: float) -> void:
 		sp.visible = visibles and present
 	for i in reverberes.size():
 		var veut: bool = an >= float(modernes[i])
-		if veut == _est_moderne[i]:
+		var crosse: bool = an >= float(crosses[i])
+		if veut == _est_moderne[i] and crosse == _a_crosse[i]:
 			continue
 		_est_moderne[i] = veut
+		_a_crosse[i] = crosse
 		var sp: Sprite2D = reverberes[i]
-		var nom := "reverbere_moderne" if veut else "reverbere"
+		var nom := "reverbere_crosse" if crosse else ("reverbere_moderne" if veut else "reverbere")
 		sp.texture = load("res://assets/mobilier/%s.png" % nom)
 		sp.offset = -PIEDS[nom]
 		if _ville.echelles != null:
@@ -216,15 +245,20 @@ func compte_modernes() -> int:
 	return _est_moderne.count(true)
 
 
+## Nombre de mâts à crosse des années 60 (pour les contrôles).
+func compte_crosses() -> int:
+	return _a_crosse.count(true)
+
+
 ## La lueur d'un réverbère suit sa lanterne : en haut du fût, ou au bout de la crosse du réverbère moderne.
 func _placer_halo(i: int) -> void:
 	if halos.size() <= 2 * i + 1:
 		return
 	var h: Sprite2D = halos[2 * i]
-	var lanterne: Vector2 = TETE_MODERNE if _est_moderne[i] else Vector2(0.5, -113.5)
+	var lanterne: Vector2 = TETE_CROSSE if _a_crosse[i] else (TETE_MODERNE if _est_moderne[i] else Vector2(0.5, -113.5))
 	h.offset = (lanterne - Vector2(0, 0.1)) / h.scale
 	var sol: Sprite2D = halos[2 * i + 1]
-	sol.offset = (Vector2(TETE_MODERNE.x * 0.8 if _est_moderne[i] else 0.0, -4.0) - Vector2(0, 0.1)) / sol.scale
+	sol.offset = (Vector2(lanterne.x * 0.8 if _est_moderne[i] or _a_crosse[i] else 0.0, -4.0) - Vector2(0, 0.1)) / sol.scale
 
 
 ## Ce que la décennie ajoute et retire aux coins des pâtés de maisons : feux tricolores au centre (1955), cabines
@@ -242,20 +276,47 @@ func _epoque() -> void:
 		if q == "centre" and h % 4 == 0:
 			_poser("feu_tricolore", coin + Vector2(-0.03, 1.03), false, 1955.0)
 		elif q in ["centre", "touristique", "residentiel", "bourgeois"] and h % 7 == 1:
-			_poser("cabine", coin + Vector2(0.10, 1.035), false, 1956.0)
+			_poser("cabine", coin + Vector2(0.10, 1.035), false, 1956.0, 1970.0)
+			_poser("cabine_alu", coin + Vector2(0.10, 1.035), false, 1970.0)
 		elif q != "industriel" and h % 6 == 2:
-			_poser("abribus", coin + Vector2(0.52, 1.04), false, 1958.0)
+			_poser("abribus", coin + Vector2(0.52, 1.04), false, 1958.0, 1968.0)
+			_poser("abribus_70", coin + Vector2(0.52, 1.04), false, 1968.0)
 		elif q in ["centre", "ouvrier"] and h % 9 == 3:
 			_poser("vespasienne", coin + Vector2(0.24, 1.04), false, 0.0, 1957.0)
 		elif h % 8 == 4:
 			_poser("sens_interdit", coin + Vector2(1.03, -0.03), false, 1953.0)
 		elif h % 10 == 5:
 			_poser("panneau_ancien", coin + Vector2(-0.03, -0.03), false, 0.0, 1958.0)
+		# 0.15a1 : ce que les années 60 et 70 ajoutent — un second tirage, indépendant du premier, pour que ces objets
+		# s'ajoutent à ceux de la décennie précédente au lieu de les remplacer
+		var h2 := absi((c.x * 19349663) ^ (c.y * 83492791))
+		if q in ["centre", "bourgeois"] and h2 % 5 == 0:
+			_poser("feu_potence", coin + Vector2(1.03, 1.03), false, 1964.0)
+		elif h2 % 8 == 1:
+			_poser("panneau_limitation", coin + Vector2(1.03, 0.20), false, 1962.0)
+		elif h2 % 9 == 2:
+			_poser("panneau_cedez", coin + Vector2(0.20, -0.03), false, 1963.0)
+		elif q in ["ouvrier", "industriel", "residentiel"] and h2 % 10 == 3:
+			_poser("panneau_4x3", coin + Vector2(0.30, -0.04), false, 1964.0)
+		elif q in ["residentiel", "ouvrier", "bourgeois"] and h2 % 11 == 4:
+			_poser("transformateur", coin + Vector2(1.035, 0.70), false, 1963.0)
+		elif h2 % 7 == 5:
+			_poser("borne_incendie", coin + Vector2(1.03, 0.45), false, 1961.0)
+		if q == "centre" and h2 % 3 == 1:
+			for k in 3:
+				_poser("parcmetre", coin + Vector2(0.28 + 0.07 * k, 1.03), false, 1968.0)
+		if q in ["centre", "touristique"] and h2 % 4 == 3:
+			_poser("jardiniere", coin + Vector2(0.80, 1.035), false, 1970.0)
+			_poser("corbeille", coin + Vector2(0.90, 1.03), false, 1965.0)
 	for c: Vector2i in _ville.decors:
 		var o := Vector2(Ville.bloc_u(c.x), Ville.bloc_v(c.y))
 		if _ville.decors[c] == "place":
 			_poser("horloge", o + Vector2(0.76, 0.70))
-			_poser("poubelle", o + Vector2(0.90, 0.66))
+			_poser("poubelle", o + Vector2(0.90, 0.66), false, 0.0, 1965.0)
+			_poser("corbeille", o + Vector2(0.90, 0.66), false, 1965.0)
+			_poser("reverbere_boule", o + Vector2(0.24, 0.30), false, 1970.0)
+			_poser("reverbere_boule", o + Vector2(0.70, 0.24), false, 1970.0)
+			_poser("banc_beton", o + Vector2(0.30, 0.42), false, 1966.0)
 	for am in _ville.amenagements:
 		if am[0] == "parvis" and (am[1] as Rect2).size.x > 0.5:
 			var r: Rect2 = am[1]
@@ -264,7 +325,7 @@ func _epoque() -> void:
 		if _ville.equip_cases[c] == "atelier":
 			var o := Vector2(Ville.bloc_u(c.x), Ville.bloc_v(c.y)) + Vector2(0.80, 1.035)
 			_poser("pompe_ancienne", o, false, 0.0, 1955.0)
-			_poser("pompe_moderne", o, false, 1955.0)
+			_poser("pompe_moderne", o, false, 1955.0, 1968.0)       # 0.15a1 : le garage de 1968 a sa pompe dans son dessin
 
 
 ## Banc le long de u (il regarde vers +v, ou vers -v si de_dos) ou le long de v (miroir : il regarde vers +u / -u).
@@ -363,6 +424,7 @@ func _carrefours() -> void:
 		if q in ["centre", "touristique"] and h % 6 == 0:
 			_poser("colonne", coin + Vector2(1.0 + 0.03, 1.0 + 0.03))
 		elif q != "industriel" and h % 5 == 1:
-			_poser("boite_lettres", coin + Vector2(1.0 + 0.025, -0.025))
+			_poser("boite_lettres", coin + Vector2(1.0 + 0.025, -0.025), false, 0.0, 1962.0)
+			_poser("boite_jaune", coin + Vector2(1.0 + 0.025, -0.025), false, 1962.0)      # 0.15a1 : les boîtes passent au jaune
 		elif q == "ouvrier" and h % 4 == 2:
 			_poser("fontaine", coin + Vector2(-0.025, 1.0 + 0.025))

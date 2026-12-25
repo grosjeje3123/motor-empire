@@ -2,7 +2,7 @@
 # carrosserie imposée (les deux meilleurs quartiers pour elle), puis joue seul jusqu'en 1960. Une ligne JSON par
 # carrière : ce que chacun lance et quand, combien de trimestres le joueur reste seul sur sa première carrosserie,
 # ses bénéfices, le classement final.
-#   godot --headless --path . --script res://tests/diag_suiveurs.gd -- <graines> <carrosseries|-> [visages] [cout]
+#   godot --headless --path . --script res://tests/diag_suiveurs.gd -- <graines> <carrosseries|-> [visages] [cout] [année de fin]
 extends SceneTree
 const IA = preload("res://moteur/ia.gd")
 const E = preload("res://moteur/moteur.gd")
@@ -38,6 +38,7 @@ func _init() -> void:
 	var corps_liste: Array = Array(a[1].split(",")) if a.size() > 1 else ["-"]
 	var visages: Array = Array(a[2].split(",")) if a.size() > 2 else [""]
 	var cout := float(a[3]) if a.size() > 3 else 0.93
+	var fin := int(a[4]) if a.size() > 4 else 1960
 	for g in a[0].split(","):
 		for vis in visages:
 			if vis == "-":
@@ -45,9 +46,9 @@ func _init() -> void:
 			for corps in corps_liste:
 				var w
 				if corps == "-":
-					w = IA.new_world(int(g), true, null, false, 1960, true, "0.10", 1.0, cout, vis)
+					w = IA.new_world(int(g), true, null, false, fin, true, "0.10", 1.0, cout, vis)
 				else:
-					w = IA.new_world(int(g), false, null, false, 1960, true, "0.10", 1.0, cout, vis)
+					w = IA.new_world(int(g), false, null, false, fin, true, "0.10", 1.0, cout, vis)
 					var bot := T.Company.new("Minerva", true)
 					bot.cost_mult = cout
 					w.companies.insert(0, bot)
@@ -92,5 +93,7 @@ func _init() -> void:
 					cum += p
 				print("JSON ", JSON.stringify({"graine": int(g), "visage": w.visage, "corps": premier, "quartiers": j.dealers,
 						"seul": seul, "rang": rang, "faillite": j.bankrupt, "cumul": cum, "vals": vals, "lances": lances,
-						"suivis": w.get_meta("suivis", [])}))
+						"suivis": w.get_meta("suivis", []),
+						"profits": profits, "faillites": w.companies.filter(func(c): return c.bankrupt).map(func(c): return c.name),
+						"cap": w.companies.map(func(c): return [c.name, c.capacity, c.dealers.size(), c.active_models().size(), int(c.cash), int(c.debt)])}))
 	quit()
