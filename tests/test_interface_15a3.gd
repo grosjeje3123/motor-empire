@@ -175,7 +175,8 @@ func _essai() -> void:
 			_verifier(jeu.annuler() and jeu.joueur.industrie == "", "« Annuler » le reprend, comme les autres dépenses")
 			var rp := {"fin": false, "nouvelles": ["Le temps d'un choix industriel : moderniser l'usine, ou en construire une seconde. Pas les deux."], "distinctions": []}
 			jeu.world.offres.clear()
-			_verifier(jeu.raison(rp) == "choix industriel", "l'annonce de 1962 arrête le temps")
+			jeu.joueur.carrefours["securite"] = "progres"      # 0.15a6 : la décision de 1970 passerait devant
+			_verifier(jeu.raison(rp) == "choix industriel", "l'annonce de 1962 arrête le temps (%s, t = %d)" % [jeu.raison(rp), jeu.world.t])
 		else:
 			_verifier(titres.is_empty() and choix.is_empty(), "Usine : pas de choix industriel dans la démonstration")
 		p.fermer_fenetres()

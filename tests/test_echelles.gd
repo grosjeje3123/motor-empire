@@ -224,7 +224,7 @@ func _essai() -> void:
 	_verifier(piquet.size() == 3 and piquet.all(func(o): return o[0] == ch.DEBOUT) and attente.size() == 5 and attente.all(func(o): return o[0] == ch.DEBOUT),
 			"en grève, trois ouvriers au piquet ; chaîne arrêtée, un ouvrier attend à chaque poste")
 	var Sol = load("res://ville/sol.gd")
-	_verifier(Sol.textures_champs().get_layers() == 12 and Sol.MAILLE_RUE.size() == 9, "douze textures de sol : quatre champs, quatre rues, quatre sols végétaux")
+	_verifier(Sol.textures_champs().get_layers() == 12 and Sol.MAILLE_RUE.size() == 10, "douze textures de sol : quatre champs, quatre rues, quatre sols végétaux ; la rue pavée puis goudronnée en mêle deux")
 	var essences := {}
 	for sp in v.objets.get_children():
 		if sp is Sprite2D and sp.texture != null and "arbre_" in sp.texture.resource_path:

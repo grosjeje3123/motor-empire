@@ -1912,7 +1912,8 @@ static func update_events(world: T.World) -> void:
 		if world.t == int(D.REGLES_010.get("sport", {}).get("des_t", -1)) + 4:
 			world.news.append("On court, on compare, on se fait remarquer : une clientèle sportive se forme autour des coupés rapides.")
 		if world.t == int(D.REGLES_010.get("industrie", {}).get("des_t", -1)):
-			world.news.append("Le temps d'un choix industriel : moderniser l'usine, ou en construire une seconde. Pas les deux.")
+			world.news.append("Le temps d'un choix industriel : l'usine peut être modernisée de fond en comble, une fois pour toutes." if world.chaine
+					else "Le temps d'un choix industriel : moderniser l'usine, ou en construire une seconde. Pas les deux.")
 	if world.t % 20 == 0 and world.t > 0:
 		world.news.append("Les acheteurs deviennent plus exigeants : en %d, ils jugent normal un confort de %.0f et des performances de %.0f."
 				% [world.year(), expected("confort", world.t), expected("perf", world.t)])

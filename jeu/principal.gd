@@ -1960,6 +1960,9 @@ func _fondation_usine() -> void:
 	_maj()
 	var v := U.vbox(12)
 	v.add_child(U.titre("Fondez votre marque", 32, S.BORDEAUX))
+	# 0.15a7 : la fenêtre défile si l'écran est trop court (défis ouverts, grand texte) ; « Continuer » reste visible
+	var fen := v
+	v = U.vbox(12)
 	v.add_child(U.texte("Vous disposez de [b]%s[/b] pour l'usine, le développement de votre première voiture et les premiers mois d'exploitation. Vous choisirez vos quartiers, puis votre voiture, et l'usine à sa mesure." % Fmt.money(D.START_ENVELOPE), 18))
 	# l'identité de la marque : nom, couleur, emblème — et ce que ça donne sur une voiture
 	var ident := U.hbox(24)
@@ -2143,8 +2146,9 @@ func _fondation_usine() -> void:
 			_message("Choisissez un autre nom de marque.", false)
 			return
 		_fondation_quartiers(), S.VERT, 19)
-	v.add_child(suite)
-	fenetre(v, 900)
+	fen.add_child(_defilant(v, size.y - 250.0))
+	fen.add_child(suite)
+	fenetre(fen, 900)
 
 
 func _fondation_quartiers() -> void:

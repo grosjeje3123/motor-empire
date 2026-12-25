@@ -75,16 +75,16 @@ func _essai() -> void:
 	p._fondation_usine()
 	await _attendre(8)
 	var boutons: Array = _avec_meta(p.calque_fenetres, "duree")
-	_verifier(boutons.size() == 2 and boutons[0].button_pressed and not boutons[1].button_pressed and boutons[0].size.y >= 57.0,
-			"deux boutons, « %s » choisi" % (boutons[0].text if boutons.size() == 2 else "?"))
+	_verifier(boutons.size() == 3 and boutons[0].button_pressed and not boutons[1].button_pressed and boutons[0].size.y >= 57.0,
+			"trois boutons (démonstration, jeu complet, défi), « %s » choisi" % (boutons[0].text if boutons.size() == 3 else "?"))
 	_verifier(jeu.world.end_t == 44 and jeu.annee_fin() == 1960 and p.stats["sous"].text == "1950 – 1960", "la partie fondée s'arrête fin 1960 (44 trimestres)")
 	await _photo("1_fondation_duree")
-	if boutons.size() == 2:
+	if boutons.size() == 3:
 		boutons[1].button_pressed = true
 		boutons[1].pressed.emit()
 	await _attendre(4)
 	_verifier(jeu.world.end_t == 104 and jeu.annee_fin() == 1975 and p.stats["sous"].text == "1950 – 1975" and "En chantier" in _textes(p.calque_fenetres),
-			"« %s » : 104 trimestres, l'en-tête suit, et la fenêtre dit que c'est en chantier" % (boutons[1].text if boutons.size() == 2 else "?"))
+			"« %s » : 104 trimestres, l'en-tête suit, et la fenêtre dit que c'est en chantier" % (boutons[1].text if boutons.size() == 3 else "?"))
 	jeu.regler_duree(1960)
 	_verifier(jeu.world.end_t == 44, "on peut revenir à la démonstration avant de commencer")
 	jeu.regler_duree(1975)
