@@ -2559,6 +2559,8 @@ func _decider() -> void:
 			decider.add_child(U.bouton("Étudier l'offre", func(): _fenetre_offre(o), "", 15))
 		elif it[2] == "crise":
 			decider.add_child(U.bouton_fort("Réunion de crise…", _crise, S.BORDEAUX, 15))
+		elif it[2] == "salon":
+			decider.add_child(U.bouton_fort("Visiter le Salon", salon, S.BORDEAUX, 15))
 		elif it[2] == "carrefour":
 			decider.add_child(U.bouton_fort("Décider…", carrefour, S.BORDEAUX, 15))
 		elif it[2] != "":
