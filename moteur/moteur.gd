@@ -80,6 +80,27 @@ static func make_spec(body: String, engine: String, finish: String, options: Arr
 			+ (6 if options.has("disques") else 0) + (3 if options.has("securite") else 0) + float(lg.get("prestige", 0.0)))
 	var utilite := D.clampx(b.utilite - (15 if pw < 14 else 0) + float(lg.get("utilite", 0.0)))
 	var fiab: float = D.clampx(e.fiab + f.fiab - (5 if options.has("injection") else 0))
+	# 0.15a3 : les technologies du jeu complet décrivent leurs effets dans les données
+	for k in options + passive:
+		var ef: Dictionary = D.TECH[k].effets if D.TECH.has(k) else {}
+		if ef.is_empty():
+			continue
+		var masse2: float = mass * float(ef.get("masse", 1.0))
+		eta += float(ef.get("rendement", 0.0))
+		if masse2 != mass or ef.has("rendement"):
+			mass = masse2
+			m_run = mass + D.PAYLOAD
+			vmax = top_speed(m_run, cda, power * 1000) * 3.6
+			t0100 = 386 * m_run / (0.55 * D.ETA_TRANS * power * 1000) if vmax > 105 else INF
+			conso = fuel_consumption(m_run, cda, power * 1000, eta)
+			var pw2: float = power * 1000 / m_run
+			perf = D.clampx(perf + 50 * (D.clampx((pw2 - 12) / 68, 0, 1) - D.clampx((pw - 12) / 68, 0, 1)))
+			pw = pw2
+		perf = D.clampx(perf + float(ef.get("perf", 0.0)))
+		confort = D.clampx(confort + float(ef.get("confort", 0.0)))
+		prestige = D.clampx(prestige + float(ef.get("prestige", 0.0)))
+		utilite = D.clampx(utilite + float(ef.get("utilite", 0.0)))
+		fiab = D.clampx(fiab + float(ef.get("fiab", 0.0)))
 	var opt_costs := []
 	for o in options:
 		opt_costs.append(float(D.OPTION_COST[o]))
@@ -148,13 +169,17 @@ static func learning(cum: int) -> float:
 
 static func unit_cost(spec: T.Spec, comp: T.Company, world: T.World, cum: int = 0) -> float:
 	var labor: float = spec.labor * (0.85 if comp.techs.has("chaine") else 1.0) * wage(world.t)
+	if comp.techs.has("robots"):                     # 0.15a3
+		labor *= float(D.TECH["robots"].effets["main_oeuvre"])
+	if comp.industrie == "moderne" and comp.industrie_reste == 0:
+		labor *= float(D.REGLES_010["industrie"]["moderne"]["main_oeuvre"])
 	return (spec.mass * D.MAT_COST_KG * world.steel * chronique(world, "steel") + spec.cost_parts + labor) * learning(cum) * comp.cost_mult * comp.outillage_eff() \
 			* (atelier_cout(comp) if not comp.ateliers.is_empty() else 1.0)
 
 
 static func effective_fiab(spec: T.Spec, comp: T.Company, q_on_sale: int) -> float:
 	var youth: float = 8 * maxf(0.0, 1 - q_on_sale / 4.0)          # défauts de jeunesse
-	return D.clampx(spec.fiab + (5 if comp.techs.has("qualite") else 0) - youth
+	return D.clampx(spec.fiab + (5 if comp.techs.has("qualite") else 0) + (float(D.TECH["corrosion"].effets["fiab"]) if comp.techs.has("corrosion") else 0.0) - youth
 			+ (atelier_note(comp, "fiab") if not comp.ateliers.is_empty() else 0.0))
 
 
@@ -241,7 +266,104 @@ static func utility_base(spec: T.Spec, comp: T.Company, d: D.District, world: T.
 	u += minf(D.EXCLU_MAX, D.EXCLU_BONUS * exclusives_in(world, comp, spec).size())
 	for g in segment_gaps(spec, comp, world, q_mature):
 		u -= D.SEGMENT_WEIGHT * (g[2] - g[1]) / 100
+	if spec.body == "coupe" and world.complet():      # 0.15a3 : la clientèle sportive
+		u += gout_sport(world) * 0.5 * (w[3] + w[4]) * envie_sport(s["perf"])
 	return u + D.U_BASE
+
+
+## 0.15a3 : la force de la clientèle sportive ce trimestre (bloc « sport »), et ce qu'une voiture en capte selon ses
+## performances (0 à 1).
+static func gout_sport(world: T.World) -> float:
+	var p: Dictionary = D.REGLES_010.get("sport", {})
+	if p.is_empty() or not world.complet():
+		return 0.0
+	return float(p["poids"]) * D.clampx((world.t - float(p["des_t"])) / maxf(1.0, float(p["plein_t"]) - float(p["des_t"])), 0, 1) / maxf(1.0, world.fuel)
+
+
+static func envie_sport(perf: float) -> float:
+	var p: Dictionary = D.REGLES_010.get("sport", {})
+	return D.clampx((perf - float(p["perf_mini"])) / (float(p["perf_plein"]) - float(p["perf_mini"])), 0, 1)
+
+
+## 0.15a3 : ce que coûte à cette entreprise le développement d'une voiture : le coût de la fiche, ou la part qu'en
+## paie un importateur (Bellandi, jeu complet).
+static func cout_dev(world: T.World, comp: T.Company, spec: T.Spec) -> float:
+	var dev: float = spec.dev_cost(world.t)
+	return dev * float(importateur(world, comp).get("part_dev", 1.0))
+
+
+## … les conditions d'un importateur (Bellandi, Kessler) dans le jeu complet ; {} pour tous les autres.
+static func importateur(world: T.World, comp: T.Company) -> Dictionary:
+	if not comp.ai_mem.get("importateur", false) or not world.complet():
+		return {}
+	return D.REGLES_010.get(comp.ai_mem.get("venu", "bellandi"), {}).get("importateur", {})
+
+
+## 0.15a3 : les frais fixes de l'usine (personnel, entretien), avec le choix industriel ou le dépôt d'un importateur.
+static func frais_usine(world: T.World, c: T.Company) -> float:
+	var f: float = c.capacity * D.FACTORY_FIXED * wage(world.t)
+	if not world.complet():
+		return f
+	f *= float(importateur(world, c).get("part_usine", 1.0))
+	if c.industrie != "" and c.industrie_reste == 0:
+		var pi: Dictionary = D.REGLES_010["industrie"][c.industrie]
+		f = f * float(pi.get("fixe", 1.0)) + float(pi.get("siege", 0.0)) * wage(world.t)
+	return f
+
+
+# ----------------------------------------------------------------------------- le choix industriel (0.15a3)
+## Part des voitures vendues dans la ville par cette entreprise, sur les quatre derniers trimestres.
+static func part_ville(world: T.World, comp: T.Company) -> float:
+	var tout := 0.0
+	var moi := 0.0
+	for c in world.companies:
+		if c.bankrupt:
+			continue
+		var n := D.psum_last(c.units_hist, 4)
+		tout += n
+		if c == comp:
+			moi = n
+	return moi / tout if tout > 0.0 else 0.0
+
+
+## Ce que propose le choix industriel : {possible, raison, cout, delai, …}. quoi : "moderne" ou "seconde".
+static func industrie_termes(world: T.World, comp: T.Company, quoi: String) -> Dictionary:
+	var p: Dictionary = D.REGLES_010.get("industrie", {})
+	if not world.complet() or not p.has(quoi) or not (p[quoi] is Dictionary):
+		return {"possible": false, "raison": "Ce choix n'existe pas dans cette partie."}
+	var q: Dictionary = p[quoi]
+	var places: int = comp.capacity + comp.pending_capacity if quoi == "moderne" else int(q["places"])
+	var out := {"possible": true, "raison": "", "cout": float(places) * float(q["cout_place"]), "delai": int(q["delai"]), "places": places,
+			"frais": (float(q.get("fixe", 1.0)) - 1.0) * comp.capacity * D.FACTORY_FIXED * wage(world.t) if quoi == "moderne"
+					else (places * D.FACTORY_FIXED + float(q["siege"])) * wage(world.t), "part": part_ville(world, comp)}
+	if world.t < int(p["des_t"]):
+		out["possible"] = false
+		out["raison"] = "Pas avant %d." % (D.START_YEAR + int(p["des_t"]) / 4)
+	elif comp.industrie != "":
+		out["possible"] = false
+		out["raison"] = "Votre choix est fait."
+	elif comp.capacity <= 0:
+		out["possible"] = false
+		out["raison"] = "Il faut une usine."
+	elif quoi == "seconde" and out["part"] > float(p["part_maxi"]):
+		out["possible"] = false
+		out["raison"] = "La préfecture refuse : vous vendez déjà %d %% des voitures de la ville, plus que les %d %% admis." % [int(round(100 * out["part"])), int(round(100 * float(p["part_maxi"])))]
+	elif world.t + int(q["delai"]) >= world.end_t:
+		out["possible"] = false
+		out["raison"] = "Trop tard pour s'y retrouver."
+	return out
+
+
+## Lance le chantier (les conditions sont vérifiées par l'appelant).
+static func lancer_industrie(world: T.World, comp: T.Company, quoi: String) -> void:
+	var tm := industrie_termes(world, comp, quoi)
+	comp.industrie = quoi
+	comp.industrie_reste = int(tm["delai"])
+	comp.cash -= tm["cout"]
+	comp.factory_book += tm["cout"]
+	book(comp, "capex", tm["cout"])
+	world.news.append("%s %s : %s de travaux, %d trimestres." % [comp.name,
+			"modernise son usine" if quoi == "moderne" else "construit une seconde usine", Fmt.money(tm["cout"]), int(tm["delai"])])
 
 
 ## Concessions dans l'ordre canonique des quartiers.
@@ -806,7 +928,7 @@ static func fixed_charges(world: T.World, comp: T.Company) -> float:
 	var amort := D.DEPREC_RATE * (comp.factory_book + comp.dealer_book) + D.psum(am)
 	var rd := minf(comp.rd_budget, rd_remaining(world, comp)) + cout_labos(world, comp)
 	var df := frais_concessions(world, comp)
-	return (comp.capacity * D.FACTORY_FIXED * wage(world.t) + D.OVERHEAD * wage(world.t)
+	return (frais_usine(world, comp) + D.OVERHEAD * wage(world.t)
 			+ D.psum(df) + rd + comp.ad_budget + cout_campagnes(comp) + amort + comp.debt * D.INTEREST)
 
 
@@ -966,7 +1088,7 @@ static func order_model(world: T.World, comp: T.Company, name: String, spec: T.S
 	m.base_name = name
 	if instant:
 		log_version(world, m)
-	m.dev_cost = spec.dev_cost(world.t)
+	m.dev_cost = cout_dev(world, comp, spec)
 	m.book = m.dev_cost
 	comp.cash -= m.dev_cost
 	m.cost_total += m.dev_cost
@@ -1089,6 +1211,8 @@ static func produce(world: T.World, comp: T.Company) -> void:
 		cap = int(cap * (1.0 - greve))
 	if comp.chantier_t == world.t:       # règles 0.8a9 : chantier de modernisation de l'outillage
 		cap = int(cap * (1.0 - comp.chantier_part))
+	if comp.industrie == "moderne" and comp.industrie_reste > 0:      # 0.15a3 : une partie de l'usine est en travaux
+		cap = int(cap * (1.0 - float(D.REGLES_010["industrie"]["moderne"]["immobilise"])))
 	if comp.sabotage_t == world.t:       # règles 0.9 : sabotage de l'usine par un concurrent
 		cap = int(cap * (1.0 - comp.sabotage_part))
 	var want := 0
@@ -1382,7 +1506,7 @@ static func run_quarter(world: T.World) -> void:
 				en_cours.append(l["tech"])
 		for key in en_cours:
 			var tt := tech_terms(world, c, key)
-			if tt[0] and c.rd_progress.get(key, 0.0) >= tt[1] - 0.5 and world.year() >= D.TECH[key].year:
+			if tt[0] and c.rd_progress.get(key, 0.0) >= tt[1] - 0.5 and world.year() >= world.an_tech(key):
 				if not done.has(key):
 					done[key] = []
 				done[key].append([c, tt[2]])
@@ -1472,7 +1596,7 @@ static func run_quarter(world: T.World) -> void:
 			m.q_style += 1
 
 		# --- Compte de résultat
-		var factory: float = c.capacity * D.FACTORY_FIXED * wage(world.t)
+		var factory: float = frais_usine(world, c)
 		var dealers: float = D.psum(frais_concessions(world, c))
 		var overhead: float = D.OVERHEAD * wage(world.t)
 		var sales: float = D.SALES_RATE * revenue
@@ -1585,6 +1709,13 @@ static func run_quarter(world: T.World) -> void:
 					finish_modernization(world, c, m)
 		c.capacity += c.pending_capacity
 		c.pending_capacity = 0
+		if c.industrie_reste > 0:                    # 0.15a3 : le chantier industriel avance
+			c.industrie_reste -= 1
+			if c.industrie_reste == 0:
+				if c.industrie == "seconde":
+					c.capacity += int(D.REGLES_010["industrie"]["seconde"]["places"])
+				world.news.append("%s : %s." % [c.name, "l'usine modernisée tourne, chaque voiture demande moins d'heures" if c.industrie == "moderne"
+						else "la seconde usine ouvre, %d voitures de plus par trimestre" % int(D.REGLES_010["industrie"]["seconde"]["places"])])
 
 		# --- 0.15a2 (règles 0.10, jeu complet) : la Bourse et les actionnaires. La valeur de l'entreprise compte une
 		# survaleur (types.gd, survaleur) ; et à chaque fin d'année depuis « des_t », une entreprise sans dette verse à
@@ -1692,8 +1823,16 @@ static func update_events(world: T.World) -> void:
 			world.steel_until = world.t + 3
 			world.news.append("Tensions sur l'acier : matières premières +12 % pendant un an.")
 	for tech in D.TECHS:
-		if tech.year == world.year() and world.t % 4 == 0 and tech.year > D.START_YEAR:
+		if tech.year == world.year() and world.t % 4 == 0 and tech.year > D.START_YEAR and world.an_tech(tech.key) == tech.year:
 			world.news.append("Nouvelle technologie accessible à la recherche : %s." % tech.name)
+	if world.t % 4 == 0 and world.complet():          # 0.15a3 : les moteurs du jeu complet s'annoncent aussi
+		for k in D.ENGINES:
+			if D.ENGINES[k].complet and D.ENGINES[k].year == world.year():
+				world.news.append("Nouveau moteur disponible : %s (%d ch)." % [D.ENGINES[k].name, int(round(D.ENGINES[k].power * 1.36))])
+		if world.t == int(D.REGLES_010.get("sport", {}).get("des_t", -1)) + 4:
+			world.news.append("On court, on compare, on se fait remarquer : une clientèle sportive se forme autour des coupés rapides.")
+		if world.t == int(D.REGLES_010.get("industrie", {}).get("des_t", -1)):
+			world.news.append("Le temps d'un choix industriel : moderniser l'usine, ou en construire une seconde. Pas les deux.")
 	if world.t % 20 == 0 and world.t > 0:
 		world.news.append("Les acheteurs deviennent plus exigeants : en %d, ils jugent normal un confort de %.0f et des performances de %.0f."
 				% [world.year(), expected("confort", world.t), expected("perf", world.t)])

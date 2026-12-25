@@ -190,6 +190,7 @@ func _droite() -> void:
 	gr.series = [[c.name, Jeu.historique.get(c.name, []), Jeu.couleur(c)]]
 	for x in Jeu.rivaux():
 		gr.series.append([x.name, Jeu.historique.get(x.name, []), Jeu.couleur(x)])
+	gr.aligner_fin = true            # 0.15a3 : un concurrent arrivé en cours de partie commence à son arrivée
 	droite.add_child(gr)
 	var g2 := G.new()
 	g2.custom_minimum_size = Vector2(0, 200)

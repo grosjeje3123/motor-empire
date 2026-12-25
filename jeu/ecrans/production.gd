@@ -151,7 +151,7 @@ func _section_agrandir(c: T.Company, w: T.World, prevu: float) -> void:
 	var util: float = c.last.get("util", 0.0)
 	info.add_child(U.ligne("Utilisation au dernier trimestre", "%d %%" % int(round(util * 100))))
 	info.add_child(U.jauge(util * 100, S.NEGATIF if util > 0.97 else S.VERT, -1, 480, 14))
-	info.add_child(U.ligne("Frais fixes de l'usine", "%s par trimestre" % Fmt.money(c.capacity * D.FACTORY_FIXED * E.wage(w.t))))
+	info.add_child(U.ligne("Frais fixes de l'usine", "%s par trimestre" % Fmt.money(E.frais_usine(w, c))))
 	info.add_child(U.ligne("Demande prévue ce trimestre", "%d voitures" % int(round(prevu))))
 	if prevu * 1.1 > c.capacity:
 		info.add_child(U.texte("[color=#a33a2a]La demande dépasse ce que l'usine peut fournir : des clients repartiront sans voiture.[/color]", 16))
@@ -180,7 +180,58 @@ func _section_agrandir(c: T.Company, w: T.World, prevu: float) -> void:
 	info.add_child(b)
 
 
+## 0.15a3 (jeu complet) : le choix industriel de 1962 — moderniser l'usine, ou en construire une seconde ; un seul des
+## deux, une fois pour toutes. Chaque carte dit ce que ça coûte, ce que ça change et, s'il y a lieu, pourquoi c'est refusé.
+func _choix_industriel(c: T.Company, w: T.World) -> void:
+	var p: Dictionary = D.REGLES_010.get("industrie", {})
+	if not w.complet() or p.is_empty() or w.t < int(p["des_t"]) - 4:
+		return
+	var tt := U.titre("Le choix industriel", 22)
+	tt.set_meta("industrie", true)
+	liste.add_child(tt)
+	if c.industrie != "":
+		var nom: String = "L'usine modernisée" if c.industrie == "moderne" else "La seconde usine"
+		liste.add_child(U.texte("[b]%s[/b] : %s" % [nom, ("encore %d trimestre%s de travaux." % [c.industrie_reste, "s" if c.industrie_reste > 1 else ""]) if c.industrie_reste > 0
+				else ("assemblage −%d %%, frais fixes −%d %%." % [int(round(100 * (1.0 - float(p["moderne"]["main_oeuvre"])))), int(round(100 * (1.0 - float(p["moderne"]["fixe"]))))] if c.industrie == "moderne"
+				else "%d voitures de plus par trimestre." % int(p["seconde"]["places"]))], 16))
+		liste.add_child(U.separateur())
+		return
+	liste.add_child(U.texte("Un seul des deux chantiers, et c'est définitif. Vos concurrents font leur choix aussi.", 16))
+	var h := U.hbox(16)
+	liste.add_child(h)
+	for quoi in ["moderne", "seconde"]:
+		var tm := E.industrie_termes(w, c, quoi)
+		var pn := U.panneau(S.PAPIER_CLAIR, 12)
+		pn.custom_minimum_size.x = 470
+		var v := U.vbox(6)
+		pn.add_child(v)
+		v.add_child(U.titre(p[quoi]["nom"], 19))
+		if quoi == "moderne":
+			v.add_child(U.texte("Chaque voiture demande moins d'heures : assemblage −%d %%, frais fixes de l'usine −%d %%. La capacité ne change pas." % [
+					int(round(100 * (1.0 - float(p["moderne"]["main_oeuvre"])))), int(round(100 * (1.0 - float(p["moderne"]["fixe"]))))], 15))
+		else:
+			v.add_child(U.texte("%d voitures de plus par trimestre, hors du terrain actuel, qui garde ses agrandissements. La préfecture la refuse à qui vend plus de %d %% des voitures de la ville (vous : %d %%)." % [
+					int(p["seconde"]["places"]), int(round(100 * float(p["part_maxi"]))), int(round(100 * E.part_ville(w, c)))], 15))
+		if tm.has("cout"):
+			v.add_child(U.ligne("Coût", Fmt.money(tm["cout"]), S.ENCRE, 16))
+			v.add_child(U.ligne("Travaux", "%d trimestres" % int(tm["delai"]) + (", %d %% de l'usine à l'arrêt" % int(round(100 * float(p["moderne"]["immobilise"]))) if quoi == "moderne" else ""), S.ENCRE, 16))
+			v.add_child(U.ligne("Frais fixes", ("+" if tm["frais"] > 0.0 else "") + Fmt.money(tm["frais"]) + " par trimestre", S.NEGATIF if tm["frais"] > 0.0 else S.POSITIF, 16))
+		var trop_cher: bool = tm["possible"] and tm["cout"] > c.cash + maxf(0.0, c.credit_line() - c.debt)
+		var b := U.bouton_fort(p[quoi]["nom"], func(): Jeu.commande({"cmd": "industrie", "choix": quoi}); rafraichir(), S.VERT, 17)
+		b.set_meta("industrie_choix", quoi)
+		b.disabled = not tm["possible"] or trop_cher
+		b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		v.add_child(b)
+		if not tm["possible"]:
+			v.add_child(U.texte("[color=#a33a2a]%s[/color]" % tm["raison"], 15))
+		elif trop_cher:
+			v.add_child(U.texte("[color=#a33a2a]Trésorerie et crédit insuffisants.[/color]", 15))
+		h.add_child(pn)
+	liste.add_child(U.separateur())
+
+
 func _section_moderniser(c: T.Company, w: T.World) -> void:
+	_choix_industriel(c, w)
 	var haut := U.hbox(24)
 	liste.add_child(haut)
 	_decisions(haut, c, w)
@@ -230,7 +281,7 @@ func _section_personnel(c: T.Company, w: T.World) -> void:
 	var g := U.vbox(8)
 	liste.add_child(g)
 	g.add_child(U.ligne("Salaires", "indice %d (100 en 1950)" % int(round(100 * E.wage(w.t)))))
-	g.add_child(U.ligne("Frais fixes de l'usine (personnel et entretien)", "%s par trimestre" % Fmt.money(c.capacity * D.FACTORY_FIXED * E.wage(w.t))))
+	g.add_child(U.ligne("Frais fixes de l'usine (personnel et entretien)", "%s par trimestre" % Fmt.money(E.frais_usine(w, c))))
 	if c.greve_t >= 0 and c.greve_t == w.t - 1:
 		g.add_child(U.texte("[color=#a33a2a]Grève au dernier trimestre : l'usine a perdu %d %% de sa capacité et autant du stock est resté bloqué.[/color]" % int(round(100 * float(D.OFFRES["revendication"]["greve"]))), 15))
 	g.add_child(P.parole("delegue", "« %s »" % P.etat("delegue", Jeu), 15, 64))

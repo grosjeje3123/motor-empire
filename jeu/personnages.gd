@@ -355,7 +355,7 @@ static func etat(id: String, jeu) -> String:
 						Fmt.money(E.rd_remaining(w, c)), Fmt.money(c.rd_budget)]
 			var n := 0
 			for k in D.TECH:
-				if not c.techs.has(k) and E.tech_terms(w, c, k)[0]:
+				if not c.techs.has(k) and w.an_tech(k) < 9999 and E.tech_terms(w, c, k)[0]:
 					n += 1
 			return "Aucun programme en cours. %d technologies nous sont accessibles dans l'onglet Recherche." % n
 		"directeur_usine":

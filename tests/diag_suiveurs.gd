@@ -99,7 +99,8 @@ func _init() -> void:
 					cum += p
 				print("JSON ", JSON.stringify({"graine": int(g), "visage": w.visage, "corps": premier, "quartiers": j.dealers,
 						"seul": seul, "rang": rang, "faillite": j.bankrupt, "cumul": cum, "vals": vals, "lances": lances,
-						"suivis": w.get_meta("suivis", []), "meneurs": "".join(meneurs),
+						"suivis": w.get_meta("suivis", []), "meneurs": "".join(meneurs), "industrie": w.companies.map(func(c): return [c.name, c.industrie]),
+						"ventes": w.companies.map(func(c): return [c.name, c.units_hist.map(func(x): return int(x))]),
 						"dividendes": w.companies.map(func(c): return [c.name, int(c.dividendes)]), "faillite_t": w.companies.map(func(c): return [c.name, c.faillite_t]),
 						"profits": profits, "resultats": w.companies.map(func(c): return [c.name, c.profit_hist.map(func(x): return int(x))]), "faillites": w.companies.filter(func(c): return c.bankrupt).map(func(c): return c.name),
 						"cap": w.companies.map(func(c): return [c.name, c.capacity, c.dealers.size(), c.active_models().size(), int(c.cash), int(c.debt)])}))

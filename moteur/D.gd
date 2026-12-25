@@ -136,6 +136,7 @@ class EngineDef:
 	var prestige: float
 	var confort: float
 	var year: int
+	var complet := false     # 0.15a3 : réservé au jeu complet (T.World.an_moteur)
 
 
 class Finish:
@@ -155,6 +156,9 @@ class Tech:
 	var cost: float
 	var kind: String     # "passif", "usine" ou "option"
 	var desc: String
+	var complet := false     # 0.15a3 : réservée au jeu complet (T.World.an_tech)
+	var effets := {}         # … et ce qu'elle change (regles_010.complet)
+	var corps := []          # … pour une option : les carrosseries qui l'acceptent ([] : toutes)
 
 
 ## Terrain de concession. reach : part des acheteurs de chaque quartier qu'il atteint (son quartier compris).
@@ -313,6 +317,7 @@ static func charger() -> void:
 	EQUIPES_RD = RAW.get("equipes_rd", {"salaire": 12000, "max": 2}).duplicate()
 	POT_DE_VIN = RAW.get("pot_de_vin", {}).duplicate()
 	REGLES_010 = RAW.get("regles_010", {}).duplicate(true)
+	_charger_complet(REGLES_010.get("complet", {}))
 	CAMPAGNES = {}
 	for k in RAW.get("campagnes", {}):
 		if RAW["campagnes"][k] is Dictionary:
@@ -493,3 +498,34 @@ static func _charger_lots() -> void:
 		LOTS_IN[lot.district] = ids
 	for k in LOTS_IN:
 		LOTS_IN[k].sort_custom(func(a, b): return LOTS[a].valeur > LOTS[b].valeur or (LOTS[a].valeur == LOTS[b].valeur and a < b))
+
+
+## 0.15a3 : ajoute à la suite les moteurs et les technologies du jeu complet (regles_010.complet). Ils portent
+## « complet » : T.World.an_moteur et an_tech les tiennent hors de portée de toutes les autres parties.
+static func _charger_complet(bloc: Dictionary) -> void:
+	for k in bloc.get("moteurs", {}):
+		var v: Dictionary = bloc["moteurs"][k]
+		var e := EngineDef.new()
+		e.key = k; e.name = v["name"]; e.power = v["power"]; e.mass = v["mass"]; e.eta = v["eta"]; e.cost = v["cost"]
+		e.fiab = v["fiab"]; e.prestige = v["prestige"]; e.confort = v["confort"]; e.year = int(v["year"])
+		e.complet = true
+		ENGINES[k] = e
+		for b in v["corps"]:
+			if not BODIES[b].engines.has(k):
+				BODIES[b].engines.append(k)
+	for v in bloc.get("technologies", []):
+		var t := Tech.new()
+		t.key = v["key"]; t.name = v["name"]; t.year = int(v["year"]); t.cost = v["cost"]; t.kind = v["kind"]
+		t.desc = String(v["desc"])
+		t.complet = true
+		t.effets = v.get("effets", {}).duplicate()
+		t.corps = v.get("corps", []).duplicate()
+		TECHS.append(t)
+		TECH[t.key] = t
+		if v.has("cout_option"):
+			OPTION_COST[t.key] = float(v["cout_option"])
+
+
+## 0.15a3 : cette carrosserie accepte-t-elle cette option ? (Le hayon ne se pose pas sur un coupé.)
+static func option_convient(corps: String, option: String) -> bool:
+	return not TECH.has(option) or TECH[option].corps.is_empty() or TECH[option].corps.has(corps)

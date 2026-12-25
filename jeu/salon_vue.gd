@@ -1,5 +1,6 @@
 # 0.10a13 : le Salon de l'automobile illustré (planche GPT, assets/salon/salon.png). Sur la grande estrade tournante de
-# chaque stand, la voiture vedette de la marque tourne lentement sur elle-même (rendus 3D en 16 directions) ; le nom de
+# chaque stand, la voiture vedette de la marque, immobile de trois quarts avant (0.15a3 : elle tournait par seizièmes de
+# tour, saccadés ; rendus 3D en 16 directions) ; le nom de
 # la marque est peint sur le panneau du fond, avec un bandeau à sa couleur. Stand de devant : le joueur (vide s'il n'a
 # pas pris le grand stand) ; puis Montclair, puis Adler.
 extends Control
@@ -18,7 +19,7 @@ const LARGEUR_BERLINE := 362.0       # largeur à l'écran d'une berline de troi
 var exposants: Array = []            # par stand : {} (vide) ou {"nom", "couleur", "chemin", "materiau", "fiche"}
 var _scene: Node2D
 var _voitures: Array = []
-var _t := 0.0
+const VUE := 4                       # le rendu de trois quarts avant, tourné vers le bas à gauche, face à l'allée
 
 
 func _init(liste: Array, hauteur: float) -> void:
@@ -49,6 +50,7 @@ func _init(liste: Array, hauteur: float) -> void:
 			sp.texture = load(rendu)
 			sp.hframes = 4
 			sp.vframes = 4
+			sp.frame = VUE
 		else:
 			sp.texture = load(e["chemin"])
 		sp.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -57,7 +59,7 @@ func _init(liste: Array, hauteur: float) -> void:
 		if e.get("materiau") != null:
 			sp.material = e["materiau"]
 		_scene.add_child(sp)
-		_voitures.append([sp, k * 5])
+		_voitures.append(sp)
 		# survol : ce qu'est la voiture
 		var zone := Control.new()
 		zone.position = (Vector2(est[0], est[1]) - Vector2(est[2] * 0.55, est[3] * 1.4)) * f
@@ -65,14 +67,6 @@ func _init(liste: Array, hauteur: float) -> void:
 		zone.tooltip_text = String(e["fiche"])
 		zone.mouse_filter = Control.MOUSE_FILTER_PASS
 		add_child(zone)
-
-
-func _process(delta: float) -> void:
-	_t += delta
-	for v in _voitures:
-		var sp: Sprite2D = v[0]
-		if sp.hframes > 1:
-			sp.frame = (int(_t / 0.45) + int(v[1])) % 16       # le plateau tourne : un seizième de tour toutes les 0,45 s
 
 
 class _Panneaux:

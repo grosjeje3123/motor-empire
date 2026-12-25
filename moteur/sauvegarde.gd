@@ -87,6 +87,9 @@ static func world_to_dict(world: T.World, extra: Dictionary = {}) -> Dictionary:
 			d["faillite_t"] = c.faillite_t
 		if c.dividendes > 0.0:
 			d["dividendes"] = c.dividendes
+		if c.industrie != "":
+			d["industrie"] = c.industrie
+			d["industrie_reste"] = c.industrie_reste
 		d["espions"] = c.espions.duplicate(true)
 		d["halls"] = c.halls.duplicate(true)
 		d["parc"] = c.parc.duplicate()
@@ -287,6 +290,8 @@ static func world_from_dict(doc) -> Array:
 		c.sauvetage_t = int(cd.get("sauvetage_t", -1))
 		c.faillite_t = int(cd.get("faillite_t", -1))
 		c.dividendes = float(cd.get("dividendes", 0.0))
+		c.industrie = String(cd.get("industrie", "")) if String(cd.get("industrie", "")) in ["moderne", "seconde"] else ""
+		c.industrie_reste = clampi(int(cd.get("industrie_reste", 0)), 0, 12)
 		c.agrandissements = clampi(int(cd.get("agrandissements", 0)) if typeof(cd.get("agrandissements", 0)) in [TYPE_INT, TYPE_FLOAT] else 0, 0, 99)
 		c.ateliers = []
 		var at_lus = cd.get("ateliers", [])

@@ -635,3 +635,33 @@ comptable.
   six (quatre et sept fois), aucune avant. Montclair reste devant dans les quatre autres : il y gagne réellement
   plus que les autres chaque année.
 
+## 31. Règles 0.10, jeu complet : le contenu de 1960–1975 (0.15a3, 25 décembre 2026)
+
+Tout ce qui suit demande `T.World.complet()` : règles 0.10 et plus de `bourse.demo_t` = 44 trimestres. Dans la
+démonstration, les règles antérieures et les scénarios de référence, rien n'existe.
+
+- **Moteurs et technologies** (`regles_010.complet`, chargés à la suite par `D._charger_complet`, marqués `complet`).
+  `World.an_moteur` et `World.an_tech` donnent leur année, 9999 hors du jeu complet : tout le code qui compare une
+  année à la date passe par eux. Moteurs : 1,1 L alu (1962), 1,6 L double arbre (1965), Diesel 2,0 L (1967), V6 2,6 L
+  (1970), 1,0 L économe (1972). Technologies : traction avant (1962), boîte automatique (1963), hayon (1964), soudage
+  automatisé (1968), anticorrosion (1970), cinq vitesses (1971), allumage électronique (1973). Leurs effets sont dans
+  les données (`effets`) et appliqués par `E.make_spec`, `unit_cost`, `effective_fiab`. `D.option_convient` : le hayon
+  ne se monte que sur citadine et berline, la boîte automatique pas sur citadine ni utilitaire.
+- **Recherche de la meilleure voiture** (`IA.best_design`) : au-delà de quatre options maîtrisées, elles s'ajoutent
+  une à une, la plus rentable d'abord, au lieu d'essayer toutes les combinaisons.
+- **Clientèle sportive** (`regles_010.sport`, `E.gout_sport`, `E.envie_sport`) : pour un coupé, l'attrait gagne
+  jusqu'à 0,8 × moyenne des goûts du quartier pour performances et prestige × performances (0 à 40, 1 à 85). De 1959 à
+  1968 ; divisée par le renchérissement de l'essence.
+- **Choix industriel** (`regles_010.industrie`, `E.industrie_termes`, `E.lancer_industrie`, commande `industrie`,
+  `IA._choisir_industrie`) : à partir de 1962, une fois pour toutes. Moderniser : 2 000 F par place, quatre
+  trimestres avec un quart de l'usine à l'arrêt, puis assemblage −15 % et frais fixes −10 %. Seconde usine : 300
+  places à 4 000 F, six trimestres, refusée par la préfecture à qui vend plus de 35 % des voitures de la ville. Un
+  concurrent compare gains, coût et ventes perdues pendant les travaux, sur 16 trimestres.
+- **Importateurs** (`bellandi.importateur`, `kessler.importateur`, `E.importateur`) : 30 % du développement, 40 % des
+  frais d'usine, arrivages augmentés à la demande jusqu'à un contingent (260 et 600 voitures par trimestre).
+- **Kessler** (`regles_010.kessler`) : constructeur allemand de voitures populaires, T3 1968 (fin des droits de douane
+  dans le Marché commun), avec ses techniques, une marque connue et 6 MF de sa maison mère. Il ne vient pas s'il ne
+  reste pas de terrain dans deux quartiers.
+- **Effet mesuré** sur quatorze carrières de 104 trimestres (graines 31 à 34, sept villes), avec la 0.15a2 puis la
+  0.15a3 : le premier change après 1960 dans 4 puis 6 carrières ; Montclair finit premier dans 11 puis 8 ; Bellandi
+  survit jusqu'en 1975 dans 0 puis 8. L'écart moyen entre le premier et le deuxième ne se resserre pas (1,5 puis 1,7).

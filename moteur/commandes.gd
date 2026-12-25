@@ -39,6 +39,7 @@ const SIGNATURES := {
 	"change_capacity": [["delta"], []],
 	"resize_foundation": [["capacity"], []],
 	"set_research": [["tech"], []],
+	"industrie": [["choix"], []],
 	"set_rd_budget": [["amount"], []],
 	"set_ad_budget": [["amount"], []],
 	"borrow": [["amount"], []],
@@ -124,6 +125,7 @@ static func _execute(world: T.World, comp: T.Company, order: Dictionary) -> Dict
 		"lab_set": return lab_set(world, comp, a["index"], a.get("tech", "keep"), a.get("budget"))
 		"change_capacity": return change_capacity(world, comp, a["delta"])
 		"set_research": return set_research(world, comp, a["tech"])
+		"industrie": return choix_industriel(world, comp, a["choix"])
 		"resize_foundation": return resize_foundation(world, comp, a["capacity"])
 		"set_rd_budget": return set_rd_budget(world, comp, a["amount"])
 		"set_ad_budget": return set_ad_budget(world, comp, a["amount"])
@@ -187,7 +189,9 @@ static func check_spec(world: T.World, comp: T.Company, body, engine, finish, op
 		return "Carrosserie, moteur ou finition inconnus."
 	if not D.BODIES[body].engines.has(engine):
 		return "Le moteur %s ne tient pas dans une %s." % [D.ENGINES[engine].name, D.BODIES[body].name.to_lower()]
-	if D.ENGINES[engine].year > world.year():
+	if world.an_moteur(engine) == 9999:
+		return "Ce moteur n'existe que dans le jeu complet."
+	if world.an_moteur(engine) > world.year():
 		return "Le moteur %s n'est pas disponible avant %d." % [D.ENGINES[engine].name, D.ENGINES[engine].year]
 	var missing := []
 	var avail := comp.options_available()
@@ -196,6 +200,9 @@ static func check_spec(world: T.World, comp: T.Company, body, engine, finish, op
 			missing.append(o)
 	if not missing.is_empty():
 		return "Option non maîtrisée : " + ", ".join(missing) + "."
+	for o in options:
+		if not D.option_convient(body, o):
+			return "%s : cette option ne se monte pas sur une carrosserie %s." % [D.TECH[o].name, D.BODIES[body].name.to_lower()]
 	return null
 
 
@@ -587,7 +594,7 @@ static func lab_set(world: T.World, comp: T.Company, index, tech = "keep", budge
 		else:
 			if not D.TECH.has(tech) or comp.techs.has(tech):
 				return no("Technologie inconnue ou déjà maîtrisée.")
-			if D.TECH[tech].year > world.year() + 1:
+			if world.an_tech(tech) > world.year() + 1:
 				return no("Trop tôt : cette technologie n'est pas encore à portée.")
 			if not E.tech_terms(world, comp, tech)[0]:
 				return no("Un brevet du concurrent vous en interdit l'accès pour l'instant.")
@@ -647,6 +654,19 @@ static func change_capacity(world: T.World, comp: T.Company, delta) -> Dictionar
 	return ok("Capacité ramenée à %d voitures/trim." % comp.capacity)
 
 
+# ----------------------------------------------------------------------------- le choix industriel (0.15a3)
+static func choix_industriel(world: T.World, comp: T.Company, choix) -> Dictionary:
+	if typeof(choix) != TYPE_STRING or not choix in ["moderne", "seconde"]:
+		return no("Choix inconnu.")
+	var tm := E.industrie_termes(world, comp, choix)
+	if not tm["possible"]:
+		return no(tm["raison"])
+	if financing(comp) < tm["cout"]:
+		return no("Financement insuffisant : il faut %s." % Fmt.money(tm["cout"]))
+	E.lancer_industrie(world, comp, choix)
+	return ok("%s : %s, %d trimestres de travaux." % [D.REGLES_010["industrie"][choix]["nom"], Fmt.money(tm["cout"]), int(tm["delai"])], {"cost": tm["cout"]})
+
+
 # ----------------------------------------------------------------------------- recherche, publicité, banque
 static func set_research(world: T.World, comp: T.Company, tech) -> Dictionary:
 	if tech == null:
@@ -654,7 +674,7 @@ static func set_research(world: T.World, comp: T.Company, tech) -> Dictionary:
 		return ok("Recherche suspendue.")
 	if not D.TECH.has(tech) or comp.techs.has(tech):
 		return no("Technologie inconnue ou déjà maîtrisée.")
-	if D.TECH[tech].year > world.year() + 1:
+	if world.an_tech(tech) > world.year() + 1:
 		return no("Trop tôt : cette technologie n'est pas encore à portée.")
 	if not E.tech_terms(world, comp, tech)[0]:
 		return no("Un brevet du concurrent vous en interdit l'accès pour l'instant.")

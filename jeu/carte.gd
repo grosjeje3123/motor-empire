@@ -1175,7 +1175,7 @@ func _sprite_deux_roues(nom: String) -> Sprite2D:
 func _peindre(sp: Sprite2D, chemin: String, marque) -> void:
 	if marque is Color and Jeu.joueur != null and marque == Jeu.couleur(Jeu.joueur):
 		sp.material = Jeu.materiau_peinture(chemin)
-	elif marque is Color and marque == Jeu.COULEUR_BELLANDI and chemin.get_file().begins_with("elegance_"):
+	elif marque is Color and marque in Jeu.COULEURS_VENUS.values() and (chemin.get_file().begins_with("elegance_") or chemin.get_file().begins_with("moderne_")):
 		sp.material = Jeu.materiau_couleur(marque)          # règles 0.10 : Bellandi, en rouge
 
 

@@ -45,6 +45,7 @@ lancer test_apres_vente    300 "$GODOT" --headless --path . --script res://tests
 lancer test_variete        300 "$GODOT" --headless --path . --script res://tests/test_variete.gd
 lancer test_suiveurs       300 "$GODOT" --headless --path . --script res://tests/test_suiveurs.gd
 lancer test_bourse         300 "$GODOT" --headless --path . --script res://tests/test_bourse.gd
+lancer test_complet        400 "$GODOT" --headless --path . --script res://tests/test_complet.gd
 lancer test_chronique      300 "$GODOT" --headless --path . --script res://tests/test_chronique.gd
 lancer test_foncier        300 "$GODOT" --headless --path . --script res://tests/test_foncier.gd
 lancer test_annexes        300 "$GODOT" --headless --path . --script res://tests/test_annexes.gd

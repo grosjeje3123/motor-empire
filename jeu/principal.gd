@@ -1518,8 +1518,13 @@ func _ecran_titre() -> void:
 	etape = "titre"
 	_maj()
 	var v := U.vbox(14)
-	var t := U.titre("MOTOR EMPIRE", 54, S.BORDEAUX)
-	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var t := TextureRect.new()                  # 0.15a3 : l'emblème du jeu
+	t.texture = load("res://assets/marque/motor_empire.png")
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	t.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	t.custom_minimum_size = Vector2(0, 230)
+	t.set_meta("logo", true)
 	v.add_child(t)
 	var st := U.label("Constructeur automobile · 1950 – 1960, ou jusqu'en 1975 (en chantier)", 20, S.ENCRE_DOUCE, 700)
 	st.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -2019,7 +2024,7 @@ func _fondation_usine() -> void:
 	var gf := ButtonGroup.new()
 	var aide_f := U.texte("", 16)
 	var textes_f := {Jeu.FIN: "[i]Onze années, de 1950 à la fin de 1960 : la partie équilibrée et vérifiée.[/i]",
-			Jeu.FIN_COMPLET: "[i]Vingt-six années, jusqu'à la fin de 1975. En chantier : la ville, ses rues et ses immeubles continuent de changer, mais après 1960 les voitures et les événements ne sont pas encore étoffés. Le classement se fait à la valeur boursière : ce que vous possédez, plus douze années de bénéfice moyen ; à partir de 1961 les actionnaires se partagent la caisse qui dort.[/i]"}
+			Jeu.FIN_COMPLET: "[i]Vingt-six années, jusqu'à la fin de 1975. En chantier : la ville, ses rues et ses immeubles continuent de changer, avec des moteurs et des techniques nouveaux de 1962 à 1973, une clientèle sportive et un choix industriel en 1962 ; les carrosseries gardent encore leur dessin des années 50. Le classement se fait à la valeur boursière : ce que vous possédez, plus douze années de bénéfice moyen ; à partir de 1961 les actionnaires se partagent la caisse qui dort.[/i]"}
 	for an in [Jeu.FIN, Jeu.FIN_COMPLET]:
 		var bf := Button.new()
 		bf.text = "Démonstration : 1950 – %d" % an if an == Jeu.FIN else "Jeu complet : 1950 – %d" % an

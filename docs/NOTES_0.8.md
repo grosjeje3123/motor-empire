@@ -1,6 +1,6 @@
 # Motor Empire 0.8 et 0.9 — notes pour la relecture et la session de test
 
-État au 25 décembre 2026, version 0.15-alpha2. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
+État au 25 décembre 2026, version 0.15-alpha3. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
 
 ## Ce que la 0.8 ajoute
 
@@ -18,6 +18,67 @@ partie de onze ans.
 | Transfert de technologie | ingénieur en chef | à partir de 1952, recherche en cours sans brevet | 150 % de ce qui reste à financer ; acquis tout de suite |
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
+
+## Ce que la 0.15a3 apporte : le contenu des années 1960–1975
+
+Tout ce qui suit est réservé au jeu complet ; la démonstration 1950–1960 ne change pas, sauf l'écran d'accueil et le
+Salon.
+
+### Du nouveau à concevoir et à chercher
+
+- **Cinq moteurs** : 1,1 L alu (1962), 1,6 L double arbre pour berlines et coupés (1965), Diesel 2,0 L (1967), V6
+  2,6 L (1970), 1,0 L économe (1972).
+- **Sept techniques** : traction avant (1962), boîte automatique (1963), hayon (1964), soudage automatisé (1968),
+  traitement anticorrosion (1970), cinq vitesses (1971), allumage électronique (1973). Le hayon ne se propose que sur
+  une citadine ou une berline, la boîte automatique que sur une berline, un break ou un coupé.
+
+### Une clientèle sportive
+
+De 1959 à 1968, les coupés rapides trouvent de plus en plus d'amateurs, surtout dans les quartiers bourgeois et
+touristique. Le choc pétrolier de 1973 les refroidit.
+
+### Le choix industriel de 1962
+
+Usine → Moderniser. Un seul des deux chantiers, définitivement :
+
+- **Moderniser l'usine** : 2 000 F par place, un an de travaux avec un quart de l'usine à l'arrêt, puis assemblage
+  −15 % et frais fixes −10 %. Presque gratuit pour qui a des places libres, cher pour qui tourne à plein.
+- **Construire une seconde usine** : 300 voitures de plus par trimestre, 1,2 MF, six trimestres. La préfecture la
+  refuse à qui vend plus de 35 % des voitures de la ville.
+
+L'annonce de 1962 arrête le temps ; « Annuler » reprend un choix fait trop vite. Les concurrents choisissent aussi.
+
+### Bellandi et Kessler, importateurs
+
+- **Bellandi** ne paie plus que sa part du développement et un dépôt au lieu d'une usine, et commande plus de voitures
+  quand la demande monte. Il peut encore faire faillite.
+- **Kessler**, constructeur allemand de voitures populaires, s'installe au troisième trimestre 1968, quand tombent les
+  droits de douane du Marché commun. Ses voitures sont orange.
+
+### Effet mesuré (quatorze carrières automatiques de 26 ans : graines 31 à 34, sept villes)
+
+| | 0.15a2 | 0.15a3 |
+|---|---|---|
+| Le premier change après 1960 | 4 sur 14 | 6 sur 14 |
+| Montclair finit premier | 11 sur 14 | 8 sur 14 |
+| Bellandi survit jusqu'en 1975 | 0 sur 14 | 8 sur 14 |
+| Écart moyen entre le premier et le deuxième | 1,5 fois | 1,7 fois |
+
+**Ce que cela ne règle pas.** Dans les villes populaires (ouvrière, ateliers, commerce), Montclair reste premier de
+1950 à 1975. Kessler y devient le deuxième vendeur (2 100 à 2 400 voitures par an en 1974–1975, contre 3 200 et plus
+pour Montclair), mais il arrive trop tard pour le dépasser. L'écart moyen ne se resserre pas : quand Adler prend la
+tête, il la prend largement. Les carrosseries gardent leur dessin des années 50.
+
+### Aussi
+
+- **Écran d'accueil** : l'emblème « Motor Empire » remplace le titre écrit.
+- **Salon de l'automobile** : les voitures ne tournent plus, elles sont posées de trois quarts avant.
+- **Finances** : la courbe de valeur d'un concurrent arrivé en cours de partie commence à son arrivée.
+- **Concurrents** : une ligne de présentation pour Bellandi et Kessler.
+
+Fichiers : `moteur/donnees.json` (blocs `complet`, `sport`, `industrie`, `kessler`), `moteur/D.gd`, `types.gd`,
+`moteur.gd`, `ia.gd`, `commandes.gd`, `sauvegarde.gd`, `jeu/ecrans/production.gd`, `jeu/salon_vue.gd`,
+`jeu/principal.gd`, `assets/marque/motor_empire.png`, `tests/test_complet.gd`, `tests/test_interface_15a3.gd`.
 
 ## Ce que la 0.15a2 apporte : la Bourse, pour que le classement se rejoue après 1960
 

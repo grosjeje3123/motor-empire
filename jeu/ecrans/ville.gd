@@ -22,6 +22,8 @@ const PORTRAITS := {
 const PROFILS := {
 	"Montclair": "Le constructeur populaire déjà installé : des volumes, des prix serrés, un réseau dans les quartiers ouvriers.",
 	"Adler": "Le constructeur de prestige : des voitures chères et soignées, beaucoup de recherche, une clientèle aisée.",
+	"Bellandi": "L'importateur italien : des coupés et des berlines de sport, peu de volume, des quartiers aisés.",
+	"Kessler": "L'importateur allemand, arrivé en 1968 avec la fin des droits de douane : des voitures populaires, solides et bien équipées.",
 }
 
 var carte: Carte

@@ -125,6 +125,10 @@ class Company:
 	var cote_multiple: float = 8.0
 	var cote_trimestres: int = 12
 	var dividendes: float = 0.0      # … et le total versé aux actionnaires depuis 1961
+	# 0.15a3 (jeu complet) : le choix industriel de 1962 — "", "moderne" ou "seconde" — et les trimestres de chantier
+	# qui restent (0 : en service)
+	var industrie := ""
+	var industrie_reste := 0
 	var sabotage_part: float = 0.0   # part de la capacité perdue ce trimestre-là
 	var espions: Dictionary = {}     # nom du concurrent -> dernier trimestre où l'on voit ses modèles à l'étude
 	# règles 0.9b : concessions gérées une par une
@@ -369,3 +373,16 @@ class World:
 	## prêt de sauvetage.
 	func regles_010() -> bool:
 		return annexes_actives() and regles != "0.9g"
+
+	## 0.15a3 : le jeu complet (règles 0.10, une partie plus longue que la démonstration).
+	func complet() -> bool:
+		return end_t > int(D.REGLES_010.get("bourse", {}).get("demo_t", 44)) and regles_010()
+
+	## … l'année où un moteur ou une technologie existe dans cette partie : 9999 pour ce qui est réservé au jeu complet.
+	func an_moteur(k: String) -> int:
+		var e: D.EngineDef = D.ENGINES[k]
+		return e.year if not e.complet or complet() else 9999
+
+	func an_tech(k: String) -> int:
+		var t: D.Tech = D.TECH[k]
+		return t.year if not t.complet or complet() else 9999

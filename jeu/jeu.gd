@@ -281,8 +281,8 @@ func _teinte() -> Array:
 func couleur(c: T.Company) -> Color:
 	if c == joueur:
 		return Color(_teinte()[2])
-	if c != null and c.name == "Bellandi":
-		return COULEUR_BELLANDI                     # règles 0.10 : le rouge de l'importateur italien
+	if c != null and COULEURS_VENUS.has(c.name):
+		return COULEURS_VENUS[c.name]               # règles 0.10 : le rouge de l'importateur italien ; 0.15a3 : l'orange de l'allemand
 	return S.COULEUR_ADLER if c != null and c.name == "Adler" else S.COULEUR_RIVAL
 
 
@@ -311,6 +311,7 @@ func pastille(c: T.Company, diametre: float = 24) -> Control:
 ## 0.10a9 : les contrats de flotte se voient en ville (texte de GPT sur l'histoire de la marque) : chaque client a sa
 ## livrée et ses quartiers ; ses voitures y roulent tant que la partie dure, après la fin du contrat aussi.
 const COULEUR_BELLANDI := Color("a8322a")
+const COULEURS_VENUS := {"Bellandi": COULEUR_BELLANDI, "Kessler": Color("cf6a24")}
 
 const LIVREES := {
 	"la commune": ["2c3e5c", ["centre", "ouvrier", "residentiel", "industriel", "bourgeois", "touristique"], "Service de la commune"],
@@ -484,6 +485,8 @@ func initiale(c: T.Company) -> String:
 func marque_sprite(c: T.Company, m: T.Model = null) -> String:
 	if c == joueur:
 		return serie_ligne(ligne_de(m))
+	if c.name == "Kessler":
+		return "moderne"                             # 0.15a3 : les mêmes planches vertes, ligne populaire, repeintes en orange
 	if c.name == "Bellandi":
 		return "elegance"                            # règles 0.10 : les planches vertes, repeintes en rouge (materiau_marque)
 	return "adler" if c.name == "Adler" else "montclair"
@@ -540,8 +543,8 @@ func image_voiture(c: T.Company, body: String, taille: Vector2, m: T.Model = nul
 func materiau_marque(c: T.Company, chemin: String) -> Material:
 	if c == joueur:
 		return materiau_peinture(chemin)
-	if c != null and c.name == "Bellandi":
-		return materiau_couleur(COULEUR_BELLANDI)
+	if c != null and COULEURS_VENUS.has(c.name):
+		return materiau_couleur(COULEURS_VENUS[c.name])
 	return null
 
 
@@ -550,7 +553,7 @@ func materiau_marque(c: T.Company, chemin: String) -> Material:
 ## partie est gardée en mémoire ; « Annuler » la rétablit, tant qu'aucune autre commande n'a été passée et que le
 ## trimestre n'est pas joué (rien n'est calculé avant la fin du trimestre : annuler ne refait aucun tirage).
 const ANNULABLES := ["change_capacity", "lab_hire", "lab_fire", "market_study", "enlarge_hall", "open_garage", "close_garage",
-		"campaign_start", "set_research", "design_model", "modernize_model", "build_workshop", "anniversary", "retire",
+		"campaign_start", "set_research", "industrie", "design_model", "modernize_model", "build_workshop", "anniversary", "retire",
 		"dealer_open", "dealer_close", "annex_close", "abandon_dev"]
 var annulable := {}               # {"texte": la partie avant la dernière dépense, "quoi": ce qu'elle a annoncé}
 var _silence := false
@@ -770,6 +773,8 @@ func raison(r: Dictionary) -> String:
 			return "finances"
 		if n.begins_with(joueur.name + " lance") or n.begins_with(joueur.name + " présente") or n.begins_with(joueur.name + " maîtrise"):
 			return "votre entreprise"
+		if n.begins_with("Le temps d'un choix industriel"):       # 0.15a3
+			return "choix industriel"
 		if n.begins_with("Montclair baisse de") or "recrute un ingénieur réputé" in n or "en face de la vôtre" in n \
 				or "n'est pas passé inaperçu" in n:          # 0.14a4 : un concurrent vous suit sur un segment qui rapporte
 			return "coup d'un concurrent"      # 0.11a1 : un concurrent réagit à ce que vous faites
@@ -1405,7 +1410,7 @@ func nouveaux_programmes() -> Array:
 	if world == null or joueur == null or world.t % 4 != 0 or world.t == 0:
 		return out
 	for tech in D.TECHS:
-		if tech.year == world.year() + 1 and not joueur.techs.has(tech.key):
+		if world.an_tech(tech.key) == world.year() + 1 and not joueur.techs.has(tech.key):
 			out.append(tech)
 	return out
 

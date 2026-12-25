@@ -581,7 +581,7 @@ static func _transfert(world: T.World, c: T.Company) -> Dictionary:
 	if c.research == null or world.t < int(p.get("des_t", 0)):
 		return {}
 	var key: String = c.research
-	if world.patents.has(key) or world.year() < D.TECH[key].year or not E.tech_terms(world, c, key)[0]:
+	if world.patents.has(key) or world.year() < world.an_tech(key) or not E.tech_terms(world, c, key)[0]:
 		return {}
 	var reste := E.rd_remaining(world, c)
 	if reste < float(p["mini_part"]) * D.TECH[key].cost:
@@ -740,7 +740,7 @@ static func permanente(world: T.World, c: T.Company, type: String, arg = null) -
 		"transfert":
 			if typeof(arg) != TYPE_STRING or not D.TECH.has(arg) or c.techs.has(arg) or world.patents.has(arg):
 				return {}
-			if world.year() < D.TECH[arg].year or world.t < int(D.OFFRES["transfert"].get("des_t", 0)):
+			if world.year() < world.an_tech(arg) or world.t < int(D.OFFRES["transfert"].get("des_t", 0)):
 				return {}
 			var tt: Array = E.tech_terms(world, c, arg)
 			var reste: float = maxf(0.0, tt[1] - c.rd_progress.get(arg, 0.0)) if tt[0] else 0.0
@@ -790,8 +790,8 @@ static func refus_permanente(world: T.World, c: T.Company, type: String, arg = n
 				return "Vous maîtrisez déjà cette technologie."
 			if world.patents.has(arg):
 				return "Un brevet la protège : aucun constructeur étranger ne peut vous céder ce savoir-faire."
-			if world.year() < D.TECH[arg].year:
-				return "Personne ne maîtrise encore cette technologie : rien à acheter avant %d." % D.TECH[arg].year
+			if world.year() < world.an_tech(arg):
+				return "Personne ne maîtrise encore cette technologie : rien à acheter avant %d." % world.an_tech(arg)
 			if world.t < int(D.OFFRES["transfert"].get("des_t", 0)):
 				return "Les constructeurs étrangers ne cèdent leur savoir-faire qu'à partir de %d." % (D.START_YEAR + int(D.OFFRES["transfert"]["des_t"]) / 4)
 		"essai":

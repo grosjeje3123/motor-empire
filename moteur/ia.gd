@@ -89,7 +89,7 @@ static func best_design(world: T.World, comp: T.Company, dealers = null, bodies 
 	var opts := comp.options_available()
 	var engines := []
 	for k in D.ENGINES:
-		if D.ENGINES[k].year <= world.year():
+		if world.an_moteur(k) <= world.year():
 			engines.append(k)
 
 	var evaluate := func(spec: T.Spec) -> Array:
@@ -138,12 +138,34 @@ static func best_design(world: T.World, comp: T.Company, dealers = null, bodies 
 				gains.append(r[0])
 	first = D.sort_desc_stable(first, gains)
 	var best: Array = first[0]
+	if opts.size() > 4:
+		# 0.15a3 : au-delà de quatre options (jeu complet), on les ajoute une à une, la plus rentable d'abord, au lieu
+		# d'essayer toutes les combinaisons
+		for j in mini(6, first.size()):
+			var tete: Array = first[j]
+			while true:
+				var sp: T.Spec = tete[1]
+				var mieux = null
+				for o in opts:
+					if sp.options.has(o) or not D.option_convient(sp.body, o):
+						continue
+					var essai: Array = evaluate.call(E.make_spec(sp.body, sp.engine, sp.finish, D.ordered_options(sp.options + [o]), passive, sp.ligne))
+					if essai[0] > tete[0] and (mieux == null or essai[0] > mieux[0]):
+						mieux = essai
+				if mieux == null:
+					break
+				tete = mieux
+			if tete[0] > best[0]:
+				best = tete
+		return best
 	var subsets := []
 	for r in range(1, opts.size() + 1):
 		subsets += D.combinations(opts, r)
 	for j in mini(6, first.size()):
 		var spec: T.Spec = first[j][1]
 		for options in subsets:
+			if options.any(func(o): return not D.option_convient(spec.body, o)):
+				continue
 			var cand: Array = evaluate.call(E.make_spec(spec.body, spec.engine, spec.finish, options, passive, spec.ligne))
 			if cand[0] > best[0]:
 				best = cand
@@ -229,7 +251,7 @@ static func ai_decide(world: T.World, c: T.Company) -> void:
 	if c.research == null:
 		var best_t = null
 		for t in D.TECHS:
-			if not c.techs.has(t.key) and t.year <= world.year() + 1 - int(mem.get("rd_lag", 0)) \
+			if not c.techs.has(t.key) and world.an_tech(t.key) <= world.year() + 1 - int(mem.get("rd_lag", 0)) \
 					and E.tech_terms(world, c, t.key)[0]:
 				if best_t == null or t.cost < best_t.cost:
 					best_t = t
@@ -264,7 +286,22 @@ static func ai_decide(world: T.World, c: T.Company) -> void:
 	var need: float = D.psum(ul) * 1.1
 	mem["tight"] = int(mem.get("tight", 0)) + 1 if need > 0.92 * c.capacity else 0
 	mem["slack"] = int(mem.get("slack", 0)) + 1 if need < 0.5 * c.capacity else 0
-	if mem["tight"] >= 2 and not c.pending_capacity:
+	var im: Dictionary = E.importateur(world, c)
+	if not im.is_empty() and mem["tight"] >= 2 and not c.pending_capacity:
+		# 0.15a3 : un importateur n'agrandit pas d'usine, il commande plus de voitures à la maison mère (dépôt et avance
+		# de trésorerie : « cout_place » par place), jusqu'au contingent d'importation
+		var plus: int = mini(int(im["contingent"]) - c.capacity, int(maxf(0.25 * c.capacity, need * 1.1 - c.capacity)))
+		var prix_plus: float = plus * float(im["cout_place"])
+		if plus >= 10 and c.cash > prix_plus + 150000:
+			c.cash -= prix_plus
+			c.factory_book += prix_plus
+			c.pending_capacity += plus
+			E.book(c, "capex", prix_plus)
+			mem["tight"] = 0
+		else:
+			for m in c.active_models():
+				m.price = D.rnd10(m.price * 1.06)
+	elif mem["tight"] >= 2 and not c.pending_capacity:
 		var add: int = int(maxf(0.2 * c.capacity, need * 1.15 - c.capacity))
 		if world.regles_010():          # règles 0.10 : trois tranches franches au plus, comme le joueur
 			add = clampi(maxi(add, int(D.rnd10(float(D.REGLES_010["usine"].get("part_ia", 0.4)) * c.capacity))), 50, E.pas_maxi_usine(world))
@@ -307,6 +344,10 @@ static func ai_decide(world: T.World, c: T.Company) -> void:
 			E.open_dealer(c, best[1])
 			mem["dealer_t"] = world.t
 
+	# 0.15a3 : le choix industriel de 1962 (jeu complet)
+	if not en_repli and healthy and earning:
+		_choisir_industrie(world, c, need)
+
 	# Nouveau modèle
 	var active := c.active_models()
 	var since: int = world.t - int(mem.get("model_t", -99))
@@ -324,7 +365,7 @@ static func ai_decide(world: T.World, c: T.Company) -> void:
 			var f = best_design(world, c, null, [corps]) \
 					if int(mem["convoite"]) > int(ps.get("patience", 2)) * _rang_suiveur(world, c, int(ps.get("delai", 4))) else null
 			if f != null:
-				var dev_s: float = f[1].dev_cost(world.t)
+				var dev_s: float = E.cout_dev(world, c, f[1])
 				var jeune: bool = f[3] != null and f[3].q_on_sale < 16
 				if f[0] * float(ps.get("retour", 16)) > dev_s and not jeune and c.cash + 0.5 * maxf(0, room) > dev_s + 400000:
 					E.order_model(world, c, ai_name(c, f[1]), f[1], f[2], false, f[3])
@@ -342,7 +383,7 @@ static func ai_decide(world: T.World, c: T.Company) -> void:
 			var spec: T.Spec = found[1]
 			var price: float = found[2]
 			var removed = found[3]
-			var dev: float = spec.dev_cost(world.t)
+			var dev: float = E.cout_dev(world, c, spec)
 			var young: bool = removed != null and removed.q_on_sale < 16
 			if (planned or gain * 12 > dev) and not young and c.cash + 0.5 * maxf(0, room) > dev + 400000:
 				E.order_model(world, c, ai_name(c, spec), spec, price, false, removed)
@@ -360,7 +401,7 @@ static func ai_decide(world: T.World, c: T.Company) -> void:
 			options.append("securite")
 		if mem.get("options") == "toutes":
 			for o in c.options_available():
-				if not options.has(o):
+				if not options.has(o) and D.option_convient(m.spec.body, o):
 					options.append(o)
 		var spec := E.make_spec(m.spec.body, m.spec.engine, m.spec.finish, D.ordered_options(options), m.spec.passive, m.spec.ligne)
 		var cost: float = E.modernize_cost(world, spec, true, false)
@@ -382,7 +423,7 @@ static func ai_decide(world: T.World, c: T.Company) -> void:
 				passive.append("oht")
 			passive.sort()
 			for engine in D.BODIES[m.spec.body].engines:
-				if engine == m.spec.engine or D.ENGINES[engine].year > world.year():
+				if engine == m.spec.engine or world.an_moteur(engine) > world.year():
 					continue
 				var spec := E.make_spec(m.spec.body, engine, m.spec.finish, m.spec.options, passive, m.spec.ligne)
 				var cost: float = E.modernize_cost(world, spec, false, true)
@@ -440,6 +481,53 @@ static func _decisions_permanentes(world: T.World, c: T.Company) -> void:
 				if c.cash >= 2.0 * E.prix_atelier(world, k) + 600000.0:
 					E.batir_atelier(world, c, k)
 				return
+
+
+## 0.15a3 : une fois par an à partir de 1962, l'entreprise compare ce que lui rapporterait chaque chantier : moderniser
+## (l'assemblage moins cher sur ce qu'elle fabrique, des frais fixes en baisse) ou bâtir une seconde usine (la demande
+## qu'elle ne peut pas servir, moins les frais). Elle prend le plus rentable s'il se rembourse en « retour_ia »
+## trimestres et que sa caisse garde 500 000 F.
+static func _choisir_industrie(world: T.World, c: T.Company, besoin: float) -> void:
+	if c.industrie != "" or world.t % 4 != 2 or c.ai_mem.get("importateur", false) or not world.complet():
+		return
+	var p: Dictionary = D.REGLES_010.get("industrie", {})
+	if p.is_empty() or world.t < int(p["des_t"]):
+		return
+	var n := 0.0
+	var oeuvre := 0.0
+	var marge := 0.0
+	for m in c.active_models():
+		var v := float(m.last.get("sold", 0))
+		n += v
+		oeuvre += v * m.spec.labor * (0.85 if c.techs.has("chaine") else 1.0) * E.wage(world.t)
+		marge += v * E.unit_margin(m.price, m.spec, c, world, m.cum_prod, m.q_mature)
+	if n <= 0.0:
+		return
+	var choix := ""
+	var mieux := 0.0
+	for quoi in ["moderne", "seconde"]:
+		var tm := E.industrie_termes(world, c, quoi)
+		if not tm["possible"] or c.cash < tm["cout"] + 500000.0:
+			continue
+		var gain: float
+		if quoi == "moderne":
+			gain = oeuvre * (1.0 - float(p["moderne"]["main_oeuvre"])) - float(tm["frais"])
+			# ce que coûte le quart de l'usine à l'arrêt : presque rien à qui a des places libres, cher à qui est plein
+			var perdu: float = maxf(0.0, besoin - c.capacity * (1.0 - float(p["moderne"]["immobilise"]))) * marge / n * int(tm["delai"])
+			if gain * float(p["retour_ia"]) < float(tm["cout"]) + perdu:
+				continue
+		else:
+			# seulement si le terrain actuel est plein : agrandir coûte moins cher
+			if E.agrandissements_restants(world, c) > 0:
+				continue
+			gain = minf(float(tm["places"]), maxf(0.0, besoin - c.capacity)) * marge / n - float(tm["frais"])
+		if gain * float(p["retour_ia"]) < float(tm["cout"]):
+			continue
+		if gain > mieux:
+			mieux = gain
+			choix = quoi
+	if choix != "":
+		E.lancer_industrie(world, c, choix)
 
 
 ## 0.14a4 (règles 0.10) : la carrosserie que le joueur est seul à vendre — aucun concurrent ne l'a au catalogue ni en
@@ -669,14 +757,14 @@ static func next_in_pipeline(world: T.World, c: T.Company):
 	var mem := c.ai_mem
 	var plan: Array = mem["pipeline"]
 	var i: int = int(mem.get("pipeline_i", 0))
-	if i >= plan.size() or int(plan[i][0]) > world.year() or D.ENGINES[plan[i][2]].year > world.year():
+	if i >= plan.size() or int(plan[i][0]) > world.year() or world.an_moteur(plan[i][2]) > world.year():
 		return null
 	var body: String = plan[i][1]
 	var engine: String = plan[i][2]
 	var finish: String = plan[i][3]
 	var options := []
 	for o in c.options_available():
-		if mem.get("options") == "toutes" or o == "securite":
+		if (mem.get("options") == "toutes" or o == "securite") and D.option_convient(body, o):
 			options.append(o)
 	var spec := E.make_spec(body, engine, finish, options, c.passive_techs(), E.ligne_par_defaut(world, c))
 	var removed = E.replaced_by(c, body)
@@ -824,16 +912,23 @@ static func visage_de(world: T.World) -> Dictionary:
 
 
 # ----------------------------------------------------------------------------- nouveaux venus (règles 0.10)
+## 0.15a3 : Kessler, constructeur allemand de voitures populaires, s'installe de la même façon en 1968 (jeu complet).
+static func nouveaux_venus(world: T.World) -> void:
+	_nouveau_venu(world, "bellandi", "Bellandi")
+	if world.complet():
+		_nouveau_venu(world, "kessler", "Kessler")
+
+
 ## Bellandi, constructeur italien de voitures de sport, s'installe en 1958 comme importateur : pas d'usine en ville
 ## (ses voitures viennent d'Italie), deux concessions dans les quartiers aisés, une gamme haut de gamme. Une seule fois.
-static func nouveaux_venus(world: T.World) -> void:
-	var p: Dictionary = D.REGLES_010.get("bellandi", {})
+static func _nouveau_venu(world: T.World, cle: String, nom: String) -> void:
+	var p: Dictionary = D.REGLES_010.get(cle, {})
 	if p.is_empty() or world.t != int(p["t"]) or world.t + 4 >= world.end_t:
 		return
 	for c in world.companies:
-		if c.name == "Bellandi":
+		if c.name == nom:
 			return
-	var b := T.Company.new("Bellandi", true)
+	var b := T.Company.new(nom, true)
 	var plan: Dictionary = p["plan"]
 	# les deux meilleurs quartiers libres pour son coupé ; s'il n'y a plus de terrain, il reste en Italie
 	var libres := 0
@@ -843,9 +938,29 @@ static func nouveaux_venus(world: T.World) -> void:
 	if libres < 2:
 		return
 	world.companies.append(b)
+	for k in p.get("techs", []):
+		b.techs.append(k)
 	setup_archetype(world, b, plan)
 	b.cost_mult = float(p["cout"])
 	b.ai_mem["importateur"] = true
-	world.news.append("Bellandi, le constructeur italien de voitures de sport, ouvre ses premières concessions : %s." % ", ".join(
+	if cle != "bellandi":
+		b.ai_mem["venu"] = cle
+	b.cash += float(p.get("apport", 0.0))
+	b.awareness = float(p.get("marque", {}).get("notoriete", b.awareness))
+	b.reputation = float(p.get("marque", {}).get("reputation", b.reputation))
+	if world.complet():
+		E.poser_cote(world)
+	var im: Dictionary = p.get("importateur", {})
+	if not im.is_empty() and world.complet():        # 0.15a3 : l'usine et l'essentiel du développement sont en Italie
+		b.ai_mem["pipeline"] = im["pipeline"].duplicate(true)
+		b.cash += b.factory_book
+		b.factory_book = 0.0
+		for m in b.models:
+			var rendu: float = m.dev_cost * (1.0 - float(im["part_dev"]))
+			b.cash += rendu
+			m.dev_cost -= rendu
+			m.book -= rendu
+			m.cost_total -= rendu
+	world.news.append(String(p.get("nouvelle", "Bellandi, le constructeur italien de voitures de sport, ouvre ses premières concessions : %s.")) % ", ".join(
 			b.dealers.map(func(k): return D.DISTRICT[k].name)))
 

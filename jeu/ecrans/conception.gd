@@ -325,13 +325,13 @@ static func effets_ligne(l: String) -> String:
 func _valider_choix() -> void:
 	var w := Jeu.world
 	var b: D.Body = D.BODIES[body]
-	if not b.engines.has(engine) or D.ENGINES[engine].year > w.year():
+	if not b.engines.has(engine) or w.an_moteur(engine) > w.year():
 		for e in b.engines:
-			if D.ENGINES[e].year <= w.year():
+			if w.an_moteur(e) <= w.year():
 				engine = e
 				break
 	var dispo := Jeu.joueur.options_available()
-	options = options.filter(func(o): return dispo.has(o))
+	options = options.filter(func(o): return dispo.has(o) and D.option_convient(body, o))
 
 
 # ----------------------------------------------------------------------------- à droite : les choix
@@ -456,9 +456,9 @@ func _choix(spec: T.Spec) -> void:
 	for k in D.ENGINES:
 		var e: D.EngineDef = D.ENGINES[k]
 		if not D.BODIES[body].engines.has(k):
-			ecartes = ecartes or e.year <= w.year()
+			ecartes = ecartes or w.an_moteur(k) <= w.year()
 			continue
-		if e.year > w.year() + 2:          # pas d'annonce des années à l'avance
+		if w.an_moteur(k) > w.year() + 2:          # pas d'annonce des années à l'avance
 			continue
 		var r := _rang(e.name, "%d ch · fiabilité %d" % [int(round(e.power * 1.36)), int(e.fiab)], Fmt.money(e.cost) if e.year <= w.year() else "en %d" % e.year,
 				k == engine, func(): engine = k; _modifie())
@@ -479,6 +479,8 @@ func _choix(spec: T.Spec) -> void:
 	if dispo_opt.is_empty():
 		choix.add_child(U.texte("[i]Aucune option maîtrisée : c'est la recherche qui en ouvre.[/i]", 16))
 	for o in dispo_opt:
+		if not D.option_convient(body, o):
+			continue
 		choix.add_child(_rang(D.TECH[o].name, Fmt.local(D.TECH[o].desc), "+" + Fmt.money(D.OPTION_COST[o]), options.has(o), func():
 			if options.has(o):
 				options.erase(o)

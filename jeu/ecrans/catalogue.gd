@@ -358,7 +358,7 @@ func _fenetre_mod() -> void:
 	ob.set_item_metadata(0, "")
 	var sel := 0
 	for k in D.BODIES[m.spec.body].engines:
-		if k == m.spec.engine or D.ENGINES[k].year > w.year():
+		if k == m.spec.engine or w.an_moteur(k) > w.year():
 			continue
 		ob.add_item("%s — %d ch" % [D.ENGINES[k].name, int(round(D.ENGINES[k].power * 1.36))])
 		ob.set_item_metadata(ob.item_count - 1, k)
@@ -379,7 +379,7 @@ func _fenetre_mod() -> void:
 			cb.pressed.connect(func(): _mod["finish"] = k; _fenetre_mod())
 			hf.add_child(cb)
 		v.add_child(hf)
-	var dispo := c.options_available()
+	var dispo := c.options_available().filter(func(o): return D.option_convient(m.spec.body, o))
 	if not dispo.is_empty():
 		var ho := U.hbox(10)
 		ho.add_child(U.label("Options", 17, S.ENCRE_DOUCE))

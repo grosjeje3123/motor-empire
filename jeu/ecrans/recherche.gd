@@ -136,7 +136,7 @@ func rafraichir() -> void:
 		if t.kind == categorie:
 			if _en_vue(t, c, w):
 				g.add_child(_carte(t))
-			else:
+			elif w.an_tech(t.key) < 9999:
 				plus_tard += 1
 	if plus_tard > 0:
 		g.add_child(U.texte("[i][color=#6b5d4f]D'autres programmes apparaîtront au fil des années, à mesure que la technique avance.[/color][/i]", 15))
@@ -211,7 +211,7 @@ const AVANCE_VUE := 2
 
 
 func _en_vue(t: D.Tech, c: T.Company, w: T.World) -> bool:
-	return t.year <= w.year() + AVANCE_VUE or c.techs.has(t.key) or c.research == t.key \
+	return w.an_tech(t.key) <= w.year() + AVANCE_VUE or c.techs.has(t.key) or c.research == t.key \
 			or c.rd_progress.get(t.key, 0.0) > 0.0 or w.patents.has(t.key)
 
 
