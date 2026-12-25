@@ -5,6 +5,7 @@ extends Control
 const D = preload("res://moteur/D.gd")
 const T = preload("res://moteur/types.gd")
 const E = preload("res://moteur/moteur.gd")
+const Cf = preload("res://moteur/carrefours.gd")
 const S = preload("res://jeu/style.gd")
 const U = preload("res://jeu/ui.gd")
 const Fmt = preload("res://moteur/fmt.gd")
@@ -569,6 +570,10 @@ func _process(delta: float) -> void:
 		if col != ct.colonne:
 			ct.colonne = col
 			ct.calque.queue_redraw()
+	if etape == "jeu" and Jeu.en_cours() and _carrefour_vu != Jeu.world.t and calque_fenetres.get_child_count() == 0 and not contemplation and not Jeu.finie() \
+			and not Cf.du_moment(Jeu.world, Jeu.joueur).is_empty():
+		_carrefour_vu = Jeu.world.t        # 0.15a6 : elle s'ouvre une fois, quand la voie est libre ; ensuite, la colonne de gauche la rappelle
+		carrefour()
 	if Jeu.guide_etape < 0 and not Jeu.lecons and not bandeau_guide.visible:
 		return
 	_guide_horloge += delta
@@ -2554,6 +2559,8 @@ func _decider() -> void:
 			decider.add_child(U.bouton("Étudier l'offre", func(): _fenetre_offre(o), "", 15))
 		elif it[2] == "crise":
 			decider.add_child(U.bouton_fort("Réunion de crise…", _crise, S.BORDEAUX, 15))
+		elif it[2] == "carrefour":
+			decider.add_child(U.bouton_fort("Décider…", carrefour, S.BORDEAUX, 15))
 		elif it[2] != "":
 			var e: String = it[2]
 			decider.add_child(U.bouton("→ " + _nom_ecran(e), func(): aller(e), "", 14))
@@ -2739,6 +2746,104 @@ func _carte_offre(o: Dictionary, largeur: float = 0.0) -> Control:
 	bas.add_child(oui)
 	v.add_child(bas)
 	return v
+
+
+# ----------------------------------------------------------------------------- les grandes décisions (0.15a6)
+var _carrefour_vu := -1
+
+
+## Ce qu'un effet change, en clair. compte : l'entreprise, pour chiffrer la demande.
+func _effet_carrefour(e: Dictionary) -> String:
+	var v := float(e["val"])
+	var quand := ""
+	if int(e.get("de", 0)) > 1:
+		quand += ", dans %d trimestres" % int(e["de"])
+	if int(e.get("duree", 999)) == 1:
+		quand += ", ce trimestre"
+	elif int(e.get("duree", 999)) < 999:
+		quand += ", pendant %d trimestres" % int(e["duree"])
+	elif not e.has("de"):
+		quand += ", pour toujours"
+	match String(e["quoi"]):
+		"salaire": return "Salaires +%d %%%s" % [int(round(100 * (v - 1.0))), quand]
+		"greve": return "Un tiers seulement de la grève générale"
+		"capacite": return "Usine à %d %%%s" % [int(round(100 * v)), quand]
+		"fixe": return "Frais fixes de l'usine −%d %%%s" % [int(round(100 * (1.0 - v))), quand]
+		"eco": return "Économie +%d sur toute la gamme%s" % [int(v), quand]
+		"fiab": return "Fiabilité +%d%s" % [int(v), quand]
+		"prestige": return "Prestige +%d%s" % [int(v), quand]
+		"voiture": return "Chaque voiture coûte %s de plus" % Fmt.money(v * E.wage(Jeu.world.t))
+		"geste": return "%s %% du prix laissés au client%s" % [Fmt.fr(100 * v, 1), quand]
+		"attrait":
+			var c := Jeu.joueur
+			var avant: float = D.psum(E.forecast(Jeu.world, c)[0].values())
+			var cf0: Dictionary = c.cf.duplicate()
+			c.cf["attrait"] = float(c.cf.get("attrait", 0.0)) + v
+			var apres: float = D.psum(E.forecast(Jeu.world, c)[0].values())
+			c.cf = cf0
+			return "Demande %s%d %%%s" % ["+" if apres >= avant else "−", int(round(100 * absf(apres / maxf(1.0, avant) - 1.0))), quand]
+	return ""
+
+
+func carrefour() -> void:
+	var f := Cf.du_moment(Jeu.world, Jeu.joueur)
+	if f.is_empty() or etape != "jeu":
+		return
+	var c := Jeu.joueur
+	var v := U.vbox(12)
+	var haut := U.hbox(10)
+	var t := U.titre(f["titre"], 34, S.BORDEAUX)
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	haut.add_child(t)
+	haut.add_child(U.label(_date_mois(Jeu.world), 18, S.ENCRE_DOUCE, 600))
+	v.add_child(haut)
+	v.add_child(_parole(String(f["qui"]), String(f["chapeau"]), 18, 96))
+	v.add_child(U.separateur())
+	var h := U.hbox(14)
+	v.add_child(h)
+	for o in f["options"]:
+		var pn := U.panneau(S.PAPIER_CLAIR, 14)
+		pn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pn.custom_minimum_size.x = 340
+		var pv := U.vbox(8)
+		pn.add_child(pv)
+		pv.add_child(U.titre(o["nom"], 21))
+		pv.add_child(U.texte(o["texte"], 16))
+		var prix := Cf.cout(Jeu.world, c, o)
+		if prix > 0.0:
+			pv.add_child(U.ligne("Dépense", Fmt.money(prix), S.NEGATIF, 16))
+		if o.has("reputation"):
+			var rp := int(o["reputation"])
+			pv.add_child(U.texte("· Réputation %s%d" % ["+" if rp > 0 else "−", absi(rp)], 15))
+		if Jeu.world.strike < 1.0 and not (o["effets"] as Array).any(func(e): return e["quoi"] == "greve"):
+			pv.add_child(U.texte("· La grève générale arrête %d %% de l'usine ce trimestre" % int(round(100 * (1.0 - Jeu.world.strike))), 15))
+		for e in o["effets"]:
+			pv.add_child(U.texte("· " + _effet_carrefour(e), 15))
+		if (o["effets"] as Array).is_empty():
+			pv.add_child(U.texte("· Rien ne change", 15))
+		pv.add_child(U.etire())
+		pv.get_child(-1).size_flags_vertical = Control.SIZE_EXPAND_FILL
+		var b := U.bouton_fort("Choisir", func():
+			var r: Dictionary = Jeu.commande({"cmd": "carrefour", "choix": o["cle"]})
+			if r["ok"]:
+				fermer_fenetres(), S.VERT, 18)
+		b.custom_minimum_size.y = 62
+		b.set_meta("carrefour", o["cle"])
+		b.disabled = prix > c.cash + maxf(0.0, c.credit_line() - c.debt)
+		if b.disabled:
+			pv.add_child(U.texte("[color=#a33a2a]Trésorerie et crédit insuffisants.[/color]", 14))
+		pv.add_child(b)
+		h.add_child(pn)
+	var bas := U.hbox(12)
+	var defaut: Dictionary = Cf.option(f["cle"], f["defaut"])
+	var info := U.texte("[color=#6b5d4f]Vos concurrents choisissent aussi. Sans réponse avant la fin du trimestre : « %s ».[/color]" % defaut["nom"], 15)
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bas.add_child(info)
+	var plus := U.bouton("Y réfléchir", fermer_fenetres, "La colonne de gauche vous le rappellera.", 17)
+	plus.custom_minimum_size = Vector2(180, 58)
+	bas.add_child(plus)
+	v.add_child(bas)
+	fenetre(v, 1180)
 
 
 func _fenetre_offre(o: Dictionary) -> void:
@@ -3323,6 +3428,8 @@ func _agenda() -> void:
 			h.add_child(U.bouton("Étudier l'offre", func(): _fenetre_offre(o), "", 15))
 		elif it[2] == "crise":
 			h.add_child(U.bouton_fort("Réunion de crise…", _crise, S.BORDEAUX, 15))
+		elif it[2] == "carrefour":
+			h.add_child(U.bouton_fort("Décider…", carrefour, S.BORDEAUX, 15))
 		elif it[2] == "salon":
 			h.add_child(U.bouton_fort("Visiter le Salon", salon, S.BORDEAUX, 15))
 		elif it[2] != "":

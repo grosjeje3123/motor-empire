@@ -135,6 +135,8 @@ class Company:
 	var cadence := ""                # "", "douce" ou "forcee"
 	var parc_plus := 0               # agrandissements du parc des voitures neuves
 	var lisser := false              # l'usine garnit le parc quand la demande faiblit
+	var carrefours: Dictionary = {}  # 0.15a6 : les grandes décisions prises, clé -> choix (moteur/carrefours.gd)
+	var cf: Dictionary = {}          # … et ce qu'elles pèsent ce trimestre (recalculé, jamais sauvé)
 	var sites: Array = []            # autres usines : [{"site", "places", "reste" (chantier), "corps", "part"}]
 	var sabotage_part: float = 0.0   # part de la capacité perdue ce trimestre-là
 	var espions: Dictionary = {}     # nom du concurrent -> dernier trimestre où l'on voit ses modèles à l'étude

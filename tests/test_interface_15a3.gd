@@ -164,9 +164,9 @@ func _essai() -> void:
 		var titres: Array = _avec_meta(prod, "industrie")
 		var choix: Array = _avec_meta(prod, "industrie_choix")
 		if complet:
-			_verifier(titres.size() == 1 and choix.size() == 2 and not choix[0].disabled and choix[0].size.y >= 40.0, "Usine : le choix industriel, deux cartes")
+			_verifier(titres.size() == 1 and choix.size() == 1 and not choix[0].disabled and choix[0].size.y >= 40.0, "Usine : le choix industriel ; les autres usines se bâtissent sur la carte (0.15a5)")
 			var tp := _textes(prod)
-			_verifier("La préfecture la refuse" in tp and "c'est définitif" in tp, "les cartes disent la règle de la préfecture et que c'est définitif")
+			_verifier("une fois pour toutes" in tp, "la carte dit que c'est définitif")
 			await _photo("3_choix_industriel")
 			var avant: float = j.cash
 			choix[0].pressed.emit()

@@ -986,8 +986,25 @@ const UTILITAIRES := {
 }
 
 
+## 0.15a6 (jeu complet) : ceux des années soixante-dix (outils/vehicules3d/epoque/generer_camions.py) prennent la place des
+## anciens entre 1963 et 1972.
+const UTILITAIRES_70 := {
+	"centre": ["camionnette70", "camion70_fourgon", "camionnette70", "autobus70"],
+	"ouvrier": ["camionnette70", "camion70_fourgon", "autobus70"],
+	"industriel": ["camion70_plateau", "camion70_citerne", "camion70_fourgon", "camion70_plateau"],
+	"residentiel": ["camionnette70", "camion70_fourgon"],
+	"bourgeois": ["camionnette70"],
+	"touristique": ["autobus70", "camion70_fourgon", "camionnette70"],
+	"route": ["camion70_plateau", "camion70_citerne", "camion70_fourgon", "autobus70"],
+}
+
+
+func _moderne() -> bool:
+	return Jeu.en_cours() and Jeu.world.complet() and _rng.randf() < clampf((annee_montree() - 1963.0) / 9.0, 0.0, 1.0)
+
+
 func _utilitaire(q: String) -> String:
-	var l: Array = UTILITAIRES.get(q, UTILITAIRES["centre"])
+	var l: Array = (UTILITAIRES_70 if _moderne() else UTILITAIRES).get(q, UTILITAIRES["centre"])
 	return "res://assets/vehicules/%s.png" % l[_rng.randi_range(0, l.size() - 1)]
 
 
@@ -1301,7 +1318,7 @@ func _teinte_epoque(chemin: String, col: Color) -> Material:
 
 ## Longueur des véhicules qui ne font pas celle d'une voiture (mètres) : la distance de sécurité en dépend.
 const LONGUEURS := {"autobus": 8.5, "camion_brasserie": 6.4, "camion_citerne": 6.5, "camion_laitier": 6.2, "camion_plateau": 6.3,
-		"porte_voitures": 11.0, "triporteur": 2.8}
+		"porte_voitures": 11.0, "triporteur": 2.8, "autobus70": 9.6, "camion70_plateau": 7.4, "camion70_citerne": 7.4, "camion70_fourgon": 7.4, "camionnette70": 5.1}
 
 
 ## Sprite d'un véhicule : rendu 3D en 16 directions s'il existe (assets/voitures3d/), sinon le dessin vu de l'avant.
@@ -1386,7 +1403,7 @@ func _circuler_campagne(delta: float) -> void:
 	var chemin_r: String = tire[0]
 	var marque = tire[1]
 	if _rng.randf() < 0.3:
-		chemin_r = "res://assets/vehicules/%s.png" % ["camion_plateau", "camion_citerne", "camion_laitier", "autobus"][_rng.randi_range(0, 3)]
+		chemin_r = "res://assets/vehicules/%s.png" % (UTILITAIRES_70["route"] if _moderne() else ["camion_plateau", "camion_citerne", "camion_laitier", "autobus"])[_rng.randi_range(0, 3)]
 		marque = null
 	var sp := _sprite_vehicule(chemin_r)
 	var vers_ville := true                   # les tracés vont du bord de la carte vers la ville

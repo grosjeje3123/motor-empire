@@ -8,6 +8,7 @@ const D = preload("res://moteur/D.gd")
 const T = preload("res://moteur/types.gd")
 const E = preload("res://moteur/moteur.gd")
 const Us = preload("res://moteur/usine.gd")
+const Cf = preload("res://moteur/carrefours.gd")
 const IA = preload("res://moteur/ia.gd")
 const O = preload("res://moteur/offres.gd")
 const K = preload("res://moteur/coups.gd")
@@ -816,6 +817,8 @@ func parc_quartier(dkey: String) -> Dictionary:
 func raison(r: Dictionary) -> String:
 	if r["fin"]:
 		return "fin de partie"
+	if not Cf.du_moment(world, joueur).is_empty():
+		return "décision"                 # 0.15a6 : Suez, Mai 68, la sécurité, le choc pétrolier
 	if r.get("premieres", false):
 		return "premières ventes"
 	var histoire := []
@@ -865,7 +868,7 @@ func important(r: Dictionary) -> bool:
 
 ## Ce qui arrête « Un an » : une décision à prendre ou une urgence. Le reste (événement, lancement, recherche,
 ## concurrent, clients perdus, pertes) attend le journal de fin d'année.
-const RAISONS_URGENTES := ["fin de partie", "premières ventes", "offre", "flotte", "finances"]
+const RAISONS_URGENTES := ["fin de partie", "premières ventes", "décision", "offre", "flotte", "finances"]
 
 
 func urgent(r: Dictionary) -> bool:
@@ -1263,6 +1266,9 @@ func echeances() -> Array:
 		var delai: int = c.delai_faillite if world.regles_010() else 4
 		out.append(["[b][color=#a33a2a]Dette au-delà de la ligne de crédit[/color][/b] depuis %d trimestre%s : la faillite tombe au %s." % [c.over_limit,
 				"s" if c.over_limit > 1 else "", {1: "premier", 2: "deuxième", 3: "troisième", 4: "quatrième", 8: "huitième"}.get(delai, "%de" % delai)], -1, "crise"])
+	var cf := Cf.du_moment(world, c)
+	if not cf.is_empty():
+		out.append(["[b][color=#a33a2a]%s[/color][/b] — une grande décision à prendre avant la fin du trimestre." % cf["titre"], -1, "carrefour"])
 	if salon_ouvert():
 		out.append(["[b]Salon de l'automobile[/b] — octobre, au Grand Palais : %s" % ("votre stand vous attend." if a_un_stand() else
 				"Montclair et Adler y exposent leurs nouveautés ; vous n'avez pas de stand cette année."), -1, "salon"])

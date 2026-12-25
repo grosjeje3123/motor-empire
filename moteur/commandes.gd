@@ -15,6 +15,7 @@ const K = preload("res://moteur/coups.gd")
 const R = preload("res://moteur/reseau.gd")
 const Fmt = preload("res://moteur/fmt.gd")
 const Us = preload("res://moteur/usine.gd")
+const Cf = preload("res://moteur/carrefours.gd")
 
 # arguments obligatoires et facultatifs de chaque commande (pour refuser une commande mal formée)
 const SIGNATURES := {
@@ -49,6 +50,7 @@ const SIGNATURES := {
 	"usine_batir": [["site", "places"], []],
 	"usine_corps": [["site"], ["corps"]],
 	"usine_vendre": [["site"], []],
+	"carrefour": [["choix"], []],            # 0.15a6 : la grande décision du trimestre
 	"set_rd_budget": [["amount"], []],
 	"set_ad_budget": [["amount"], []],
 	"borrow": [["amount"], []],
@@ -143,6 +145,7 @@ static func _execute(world: T.World, comp: T.Company, order: Dictionary) -> Dict
 		"usine_batir": return usine_batir(world, comp, a["site"], a["places"])
 		"usine_corps": return usine_corps(world, comp, a["site"], a.get("corps", ""))
 		"usine_vendre": return usine_vendre(world, comp, a["site"])
+		"carrefour": return carrefour(world, comp, a["choix"])
 		"resize_foundation": return resize_foundation(world, comp, a["capacity"])
 		"set_rd_budget": return set_rd_budget(world, comp, a["amount"])
 		"set_ad_budget": return set_ad_budget(world, comp, a["amount"])
@@ -160,12 +163,14 @@ static func advance(world: T.World) -> void:
 		if c.is_ai:
 			IA.ai_decide(world, c)
 			Caracteres.agir(world, c)          # 0.11a1 : le coup propre à chaque concurrent (règles 0.10)
+	Cf.trancher(world)                   # 0.15a6 : les grandes décisions
 	K.debut_de_trimestre(world)          # règles 0.9 : service de sécurité, coups bas des concurrents
 	R.debut_de_trimestre(world)          # règles 0.9b : halls remis en ordre, agrandissements des concurrents
 	E.run_quarter(world)
 	E.update_events(world)
 	O.fin_de_trimestre(world)
 	E.close_books(world)
+	Cf.actualiser(world)                 # 0.15a6 : ce que pèsent les décisions au trimestre qui s'ouvre
 
 
 # ----------------------------------------------------------------------------- utilitaires
@@ -817,6 +822,23 @@ static func usine_vendre(world: T.World, comp: T.Company, site) -> Dictionary:
 	E.book(comp, "disposal", prix - nbv)
 	comp.sites.erase(s)
 	return ok("Usine de %s vendue %s." % [Us.p()["sites"][site]["nom"], Fmt.money(prix)])
+
+
+## 0.15a6 : la grande décision du trimestre (moteur/carrefours.gd).
+static func carrefour(world: T.World, comp: T.Company, choix) -> Dictionary:
+	var f := Cf.du_moment(world, comp)
+	if f.is_empty():
+		return no("Rien à trancher ce trimestre.")
+	var o := Cf.option(f["cle"], String(choix))
+	if o.is_empty():
+		return no("Choix inconnu.")
+	var prix := Cf.cout(world, comp, o)
+	if prix > financing(comp):
+		return no("Financement insuffisant : il faut %s." % Fmt.money(prix))
+	Cf.choisir(world, comp, f["cle"], String(choix))
+	if prix > 0.0:
+		E.book(comp, "carrefour", prix)          # payée avec les frais du trimestre
+	return ok("%s : %s" % [f["titre"], o["nouvelle"]], {"cost": prix})
 
 
 # ----------------------------------------------------------------------------- recherche, publicité, banque

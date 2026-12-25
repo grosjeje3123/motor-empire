@@ -170,29 +170,31 @@ static func learning(cum: int) -> float:
 
 static func unit_cost(spec: T.Spec, comp: T.Company, world: T.World, cum: int = 0) -> float:
 	var labor: float = spec.labor * (0.85 if comp.techs.has("chaine") else 1.0) * wage(world.t)
+	if not comp.cf.is_empty():                       # 0.15a6 : les grandes décisions
+		labor *= float(comp.cf.get("salaire", 1.0))
 	if comp.techs.has("robots"):                     # 0.15a3
 		labor *= float(D.TECH["robots"].effets["main_oeuvre"])
 	if comp.industrie == "moderne" and comp.industrie_reste == 0:
 		labor *= float(D.REGLES_010["industrie"]["moderne"]["main_oeuvre"])
-	return (spec.mass * D.MAT_COST_KG * world.steel * chronique(world, "steel") + spec.cost_parts + labor) * learning(cum) * comp.cost_mult * comp.outillage_eff() \
+	return (spec.mass * D.MAT_COST_KG * world.steel * chronique(world, "steel") + spec.cost_parts + labor + float(comp.cf.get("voiture", 0.0)) * wage(world.t)) * learning(cum) * comp.cost_mult * comp.outillage_eff() \
 			* (atelier_cout(comp) if not comp.ateliers.is_empty() else 1.0) * (Us.cout_sites(comp, spec.body) if not comp.sites.is_empty() else 1.0)
 
 
 static func effective_fiab(spec: T.Spec, comp: T.Company, q_on_sale: int) -> float:
 	var youth: float = 8 * maxf(0.0, 1 - q_on_sale / 4.0)          # défauts de jeunesse
 	return D.clampx(spec.fiab + (5 if comp.techs.has("qualite") else 0) + (float(D.TECH["corrosion"].effets["fiab"]) if comp.techs.has("corrosion") else 0.0) - youth
-			+ (atelier_note(comp, "fiab") if not comp.ateliers.is_empty() else 0.0) + (Us.cadence(comp, "fiab", 0.0) if comp.cadence != "" else 0.0))
+			+ (atelier_note(comp, "fiab") if not comp.ateliers.is_empty() else 0.0) + (Us.cadence(comp, "fiab", 0.0) if comp.cadence != "" else 0.0) + float(comp.cf.get("fiab", 0.0)))
 
 
 ## Notes sur 100 telles que les acheteurs les perçoivent ce trimestre.
 static func scores(spec: T.Spec, comp: T.Company, world: T.World, q_on_sale: int = 8) -> Dictionary:
 	return {
-		"eco": D.clampx(100 * (15 - spec.conso * world.fuel) / 10.5),
+		"eco": D.clampx(100 * (15 - spec.conso * world.fuel) / 10.5 + float(comp.cf.get("eco", 0.0))),
 		"fiab": effective_fiab(spec, comp, q_on_sale),
 		"confort": spec.confort,
 		"perf": spec.perf,
 		"prestige": D.clampx(spec.prestige + D.clampx(40 * (comp.image - 1), -20, 20)
-				+ (atelier_note(comp, "prestige") if not comp.ateliers.is_empty() else 0.0) + (Us.cadence(comp, "prestige", 0.0) if comp.cadence != "" else 0.0)),
+				+ (atelier_note(comp, "prestige") if not comp.ateliers.is_empty() else 0.0) + (Us.cadence(comp, "prestige", 0.0) if comp.cadence != "" else 0.0) + float(comp.cf.get("prestige", 0.0))),
 		"utilite": spec.utilite,
 	}
 
@@ -269,7 +271,7 @@ static func utility_base(spec: T.Spec, comp: T.Company, d: D.District, world: T.
 		u -= D.SEGMENT_WEIGHT * (g[2] - g[1]) / 100
 	if spec.body == "coupe" and world.complet():      # 0.15a3 : la clientèle sportive
 		u += gout_sport(world) * 0.5 * (w[3] + w[4]) * envie_sport(s["perf"])
-	return u + D.U_BASE
+	return u + D.U_BASE + float(comp.cf.get("attrait", 0.0))
 
 
 ## 0.15a3 : la force de la clientèle sportive ce trimestre (bloc « sport »), et ce qu'une voiture en capte selon ses
@@ -302,7 +304,7 @@ static func importateur(world: T.World, comp: T.Company) -> Dictionary:
 
 ## 0.15a3 : les frais fixes de l'usine (personnel, entretien), avec le choix industriel ou le dépôt d'un importateur.
 static func frais_usine(world: T.World, c: T.Company) -> float:
-	var f: float = c.capacity * D.FACTORY_FIXED * wage(world.t)
+	var f: float = c.capacity * D.FACTORY_FIXED * wage(world.t) * float(c.cf.get("fixe", 1.0))
 	if not c.sites.is_empty():
 		f += Us.siege(world, c)                      # 0.15a5 : une direction par usine
 	if not world.complet():
@@ -1204,6 +1206,12 @@ static func retire_model(world: T.World, comp: T.Company, m: T.Model) -> void:
 	m.pending = null
 
 
+## Ce que la grève générale du trimestre laisse d'activité à cette entreprise (1 : aucune grève). 0.15a6 : qui a négocié
+## tout de suite n'en subit qu'une part.
+static func greve_generale(world: T.World, comp: T.Company) -> float:
+	return 1.0 - (1.0 - world.strike) * float(comp.cf.get("greve", 1.0)) if world.strike < 1.0 else world.strike
+
+
 ## 0.15a5 : ce que l'usine peut sortir en un trimestre : sa capacité, corrigée par la chaîne (postes, machines, cadence).
 static func capacite_utile(world: T.World, comp: T.Company, volumes: Dictionary = {}) -> float:
 	return comp.capacity * Us.rendement(world, comp, volumes) if world.chaine else float(comp.capacity)
@@ -1228,7 +1236,7 @@ static func produce(world: T.World, comp: T.Company) -> void:
 	if world.chaine and comp.lisser and not comp.is_ai:
 		# 0.15a5 : « garnir le parc » — ce que la demande laisse de capacité remplit le parc des voitures neuves, au
 		# prorata des ventes prévues ; il se videra au trimestre où la demande dépassera l'usine
-		var util_: float = capacite_utile(world, comp, voulus) * world.strike
+		var util_: float = capacite_utile(world, comp, voulus) * greve_generale(world, comp)
 		var attendu := 0.0
 		var stock_ := 0.0
 		var cible_ := 0.0
@@ -1242,7 +1250,7 @@ static func produce(world: T.World, comp: T.Company) -> void:
 				if m.auto_prod:
 					m.target += int(plus * exp_units.get(m, 0.0) / attendu)
 					voulus[m] = float(m.target)
-	var cap := int(capacite_utile(world, comp, voulus) * world.strike)
+	var cap := int(capacite_utile(world, comp, voulus) * greve_generale(world, comp) * float(comp.cf.get("capacite", 1.0)))
 	var cap_pleine := cap
 	var greve := 0.0
 	if comp.greve_t == world.t:          # règles 0.8 : grève de l'usine après une revendication refusée
@@ -1464,6 +1472,8 @@ static func run_quarter(world: T.World) -> void:
 			c.last["coups"] = c.spend["coups"]
 		if c.spend.has("promotion"):         # règles 0.9d : stand au Salon, engagement en rallye
 			c.last["promotion"] = c.spend["promotion"]
+		if c.spend.has("carrefour"):         # 0.15a6 : ce que coûte une grande décision
+			c.last["carrefour"] = c.spend["carrefour"]
 		if c.spend.has("pret"):              # règles 0.8 : capital d'un prêt encaissé à l'acceptation
 			c.last["loan_in"] = c.spend["pret"]
 		c.spend = {}
@@ -1649,7 +1659,7 @@ static func run_quarter(world: T.World) -> void:
 		var factory: float = frais_usine(world, c)
 		var dealers: float = D.psum(frais_concessions(world, c))
 		var overhead: float = D.OVERHEAD * wage(world.t)
-		var sales: float = D.SALES_RATE * revenue
+		var sales: float = D.SALES_RATE * revenue + float(c.cf.get("geste", 0.0)) * revenue      # 0.15a6 : le geste fait aux clients
 		# règles 0.8 : ventes aux flottes (sans commission de concession), pénalités, prêts
 		var retail: float = revenue
 		# règles 0.9c : ateliers, sur le parc du début du trimestre ; puis le parc vieillit et reçoit les ventes du trimestre
@@ -1676,7 +1686,7 @@ static func run_quarter(world: T.World) -> void:
 		cogs += c.last.get("fleet_cogs", 0.0)
 		warranty += c.last.get("fleet_warranty", 0.0)
 		var penalty: float = c.last.get("penalty", 0.0)
-		var prime: float = c.last.get("prime", 0.0) + c.last.get("transfert", 0.0) + c.last.get("outillage", 0.0) + c.last.get("essai", 0.0) + c.last.get("coups", 0.0) + c.last.get("promotion", 0.0)   # 0.8 : prime, savoir-faire, outillage, essai de presse ; 0.9 : coups bas
+		var prime: float = c.last.get("prime", 0.0) + c.last.get("transfert", 0.0) + c.last.get("outillage", 0.0) + c.last.get("essai", 0.0) + c.last.get("coups", 0.0) + c.last.get("promotion", 0.0) + c.last.get("carrefour", 0.0)   # 0.8 : prime, savoir-faire, outillage, essai de presse ; 0.9 : coups bas
 		var loan := loan_payments(world, c)
 		var rd: float = c.last["rd"]
 		var ads: float = c.ad_budget + cout_campagnes(c)           # règles 0.9g : les campagnes passent en publicité

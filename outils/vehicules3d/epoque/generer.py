@@ -343,6 +343,10 @@ def creer(nom, sortie):
     G.grille = G.mat('Fond de calandre', (.018, .020, .018), .6)
     G.lamp = G.mat('Phares verre', (.86, .85, .78), .18, .10)
     voiture(an, serie[:-2], fam)
+    exporter(nom, sortie)
+
+
+def exporter(nom, sortie):
     rac = G.zroot(nom)
     bpy.context.view_layer.update()
     for o in list(bpy.context.scene.objects):

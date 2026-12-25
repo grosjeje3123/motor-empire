@@ -8,6 +8,7 @@ const T = preload("res://moteur/types.gd")
 const E = preload("res://moteur/moteur.gd")
 const O = preload("res://moteur/offres.gd")
 const R = preload("res://moteur/reseau.gd")
+const Fmt = preload("res://moteur/fmt.gd")
 
 
 ## Pré-calcul du marché sans le modèle `removed` : un contexte par quartier et par
@@ -287,6 +288,15 @@ static func ai_decide(world: T.World, c: T.Company) -> void:
 	mem["tight"] = int(mem.get("tight", 0)) + 1 if need > 0.92 * c.capacity else 0
 	mem["slack"] = int(mem.get("slack", 0)) + 1 if need < 0.5 * c.capacity else 0
 	var im: Dictionary = E.importateur(world, c)
+	if not im.is_empty() and world.chaine and c.over_limit >= 1 and int(mem.get("renforts", 0)) < int(im.get("renforts", 0)):
+		# 0.15a6 : la maison mère ne laisse pas tomber sa filiale au premier découvert
+		mem["renforts"] = int(mem.get("renforts", 0)) + 1
+		c.cash += float(im["renfort"])
+		var rendu: float = minf(c.debt, c.cash)
+		c.debt -= rendu
+		c.cash -= rendu
+		c.over_limit = 0
+		world.news.append("%s : la maison mère remet %s dans sa filiale française." % [c.name, Fmt.money(float(im["renfort"]))])
 	if not im.is_empty() and mem["tight"] >= 2 and not c.pending_capacity:
 		# 0.15a3 : un importateur n'agrandit pas d'usine, il commande plus de voitures à la maison mère (dépôt et avance
 		# de trésorerie : « cout_place » par place), jusqu'au contingent d'importation

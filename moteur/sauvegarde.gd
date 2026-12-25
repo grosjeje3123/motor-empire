@@ -5,6 +5,7 @@
 extends RefCounted
 
 const D = preload("res://moteur/D.gd")
+const Cf = preload("res://moteur/carrefours.gd")
 const T = preload("res://moteur/types.gd")
 const E = preload("res://moteur/moteur.gd")
 
@@ -93,6 +94,8 @@ static func world_to_dict(world: T.World, extra: Dictionary = {}) -> Dictionary:
 		if world.chaine:                             # 0.15a5 : l'usine
 			d["usine"] = {"equipes": c.equipes.duplicate(), "machines": c.machines.duplicate(), "cadence": c.cadence,
 					"parc_plus": c.parc_plus, "lisser": c.lisser, "sites": c.sites.duplicate(true)}
+			if not c.carrefours.is_empty():
+				d["carrefours"] = c.carrefours.duplicate()
 		d["espions"] = c.espions.duplicate(true)
 		d["halls"] = c.halls.duplicate(true)
 		d["parc"] = c.parc.duplicate()
@@ -300,6 +303,12 @@ static func world_from_dict(doc) -> Array:
 		c.industrie_reste = clampi(int(cd.get("industrie_reste", 0)), 0, 12)
 		if world.chaine and cd.get("usine") is Dictionary:
 			_lire_usine(c, cd["usine"])
+		c.carrefours = {}
+		if world.chaine and cd.get("carrefours") is Dictionary:
+			for k in cd["carrefours"]:
+				if not Cf.option(String(k), String(cd["carrefours"][k])).is_empty():
+					c.carrefours[String(k)] = String(cd["carrefours"][k])
+		Cf.recalculer(world, c)
 		c.agrandissements = clampi(int(cd.get("agrandissements", 0)) if typeof(cd.get("agrandissements", 0)) in [TYPE_INT, TYPE_FLOAT] else 0, 0, 99)
 		c.ateliers = []
 		var at_lus = cd.get("ateliers", [])
