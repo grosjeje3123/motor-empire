@@ -16,6 +16,9 @@ const R = preload("res://moteur/reseau.gd")
 const Fmt = preload("res://moteur/fmt.gd")
 const Us = preload("res://moteur/usine.gd")
 const Cf = preload("res://moteur/carrefours.gd")
+const Ex = preload("res://moteur/export.gd")
+const Bq = preload("res://moteur/banques.gd")
+const En = preload("res://moteur/encheres.gd")
 
 # arguments obligatoires et facultatifs de chaque commande (pour refuser une commande mal formée)
 const SIGNATURES := {
@@ -29,7 +32,7 @@ const SIGNATURES := {
 	"build_workshop": [["kind"], []],       # règles 0.10 : un atelier de plus à l'usine
 	"set_price": [["model", "price"], []],
 	"set_production": [["model"], ["auto", "target"]],
-	"dealer_open": [["district"], ["lot"]],
+	"dealer_open": [["district"], ["lot", "mise"]],
 	"dealer_close": [["district"], []],
 	"annex_close": [["lot"], []],
 	"campaign_start": [["type", "duree"], ["cible"]],
@@ -50,6 +53,11 @@ const SIGNATURES := {
 	"usine_batir": [["site", "places"], []],
 	"usine_corps": [["site"], ["corps"]],
 	"usine_vendre": [["site"], []],
+	"agence_ouvrir": [["pays"], []],        # 0.15a7 : vendre à l'étranger (moteur/export.gd)
+	"agence_fermer": [["pays"], []],
+	"banque": [["banque", "montant"], []],  # 0.15a7 : un prêt d'une des trois banques
+	"banque_solder": [["banque"], []],
+	"enchere_ceder": [["lot", "mise"], []], # 0.15a7 : laisser un terrain au concurrent
 	"carrefour": [["choix"], []],            # 0.15a6 : la grande décision du trimestre
 	"set_rd_budget": [["amount"], []],
 	"set_ad_budget": [["amount"], []],
@@ -114,7 +122,7 @@ static func _execute(world: T.World, comp: T.Company, order: Dictionary) -> Dict
 		"build_workshop": return build_workshop(world, comp, a["kind"])
 		"set_price": return set_price(world, comp, a["model"], a["price"])
 		"set_production": return set_production(world, comp, a["model"], a.get("auto", true), a.get("target", 0))
-		"dealer_open": return dealer_open(world, comp, a["district"], a.get("lot"))
+		"dealer_open": return dealer_open(world, comp, a["district"], a.get("lot"), a.get("mise", 0.0))
 		"offer_accept": return offer_answer(world, comp, a["offer"], true)
 		"offer_decline": return offer_answer(world, comp, a["offer"], false)
 		"decide": return decide(world, comp, a["kind"], a.get("arg"))
@@ -145,6 +153,11 @@ static func _execute(world: T.World, comp: T.Company, order: Dictionary) -> Dict
 		"usine_batir": return usine_batir(world, comp, a["site"], a["places"])
 		"usine_corps": return usine_corps(world, comp, a["site"], a.get("corps", ""))
 		"usine_vendre": return usine_vendre(world, comp, a["site"])
+		"agence_ouvrir": return agence_ouvrir(world, comp, a["pays"])
+		"agence_fermer": return agence_fermer(world, comp, a["pays"])
+		"banque": return banque(world, comp, a["banque"], a["montant"])
+		"banque_solder": return banque_solder(world, comp, a["banque"])
+		"enchere_ceder": return enchere_ceder(world, comp, a["lot"], a["mise"])
 		"carrefour": return carrefour(world, comp, a["choix"])
 		"resize_foundation": return resize_foundation(world, comp, a["capacity"])
 		"set_rd_budget": return set_rd_budget(world, comp, a["amount"])
@@ -396,8 +409,7 @@ static func anniversary(world: T.World, comp: T.Company, model) -> Dictionary:
 	if refus != "":
 		return no(refus)
 	var cout := E.cout_serie(world)
-	comp.cash -= cout
-	E.book(comp, "promotion", cout)
+	E.book(comp, "promotion", cout)          # réglé avec les frais du trimestre (0.15a7 : il l'était deux fois)
 	m.serie_t = world.t
 	var p: Dictionary = D.REGLES_010["serie"]
 	comp.awareness = minf(1.0, comp.awareness + float(p["notoriete"]))
@@ -479,9 +491,9 @@ static func set_production(world: T.World, comp: T.Company, model, auto = true, 
 
 
 # ----------------------------------------------------------------------------- réseau et usine
-static func dealer_open(world: T.World, comp: T.Company, district, lot = null) -> Dictionary:
+static func dealer_open(world: T.World, comp: T.Company, district, lot = null, mise = 0.0) -> Dictionary:
 	if D.DISTRICT.has(district) and comp.dealers.has(district) and world.annexes_actives():
-		return _annexe(world, comp, district, lot)
+		return _annexe(world, comp, district, lot, mise)
 	if not D.DISTRICT.has(district) or comp.dealers.has(district):
 		return no("Quartier inconnu ou concession déjà ouverte.")
 	if world.regles == "0.6":
@@ -500,11 +512,95 @@ static func dealer_open(world: T.World, comp: T.Company, district, lot = null) -
 	if err != "":
 		return no(err)
 	var cost: float = E.prix_terrain(world, comp, lot)
+	var enchere := _enchere(world, comp, lot, mise)
+	if enchere != "":
+		return no(enchere)
+	if number(mise, 0, 1e12):
+		cost = maxf(cost, float(mise))
 	if comp.cash < cost:
 		return no("Trésorerie insuffisante : ce terrain coûte %s." % Fmt.money(cost))
 	E.open_dealer(comp, district, lot, cost)
 	E.noter_terrain(world, comp, lot, cost)
 	return ok("Concession ouverte : %s, pour %s." % [D.DISTRICT[district].name, Fmt.money(cost)], {"lot": lot, "cost": cost})
+
+
+## 0.15a7 : ce terrain a-t-il un autre preneur, que cette mise ne décourage pas ? "" : il est à nous à ce prix.
+static func _enchere(world: T.World, comp: T.Company, lot: String, mise) -> String:
+	var r := En.rival(world, comp, lot)
+	if r.is_empty():
+		return ""
+	if not number(mise, 0, 1e12) or float(mise) < E.prix_terrain(world, comp, lot) or En.riposte(r, float(mise)) > 0.0:
+		return "%s veut aussi ce terrain : il part aux enchères." % r["qui"].name
+	return ""
+
+
+## 0.15a7 : on laisse le terrain au concurrent, qui l'achète un cran au-dessus de notre dernière mise.
+static func enchere_ceder(world: T.World, comp: T.Company, lot, mise) -> Dictionary:
+	if typeof(lot) != TYPE_STRING or not number(mise, 0, 1e12):
+		return no("Terrain inconnu.")
+	var r := En.rival(world, comp, lot)
+	if r.is_empty():
+		return no("Personne d'autre ne veut de ce terrain.")
+	var qui: T.Company = r["qui"]
+	var prix: float = maxf(float(r["prix"]), En.riposte(r, float(mise)) if float(mise) > 0.0 else 0.0)
+	var q: String = D.LOTS[lot].district
+	E.open_dealer(qui, q, lot, prix)
+	E.noter_terrain(world, qui, lot, prix)
+	if world.reseau_actif():
+		R.regler(world, qui)
+	world.news.append("%s emporte le terrain du quartier %s, pour %s." % [qui.name, D.DISTRICT[q].name, Fmt.money(prix)])
+	return ok("%s emporte le terrain, pour %s." % [qui.name, Fmt.money(prix)], {"qui": qui.name, "prix": prix})
+
+
+# ----------------------------------------------------------------------------- l'étranger et les banques (0.15a7)
+static func agence_ouvrir(world: T.World, comp: T.Company, pays) -> Dictionary:
+	var x := Ex.un_pays(String(pays))
+	if not Ex.actif(world) or x.is_empty() or not Ex.ouvert(world, x):
+		return no("Ce pays ne s'ouvre pas à vous.")
+	if comp.export.has(x["cle"]):
+		return no("Vous y êtes déjà.")
+	var prix := Ex.prix_agence(world, x)
+	if comp.cash < prix:
+		return no("Trésorerie insuffisante : l'agence coûte %s." % Fmt.money(prix))
+	E.book(comp, "promotion", prix)          # réglée avec les frais du trimestre
+	comp.export[x["cle"]] = {"t": world.t, "noto": float(Ex.p()["notoriete"]), "vendues": 0, "marge": 0.0}
+	return ok("%s ouvre une agence à %s, pour %s." % [comp.name, x["ville"], Fmt.money(prix)])
+
+
+static func agence_fermer(world: T.World, comp: T.Company, pays) -> Dictionary:
+	if not comp.export.has(String(pays)):
+		return no("Aucune agence dans ce pays.")
+	comp.export.erase(String(pays))
+	return ok("L'agence de %s est fermée." % Ex.un_pays(String(pays))["ville"])
+
+
+static func banque(world: T.World, comp: T.Company, cle, montant) -> Dictionary:
+	var b := Bq.une(String(cle))
+	if not world.chaine or b.is_empty():
+		return no("Banque inconnue.")
+	var non := Bq.refus(comp, b)
+	if non != "":
+		return no("%s : %s" % [b["nom"], non])
+	if not number(montant, 10000, Bq.plafond(comp, b) + 0.5):
+		return no("%s prête %s au plus." % [b["nom"], Fmt.money(Bq.plafond(comp, b))])
+	comp.cash += float(montant)
+	E.book(comp, "pret", float(montant))
+	comp.prets.append({"id": -2, "banque": b["cle"], "capital": float(montant), "restant": float(montant), "taux": float(b["taux"]),
+			"echeances": int(b["echeances"]), "reste": int(b["echeances"])})
+	return ok("%s vous prête %s sur %d trimestres." % [b["nom"], Fmt.money(montant), int(b["echeances"])])
+
+
+static func banque_solder(world: T.World, comp: T.Company, cle) -> Dictionary:
+	var x := Bq.pret(comp, String(cle))
+	if x.is_empty():
+		return no("Aucun prêt en cours dans cette banque.")
+	if comp.cash < float(x["restant"]):
+		return no("Il reste %s à rembourser." % Fmt.money(x["restant"]))
+	comp.cash -= float(x["restant"])
+	comp.spend["pret"] = comp.spend.get("pret", 0.0) - float(x["restant"])
+	var solde: float = x["restant"]
+	comp.prets.erase(x)
+	return ok("Prêt soldé : %s remboursés d'un coup." % Fmt.money(solde))
 
 
 static func _lot_error(world: T.World, district: String, lot) -> String:
@@ -518,7 +614,7 @@ static func _lot_error(world: T.World, district: String, lot) -> String:
 
 
 ## Règles 0.9g : une concession de plus dans un quartier où l'on en a déjà une.
-static func _annexe(world: T.World, comp: T.Company, district, lot) -> Dictionary:
+static func _annexe(world: T.World, comp: T.Company, district, lot, mise = 0.0) -> Dictionary:
 	if lot == null:
 		var free := E.free_lots(world, district)
 		if free.is_empty():
@@ -529,6 +625,11 @@ static func _annexe(world: T.World, comp: T.Company, district, lot) -> Dictionar
 	if E.lot_owner(world, lot) != null:
 		return no("Ce terrain est déjà occupé.")
 	var cost: float = E.prix_terrain(world, comp, lot)
+	var enchere := _enchere(world, comp, lot, mise)
+	if enchere != "":
+		return no(enchere)
+	if number(mise, 0, 1e12):
+		cost = maxf(cost, float(mise))
 	if comp.cash < cost:
 		return no("Trésorerie insuffisante : ce terrain coûte %s." % Fmt.money(cost))
 	E.open_annex(comp, district, lot, cost)

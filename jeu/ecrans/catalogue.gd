@@ -39,7 +39,7 @@ func rafraichir() -> void:
 		liste.add_child(_carte_modele(i, m))
 	if vivants == 0:
 		liste.add_child(U.texte("Aucun modèle pour l'instant.", 17))
-	liste.add_child(U.texte("[i]Une seule voiture par carrosserie et %d au plus : un nouveau modèle remplace celui de même carrosserie à son lancement.[/i]" % D.MAX_MODELS, 15))
+	liste.add_child(U.texte("[i]Une seule voiture par carrosserie et %d au plus : un nouveau modèle remplace celui de même carrosserie à son lancement.[/i]" % maxi(D.MAX_MODELS, Jeu.joueur.gamme), 15))
 
 	for r in Jeu.rivaux():
 		liste.add_child(U.separateur())

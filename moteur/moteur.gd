@@ -8,6 +8,7 @@ const D = preload("res://moteur/D.gd")
 const T = preload("res://moteur/types.gd")
 const Fmt = preload("res://moteur/fmt.gd")
 const Us = preload("res://moteur/usine.gd")
+const Ex = preload("res://moteur/export.gd")
 
 static var _spec_cache: Dictionary = {}
 
@@ -945,7 +946,7 @@ static func fixed_charges(world: T.World, comp: T.Company) -> float:
 	var rd := minf(comp.rd_budget, rd_remaining(world, comp)) + cout_labos(world, comp)
 	var df := frais_concessions(world, comp)
 	return (frais_usine(world, comp) + D.OVERHEAD * wage(world.t)
-			+ D.psum(df) + rd + comp.ad_budget + cout_campagnes(comp) + amort + comp.debt * D.INTEREST)
+			+ D.psum(df) + rd + comp.ad_budget + cout_campagnes(comp) + Ex.frais(world, comp) + amort + comp.debt * D.INTEREST)
 
 
 ## [charges fixes, marge moyenne par voiture, ventes nécessaires, ventes prévues] pour un trimestre.
@@ -971,7 +972,7 @@ static func replaced_by(comp: T.Company, body: String):
 	for m in active:
 		if m.spec.body == body:
 			return m
-	if active.size() >= D.MAX_MODELS:
+	if active.size() >= (comp.gamme if comp.gamme > 0 else D.MAX_MODELS):
 		var best = active[0]
 		for m in active:
 			if m.q_on_sale > best.q_on_sale:
@@ -1221,6 +1222,10 @@ static func capacite_utile(world: T.World, comp: T.Company, volumes: Dictionary 
 static func produce(world: T.World, comp: T.Company) -> void:
 	var models := comp.active_models()
 	var exp_units: Dictionary = forecast(world, comp)[0]
+	if not comp.export.is_empty():                 # 0.15a7 : l'usine travaille aussi pour l'étranger
+		var dehors := Ex.attendues(world, comp)
+		for m in dehors:
+			exp_units[m] = exp_units.get(m, 0.0) + dehors[m]
 	for m in models:
 		if m.auto_prod:
 			var cover := 1.0 if (m.pending and m.pending["left"] == 1) else 1.25
@@ -1479,6 +1484,7 @@ static func run_quarter(world: T.World) -> void:
 		c.spend = {}
 		produce(world, c)
 		deliver_fleets(world, c)
+		Ex.preparer(world, c)
 
 	# --- Marché
 	var demand := {}       # Model -> demande totale (ordre de première apparition)
@@ -1625,6 +1631,8 @@ static func run_quarter(world: T.World) -> void:
 			cogs += m_cogs
 			warranty += m_warranty
 			fiab_sum += sold * fiab
+			if not c.export.is_empty():
+				Ex.livrer(c, m, fiab)
 			if m.last.has("bloque"):             # 0.8 : voitures retenues par la grève, de retour au stock
 				m.stock += int(m.last["bloque"][0])
 				m.stock_value += float(m.last["bloque"][1])
@@ -1685,8 +1693,14 @@ static func run_quarter(world: T.World) -> void:
 		revenue += c.last.get("fleet_rev", 0.0)
 		cogs += c.last.get("fleet_cogs", 0.0)
 		warranty += c.last.get("fleet_warranty", 0.0)
+		if not c.export.is_empty():              # 0.15a7 : l'étranger (la commission de l'importateur est déjà déduite)
+			revenue += c.last.get("export_rev", 0.0)
+			cogs += c.last.get("export_cogs", 0.0)
+			warranty += c.last.get("export_warranty", 0.0)
+			c.last["export_frais"] = Ex.frais(world, c)
+			Ex.cloturer(world, c)
 		var penalty: float = c.last.get("penalty", 0.0)
-		var prime: float = c.last.get("prime", 0.0) + c.last.get("transfert", 0.0) + c.last.get("outillage", 0.0) + c.last.get("essai", 0.0) + c.last.get("coups", 0.0) + c.last.get("promotion", 0.0) + c.last.get("carrefour", 0.0)   # 0.8 : prime, savoir-faire, outillage, essai de presse ; 0.9 : coups bas
+		var prime: float = c.last.get("prime", 0.0) + c.last.get("transfert", 0.0) + c.last.get("outillage", 0.0) + c.last.get("essai", 0.0) + c.last.get("coups", 0.0) + c.last.get("promotion", 0.0) + c.last.get("carrefour", 0.0) + c.last.get("export_frais", 0.0)   # 0.8 : prime, savoir-faire, outillage, essai de presse ; 0.9 : coups bas
 		var loan := loan_payments(world, c)
 		var rd: float = c.last["rd"]
 		var ads: float = c.ad_budget + cout_campagnes(c)           # règles 0.9g : les campagnes passent en publicité

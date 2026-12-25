@@ -6,6 +6,7 @@ const T = preload("res://moteur/types.gd")
 const E = preload("res://moteur/moteur.gd")
 const S = preload("res://jeu/style.gd")
 const U = preload("res://jeu/ui.gd")
+const Bq = preload("res://moteur/banques.gd")
 const Fmt = preload("res://moteur/fmt.gd")
 const G = preload("res://jeu/graphique.gd")
 
@@ -82,6 +83,8 @@ func _gauche() -> void:
 			lignes.append(["Essai de presse (réception de la rédaction)", -l["essai"]])
 		if l.get("promotion", 0.0) > 0.5:
 			lignes.append(["Salon et compétition", -l["promotion"]])
+		if l.get("export_frais", 0.0) > 0.5:
+			lignes.append(["Agences à l'étranger", -l["export_frais"]])
 		if l.get("av_recette", 0.0) > 0.5 or l.get("av_couts", 0.0) > 0.5:
 			lignes.append(["Ateliers : entretiens (%s), moins pièces, main-d'œuvre et frais" % Fmt.money(l["av_recette"]), l["av_recette"] - l["av_couts"]])
 		lignes.append(["Intérêts", -l["interest"]])
@@ -91,6 +94,8 @@ func _gauche() -> void:
 			gauche.add_child(U.ligne(e[0], Fmt.money(e[1]), S.ENCRE if e[1] >= 0 else Color("7a4a3a"), 16))
 			if e[0] == "Chiffre d'affaires" and l.get("fleet_rev", 0.0) > 0.5:
 				gauche.add_child(U.ligne("    dont ventes aux flottes (sans commission)", Fmt.money(l["fleet_rev"]), S.ENCRE_DOUCE, 14))
+			if e[0] == "Chiffre d'affaires" and l.get("export_rev", 0.0) > 0.5:
+				gauche.add_child(U.ligne("    dont l'étranger (%d voitures, commission déduite)" % int(l.get("export_units", 0)), Fmt.money(l["export_rev"]), S.ENCRE_DOUCE, 14))
 		gauche.add_child(U.separateur())
 		gauche.add_child(U.ligne("Résultat net", Fmt.money(l["profit"]), S.POSITIF if l["profit"] >= 0 else S.NEGATIF, 19))
 		var be := E.break_even(Jeu.world, c)
@@ -145,6 +150,45 @@ func _gauche() -> void:
 	rb.disabled = c.debt <= 0 or c.cash <= 0
 	h.add_child(rb)
 	gauche.add_child(h)
+	if Jeu.world.chaine:
+		_banques(c)
+
+
+## 0.15a7 : les trois banques, leur taux, leur durée, leurs conditions (moteur/banques.gd).
+func _banques(c: T.Company) -> void:
+	gauche.add_child(U.espace(4))
+	gauche.add_child(U.titre("Trois banques", 22, S.BORDEAUX))
+	for b in Bq.liste():
+		var pn := U.panneau(S.PAPIER_CLAIR, 12)
+		var v := U.vbox(6)
+		pn.add_child(v)
+		v.add_child(U.ligne(b["nom"], "%s %% par trimestre, %d ans" % [Fmt.fr(100.0 * float(b["taux"]), 1), int(b["echeances"]) / 4], S.ENCRE, 17))
+		v.add_child(U.texte("[color=#6b5d4f]%s[/color]" % b["mot"], 14))
+		var en := Bq.pret(c, b["cle"])
+		if not en.is_empty():
+			v.add_child(U.ligne("Reste à rembourser", "%s en %d trimestres" % [Fmt.money(en["restant"]), int(en["reste"])], S.ENCRE, 15))
+			var s := U.bouton("Solder maintenant", func(): Jeu.commande({"cmd": "banque_solder", "banque": b["cle"]}), "Vous économisez les intérêts qui restent.", 15)
+			s.disabled = c.cash < float(en["restant"])
+			s.set_meta("banque_solder", b["cle"])
+			s.custom_minimum_size.y = 56
+			v.add_child(s)
+		else:
+			var non := Bq.refus(c, b)
+			if non != "":
+				v.add_child(U.texte("[color=#a33a2a]%s[/color]" % non, 15))
+			else:
+				var pl := Bq.plafond(c, b)
+				var h := U.hbox(8)
+				var sommes := [floorf(pl / 2.0 / 50000.0) * 50000.0, pl] if pl >= 200000.0 else [pl]
+				for x in sommes:
+					var bt := U.bouton("Emprunter %s\n%s par trimestre pour commencer" % [Fmt.money_short(x), Fmt.money_short(Bq.echeance(b, x))],
+							func(): Jeu.commande({"cmd": "banque", "banque": b["cle"], "montant": x}), "%s d'intérêts en tout." % Fmt.money(Bq.interets(b, x)), 15)
+					bt.set_meta("banque", b["cle"])
+					bt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+					bt.custom_minimum_size.y = 62
+					h.add_child(bt)
+				v.add_child(h)
+		gauche.add_child(pn)
 
 
 ## 0.14a4 : ce qui a monté et ce qui a baissé depuis le trimestre dernier, poste par poste (la somme des lignes est

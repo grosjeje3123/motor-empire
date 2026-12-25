@@ -9,6 +9,7 @@ const T = preload("res://moteur/types.gd")
 const E = preload("res://moteur/moteur.gd")
 const Us = preload("res://moteur/usine.gd")
 const Cf = preload("res://moteur/carrefours.gd")
+const Defis = preload("res://jeu/defis.gd")
 const IA = preload("res://moteur/ia.gd")
 const O = preload("res://moteur/offres.gd")
 const K = preload("res://moteur/coups.gd")
@@ -26,6 +27,9 @@ const FICHIER_FIN := "user://motor_empire_fin.json"     # état final (faillite,
 const FICHIER_AUTO := "user://motor_empire_auto.json"   # sauvegarde automatique : chaque trimestre, et quand l'appli passe en arrière-plan
 const FIN := 1960                  # la démonstration
 const FIN_COMPLET := 1975          # 0.15a1 : le jeu complet (en chantier)
+var defi := ""                     # 0.15a7 : le défi de la partie (jeu/defis.gd), ou ""
+var defi_fait := ""                # la date où il a été réussi
+var defi_acquis := 0               # voitures vendues à l'étranger par des agences fermées depuis
 var fin_voulue := FIN              # la durée de la prochaine partie ; celle de la partie en cours est dans world.end_t
 const REGLES := "0.10"            # règles des parties neuves et reprises : offres, coups bas, concessions une par une, 0.10
 const CARTE := "res://ville/cartes/officielle.json"   # ville gelée (docs/CARTE_OFFICIELLE.md)
@@ -113,6 +117,7 @@ func nouvelle_partie(nom: String, graine: int = -1, visage: String = "") -> void
 	world.chaine = world.regles_010()          # 0.15a5 : la chaîne, le parc et les autres usines (moteur/usine.gd)
 	joueur = T.Company.new(nom, false)
 	regler_difficulte(difficulte)
+	joueur.gamme = int(D.REGLES_010.get("gamme", 0)) if world.chaine else 0      # 0.15a7 : une voiture par carrosserie
 	world.companies.insert(0, joueur)
 	E.poser_cote(world)
 	historique = {}
@@ -140,6 +145,9 @@ func nouvelle_partie(nom: String, graine: int = -1, visage: String = "") -> void
 	records = {}
 	voix = {}
 	lignes = {}
+	defi = ""
+	defi_fait = ""
+	defi_acquis = 0
 	world.news.clear()
 	change.emit()
 
@@ -175,6 +183,28 @@ func regler_duree(an: int) -> void:
 	if world != null and world.t == 0:
 		world.end_t = (an - D.START_YEAR + 1) * 4
 		E.poser_cote(world)
+
+
+## 0.15a7 : le défi de la partie qu'on fonde ("" : aucun). Il fixe la durée et l'argent de départ.
+func regler_defi(cle: String) -> void:
+	var avant := Defis.un(defi)
+	var d := Defis.un(cle)
+	if world != null and world.t == 0 and joueur != null:
+		joueur.cash = roundf(joueur.cash / (float(avant[5]) if not avant.is_empty() else 1.0) * (float(d[5]) if not d.is_empty() else 1.0))
+	defi = cle if not d.is_empty() else ""
+	defi_fait = ""
+	defi_acquis = 0
+	if not d.is_empty():
+		var garde := fin_voulue
+		regler_duree(int(d[2]))
+		fin_voulue = garde             # la prochaine partie sans défi garde sa durée
+
+
+func _suivre_defi() -> void:
+	if defi != "" and defi_fait == "" and Defis.gagne(self):
+		defi_fait = world.date()
+		Defis.noter(defi, defi_fait)
+		message.emit("Défi réussi : %s." % Defis.un(defi)[1], true)
 
 
 ## Fin de partie : fin de la dernière année, ou faillite du joueur.
@@ -622,7 +652,7 @@ func materiau_marque(c: T.Company, chemin: String) -> Material:
 ## trimestre n'est pas joué (rien n'est calculé avant la fin du trimestre : annuler ne refait aucun tirage).
 const ANNULABLES := ["change_capacity", "lab_hire", "lab_fire", "market_study", "enlarge_hall", "open_garage", "close_garage",
 		"campaign_start", "set_research", "industrie", "chaine_machine", "parc_agrandir", "usine_batir", "usine_vendre", "design_model", "modernize_model", "build_workshop", "anniversary", "retire",
-		"dealer_open", "dealer_close", "annex_close", "abandon_dev"]
+		"dealer_open", "dealer_close", "annex_close", "abandon_dev", "agence_ouvrir", "agence_fermer", "banque", "usine_batir", "usine_vendre"]
 var annulable := {}               # {"texte": la partie avant la dernière dépense, "quoi": ce qu'elle a annoncé}
 var _silence := false
 
@@ -669,8 +699,10 @@ func commande(ordre: Dictionary, annoncer: bool = true) -> Dictionary:
 			and not (cmd == "change_capacity" and float(ordre.get("delta", 0)) < 0):
 		avant = SV.texte(world, _extra())
 	var offre_avant := O.trouver(world, joueur, ordre["offer"]) if ordre.get("cmd", "") == "offer_accept" and world != null and joueur != null else {}
+	var partis: int = int(joueur.export.get(String(ordre.get("pays", "")), {}).get("vendues", 0)) if cmd == "agence_fermer" and joueur != null else 0
 	var r := C.execute(world, joueur, ordre)
 	if r["ok"]:
+		defi_acquis += partis if defi != "" else 0
 		annulable = {"texte": avant, "quoi": String(r["message"])} if avant != "" else {}
 	if r["ok"] and not ordre.get("cmd", "") in ["found", "offer_accept", "decide"]:
 		reglage.emit()
@@ -749,6 +781,7 @@ func trimestre_suivant() -> void:
 	journaux.append(preload("res://jeu/journal.gd").numero(dernier_rapport, self, journaux[-1] if not journaux.is_empty() else {}))
 	if journaux.size() > 120:
 		journaux = journaux.slice(-120)
+	_suivre_defi()
 	change.emit()
 	trimestre_joue.emit(dernier_rapport)
 	sauver_auto(true)          # 0.10a18 : écrite en tâche de fond (c'était un à-coup de plus à chaque trimestre)
@@ -931,7 +964,7 @@ func _extra() -> Dictionary:
 			"lecons": lecons, "lecons_vues": lecons_vues,
 			"chantiers": {"debuts": chantiers_debuts, "besoin": croissance_besoin, "cap": cap_vue}, "journaux": journaux,
 			"temps_jeu": temps_jeu, "livraisons": livraisons, "salons": salons, "fer": fer,
-			"etat_bilan": etat_bilan, "causes": causes, "records": records}
+			"etat_bilan": etat_bilan, "causes": causes, "records": records, "defi": [defi, defi_fait, defi_acquis]}
 
 
 # ----------------------------------------------------------------------------- gestionnaire de sauvegardes (0.10)
@@ -1219,6 +1252,10 @@ func charger(chemin: String = FICHIER) -> bool:
 		world.regles = REGLES     # les parties reprises reçoivent les offres (0.8), les coups bas (0.9), les halls (0.9b)
 	for c in world.active():
 		R.regler(world, c)
+	var df = extra.get("defi", ["", "", 0])
+	defi = String(df[0]) if df is Array and df.size() == 3 and not Defis.un(String(df[0])).is_empty() else ""
+	defi_fait = String(df[1]) if defi != "" else ""
+	defi_acquis = int(df[2]) if defi != "" else 0
 	difficulte = extra.get("difficulte", "difficile" if is_equal_approx(joueur.cost_mult, 1.0) else "normal")
 	if world.regles_010() and D.DIFFICULTES.has(difficulte):          # règles 0.10 : délai de faillite selon la difficulté
 		joueur.delai_faillite = int(D.DIFFICULTES[difficulte].get("delai_faillite", 4))
@@ -1472,8 +1509,8 @@ func marge_detail(c: T.Company) -> float:
 	var n: float = float(c.last.get("units", 0))
 	if n <= 0.0:
 		return 0.0
-	return ((c.last.get("revenue", 0.0) - c.last.get("fleet_rev", 0.0)) - (c.last.get("cogs", 0.0) - c.last.get("fleet_cogs", 0.0))
-			- c.last.get("sales", 0.0) - (c.last.get("warranty", 0.0) - c.last.get("fleet_warranty", 0.0))) / n
+	return ((c.last.get("revenue", 0.0) - c.last.get("fleet_rev", 0.0) - c.last.get("export_rev", 0.0)) - (c.last.get("cogs", 0.0) - c.last.get("fleet_cogs", 0.0) - c.last.get("export_cogs", 0.0))
+			- c.last.get("sales", 0.0) - (c.last.get("warranty", 0.0) - c.last.get("fleet_warranty", 0.0) - c.last.get("export_warranty", 0.0))) / n
 
 
 ## Programmes de recherche qui deviennent possibles ce trimestre (on peut s'y mettre un an avant l'année de la

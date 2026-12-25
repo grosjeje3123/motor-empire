@@ -5,6 +5,7 @@ extends Control
 const D = preload("res://moteur/D.gd")
 const T = preload("res://moteur/types.gd")
 const Us = preload("res://moteur/usine.gd")
+const En = preload("res://moteur/encheres.gd")
 const E = preload("res://moteur/moteur.gd")
 const S = preload("res://jeu/style.gd")
 const U = preload("res://jeu/ui.gd")
@@ -407,7 +408,11 @@ func _liste_terrains(k: String) -> void:
 			var prix := U.label(Fmt.money(pv.get("prix", 0.0)), 16, S.ENCRE, 700)
 			prix.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			h.add_child(prix)
-			var b := U.bouton("Ouvrir ici", func():
+			var rv := En.rival(Jeu.world, c, id)
+			var b := U.bouton("Ouvrir ici" if rv.is_empty() else "Enchérir", func():
+				if not rv.is_empty():
+					get_tree().call_group("principal", "enchere", id)
+					return
 				var r := Jeu.ouvrir_sur(id, k)
 				if r.get("ok", false):
 					selection = "lot:" + id
@@ -644,7 +649,13 @@ func _terrain(id: String) -> void:
 		panneau.add_child(U.texte("[color=#6b5d4f]Vous avez déjà une concession dans ce quartier (%s). Une deuxième n'y attire pas plus de clients que la mieux placée des deux : elle agrandit le hall du quartier (plus de modèles exposés) et porte vers les quartiers voisins. Ses frais sont ceux d'une concession.[/color]" % _nom_terrain(c.lots.get(k, "")), 15))
 	var pv: Dictionary = Jeu.prevision_concession(k, id)
 	_texte_prevision(pv)
-	var b := U.bouton_fort(("Ouvrir une deuxième concession ici — " if deuxieme else "Ouvrir une concession ici — ") + Fmt.money(pv["prix"]), func():
+	var rv := En.rival(Jeu.world, c, id)
+	if not rv.is_empty():
+		panneau.add_child(U.texte("[color=#8c2f2f][b]%s veut aussi ce terrain[/b] : il part aux enchères.[/color]" % rv["qui"].name, 16))
+	var b := U.bouton_fort(("Enchérir à partir de " if not rv.is_empty() else ("Ouvrir une deuxième concession ici — " if deuxieme else "Ouvrir une concession ici — ")) + Fmt.money(pv["prix"]), func():
+			if not rv.is_empty():
+				get_tree().call_group("principal", "enchere", id)
+				return
 			var r := Jeu.ouvrir_sur(id, k)
 			if r.get("ok", false):
 				selection = k

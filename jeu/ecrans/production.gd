@@ -6,6 +6,7 @@ const T = preload("res://moteur/types.gd")
 const E = preload("res://moteur/moteur.gd")
 const S = preload("res://jeu/style.gd")
 const U = preload("res://jeu/ui.gd")
+const Ex = preload("res://moteur/export.gd")
 const Fmt = preload("res://moteur/fmt.gd")
 const Us = preload("res://moteur/usine.gd")
 const Chaine = preload("res://jeu/chaine.gd")
@@ -44,7 +45,7 @@ func rafraichir() -> void:
 		section = "produire"
 	elif w.chaine and section == "agrandir":
 		section = "usines"
-	var units: Dictionary = E.forecast(w, c)[0]
+	var units: Dictionary = Ex.demande(w, c)
 	var prevu := 0.0
 	for m in c.active_models():
 		prevu += units.get(m, 0.0)
@@ -152,7 +153,7 @@ func _proposition(c: T.Company, w: T.World, prevu: float) -> Array:
 		return ["L'usine tourne bien. Si on modernisait l'outillage, chaque voiture nous coûterait moins cher.", "Voir la modernisation", func(): section = "moderniser"; rafraichir()]
 	for i in c.models.size():
 		var m: T.Model = c.models[i]
-		if m.active() and not m.auto_prod and m.target + m.stock < 0.8 * float(E.forecast(w, c)[0].get(m, 0.0)):
+		if m.active() and not m.auto_prod and m.target + m.stock < 0.8 * float(Ex.demande(w, c).get(m, 0.0)):
 			return ["La %s est réglée à la main, en dessous de la demande : en automatique, on n'en manquerait pas." % m.name,
 					"Passer la %s en automatique" % m.name, func(): Jeu.commande({"cmd": "set_production", "model": i, "auto": true})]
 	if util > 0.0 and util < 0.5 and c.capacity > 100:
@@ -170,7 +171,7 @@ static func _nom_poste(i: int) -> String:
 
 ## Ce que l'usine va fabriquer : la demande prévue, ou l'objectif réglé à la main. Les postes sont jugés là-dessus.
 func _volumes(c: T.Company, w: T.World) -> Dictionary:
-	var units: Dictionary = E.forecast(w, c)[0]
+	var units: Dictionary = Ex.demande(w, c)
 	var out := {}
 	for m in c.active_models():
 		out[m] = float(units.get(m, 0.0)) if m.auto_prod else float(m.target)
@@ -690,7 +691,7 @@ func _chaine(c: T.Company, w: T.World) -> Control:
 	var series := []                 # 0.11a6 : la ligne de chaque voiture de la file (rendus 3D de profil)
 	var total := 0.0
 	var parts := []
-	var units: Dictionary = E.forecast(w, c)[0]
+	var units: Dictionary = Ex.demande(w, c)
 	for m in c.active_models():
 		var n: float = float(m.last.get("prod", 0)) if m.last.has("prod") else units.get(m, 0.0)
 		if not m.auto_prod:

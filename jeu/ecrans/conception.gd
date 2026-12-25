@@ -700,7 +700,7 @@ func _consequences(spec: T.Spec) -> void:
 		if (deja + unites) * 1.1 > c.capacity:
 			_alerte("Votre usine (%d par trimestre) sera trop petite pour toute la gamme." % c.capacity)
 	if remplace != null:
-		_alerte("Remplacera la [b]%s[/b] à son lancement (une voiture par carrosserie, %d au plus)." % [remplace.name, D.MAX_MODELS], "8c2f2f")
+		_alerte("Remplacera la [b]%s[/b] à son lancement (une voiture par carrosserie, %d au plus)." % [remplace.name, maxi(D.MAX_MODELS, Jeu.joueur.gamme)], "8c2f2f")
 		# une commande de flotte en cours sur cette carrosserie sera reprise par la nouvelle voiture, au prix convenu
 		for k in c.contrats:
 			if k["body"] == body and int(k["fin_t"]) >= w.t + D.DEV_QUARTERS:

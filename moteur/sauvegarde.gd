@@ -6,6 +6,7 @@ extends RefCounted
 
 const D = preload("res://moteur/D.gd")
 const Cf = preload("res://moteur/carrefours.gd")
+const Ex = preload("res://moteur/export.gd")
 const T = preload("res://moteur/types.gd")
 const E = preload("res://moteur/moteur.gd")
 
@@ -94,6 +95,8 @@ static func world_to_dict(world: T.World, extra: Dictionary = {}) -> Dictionary:
 		if world.chaine:                             # 0.15a5 : l'usine
 			d["usine"] = {"equipes": c.equipes.duplicate(), "machines": c.machines.duplicate(), "cadence": c.cadence,
 					"parc_plus": c.parc_plus, "lisser": c.lisser, "sites": c.sites.duplicate(true)}
+			if not c.export.is_empty():
+				d["export"] = c.export.duplicate(true)
 			if not c.carrefours.is_empty():
 				d["carrefours"] = c.carrefours.duplicate()
 		d["espions"] = c.espions.duplicate(true)
@@ -303,6 +306,13 @@ static func world_from_dict(doc) -> Array:
 		c.industrie_reste = clampi(int(cd.get("industrie_reste", 0)), 0, 12)
 		if world.chaine and cd.get("usine") is Dictionary:
 			_lire_usine(c, cd["usine"])
+		c.export = {}
+		c.gamme = int(D.REGLES_010.get("gamme", 0)) if world.chaine and not c.is_ai else 0
+		if world.chaine and cd.get("export") is Dictionary:
+			for k in cd["export"]:
+				var ag = cd["export"][k]
+				if not Ex.un_pays(String(k)).is_empty() and ag is Dictionary:
+					c.export[String(k)] = {"t": int(ag.get("t", 0)), "noto": clampf(float(ag.get("noto", 0.2)), 0.0, 1.0), "vendues": int(ag.get("vendues", 0)), "marge": float(ag.get("marge", 0.0))}
 		c.carrefours = {}
 		if world.chaine and cd.get("carrefours") is Dictionary:
 			for k in cd["carrefours"]:

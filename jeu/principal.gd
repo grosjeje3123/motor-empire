@@ -6,6 +6,7 @@ const D = preload("res://moteur/D.gd")
 const T = preload("res://moteur/types.gd")
 const E = preload("res://moteur/moteur.gd")
 const Cf = preload("res://moteur/carrefours.gd")
+const En = preload("res://moteur/encheres.gd")
 const S = preload("res://jeu/style.gd")
 const U = preload("res://jeu/ui.gd")
 const Fmt = preload("res://moteur/fmt.gd")
@@ -24,6 +25,7 @@ const ECRANS := [
 	["finances", "Finances et études", "res://jeu/ecrans/finances.gd"],
 	["reseau", "Vos concessions", "res://jeu/ecrans/reseau.gd"],
 	["publicite", "Publicité et image", "res://jeu/ecrans/publicite.gd"],
+	["etranger", "À l'étranger", "res://jeu/ecrans/etranger.gd"],
 	["concurrents", "Concurrents et ville", "res://jeu/ecrans/concurrents.gd"],
 	["cap", "Votre cap", "res://jeu/ecrans/cap.gd"],
 	["equipe", "Votre équipe", "res://jeu/ecrans/equipe.gd"],
@@ -37,7 +39,7 @@ const FENETRES := [
 	["direction", "Direction", "Direction %s", ["cap", "equipe", "concurrents"]],
 	["etudes", "Études", "Bureau d'études", ["conception", "recherche"]],
 	["usine", "Usine", "Usine %s", ["production"]],
-	["reseau", "Commerce", "Commerce %s", ["reseau", "publicite"]],
+	["reseau", "Commerce", "Commerce %s", ["reseau", "publicite", "etranger"]],
 	["catalogue", "Catalogue", "Catalogue et musée", ["catalogue"]],
 	["finances", "Finances", "Banque et comptes", ["finances"]],
 ]
@@ -92,6 +94,7 @@ var conseil: VBoxContainer
 var cap: VBoxContainer            # 0.10a24 : le cap de carrière et les deux ambitions, dans la colonne de gauche
 var _cap_panneau: PanelContainer
 const Carriere = preload("res://jeu/carriere.gd")
+const Defis = preload("res://jeu/defis.gd")
 var stats := {}
 var bouton_suivant: Button
 var boutons_vitesse: Array = []
@@ -920,6 +923,19 @@ func _maj_cap() -> void:
 	if not _cap_panneau.visible:
 		return
 	U.vider(cap)
+	if Jeu.defi != "":                   # 0.15a7 : le défi d'abord
+		var df: Array = Defis.un(Jeu.defi)
+		cap.add_child(U.label("VOTRE DÉFI", 15, S.BORDEAUX, 700))
+		var td := U.titre(df[1], 19)
+		td.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		cap.add_child(td)
+		if Jeu.defi_fait != "":
+			cap.add_child(U.texte("[color=#2f6146][b]Réussi[/b] au %s.[/color]" % Jeu.defi_fait, 16))
+		else:
+			cap.add_child(_ligne_objectif(df[3], Defis.mesure(Jeu), S.BORDEAUX))
+			if Jeu.defi == "tete":
+				cap.add_child(U.texte("[color=#2f6146]En tête aujourd'hui.[/color]" if Defis.mesure(Jeu)[0] == 1 else "[color=#a33a2a]Un concurrent vaut plus que vous.[/color]", 15))
+		cap.add_child(U.separateur())
 	var e: Dictionary = Carriere.etat(Jeu)
 	var tete := U.hbox(6)
 	var lt := U.label("VOTRE CAP", 15, S.BORDEAUX, 700)
@@ -2036,6 +2052,13 @@ func _fondation_usine() -> void:
 	var aide_f := U.texte("", 16)
 	var textes_f := {Jeu.FIN: "[i]Onze années, de 1950 à la fin de 1960 : la partie équilibrée et vérifiée.[/i]",
 			Jeu.FIN_COMPLET: "[i]Vingt-six années, jusqu'à la fin de 1975. En chantier : la ville, ses rues et ses immeubles continuent de changer, avec des moteurs et des techniques nouveaux de 1962 à 1973, une clientèle sportive et un choix industriel en 1962 ; les carrosseries gardent encore leur dessin des années 50. Le classement se fait à la valeur boursière : ce que vous possédez, plus douze années de bénéfice moyen ; à partir de 1961 les actionnaires se partagent la caisse qui dort.[/i]"}
+	var liste_defis := U.grille(2)
+	liste_defis.add_theme_constant_override("h_separation", 10)
+	liste_defis.add_theme_constant_override("v_separation", 8)
+	liste_defis.visible = false
+	var texte_defi := func(d: Array) -> String:
+		var deja: Dictionary = Defis.reussis()
+		return "[b]%s[/b]%s %s" % [d[3], " [color=#2f6146](déjà réussi : %s)[/color]" % deja[d[0]] if deja.has(d[0]) else "", d[4]]
 	for an in [Jeu.FIN, Jeu.FIN_COMPLET]:
 		var bf := Button.new()
 		bf.text = "Démonstration : 1950 – %d" % an if an == Jeu.FIN else "Jeu complet : 1950 – %d" % an
@@ -2046,12 +2069,41 @@ func _fondation_usine() -> void:
 		bf.button_pressed = an == Jeu.fin_voulue
 		bf.set_meta("duree", an)
 		bf.pressed.connect(func():
+			Jeu.regler_defi("")
 			Jeu.regler_duree(an)
+			liste_defis.visible = false
 			aide_f.text = textes_f[an]
 			_maj())
 		hf.add_child(bf)
+	var bdf := Button.new()              # 0.15a7 : une partie courte, avec un but
+	bdf.text = "Un défi court"
+	bdf.toggle_mode = true
+	bdf.button_group = gf
+	bdf.focus_mode = Control.FOCUS_NONE
+	bdf.custom_minimum_size = Vector2(200, 62)
+	bdf.set_meta("duree", 0)
+	hf.add_child(bdf)
+	var gdf := ButtonGroup.new()
+	for d in Defis.DEFIS:
+		var bx := Button.new()
+		bx.text = "%s (%d)" % [d[1], d[2]]
+		bx.toggle_mode = true
+		bx.button_group = gdf
+		bx.focus_mode = Control.FOCUS_NONE
+		bx.custom_minimum_size = Vector2(415, 58)
+		bx.set_meta("defi", d[0])
+		bx.pressed.connect(func():
+			Jeu.regler_defi(d[0])
+			aide_f.text = texte_defi.call(d)
+			_maj())
+		liste_defis.add_child(bx)
+	bdf.pressed.connect(func():
+		liste_defis.visible = true
+		liste_defis.get_child(0).button_pressed = true
+		liste_defis.get_child(0).pressed.emit())
 	v.add_child(hf)
 	aide_f.text = textes_f.get(Jeu.fin_voulue, "")
+	v.add_child(liste_defis)
 	v.add_child(aide_f)
 	var cg := CheckBox.new()
 	cg.text = "Première année guidée : on m'explique quoi regarder, étape par étape"
@@ -2846,6 +2898,87 @@ func carrefour() -> void:
 	bas.add_child(plus)
 	v.add_child(bas)
 	fenetre(v, 1180)
+
+
+# ----------------------------------------------------------------------------- les enchères (0.15a7)
+var _mise := 0.0                 # la dernière mise du joueur, et celle du concurrent (0 : il s'est retiré)
+var _contre := 0.0
+
+## Un terrain que deux constructeurs veulent : le concurrent suit, ou se retire. Rien n'est payé avant l'adjudication.
+func enchere(lot: String) -> void:
+	_mise = 0.0
+	_contre = E.prix_terrain(Jeu.world, Jeu.joueur, lot)
+	_salle(lot)
+
+
+func _salle(lot: String) -> void:
+	var c := Jeu.joueur
+	var r := En.rival(Jeu.world, c, lot)
+	if r.is_empty():
+		fermer_fenetres()
+		return
+	var qui: T.Company = r["qui"]
+	var affiche: float = r["prix"]
+	var q: String = D.LOTS[lot].district
+	var v := U.vbox(12)
+	v.add_child(U.titre("La salle des ventes", 32, S.BORDEAUX))
+	v.add_child(U.texte("Quartier [b]%s[/b], %s. La commune en demandait %s ; [b]%s[/b] le veut aussi." % [D.DISTRICT[q].name, "un terrain en vitrine" if D.LOTS[lot].vitrine else "un terrain à bâtir", Fmt.money(affiche), qui.name], 17, 620))
+	var h := U.hbox(14)
+	for x in [[c, _mise, "Vous"], [qui, _contre if _mise > 0.0 else affiche, qui.name]]:
+		var pn := U.panneau(S.PAPIER_CLAIR, 14)
+		pn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var pv := U.vbox(6)
+		pn.add_child(pv)
+		var hh := U.hbox(8)
+		hh.add_child(Jeu.pastille(x[0], 30))
+		hh.add_child(U.label(x[2], 18, Jeu.encre(x[0]), 700))
+		pv.add_child(hh)
+		var somme: String = "—" if x[1] <= 0.0 else Fmt.money(x[1])
+		if x[0] == qui and _mise > 0.0 and _contre <= 0.0:
+			somme = "se retire"
+		pv.add_child(U.label(somme, 28, S.ENCRE, 700))
+		h.add_child(pn)
+	v.add_child(h)
+	var bas := U.hbox(12)
+	if _mise > 0.0 and _contre <= 0.0:
+		v.add_child(U.texte("[b]Adjugé.[/b] %s repose son chapeau : le terrain est à vous pour %s, soit %d %% de plus que le prix affiché." % [qui.name, Fmt.money(_mise), int(round(100.0 * (_mise / affiche - 1.0)))], 17, 620))
+		var b := U.bouton_fort("Signer et ouvrir — %s" % Fmt.money(_mise), func():
+			var rr: Dictionary = Jeu.commande({"cmd": "dealer_open", "district": q, "lot": lot, "mise": _mise})
+			if rr["ok"]:
+				fermer_fenetres(), S.VERT, 18)
+		b.set_meta("enchere", "signer")
+		b.custom_minimum_size.y = 62
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bas.add_child(b)
+	else:
+		var suite: float = En.arrondi(_contre * (1.0 + float(En.p()["pas"])))
+		var pv2: Dictionary = Jeu.prevision_concession(q, lot)
+		var mg: float = pv2.get("marge", 0.0)
+		v.add_child(U.texte("Cette concession vous %s environ [b]%s par trimestre[/b]%s. Personne ne sait jusqu'où %s ira ; il vous reste %s." % [
+				"rapporterait" if mg >= 0.0 else "coûterait", Fmt.money(absf(mg)), "" if mg >= 0.0 else " avec votre gamme actuelle", qui.name, Fmt.money(c.cash)], 16, 620))
+		var m := U.bouton_fort("Monter à %s" % Fmt.money(suite), func():
+			_mise = suite
+			_contre = En.riposte(r, suite)
+			_salle(lot), S.VERT, 18)
+		m.set_meta("enchere", "monter")
+		m.custom_minimum_size.y = 62
+		m.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		m.disabled = suite > c.cash
+		bas.add_child(m)
+	var l := U.bouton("Le lui laisser", func():
+		var rr: Dictionary = Jeu.commande({"cmd": "enchere_ceder", "lot": lot, "mise": _mise})
+		if rr["ok"]:
+			fermer_fenetres(), "%s achète le terrain et y ouvre une concession." % qui.name, 17)
+	l.set_meta("enchere", "ceder")
+	l.custom_minimum_size = Vector2(190, 62)
+	bas.add_child(l)
+	if _mise <= 0.0:                 # tant qu'on n'a pas levé la main, on peut quitter la salle
+		var f := U.bouton("Sortir", fermer_fenetres, "Rien n'est joué : le terrain reste à vendre.", 17)
+		f.set_meta("enchere", "sortir")
+		f.custom_minimum_size = Vector2(120, 62)
+		bas.add_child(f)
+	v.add_child(bas)
+	fenetre(v, 700)
 
 
 func _fenetre_offre(o: Dictionary) -> void:
@@ -4243,6 +4376,11 @@ func _fin() -> void:
 				% [c.name, phrase_rivaux], 18))
 	else:
 		v.add_child(U.titre("Fin %d : le bilan" % Jeu.annee_fin(), 32, S.BORDEAUX))
+		if Jeu.defi != "":
+			var df: Array = Defis.un(Jeu.defi)
+			var md: Array = Defis.mesure(Jeu)
+			corps.add_child(U.titre("Défi réussi : %s" % df[1] if Jeu.defi_fait != "" else "Défi manqué : %s" % df[1], 26, S.POSITIF if Jeu.defi_fait != "" else S.NEGATIF))
+			corps.add_child(U.texte("%s %s" % [df[3], ("C'est fait, au %s." % Jeu.defi_fait) if Jeu.defi_fait != "" else ("Vous en étiez à %s sur %s." % [Fmt.entier(int(md[0])), Fmt.entier(int(md[1]))] if int(md[1]) > 1 else "Un concurrent finit devant vous.")], 18))
 		var mes_titres: Array = Carriere.titres(Jeu)
 		var suite := "Vous finissez en tête : bravo." if gagne else "%s reste le premier constructeur de la ville." % (r.name if r else "")
 		if mes_titres.size() > (1 if gagne else 0):

@@ -65,7 +65,7 @@ static func _marge_voitures(l: Dictionary) -> float:
 
 
 static func _exceptionnel(l: Dictionary) -> float:
-	return -(_f(l, "prime") + _f(l, "transfert") + _f(l, "outillage") + _f(l, "essai") + _f(l, "coups") + _f(l, "promotion") + _f(l, "carrefour")) \
+	return -(_f(l, "prime") + _f(l, "transfert") + _f(l, "outillage") + _f(l, "essai") + _f(l, "coups") + _f(l, "promotion") + _f(l, "carrefour") + _f(l, "export_frais")) \
 			- _f(l, "penalty") + _f(l, "disposal") - _f(l, "study") + _f(l, "licence")
 
 
@@ -179,7 +179,7 @@ static func _cause(cle: String, montant: float, a: Dictionary, b: Dictionary) ->
 					"impôt de l'année", "finances")
 		"exceptionnel":
 			var noms := {"prime": "prime au personnel", "transfert": "savoir-faire acheté", "outillage": "modernisation de l'outillage",
-					"essai": "essai de presse", "coups": "affaires réservées", "promotion": "promotion", "carrefour": "grande décision", "penalty": "pénalités de livraison",
+					"essai": "essai de presse", "coups": "affaires réservées", "promotion": "promotion", "carrefour": "grande décision", "export_frais": "agences à l'étranger", "penalty": "pénalités de livraison",
 					"study": "étude de marché"}
 			var pire := ""
 			for k in noms:

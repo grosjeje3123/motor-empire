@@ -258,7 +258,7 @@ func _essai() -> void:
 	var cr = carte._croissance
 	var site = null
 	for s in cr.sites:
-		if s["etat"] == "":
+		if s["etat"] == "" and String(s["fam"]) != "pavillons":
 			site = s
 			break
 	if site != null:
