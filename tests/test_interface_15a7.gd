@@ -188,6 +188,25 @@ func _essai() -> void:
 		p.aller(e)
 		await _attendre(20)
 		await _photo("6_" + e)
+	print("La musique")
+	var so = root.get_node("Sons")
+	jeu.world.t = 20
+	_verifier(so.morceau_du_moment() == "musique_1950", "la valse en 1955")
+	jeu.world.t = 48
+	_verifier(so.morceau_du_moment() == "musique_1960", "la bossa en 1962")
+	so.musique = 0.5
+	so._lecteur.stop()
+	so._repit = 0.0
+	await _attendre(5)
+	_verifier(so._lecteur.playing and so._morceau == "musique_1960" and so._lecteur.stream.get_length() > 60.0, "elle joue")
+	p._options()
+	await _attendre(6)
+	_verifier(_avec_meta(p.calque_fenetres, "musique").size() == 2, "son volume à part, dans les options")
+	for i in 6:
+		_avec_meta(p.calque_fenetres, "musique")[0].pressed.emit()
+	await _attendre(4)
+	_verifier(so.musique == 0.0 and not so._lecteur.playing, "on peut la couper sans couper les bruits de la ville")
+	await _photo("65_options")
 	print("Les défis")
 	p.fermer_fenetres()
 	p._fondation_usine()
@@ -209,10 +228,10 @@ func _essai() -> void:
 	p.etape = "jeu"
 	p._maj()
 	await _attendre(4)
-	_verifier("VOTRE DÉFI" in _textes(p) and "4 000" in _textes(p), "le défi en tête de la colonne de gauche")
+	_verifier("VOTRE DÉFI" in _textes(p) and "6 000" in _textes(p), "le défi en tête de la colonne de gauche")
 	await _photo("8_colonne")
 	jeu.joueur.models[0].spec.body = "citadine"
-	jeu.joueur.models[0].sold_total = 4000
+	jeu.joueur.models[0].sold_total = 6000
 	jeu.trimestre_suivant()
 	_verifier(jeu.defi_fait != "" and preload("res://jeu/defis.gd").reussis().has("peuple"), "réussi, daté, gardé pour les parties suivantes")
 	jeu.world.t = jeu.world.end_t - 1

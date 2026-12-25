@@ -16,6 +16,17 @@ var coupe := false:
 		coupe = v
 		_appliquer()
 
+## 0.15a7 : la musique (outils/sons/generer_musique.py), un morceau par époque, qui joue puis laisse la ville parler.
+const MUSIQUES := [[1950, "musique_1950"], [1960, "musique_1960"], [1968, "musique_1970"]]
+const SILENCE := Vector2(35.0, 80.0)      # secondes de répit entre deux passages
+var musique := 0.4:                # 0 à 1 ; 0 : pas de musique
+	set(v):
+		musique = clampf(v, 0.0, 1.0)
+		_repit = minf(_repit, 0.5)
+var _lecteur: AudioStreamPlayer
+var _morceau := ""
+var _repit := 3.0
+
 var _amb := {}                     # nom -> AudioStreamPlayer
 var _cible := {}                   # nom -> volume visé (0 à 1)
 var _niveau := {}                  # nom -> volume courant
@@ -50,6 +61,7 @@ func _ready() -> void:
 	if cf.load(REGLAGES) == OK:
 		volume = float(cf.get_value("son", "volume", 0.7))
 		coupe = bool(cf.get_value("son", "coupe", false))
+		musique = float(cf.get_value("son", "musique", 0.4))
 		guide = bool(cf.get_value("jeu", "guide", true))
 		saisons = bool(cf.get_value("jeu", "saisons", true))
 		ombres = bool(cf.get_value("jeu", "ombres", true))
@@ -74,6 +86,8 @@ func _ready() -> void:
 		_amb[nom] = p
 		_cible[nom] = 0.0
 		_niveau[nom] = 0.0
+	_lecteur = AudioStreamPlayer.new()
+	add_child(_lecteur)
 	for i in 6:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
@@ -105,6 +119,7 @@ func enregistrer() -> void:
 	var cf := ConfigFile.new()
 	cf.set_value("son", "volume", volume)
 	cf.set_value("son", "coupe", coupe)
+	cf.set_value("son", "musique", musique)
 	cf.set_value("jeu", "guide", guide)
 	cf.set_value("jeu", "saisons", saisons)
 	cf.set_value("jeu", "ombres", ombres)
@@ -169,6 +184,7 @@ func _process(delta: float) -> void:
 	if _horloge <= 0.0:
 		_horloge = 0.2
 		_melanger()
+	_jouer_musique(delta)
 	for nom in AMBIANCES:
 		var p: AudioStreamPlayer = _amb[nom]
 		if p.stream == null:
@@ -180,6 +196,39 @@ func _process(delta: float) -> void:
 			p.volume_db = linear_to_db(_niveau[nom])
 		elif p.playing:
 			p.stop()
+
+
+## Le morceau de l'époque : celui de l'année en cours, ou de 1950 à l'écran d'accueil.
+func morceau_du_moment() -> String:
+	var an := 1950
+	var jeu := get_node_or_null("/root/Jeu")
+	if jeu != null and jeu.world != null:
+		an = jeu.world.year()
+	var nom := ""
+	for m in MUSIQUES:
+		if an >= int(m[0]):
+			nom = m[1]
+	return nom
+
+
+func _jouer_musique(delta: float) -> void:
+	if _lecteur.playing:
+		if musique <= 0.0:
+			_lecteur.stop()
+			_repit = 1.0
+			return
+		_lecteur.volume_db = move_toward(_lecteur.volume_db, linear_to_db(musique), delta * 30.0)
+		return
+	_repit -= delta
+	if _repit > 0.0 or musique <= 0.0 or coupe:
+		return
+	_morceau = morceau_du_moment()
+	var s = _charger(_morceau)
+	if s != null:
+		_lecteur.stream = s
+		_lecteur.volume_db = linear_to_db(musique) - 18.0      # il entre doucement
+		_lecteur.play()
+	_repit = randf_range(SILENCE.x, SILENCE.y)
 
 
 ## Volume visé de chaque ambiance, d'après ce que la carte montre : plus on s'approche d'un lieu, plus on l'entend.

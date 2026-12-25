@@ -51,12 +51,14 @@ uniform float neige = 0.0;
 uniform float froid = 0.0;
 uniform sampler2DArray champs : repeat_enable, filter_linear_mipmap;
 uniform ivec3 cultures = ivec3(2, 1, 2);
+uniform float bitume = 0.0;                       // 0.15a7 : 0 en 1950 (rues pavées), 1 quand toutes sont goudronnées
 uniform bool masque = false;                      // cuisson du masque : l'emplacement des cultures, sans dessin
 void fragment() {
 	vec4 c = COLOR;
 	float genre = floor((UV.x + 500.0) / 1000.0); // 0 : grain ; 1 à 3 : cultures ; 4 à 7 : travaux ; -1 : trait
 	if (masque) {
-		c = vec4(vec3(genre > 0.5 && genre < 3.5 ? genre / 3.0 : 0.0), 1.0);
+		// le vert dit où sont les rues pavées, et quand vient leur tour
+		c = vec4(genre > 0.5 && genre < 3.5 ? genre / 3.0 : 0.0, genre > -0.5 && genre < 0.5 && UV.y > 2550.0 ? 0.25 + 0.75 * (1.0 - COLOR.a) / 0.8 : 0.0, 0.0, 1.0);
 	} else if (genre > 0.5) {                     // 0.10a22 : textures de champs, selon la saison
 		vec2 uv = vec2(UV.x - genre * 1000.0, UV.y);
 		int g = int(genre + 0.5);
@@ -65,9 +67,19 @@ void fragment() {
 	} else if (genre > -0.5 && UV.y > 150.0) {    // 0.11a4 : sols de rue (macadam, pavés, dalles, terre battue)
 		float rue = floor((UV.y + 150.0) / 300.0); // rangé dans les trois-centaines de l'UV vertical : 1 à 8
 		vec2 uv = vec2(UV.x, UV.y - rue * 300.0);
+		if (rue > 8.5) {                          // 0.15a7 : une rue pavée, que le goudron gagne par plaques quand vient son tour
+			float tour = (1.0 - c.a) / 0.8;       // rangé dans la transparence de la couleur
+			float a = smoothstep(tour * 0.86, tour * 0.86 + 0.14, bitume) * 1.3 - 0.15;
+			float n = clamp((texture(grain, uv * 0.23).r - 0.74) / 0.24, 0.0, 1.0);
+			float k = smoothstep(n - 0.07, n + 0.07, a);
+			vec3 pave = c.rgb * texture(champs, vec3(uv, 5.0)).rgb;
+			vec3 goudron = vec3(0.350, 0.334, 0.318) * texture(champs, vec3(uv * 0.3, 4.0)).rgb;
+			c = vec4(mix(pave, goudron, k) * 1.67 * (0.93 + 0.13 * texture(grain, uv * 0.033 + vec2(0.37, 0.11)).r), 1.0);
+		} else {
 		// la texture est centrée sur 0,5 : elle module la couleur de la palette sans la changer. 1,67 et non 2 : le
 		// grain ordinaire assombrit les surfaces de 13 % environ, et la ville doit garder sa clarté d'avant
 		c.rgb *= texture(champs, vec3(uv, 3.0 + rue)).rgb * 1.67 * (0.93 + 0.13 * texture(grain, uv * 0.11 + vec2(0.37, 0.11)).r);
+		}
 	} else if (genre > -0.5) {
 		// le grain des surfaces (les traits n'en ont pas) ; 0.11a1 : de larges nuances par-dessus, pour que le bitume,
 		// les pelouses et les terrains ne soient plus d'une teinte parfaitement égale
@@ -99,7 +111,10 @@ const GAZON := 5
 const PRE := 6
 const HERBE_RASE := 7
 const TERRE_NUE := 8
-const MAILLE_RUE := [1.0, 0.30, 0.23, 0.20, 0.30, 0.60, 0.90, 0.60, 0.50]
+## 0.15a7 : une rue de ville. Pavée en 1950, goudronnée plus tard, chacune à son tour (jeu/carte.gd, regler_bitume).
+const RUE_PAVEE := 9
+const PAVE_RUE := Color("7d756c")
+const MAILLE_RUE := [1.0, 0.30, 0.23, 0.20, 0.30, 0.60, 0.90, 0.60, 0.50, 0.26]
 const CULTURES := {"printemps": [1, 1, 0], "ete": [2, 1, 2], "automne": [3, 0, 1], "hiver": [0, 1, 3]}
 const TEINTES_CULTURES := [Color(1, 1, 1), Color(0.93, 0.98, 0.9), Color(0.97, 0.94, 0.88)]
 static var _champs: Texture2DArray
@@ -182,6 +197,10 @@ static func uv_champ(p: Vector2, centre: Vector2, dir: Vector2, genre: int) -> V
 	var a := (p - centre).dot(dir) * 0.70711
 	var b := (p - centre).dot(Vector2(-dir.y, dir.x)) * 0.70711
 	return Vector2(a + b + 1000.0 * genre, b - a)
+
+
+func regler_bitume(x: float) -> void:
+	material.set_shader_parameter("bitume", x)
 
 
 ## La neige au sol, de 0 à 1 (et le grand froid de 1954, qui fait disparaître les rues).
@@ -770,7 +789,12 @@ func _voies() -> void:
 			var couleur := CHAUSSEE_ROUTE if s[8] else CHAUSSEE
 			if typ == "ruelle":
 				couleur = RUELLE.darkened(0.12)
-			_rect(_bande(s, vo["chaussee"], vo["decalage"]), couleur, 0.6, PAVES if typ == "ruelle" else MACADAM)
+			var matiere := PAVES if typ == "ruelle" else MACADAM
+			if typ == "rue" and not s[8] and s[7]:
+				matiere = RUE_PAVEE              # son tour vient tôt au centre, tard au bout de la ville
+				var tour := clampf(0.18 + 0.055 * (s[0] as Vector2).distance_to(ville.coeur_du_plan()) + float(absi(hash([s[2], s[3], 1955])) % 100) / 400.0, 0.0, 1.0)
+				couleur = Color(PAVE_RUE, 1.0 - 0.8 * tour)
+			_rect(_bande(s, vo["chaussee"], vo["decalage"]), couleur, 0.6, matiere)
 	# 3. marquage : ligne médiane des voies principales et bord de digue
 	for s in segs:
 		var vo: Dictionary = s[4]

@@ -674,3 +674,32 @@ démonstration, les règles antérieures et les scénarios de référence, rien 
   au hasard de la partie. Sans visage (parties de référence) : le meilleur choix, comme avant.
 - **Survaleur** (remplace la formule de la section 30) : `multiple` × 4 / 12 × la moyenne, sur les quatre dernières fins
   de trimestre, de la somme des douze derniers bénéfices. Les trimestres d'avant la fondation comptent pour zéro.
+
+## 33. Règles 0.10 : « L'usine » (0.15a5, `World.chaine`)
+
+`World.chaine` est vrai dans les parties neuves du joueur, jamais dans les parties de référence ni les sauvegardes
+d'avant. Module `moteur/usine.gd`, données `regles_010.chaine`.
+
+- **Chaîne** : besoins de chaque poste d'après la gamme (`besoins`), débits d'après les équipes et les machines
+  (`debits`) ; en automatique, la capacité ; à la main, 1,08 × le débit du poste le plus lent. Cadences : douce 0,9,
+  forcée 1,12, avec leur effet sur la fiabilité, le prestige et l'humeur du personnel.
+- **Parc** : `places_parc` = capacité × (0,4 + 0,2 × agrandissements, trois au plus) ; `debordement` : location et décote.
+- **Sites** : `usine_batir`, `usine_corps`, `usine_vendre` ; `Us.repartir` donne aux usines réservées leur carrosserie.
+
+## 34. Règles 0.10 : les grandes décisions (0.15a6)
+
+Module `moteur/carrefours.gd`, données `regles_010.carrefours`. `C.advance` : `Cf.trancher` avant le trimestre (choix des
+concurrents, choix par défaut du joueur), `Cf.actualiser` après. Les effets en cours sont dans `Company.cf` (salaire,
+voiture, fiab, prestige, eco, attrait, fixe, capacite, geste), recalculés au chargement ; seuls les choix sont sauvés.
+
+## 35. Règles 0.10 : l'étranger, les banques, les enchères (0.15a7)
+
+- **Export** (`moteur/export.gd`, `regles_010.export`) : chaque pays est un quartier à part (mêmes calculs d'attrait),
+  avec une force locale `rivaux` ajoutée à l'option « ne pas acheter ». `preparer` tire les commandes au début du
+  trimestre, `livrer` sert après la ville, `cloturer` fait bouger la notoriété. Chiffre d'affaires, coût et garantie
+  entrent dans le compte ; pas de commission de concession sur ces voitures. `produce` ajoute les commandes attendues.
+- **Banques** (`moteur/banques.gd`) : un prêt ordinaire (`Company.prets`) marqué du nom de la banque ; remboursé par
+  `loan_payments`. Plafond : base + part du chiffre d'affaires de l'année.
+- **Enchères** (`moteur/encheres.gd`) : `rival` tire de la graine, du terrain et du semestre ; `dealer_open` accepte une
+  `mise` ; `enchere_ceder` donne le terrain au concurrent.
+- **Gamme** : `Company.gamme` (5) remplace `MAX_MODELS` (4) pour le joueur.

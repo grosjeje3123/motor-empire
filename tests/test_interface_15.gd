@@ -220,6 +220,9 @@ func _essai() -> void:
 	_bouton(usine, "Moderniser — ").pressed.emit()
 	await _attendre()
 	_verifier(jeu.joueur.outillage_n == 1 and jeu.world.journal.size() == journal + 1 and "Outillage modernisé" in jeu.world.journal[-1][1], "décidé depuis la fenêtre : outillage modernisé, noté au journal")
+	usine.section = "chaine"              # 0.15a5 : l'atelier dessiné n'est plus que dans « Produire » et « La chaîne »
+	usine.rafraichir()
+	await _attendre()
 	var chaine = usine.find_children("*", "", true, false).filter(func(x): return x.get_script() == load("res://jeu/chaine.gd"))
 	_verifier(not chaine.is_empty() and "Chantier" in chaine[0].arret, "la chaîne montre le chantier")
 

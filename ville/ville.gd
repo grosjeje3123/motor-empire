@@ -1187,12 +1187,18 @@ func _cuire_sol() -> void:
 			ecran(origine.x, origine.y))
 	sol_cuit.set_meta("resolution", r)
 	var im := vm.get_texture().get_image()
-	im.convert(Image.FORMAT_R8)
+	im.convert(Image.FORMAT_RG8)          # rouge : les cultures ; vert : les rues pavées (0.15a7)
 	im.generate_mipmaps()
 	masque_champs = ImageTexture.create_from_image(im)
 	vp.queue_free()
 	vm.queue_free()
 	sol_pret.emit()
+
+
+## 0.15a7 : le milieu de la ville, dans le plan (les rues s'y goudronnent d'abord).
+func coeur_du_plan() -> Vector2:
+	var c := _centre_plan("centre")
+	return c if c != Vector2.ZERO else Vector2(axe_u(gw), axe_v(gh)) / 2.0
 
 
 ## À appeler quand le zoom change : sol cuit de loin, sol vectoriel de près.

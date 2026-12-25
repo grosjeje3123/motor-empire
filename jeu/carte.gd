@@ -845,6 +845,7 @@ func _process(delta: float) -> void:
 		rendu.regler(Sons.rendu, Sons.finesse)
 	ville.regler_detail(zoom)
 	_regler_saison()
+	_sol_saison.regler_bitume(annee_montree())
 	if not Jeu.en_cours() or not montrer_circulation or not is_visible_in_tree():
 		return
 	# 0.11a5 : la ville suit le temps du jeu — arrêtée en pause, plus vive aux vitesses rapides. Le pas reste borné :

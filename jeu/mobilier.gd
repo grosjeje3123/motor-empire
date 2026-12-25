@@ -62,6 +62,11 @@ const TETE_MODERNE := Vector2(55.5, -121.8)
 const CROSSE := {"centre": 1964.0, "industriel": 1965.0, "touristique": 1966.0, "bourgeois": 1967.0, "residentiel": 1968.0, "ouvrier": 1969.0}
 const TETE_CROSSE := Vector2(70.0, -141.5)
 
+## 0.15a7 : les réclames en ville (outils/epoque/reclames.py). Celles de 1950 laissent la place, entre 1955 et 1960, à
+## celles des appareils et des vacances. _u : le long d'une rue qui descend vers la droite ; _v : l'autre sens.
+const RECLAMES := [["verlune", "blanciel", "chicoree", "velorive"], ["ondelys", "telenord", "frilene", "vacances"]]
+const PIED_RECLAME := Vector2(48.5, 208.0)
+
 var sprites: Array = []
 var crosses: Array = []              # réverbère par réverbère : l'année de son mât à crosse (INF : il n'en reçoit pas)
 var _a_crosse: Array = []            # réverbère par réverbère : mât à crosse posé ?
@@ -198,7 +203,7 @@ func _poser(nom: String, p: Vector2, miroir := false, de := 0.0, a := 9999.0) ->
 	var pied := Ville.ecran(p.x, p.y)
 	var garde: String = _ville._courante
 	_ville._courante = ""
-	var sp: Sprite2D = _ville._image("res://assets/mobilier/%s.png" % nom, pied, pied, PIEDS[nom], ECHELLE, miroir)
+	var sp: Sprite2D = _ville._image("res://assets/mobilier/%s.png" % nom, pied, pied, PIEDS.get(nom, PIED_RECLAME), ECHELLE, miroir)
 	_ville._courante = garde
 	sprites.append(sp)
 	if de > 0.0 or a < 9999.0:
@@ -261,11 +266,30 @@ func _placer_halo(i: int) -> void:
 	sol.offset = (Vector2(lanterne.x * 0.8 if _est_moderne[i] or _a_crosse[i] else 0.0, -4.0) - Vector2(0, 0.1)) / sol.scale
 
 
+## Les réclames : au fond des terrains à vendre, des places et des squares, le long du trottoir, face à qui regarde la
+## ville. Ailleurs, les immeubles d'en face les cacheraient.
+func _reclames() -> void:
+	for c: Vector2i in _ville.urbain:
+		var a: Dictionary = _ville.urbain[c]
+		var d: String = _ville.decors.get(c, "")
+		if not (a.get("usage", "") == "concession" or d in ["place", "square", "jardin", "terrain_vague"]):
+			continue
+		var h := absi((c.x * 49979687) ^ (c.y * 19349663)) / 3
+		var coin := Vector2(Ville.bloc_u(c.x), Ville.bloc_v(c.y))
+		for x in [["u", Vector2(0.30 + 0.1 * float(h % 5), -0.03), 0], ["v", Vector2(-0.03, 0.30 + 0.1 * float(h / 5 % 5)), 1]]:
+			if (h / 7 + int(x[2])) % 3 == 0:
+				continue                         # un côté sur trois reste nu
+			var change := 1955.0 + float((h / 11 + 2 * int(x[2])) % 6)
+			_poser("reclame_%s_%s" % [RECLAMES[0][(h / 13 + int(x[2])) % 4], x[0]], coin + x[1], false, 0.0, change)
+			_poser("reclame_%s_%s" % [RECLAMES[1][(h / 17 + int(x[2])) % 4], x[0]], coin + x[1], false, change)
+
+
 ## Ce que la décennie ajoute et retire aux coins des pâtés de maisons : feux tricolores au centre (1955), cabines
 ## téléphoniques (1956), abribus (1958), sens interdits (1953) ; les vespasiennes disparaissent (1957), les vieilles
 ## flèches émaillées aussi (1958). Une horloge et une corbeille sur la place, un kiosque à journaux sur les parvis,
 ## une pompe à essence devant l'atelier de mécanique : à bras jusqu'en 1955, électrique ensuite.
 func _epoque() -> void:
+	_reclames()
 	for c: Vector2i in _ville.urbain:
 		var a: Dictionary = _ville.urbain[c]
 		if a.has("usage") or _ville.decors.has(c):

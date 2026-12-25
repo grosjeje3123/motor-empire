@@ -10,11 +10,11 @@ const FICHIER := "user://motor_empire_defis.json"
 const DEFIS := [
 	["tete", "Cinq ans pour s'imposer", 1954, "Être le constructeur le mieux valorisé de la ville à la fin de 1954.",
 			"Pas le temps de tout essayer : une voiture juste, puis une deuxième.", 1.0],
-	["peuple", "La voiture du peuple", 1955, "Vendre 4 000 citadines avant la fin de 1955.",
+	["peuple", "La voiture du peuple", 1955, "Vendre 6 000 citadines avant la fin de 1955.",
 			"Le prix fait tout, et l'usine doit suivre.", 1.0],
-	["frontiere", "De l'autre côté de la frontière", 1957, "Vendre 600 voitures à l'étranger avant la fin de 1957.",
+	["frontiere", "De l'autre côté de la frontière", 1957, "Vendre 2 000 voitures à l'étranger avant la fin de 1957.",
 			"Commerce, « À l'étranger » : la Belgique s'ouvre en 1951.", 1.0],
-	["poches", "Les poches presque vides", 1956, "Partir avec les trois quarts de l'argent, et valoir 3 millions à la fin de 1956.",
+	["poches", "Les poches presque vides", 1956, "Partir avec les trois quarts de l'argent, et valoir 6 millions à la fin de 1956.",
 			"Les trois banques prêtent, chacune à ses conditions.", 0.75],
 ]
 
@@ -41,14 +41,14 @@ static func mesure(jeu) -> Array:
 			for m in c.models:
 				if m.spec.body == "citadine":
 					n += int(m.sold_total)
-			return [n, 4000]
+			return [n, 6000]
 		"frontiere":
 			var n := 0
 			for cle in c.export:
 				n += int(c.export[cle].get("vendues", 0))
-			return [n + int(jeu.defi_acquis), 600]
+			return [n + int(jeu.defi_acquis), 2000]
 		"poches":
-			return [maxi(0, int(c.value())), 3000000]
+			return [maxi(0, int(c.value())), 6000000]
 	return [0, 1]
 
 

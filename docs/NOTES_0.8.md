@@ -1,6 +1,6 @@
 # Motor Empire 0.8 et 0.9 — notes pour la relecture et la session de test
 
-État au 25 décembre 2026, version 0.15-alpha4. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
+État au 25 décembre 2026, version 0.15-alpha7. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 35.
 
 ## Ce que la 0.8 ajoute
 
@@ -18,6 +18,62 @@ partie de onze ans.
 | Transfert de technologie | ingénieur en chef | à partir de 1952, recherche en cours sans brevet | 150 % de ce qui reste à financer ; acquis tout de suite |
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
+
+## Ce que la 0.15a7 apporte : l'étranger, les banques, les enchères, les défis, la musique
+
+Tout ce qui suit vaut dans les parties neuves du joueur (`World.chaine`), démonstration comprise. Les parties
+commencées avant la 0.15a5 continuent avec leurs anciennes règles.
+
+**À l'étranger** (Commerce, troisième onglet). Quatre pays s'ouvrent : Belgique 1951, Suisse 1952, Allemagne 1954,
+Italie 1956. Une agence coûte de 180 000 à 350 000 F, puis des frais fixes ; la notoriété part de 20 % et gagne sept
+points par trimestre bien livré. L'étranger est servi sur ce que la ville laisse au parc. L'importateur garde 15 %, le
+client paie la douane et 4 % de transport. Les droits baissent chaque année de 1959 à juillet 1968 entre les Six, pas en
+Suisse. Mesure sur quatre parties automatiques jusqu'en 1960, avec et sans : valeur finale −4 %, +6 %, +8 %, +23 %.
+
+**Trois banques** (Finances). Banque des Flandres (1,2 % par trimestre, 3 ans, réputation de 45), Caisse des industriels
+(0,9 %, 6 ans, une année de bénéfices), Comptoir Wallet (3 %, 2 ans, sans condition). Un prêt à la fois chez chacune.
+
+**La salle des ventes.** Un terrain sur trois ou quatre est aussi voulu par un concurrent absent du quartier : il part aux
+enchères, de 8 % en 8 %, jusqu'à un plafond caché (1,05 à 1,7 fois le prix). On peut le lui laisser, et il s'y installe.
+
+**Cinq voitures au catalogue**, une par carrosserie (quatre avant).
+
+**Quatre défis courts**, choisis à la fondation : être premier fin 1954 ; 6 000 citadines avant fin 1955 ; 2 000 voitures à
+l'étranger avant fin 1957 ; partir avec les trois quarts de l'argent et valoir 6 millions fin 1956. Les buts sont réglés
+sur ce que fait le joueur automatique (`tests/diag_defis.gd`) ; personne ne les a encore joués à la main.
+
+**Musique.** Trois morceaux originaux, écrits note à note et synthétisés (`outils/sons/generer_musique.py`) : une valse
+musette (années cinquante), une bossa (à partir de 1960), une ballade au piano électrique (à partir de 1968). Chacun joue
+une fois, puis 35 à 80 secondes de répit. Volume à part dans les options. Justesse et niveau mesurés, jamais écoutés.
+
+**Rues et réclames.** Les rues sont pavées en 1950, puis goudronnées une à une de 1953 à 1967, le centre d'abord, par
+plaques pendant les travaux. Les huit réclames de la planche de GPT sont en ville, au fond des terrains et des places ;
+celles des années cinquante laissent la place à la radio, à la télévision, au réfrigérateur et aux vacances.
+
+**Corrigé.** La série anniversaire était payée deux fois (tout de suite, puis avec les frais du trimestre).
+
+Tests : `tests/test_exterieur.gd`, `tests/test_interface_15a7.gd`. Vues : `outils/vues_rues.gd`.
+
+## Ce que la 0.15a6 apporte : quatre grandes décisions, des villes qui n'ont pas les mêmes goûts
+
+**Les grandes décisions.** Suez (T4 1956), Mai 68 (T2 1968), la sécurité (T1 1970), le choc pétrolier (T4 1973). Une
+fenêtre s'ouvre, trois conduites, chacune chiffrée ; les concurrents choisissent aussi et les nouvelles le disent. Sans
+réponse, la conduite prudente s'applique à la fin du trimestre. Les deux dernières et Mai 68 : jeu complet seulement.
+
+**Des goûts plus marqués selon la ville.** La meilleure première voiture change : coupé ou berline chez les notables,
+utilitaire dans la ville d'ateliers, coupé à la mer, citadine dans la ville ouvrière, break dans la ville de familles.
+
+**En ville**, autobus, camions et camionnettes de 1965–1975 remplacent peu à peu ceux de 1950 (1963 à 1972).
+**Bellandi et Kessler** reçoivent de l'argent frais de leur maison mère, trois et deux fois au plus.
+
+## Ce que la 0.15a5 apporte : l'usine
+
+**La chaîne de montage.** Cinq postes, trente équipes ; le plus lent commande. Le directeur les répartit seul, ou le
+joueur ; bien réglée à la main, la chaîne sort 8 % de mieux. Une machine par poste, trois cadences.
+**Le parc des voitures neuves** : des places à proportion de la capacité (40 %, puis +20 % par agrandissement). Ce qui
+déborde coûte une location et une décote. « Garnir le parc » produit l'hiver pour vendre au printemps.
+**D'autres usines** : trois terrains (Les Corons, la Route de la Mer, Le Terril), de 150 à 450 places, une grue pendant
+les travaux, une carrosserie réservée si l'on veut.
 
 ## Ce que la 0.15a4 apporte : les voitures de 1960–1975, l'échelle, des ouvertures au sort
 

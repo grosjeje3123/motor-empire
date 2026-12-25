@@ -11,7 +11,7 @@ const D = preload("res://moteur/D.gd")
 const T = preload("res://moteur/types.gd")
 
 
-func _ouvrir(w, c, corps: String) -> void:
+static func _ouvrir(w, c, corps: String) -> void:
 	for _i in 2:
 		var best = null
 		for d in D.DISTRICTS:

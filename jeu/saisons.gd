@@ -11,12 +11,18 @@ shader_type canvas_item;
 uniform float neige = 0.0;
 uniform float froid = 0.0;
 uniform sampler2D masque : hint_default_black, filter_linear_mipmap;
+uniform float bitume = 0.0;
 uniform vec3 r1 = vec3(1.0);
 uniform vec3 r2 = vec3(1.0);
 uniform vec3 r3 = vec3(1.0);
 void fragment() {
 	vec4 c = COLOR;
-	float g = texture(masque, UV).r * 3.0;                        // 0.10a22 : les cultures de la saison
+	vec2 mq = texture(masque, UV).rg;
+	if (mq.y > 0.2) {                                             // 0.15a7 : la rue pavée, une fois goudronnée
+		float tour = clamp((mq.y - 0.25) / 0.75, 0.0, 1.0) * 0.86;
+		c.rgb *= mix(vec3(1.0), vec3(0.714, 0.728, 0.751), smoothstep(tour, tour + 0.14, bitume));
+	}
+	float g = mq.x * 3.0;                        // 0.10a22 : les cultures de la saison
 	c.rgb *= g < 1.0 ? mix(vec3(1.0), r1, g) : (g < 2.0 ? mix(r1, r2, g - 1.0) : mix(r2, r3, g - 2.0));
 	float lum = dot(c.rgb, vec3(0.3, 0.59, 0.11));
 	float k = min(0.94, neige * (0.42 + 0.5 * smoothstep(0.3, 0.6, lum)) + froid * 0.17);
@@ -178,6 +184,18 @@ func _init(ville: Ville) -> void:
 	_flaques.modulate = Color(1, 1, 1, 0)
 	ville.add_child(_flaques)
 	ville.move_child(_flaques, ville.objets.get_index())
+
+
+## 0.15a7 : les rues pavées qu'on goudronne, de 1953 à 1967 ; `an` avec ses décimales.
+var _bitume := -1.0
+
+func regler_bitume(an: float) -> void:
+	var x := snappedf(clampf((an - 1953.0) / 14.0, 0.0, 1.0), 0.005)
+	if x == _bitume:
+		return
+	_bitume = x
+	_ville.sol.regler_bitume(x)
+	_mat_sol.set_shader_parameter("bitume", x)
 
 
 ## Met la ville à la saison : "hiver" pose la neige, "automne" les flaques, le reste les retire. En fondu.

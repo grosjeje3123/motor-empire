@@ -1666,6 +1666,21 @@ func _reglages(v: VBoxContainer) -> void:
 	hs.add_child(plus)
 	hs.add_child(U.bouton("Couper / remettre", func(): Sons.coupe = not Sons.coupe; Sons.enregistrer(); dire.call()))
 	v.add_child(hs)
+	var hm := U.hbox(8)                  # 0.15a7 : la musique a son propre volume
+	hm.add_child(U.label("Musique", 18, S.ENCRE_DOUCE))
+	var nm := U.label("", 18, S.ENCRE, 700)
+	nm.custom_minimum_size.x = 150
+	nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var dire_m := func(): nm.text = "aucune" if Sons.musique <= 0.001 else "%d %%" % int(round(Sons.musique * 100))
+	dire_m.call()
+	for pas in [-0.1, 0.1]:
+		var bm := U.bouton("−" if pas < 0 else "+", func(): Sons.musique = snappedf(Sons.musique + pas, 0.1); Sons.enregistrer(); dire_m.call())
+		bm.custom_minimum_size.x = 62
+		bm.set_meta("musique", pas)
+		hm.add_child(bm)
+		if pas < 0:
+			hm.add_child(nm)
+	v.add_child(hm)
 	var cs := CheckBox.new()
 	cs.text = "Saisons sur la ville : lumière, pluie, neige, réverbères"
 	cs.tooltip_text = "À décocher si la tablette peine à afficher la ville."
@@ -1909,7 +1924,12 @@ const GUIDE := [
 	["Ateliers et après-vente", "Chaque voiture que vous vendez reste des années dans les rues. Une concession peut ouvrir un [b]atelier[/b] (fenêtre « Gérer la concession ») : les voitures de votre marque qui roulent dans ses quartiers y viennent à l'entretien, chaque trimestre.\n· Il coûte son prix d'ouverture et un loyer de mécaniciens : tant que peu de vos voitures roulent dans ces quartiers, il perd de l'argent. La fenêtre chiffre son résultat aujourd'hui et dans deux ans, au rythme de vos ventes.\n· Une marque qu'on peut faire réparer près de chez soi se vend mieux : l'atelier attire aussi des acheteurs.\n· [b]Tarif[/b] : modéré (plus de clients reviennent, plus d'acheteurs attirés), normal, ou élevé (chaque entretien rapporte plus, mais moins de clients reviennent).\nMontclair et Adler ouvrent leurs ateliers quand ils se paient, et règlent leur tarif chaque année."],
 	["Les coups bas", "Depuis la [b]Direction[/b], onglet Concurrents et ville (ou l'usine d'un concurrent sur la carte), « Ouvrir son dossier » : ce qu'on sait de lui, et trois coups, un seul par trimestre.\n· [b]Espionnage[/b] : ses projets de modèles connus pendant un an, et une part de recherche copiée. Découvert : amende et réputation ternie.\n· [b]Débauchage[/b] : son programme de recherche recule, le vôtre avance. Rien d'illégal ; refusé, il reste les frais.\n· [b]Sabotage[/b] : son usine perd la moitié de sa capacité un trimestre et il paie la remise en état. Fait le plus mal à une usine qui tourne à plein : le dossier le dit. Le plus risqué : découvert, grosse amende et réputation en baisse.\nUn coup ne rapporte que bien visé : le dossier chiffre ce qu'il y a à gagner avant de payer.\nMontclair et Adler en usent aussi, surtout contre le constructeur le mieux valorisé. Un [b]service de sécurité[/b] (Direction, onglet Concurrents et ville) réduit leurs chances de plus de moitié."],
 	["La première année guidée", "À la fondation, une case à cocher : pendant 1950, un bandeau sous la barre du haut vous dit quoi regarder, étape par étape (la ville, vos concessions, l'usine, la recherche, la publicité, le bilan, la banque, les terrains, une deuxième voiture, les occasions). Chaque étape se valide quand c'est fait ; on peut en passer une ou arrêter le guide."],
-	["Ce que le jeu ne fait pas encore", "· Une seule carte, mais six visages de ville tirés au sort, comme les quartiers et la première voiture de vos concurrents.\n· L'[b]emplacement de l'usine[/b] est imposé ; seules les concessions se placent.\n· Quatre modèles au catalogue, un par carrosserie ; une seule couleur par marque.\n· Pas d'exportation ni de seconde ville.\n· Les montants sont en [b]francs[/b], à l'échelle du nouveau franc de 1960 pendant toute la partie : avant 1960, on comptait en anciens francs, cent fois plus (une petite voiture valait alors plus de 400 000 F).\n· Les sons sont synthétisés ; pas encore de musique."],
+	["L'usine dans le détail", "· [b]La chaîne[/b] : cinq postes, trente équipes. Le poste le plus lent commande la cadence ; votre directeur les répartit, ou vous le faites. Une machine par poste, une cadence soignée ou forcée.\n· [b]Le parc des voitures neuves[/b] : 40 % de la capacité, agrandissable. Ce qui n'y tient pas se loue dehors et perd de sa valeur.\n· [b]Usines[/b] : trois autres terrains en ville, de 150 à 450 places, qu'on peut réserver à une carrosserie."],
+	["Les grandes décisions", "Suez en 1956, Mai 68, la sécurité en 1970, le choc pétrolier en 1973 : à chacune, trois conduites chiffrées, et vos concurrents choisissent aussi. Sans réponse avant la fin du trimestre, la plus prudente s'applique."],
+	["À l'étranger", "Commerce, onglet [b]À l'étranger[/b]. Belgique (1951), Suisse (1952), Allemagne (1954), Italie (1956) : une agence, des frais fixes, une notoriété qui monte quand on livre. La ville est servie d'abord. Dans le Marché commun, la douane baisse chaque année de 1959 à juillet 1968."],
+	["Banques et enchères", "En plus de la ligne de crédit, [b]trois banques[/b] prêtent, chacune à son taux et à ses conditions (Finances). Un terrain qu'un concurrent veut aussi part [b]aux enchères[/b] : il suit jusqu'à un plafond que personne ne connaît."],
+	["Les défis", "À la fondation, « Un défi court » : quatre parties de cinq à huit ans avec un seul but, rappelé dans la colonne de gauche."],
+	["Ce que le jeu ne fait pas encore", "· Une seule carte, mais six visages de ville tirés au sort, comme les quartiers et la première voiture de vos concurrents.\n· L'emplacement de la [b]première usine[/b] est imposé ; les suivantes se choisissent.\n· Une seule voiture par carrosserie, cinq au plus ; une seule couleur par marque.\n· À l'étranger, vos concurrents de la ville ne se voient pas : ils comptent parmi les rivaux du pays.\n· Les montants sont en [b]francs[/b], à l'échelle du nouveau franc de 1960 pendant toute la partie : avant 1960, on comptait en anciens francs, cent fois plus (une petite voiture valait alors plus de 400 000 F).\n· Les bruits et la musique sont synthétisés."],
 ]
 
 
