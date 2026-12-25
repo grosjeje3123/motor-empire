@@ -32,7 +32,7 @@ static func noter(jeu) -> void:
 		var et := []
 		for x in jeu.etiquettes_modele(c, m):
 			et.append(x[0])
-		modeles.append({"nom": m.name, "corps": m.spec.body, "ligne": jeu.ligne_de(m), "annee": D.START_YEAR + int(m.launch_t / 4),
+		modeles.append({"nom": m.name, "corps": m.spec.body, "ligne": jeu.ligne_de(m), "style": jeu.style_de(m), "annee": D.START_YEAR + int(m.launch_t / 4),
 				"vendues": m.sold_total, "prix": m.price, "retire": m.retired, "etiquettes": et})
 	var plus_haut := 0.0
 	for x in jeu.historique.get(c.name, []):

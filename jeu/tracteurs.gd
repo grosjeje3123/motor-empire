@@ -286,7 +286,7 @@ class _Tracteur extends Sprite2D:
 		hframes = 4
 		vframes = 4
 		offset = Vector2(0, -20)
-		scale = Vector2.ONE * Ville.VOITURE * 2.0 * 82.0 / 62.0        # à l'échelle des voitures
+		scale = Vector2.ONE * Ville.echelle_vehicule(62.0)        # à l'échelle des voitures
 		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		_charger()
 

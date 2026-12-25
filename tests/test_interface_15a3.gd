@@ -81,9 +81,9 @@ func _essai() -> void:
 	var salon = V.new(liste, 1000.0)
 	p.calque_fenetres.add_child(salon)
 	await _attendre(6)
-	var vues: Array = salon._voitures.map(func(sp): return sp.frame)
+	var vues: Array = salon._voitures.map(func(sp): return [sp.region_rect, sp.rotation])
 	await create_timer(1.2).timeout
-	_verifier(vues == [4, 4, 4] and salon._voitures.map(func(sp): return sp.frame) == vues, "au Salon, les trois voitures restent immobiles, de trois quarts avant")
+	_verifier(vues.size() == 3 and vues[0][0].position.x == 0.0 and salon._voitures.map(func(sp): return [sp.region_rect, sp.rotation]) == vues, "au Salon, les trois voitures restent immobiles, de trois quarts avant")
 	await _photo("6_salon")
 	salon.queue_free()
 	await _attendre(3)

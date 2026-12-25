@@ -218,15 +218,18 @@ class Company:
 		return cash - debt - pret + factory_book + dealer_book + D.psum(books) + D.psum(stocks) + survaleur()
 
 	## 0.15a2 : ce que la Bourse ajoute à l'actif net — tant d'années du bénéfice annuel moyen des derniers trimestres,
-	## jamais négatif. Zéro tant que la cote n'est pas active.
+	## jamais négatif. Zéro tant que la cote n'est pas active. 0.15a4 : le cours suit les bénéfices sans s'affoler — la
+	## moyenne sur `cote_trimestres` est elle-même celle des quatre dernières fins de trimestre (les saisons s'annulent, un
+	## mauvais trimestre pèse peu à peu), et une entreprise jeune n'a pas encore douze trimestres de bénéfices : les
+	## trimestres qui manquent comptent pour zéro. Avant, un premier bon trimestre valait douze ans de bénéfices.
 	func survaleur() -> float:
 		if not cote or bankrupt or profit_hist.is_empty():
 			return 0.0
-		var n := mini(cote_trimestres, profit_hist.size())
+		var n := profit_hist.size()
 		var somme := 0.0
-		for i in n:
-			somme += float(profit_hist[profit_hist.size() - 1 - i])
-		return maxf(0.0, cote_multiple * somme * 4.0 / float(n))
+		for i in mini(cote_trimestres + 3, n):       # i : l'ancienneté du trimestre ; il entre en quatre fois et sort en quatre fois
+			somme += float(profit_hist[n - 1 - i]) * minf(1.0, minf((i + 1) / 4.0, (cote_trimestres + 3 - i) / 4.0))
+		return maxf(0.0, cote_multiple * somme * 4.0 / float(cote_trimestres))
 
 	func model_id(m) -> int:
 		return models.find(m)

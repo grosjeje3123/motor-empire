@@ -96,7 +96,7 @@ func _classement() -> void:
 	var p = _principal()
 	droite.add_child(U.titre("Le classement", 24))
 	if Jeu.joueur != null and Jeu.joueur.cote:        # 0.15a2, jeu complet
-		droite.add_child(U.texte("[i]La valeur boursière classe les constructeurs : ce qu'ils possèdent, dettes déduites, plus %d années de leur bénéfice moyen des trois dernières années. Un constructeur qui vit sur ses réserves recule ; celui qui gagne de l'argent aujourd'hui monte.[/i]" % int(Jeu.joueur.cote_multiple), 15))
+		droite.add_child(U.texte("[i]La valeur boursière classe les constructeurs : ce qu'ils possèdent, dettes déduites, plus %d années de leur bénéfice moyen des trois dernières années, lissé sur un an. Un constructeur qui vit sur ses réserves recule ; celui qui gagne de l'argent aujourd'hui monte.[/i]" % int(Jeu.joueur.cote_multiple), 15))
 	else:
 		droite.add_child(U.texte("[i]La valeur de l'entreprise classe les constructeurs : ce que valent l'usine, les concessions, le stock et la trésorerie, dettes déduites.[/i]", 15))
 	var liste: Array = Jeu.world.companies.filter(func(c): return c != null and not c.bankrupt and c.capacity > 0)

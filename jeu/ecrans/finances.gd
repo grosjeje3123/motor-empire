@@ -124,7 +124,7 @@ func _gauche() -> void:
 		gauche.add_child(U.ligne("Valeur boursière", Fmt.money(c.value()), S.ENCRE, 19))
 		if c.dividendes > 0.0:
 			gauche.add_child(U.ligne("Versé aux actionnaires depuis 1961", Fmt.money(c.dividendes), S.ENCRE_DOUCE, 15))
-		gauche.add_child(U.texte("[color=#6b5d4f]La Bourse vous classe : ce que vous possédez, plus %d années du bénéfice moyen des trois dernières années. Chaque fin d'année, la moitié de la caisse qui dépasse votre réserve va aux actionnaires.[/color]" % int(c.cote_multiple), 13))
+		gauche.add_child(U.texte("[color=#6b5d4f]La Bourse vous classe : ce que vous possédez, plus %d années du bénéfice moyen des trois dernières années, lissé sur un an. Chaque fin d'année, la moitié de la caisse qui dépasse votre réserve va aux actionnaires.[/color]" % int(c.cote_multiple), 13))
 	else:
 		gauche.add_child(U.ligne("Valeur de l'entreprise", Fmt.money(c.value()), S.ENCRE, 19))
 	gauche.add_child(U.espace(6))

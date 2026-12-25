@@ -50,9 +50,14 @@ func _initialize() -> void:
 	for t in 12:
 		C.advance(w)
 	var m: T.Company = w.companies[1]
+	# 0.15a4 : la moyenne, sur les quatre dernières fins de trimestre, du bénéfice annuel moyen de douze trimestres
 	var somme := 0.0
-	for x in m.profit_hist.slice(-12):
-		somme += float(x)
+	var nh: int = m.profit_hist.size()
+	for recul in 4:
+		for i in 12:
+			var k: int = nh - 1 - recul - i
+			if k >= 0:
+				somme += float(m.profit_hist[k]) / 4.0
 	var attendu: float = maxf(0.0, float(p["multiple"]) * somme * 4.0 / 12.0)
 	_verifier(m.cote and absf(m.survaleur() - attendu) < 1.0 and absf(m.value() - _comptable(m) - attendu) < 1.0,
 			"la valeur boursière de %s : actif net %d F plus %d années du bénéfice moyen de trois ans, soit %d F de survaleur" % [m.name, int(_comptable(m)), int(p["multiple"]), int(attendu)])
@@ -61,7 +66,18 @@ func _initialize() -> void:
 	perdant.profit_hist = [-50000.0, -80000.0, -20000.0, -10000.0]
 	_verifier(perdant.survaleur() == 0.0, "une entreprise en perte n'a pas de survaleur : jamais négative")
 	perdant.profit_hist = [100000.0, 100000.0]
-	_verifier(absf(perdant.survaleur() - perdant.cote_multiple * 400000.0) < 1.0, "une entreprise jeune est jugée sur ce qu'elle a déjà fait (deux trimestres annualisés)")
+	_verifier(absf(perdant.survaleur() - perdant.cote_multiple * 100000.0 * (0.25 + 0.5) * 4.0 / 12.0) < 1.0, "une entreprise jeune se fait sa cote peu à peu : deux bons trimestres ne valent pas douze ans de bénéfices")
+	perdant.profit_hist = []
+	for i in 20:
+		perdant.profit_hist.append(-300000.0 if i % 4 == 0 else 300000.0)
+	var sv0: float = perdant.survaleur()
+	var bouge := 0.0
+	for i in range(20, 28):
+		perdant.profit_hist.append(-300000.0 if i % 4 == 0 else 300000.0)
+		bouge = maxf(bouge, absf(perdant.survaleur() - sv0))
+	_verifier(bouge < 1.0 and absf(sv0 - perdant.cote_multiple * 600000.0) < 1.0, "un hiver en perte, comme chaque année, ne fait pas bouger la cote")
+	perdant.profit_hist.append(-900000.0)
+	_verifier(absf(perdant.survaleur() - sv0) < sv0 * 0.1, "un très mauvais trimestre la fait baisser peu à peu, pas d'un coup")
 	_verifier(m.dividendes == 0.0, "aucun dividende avant 1961")
 	# on saute en 1961 avec une caisse qui dort
 	w.t = int(p["des_t"]) + 2

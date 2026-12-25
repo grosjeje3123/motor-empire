@@ -1,6 +1,6 @@
 # Motor Empire 0.8 et 0.9 — notes pour la relecture et la session de test
 
-État au 25 décembre 2026, version 0.15-alpha3. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
+État au 25 décembre 2026, version 0.15-alpha4. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 28.
 
 ## Ce que la 0.8 ajoute
 
@@ -18,6 +18,46 @@ partie de onze ans.
 | Transfert de technologie | ingénieur en chef | à partir de 1952, recherche en cours sans brevet | 150 % de ce qui reste à financer ; acquis tout de suite |
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
+
+## Ce que la 0.15a4 apporte : les voitures de 1960–1975, l'échelle, des ouvertures au sort
+
+**Silhouettes (jeu complet).** Quarante carrosseries 3D nouvelles : quatre séries (Moderne, Élégance, Montclair, Adler),
+cinq types de voiture, deux époques. Une voiture garde la silhouette de l'année où elle est sortie, ou de son dernier
+restylage : 1950 jusqu'à la fin de 1960, années soixante de 1961 à 1969, années soixante-dix ensuite. On les voit dans
+les rues, sur les parkings, en vitrine, à la chaîne de l'usine, au Salon, à la une et au musée. Restyler une vieille
+voiture lui donne la ligne du moment ; la fenêtre de modernisation le dit. Les voitures garées prennent aussi les
+couleurs de leur époque, et une voiture sur huit quitte la rue chaque trimestre pour laisser la place aux nouvelles.
+La démonstration ne voit rien de tout cela.
+
+- Modèles : `outils/vehicules3d/epoque/generer.py` (Blender en module Python). Rendus : `rendre_epoque.sh`,
+  `rendre_1950.sh`, `rendre_chaine_epoque.sh`.
+- Planches des rues à 62 px/m au lieu de 82 (la ville en montre 44 au plus) : presque moitié moins de mémoire par
+  planche, y compris pour les voitures de 1950. Les écrans prennent leurs grandes vues dans `assets/voitures_grandes`.
+- Écran Études : dix dessins de GPT (1965 et 1974), découpés par `outils/epoque/voitures_catalogue.py`.
+
+**Une seule échelle pour les véhicules.** Les voitures étaient grossies de 1,94 et les camions de 0,97 : un autobus de
+8,50 m paraissait plus court qu'une berline. Tout ce qui roule est maintenant grossi de 1,42, comme les passants
+(`Ville.echelle_vehicule`). Une voiture tient dans sa place de parking et dans sa file ; dans une queue, la distance suit la
+longueur des deux véhicules (avant, ils se chevauchaient).
+
+**Ouvertures tirées au sort.** À chaque nouvelle partie, les quartiers, les terrains et la première voiture de
+Montclair et d'Adler sont tirés au sort parmi les choix qui rapportent au moins 75 % du meilleur (85 % pour le terrain).
+La même graine redonne la même partie. `IA.setup_ai`, `regles_010.depart`, `tests/test_ouvertures.gd`. Sur les mêmes
+quatorze carrières automatiques jusqu'en 1975, Montclair finit premier 5 fois au lieu de 8, Adler 7, le joueur 2. En
+contrepartie, un concurrent historique fait faillite dans deux carrières (aucune avant), et Bellandi survit 3 fois au
+lieu de 8.
+
+**Valeur boursière lissée.** La cote multipliait par douze ans une moyenne faite, au début, sur un ou deux trimestres :
+un seul bon trimestre ajoutait plus de deux millions. Elle suit maintenant la moyenne de trois ans, lissée sur quatre
+trimestres ; les saisons s'annulent et un accident se paie peu à peu (`types.gd`, `survaleur`). Reste la baisse de
+chaque fin d'année, quand les actionnaires sont payés.
+
+**Icône** : l'écusson de GPT, en icône d'application Android (adaptative) et de fenêtre (`outils/marque/icones.py`).
+
+**Corrigé** : un prototype annonçait comme date de sortie l'année de son dessin.
+
+Fichiers : `jeu/jeu.gd` (`style_a`, `date_style`, `grande_vue`), `jeu/carte.gd`, `jeu/circulation.gd`, `ville/ville.gd`,
+`moteur/ia.gd`, `moteur/types.gd`, `tests/test_interface_15a4.gd`, `tests/test_ouvertures.gd`.
 
 ## Ce que la 0.15a3 apporte : le contenu des années 1960–1975
 

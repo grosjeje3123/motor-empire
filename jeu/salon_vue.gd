@@ -45,16 +45,17 @@ func _init(liste: Array, hauteur: float) -> void:
 			continue
 		var est: Array = STANDS[k]["estrade"]
 		var sp := Sprite2D.new()
-		var rendu: String = "res://assets/voitures3d/" + String(e["chemin"]).get_file()
-		if ResourceLoader.exists(rendu):
-			sp.texture = load(rendu)
-			sp.hframes = 4
-			sp.vframes = 4
-			sp.frame = VUE
+		var gv: Dictionary = Jeu.grande_vue(String(e["chemin"]).get_file().get_basename(), VUE)
+		var px := 82.0
+		if not gv.is_empty():
+			sp.texture = gv["tex"]
+			sp.region_enabled = true
+			sp.region_rect = gv["case"]
+			px = gv["echelle"]
 		else:
 			sp.texture = load(e["chemin"])
 		sp.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		sp.scale = Vector2.ONE * 1.15 * est[2] / LARGEUR_BERLINE
+		sp.scale = Vector2.ONE * 1.15 * est[2] / LARGEUR_BERLINE * 82.0 / px
 		sp.position = Vector2(est[0], est[1] - est[3] * 0.22)
 		if e.get("materiau") != null:
 			sp.material = e["materiau"]

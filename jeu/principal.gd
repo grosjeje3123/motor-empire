@@ -1882,7 +1882,7 @@ const GUIDE := [
 	["Ateliers et après-vente", "Chaque voiture que vous vendez reste des années dans les rues. Une concession peut ouvrir un [b]atelier[/b] (fenêtre « Gérer la concession ») : les voitures de votre marque qui roulent dans ses quartiers y viennent à l'entretien, chaque trimestre.\n· Il coûte son prix d'ouverture et un loyer de mécaniciens : tant que peu de vos voitures roulent dans ces quartiers, il perd de l'argent. La fenêtre chiffre son résultat aujourd'hui et dans deux ans, au rythme de vos ventes.\n· Une marque qu'on peut faire réparer près de chez soi se vend mieux : l'atelier attire aussi des acheteurs.\n· [b]Tarif[/b] : modéré (plus de clients reviennent, plus d'acheteurs attirés), normal, ou élevé (chaque entretien rapporte plus, mais moins de clients reviennent).\nMontclair et Adler ouvrent leurs ateliers quand ils se paient, et règlent leur tarif chaque année."],
 	["Les coups bas", "Depuis la [b]Direction[/b], onglet Concurrents et ville (ou l'usine d'un concurrent sur la carte), « Ouvrir son dossier » : ce qu'on sait de lui, et trois coups, un seul par trimestre.\n· [b]Espionnage[/b] : ses projets de modèles connus pendant un an, et une part de recherche copiée. Découvert : amende et réputation ternie.\n· [b]Débauchage[/b] : son programme de recherche recule, le vôtre avance. Rien d'illégal ; refusé, il reste les frais.\n· [b]Sabotage[/b] : son usine perd la moitié de sa capacité un trimestre et il paie la remise en état. Fait le plus mal à une usine qui tourne à plein : le dossier le dit. Le plus risqué : découvert, grosse amende et réputation en baisse.\nUn coup ne rapporte que bien visé : le dossier chiffre ce qu'il y a à gagner avant de payer.\nMontclair et Adler en usent aussi, surtout contre le constructeur le mieux valorisé. Un [b]service de sécurité[/b] (Direction, onglet Concurrents et ville) réduit leurs chances de plus de moitié."],
 	["La première année guidée", "À la fondation, une case à cocher : pendant 1950, un bandeau sous la barre du haut vous dit quoi regarder, étape par étape (la ville, vos concessions, l'usine, la recherche, la publicité, le bilan, la banque, les terrains, une deuxième voiture, les occasions). Chaque étape se valide quand c'est fait ; on peut en passer une ou arrêter le guide."],
-	["Ce que la démonstration ne fait pas encore", "· Une seule carte (mais six visages de ville, tirés au sort) et onze années (1950–1960) ; deux concurrents, plus Bellandi à partir de 1958.\n· L'[b]emplacement de l'usine[/b] est imposé ; seules les concessions se placent.\n· Pas d'atelier de réparation ni de service après-vente à gérer : la fiabilité joue sur la réputation et les frais de garantie, sans bâtiment.\n· Les prix sont les mêmes dans toutes vos concessions ; pas de remises ni de promotions.\n· Pas de gestion du personnel au-delà des revendications ; pas d'exportation, de compétition ni de bourse.\n· Deux [b]lignes[/b] de carrosserie par type, proches l'une de l'autre et sans effet sur les ventes ; une seule couleur par marque.\n· Les montants sont en [b]francs[/b], à l'échelle du nouveau franc de 1960 pendant toute la partie : avant 1960, on comptait en anciens francs, cent fois plus (une petite voiture valait alors plus de 400 000 F).\n· Une seule sauvegarde (plus sa copie de secours).\n· Les sons sont synthétisés ; pas encore de musique.\n· Montclair et Adler ne prennent pas de décisions permanentes : ils n'ont que les occasions de leurs personnages. Ils n'engagent pas non plus de service de sécurité."],
+	["Ce que le jeu ne fait pas encore", "· Une seule carte, mais six visages de ville tirés au sort, comme les quartiers et la première voiture de vos concurrents.\n· L'[b]emplacement de l'usine[/b] est imposé ; seules les concessions se placent.\n· Quatre modèles au catalogue, un par carrosserie ; une seule couleur par marque.\n· Pas d'exportation ni de seconde ville.\n· Les montants sont en [b]francs[/b], à l'échelle du nouveau franc de 1960 pendant toute la partie : avant 1960, on comptait en anciens francs, cent fois plus (une petite voiture valait alors plus de 400 000 F).\n· Les sons sont synthétisés ; pas encore de musique."],
 ]
 
 
@@ -3434,7 +3434,7 @@ func salon() -> void:
 		for e in ex:
 			var m: T.Model = e[0]
 			col.add_child(_photo_presse(c, m.spec.body, m, Vector2(300, 150)))
-			col.add_child(U.texte(("[b]Prototype[/b] — %s, sortie prévue en %d" % [_la_voiture(c, m), D.START_YEAR + int(m.launch_t / 4)]) if e[1]
+			col.add_child(U.texte(("[b]Prototype[/b] — %s, sortie prévue en %d" % [_la_voiture(c, m), D.START_YEAR + int(Jeu.sortie_prevue(m) / 4)]) if e[1]
 					else "%s (%s, %s)" % [_la_voiture(c, m, true), D.BODIES[m.spec.body].name.to_lower(), Fmt.money(m.price)], 15))
 		stands.add_child(col)
 	var defile := ScrollContainer.new()
@@ -3464,7 +3464,7 @@ func _salon_illustre(v: VBoxContainer, ordre: Array) -> void:
 		var chemin := Jeu.sprite_voiture(c, m.spec.body, m)
 		liste.append({"nom": c.name, "couleur": Jeu.couleur(c), "chemin": chemin,
 				"materiau": Jeu.materiau_marque(c, chemin),
-				"fiche": ("Prototype de " if ex[0][1] else "") + _la_voiture(c, m) + (", sortie prévue en %d" % (D.START_YEAR + int(m.launch_t / 4)) if ex[0][1] else "")})
+				"fiche": ("Prototype de " if ex[0][1] else "") + _la_voiture(c, m) + (", sortie prévue en %d" % (D.START_YEAR + int(Jeu.sortie_prevue(m) / 4)) if ex[0][1] else "")})
 	# sans grand stand du joueur, le stand de devant revient au quatrième exposant (Bellandi, règles 0.10)
 	if liste[0].is_empty() and liste.size() > 3 and not liste[3].is_empty():
 		liste[0] = liste[3]
@@ -3483,7 +3483,7 @@ func _salon_illustre(v: VBoxContainer, ordre: Array) -> void:
 			droite.add_child(U.texte("[i]Pas de stand cette année.[/i]" if c == Jeu.joueur else "[i]Rien de neuf à montrer.[/i]", 15))
 		for e in ex:
 			var m: T.Model = e[0]
-			droite.add_child(U.texte(("[b]Prototype[/b] — %s, sortie prévue en %d" % [_la_voiture(c, m), D.START_YEAR + int(m.launch_t / 4)]) if e[1]
+			droite.add_child(U.texte(("[b]Prototype[/b] — %s, sortie prévue en %d" % [_la_voiture(c, m), D.START_YEAR + int(Jeu.sortie_prevue(m) / 4)]) if e[1]
 					else "%s (%s, %s)" % [_la_voiture(c, m, true), D.BODIES[m.spec.body].name.to_lower(), Fmt.money(m.price)], 15))
 	droite.add_child(U.separateur())
 	droite.add_child(U.titre("Ce qu'en dit la presse", 19))
@@ -4050,7 +4050,8 @@ func _vitrine_marque(e: Dictionary) -> Control:
 		tries.sort_custom(func(a, b): return int(a.get("vendues", 0)) > int(b.get("vendues", 0)))
 		for m in tries.slice(0, 8):
 			var c := U.vbox(0)
-			var chemin := "res://assets/voitures_marque/%s_%s.png" % [Jeu.serie_ligne(String(m.get("ligne", "a"))), String(m.get("corps", "berline"))]
+			var chemin := "res://assets/voitures_marque/%s%s_%s.png" % [Jeu.serie_ligne(String(m.get("ligne", "a"))), String(m.get("style", "")),
+					String(m.get("corps", "berline"))]
 			if ResourceLoader.exists(chemin):
 				var img := U.image(chemin, Vector2(130, 92))
 				var at := AtlasTexture.new()
@@ -4308,21 +4309,19 @@ func journal(i: int = -1) -> void:
 ## La voiture en grand pour la une : une vue de trois quarts de la planche 3D (16 directions), recadrée serrée.
 func _photo_presse(c, body: String, m, taille: Vector2) -> TextureRect:
 	var chemin: String = Jeu.sprite_marque(c, body, m)
-	var rendu := "res://assets/voitures3d/" + chemin.get_file()
-	if not ResourceLoader.exists(rendu):
+	var nom := chemin.get_file().get_basename()
+	var gv := Jeu.grande_vue(nom, 5)                   # trois quarts avant
+	if gv.is_empty():
 		return Jeu.image_voiture(c, body, taille, m)
-	var tex: Texture2D = load(rendu)
-	var cote := tex.get_width() / 4.0
-	var vue := 5                                       # trois quarts avant
+	var cadre: Rect2 = gv["case"]
 	var at := AtlasTexture.new()
-	at.atlas = tex
-	var mx := cote * 0.19
-	var my := cote * 0.27
-	at.region = Rect2((vue % 4) * cote + mx, (vue / 4) * cote + my, cote - 2 * mx, cote - 2 * my)
+	at.atlas = gv["tex"]
+	var mx := cadre.size.x * 0.19
+	var my := cadre.size.x * 0.27
+	at.region = Rect2(cadre.position.x + mx, cadre.position.y + my, cadre.size.x - 2 * mx, cadre.size.y - 2 * my)
 	# 0.10a2 : cadre mesuré sur la planche (outils/vehicules3d/cadres_presse.py), ailerons et pavillons compris
 	var cadres: Dictionary = preload("res://jeu/cadres_presse.gd").CADRES
-	var nom := rendu.get_file().get_basename()
-	if cadres.has(nom) and vue == 5:
+	if cadres.has(nom):
 		at.region = cadres[nom]
 	var tr := TextureRect.new()
 	tr.texture = at

@@ -12,7 +12,7 @@
 extends SceneTree
 
 const CASE := Vector2i(448, 208)
-const PX_M := 96.0
+var PX_M := 96.0                     # --px=88 pour les voitures de 1960–1975, un peu plus longues (0.15a4)
 const PLONGEE := 6.0
 const CLAIR := 0.6                   # la peinture « blanche » : un gris clair, pour garder le modelé sans brûler les reflets
 const BAS := 12.0                    # pixels entre le sol (roues du côté de la caméra) et le bas de la case
@@ -23,6 +23,9 @@ var pivot: Node3D
 
 
 func _initialize() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--px="):
+			PX_M = float(a.trim_prefix("--px="))
 	vue = SubViewport.new()
 	vue.size = CASE
 	vue.transparent_bg = true

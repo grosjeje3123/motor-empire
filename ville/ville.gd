@@ -38,6 +38,18 @@ const BOSQUET_BAS := Vector2(485.5, 834.0)
 ## Cimetière : pointe avant du mur dans le dessin ; le losange y fait 640 px, on lui donne 90 % d'un îlot.
 const CIMETIERE := {"ancre": Vector2(313.1, 502.2), "echelle": 0.9 * 685.0 / 640.0}
 const VOITURE := 0.145 * 0.62 * L / 300.0    # une voiture de 4 m fait 300 px dans son image ; ×0,62 (0.9a9) : à l'échelle des maisons
+## 0.15a4 : une seule échelle pour tout ce qui roule. Un îlot fait 28 m de côté (une place de parking 2,8 m, une chaussée
+## 6,2 m) ; les véhicules sont grossis de 1,42 comme les passants (jeu/pietons.gd), pour rester lisibles. Avant, les
+## voitures l'étaient de 1,94 et les camions de 0,97 : un autobus passait pour plus court qu'une berline.
+const PX_M := L * 0.70711 / 28.0
+const GROSSI := 1.42
+
+
+## L'échelle d'un rendu 3D à px pixels par mètre.
+static func echelle_vehicule(px: float) -> float:
+	return PX_M * GROSSI / px
+
+
 ## Immeubles mitoyens du centre (planche 1) : ancre = coin au sol avant, puis largeurs au sol en pixels de l'image
 ## (face gauche = façade ou arrière, face droite = pignon). « a » = vue côté rue, « b » = vue côté cour.
 const CENTRE := {

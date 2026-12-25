@@ -665,3 +665,12 @@ démonstration, les règles antérieures et les scénarios de référence, rien 
 - **Effet mesuré** sur quatorze carrières de 104 trimestres (graines 31 à 34, sept villes), avec la 0.15a2 puis la
   0.15a3 : le premier change après 1960 dans 4 puis 6 carrières ; Montclair finit premier dans 11 puis 8 ; Bellandi
   survit jusqu'en 1975 dans 0 puis 8. L'écart moyen entre le premier et le deuxième ne se resserre pas (1,5 puis 1,7).
+
+## 32. Règles 0.10 : ouvertures au sort, cote lissée (0.15a4, 25 décembre 2026)
+
+- **Ouvertures** (`regles_010.depart`) : quand la ville a un visage (toute partie neuve du joueur), `setup_ai` tire les
+  deux quartiers, les terrains et la carrosserie de départ des concurrents parmi les choix dont le score atteint
+  `quartier` = 75 %, `terrain` = 85 %, `voiture` = 75 % du meilleur. Tirage propre (`depart:<graine>`), qui ne prend rien
+  au hasard de la partie. Sans visage (parties de référence) : le meilleur choix, comme avant.
+- **Survaleur** (remplace la formule de la section 30) : `multiple` × 4 / 12 × la moyenne, sur les quatre dernières fins
+  de trimestre, de la somme des douze derniers bénéfices. Les trimestres d'avant la fondation comptent pour zéro.

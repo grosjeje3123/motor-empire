@@ -14,9 +14,10 @@ VUE, MARGE, FORMAT = 5, 12, 1.35
 
 lignes = []
 for f in sorted(glob.glob(os.path.join(RACINE, "assets", "voitures3d", "*.png"))):
-    im = Image.open(f).convert("RGBA")
-    cote = im.size[0] // 4
-    x0, y0 = (VUE % 4) * cote, (VUE // 4) * cote
+    grande = os.path.join(RACINE, "assets", "voitures_grandes", os.path.basename(f))      # 0.15a4 : la vue vient de là
+    im = Image.open(grande if os.path.exists(grande) else f).convert("RGBA")
+    cote = im.size[0] // 4 if im.size[0] == im.size[1] else im.size[1]
+    x0, y0 = ((VUE % 4) * cote, (VUE // 4) * cote) if im.size[0] == im.size[1] else ((VUE - 4) * cote, 0)
     case = im.crop((x0, y0, x0 + cote, y0 + cote)).getchannel("A").point(lambda a: 255 if a > 40 else 0)
     b = case.getbbox()
     if b is None:

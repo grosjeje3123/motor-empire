@@ -192,7 +192,7 @@ func _carte_projet(pr: Dictionary) -> Button:
 	var v := U.vbox(3)
 	m.add_child(v)
 	var h := U.hbox(10)
-	h.add_child(U.image("res://assets/catalogue/%s.png" % r["body"], Vector2(120, 70)))
+	h.add_child(U.image(Jeu.image_catalogue(r["body"]), Vector2(120, 70)))
 	var t := U.vbox(0)
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	t.add_child(U.titre(D.BODIES[r["body"]].name, 20))
@@ -416,7 +416,7 @@ func _choix(spec: T.Spec) -> void:
 		var v := U.vbox(2)
 		v.set_anchors_preset(Control.PRESET_FULL_RECT)
 		v.alignment = BoxContainer.ALIGNMENT_CENTER
-		v.add_child(U.image("res://assets/catalogue/%s.png" % k, Vector2(120, 70)))
+		v.add_child(U.image(Jeu.image_catalogue(k), Vector2(120, 70)))
 		var l := U.label(D.BODIES[k].name, 16, S.ENCRE, 600)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v.add_child(l)
@@ -430,7 +430,8 @@ func _choix(spec: T.Spec) -> void:
 	_section("ligne", "Ligne")
 	var compte: bool = w.lignes_actives()
 	if compte:
-		choix.add_child(P.parole("styliste", "« La ligne Moderne est logeable et pratique : les familles et les artisans l'aiment. La ligne Élégance, deux tons et pavillon ivoire, flatte la clientèle aisée mais demande un peu plus de main-d'œuvre. »", 15, 56))
+		choix.add_child(P.parole("styliste", "« La ligne Moderne est logeable et pratique : les familles et les artisans l'aiment. La ligne Élégance, %s, flatte la clientèle aisée mais demande un peu plus de main-d'œuvre. »"
+				% ("quatre phares et toit de vinyle noir" if Jeu.style_projet() == "70" else "deux tons et pavillon ivoire"), 15, 56))
 	var hl := U.hbox(6)
 	for l in Jeu.LIGNES:
 		var bl := _touche(Vector2(0, (176 if compte else 150) + 110 * (S.echelle_texte - 1.0)), l[0] == ligne, func(): ligne = l[0]; _modifie())
@@ -571,14 +572,17 @@ func _fiche(spec: T.Spec) -> void:
 # ----------------------------------------------------------------------------- à gauche : la voiture et ses conséquences
 func _voiture() -> void:
 	U.vider(voiture)
-	var chemin_3d := "res://assets/voitures3d/%s_%s.png" % [Jeu.serie_ligne(ligne), body]
+	var nom_3d := "%s%s_%s" % [Jeu.serie_ligne(ligne), Jeu.style_projet(), body]
+	var gv := Jeu.grande_vue(nom_3d, 5)
 	var img: Control
-	if ResourceLoader.exists(chemin_3d):
+	if not gv.is_empty():
 		# 0.10 : rendu 3D de la carrosserie ; 0.10a18 : vue fixe de trois quarts avant (la rotation, à 16 positions,
 		# saccadait et n'était pas belle)
 		var tour := _Tourniquet.new()
-		tour.texture = load(chemin_3d)
-		tour.material = Jeu.materiau_peinture(chemin_3d.replace("voitures3d", "voitures"))
+		tour.texture = gv["tex"]
+		tour.cadre = gv["case"]
+		tour.serre = preload("res://jeu/cadres_presse.gd").CADRES.get(nom_3d, Rect2())      # 0.15a4 : grande vue, cadrée au plus juste
+		tour.material = Jeu.materiau_peinture(nom_3d)
 		img = tour
 	else:
 		img = Jeu.image_voiture(Jeu.joueur, body, Vector2(0, 110), null, ligne)
@@ -761,17 +765,21 @@ class _Repere extends Control:
 ## Une des 16 vues de la planche 3D (4 × 4), fixe depuis la 0.10a18 (elle tournait seule et au doigt).
 class _Tourniquet extends Control:
 	var texture: Texture2D
-	var vue := 6                      # trois quarts avant, vers le bas à gauche, comme le catalogue
+	var serre := Rect2()              # ce qu'on en montre, s'il est mesuré
+	var cadre := Rect2()              # la case de la vue de trois quarts avant, vers le bas à gauche, comme le catalogue
 
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 	func _draw() -> void:
 		if texture == null:
 			return
-		var cote := texture.get_width() / 4.0
+		var cote := cadre.size.x
 		# la voiture entière, au plus large (coupé et berline étaient rognés) : elles tiennent entre 0,16 et 0,84
-		var src := Rect2(((vue % 4) + 0.13) * cote, ((vue / 4) + 0.28) * cote, cote * 0.74, cote * 0.42)
+		var src := Rect2(cadre.position.x + 0.13 * cote, cadre.position.y + 0.28 * cote, cote * 0.74, cote * 0.42)
+		if serre.has_area():
+			src = serre
 		var k := minf(size.x / src.size.x, size.y / src.size.y)
 		var dst := Rect2((size - src.size * k) / 2.0, src.size * k)
 		draw_texture_rect_region(texture, dst, src)

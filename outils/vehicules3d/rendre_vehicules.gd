@@ -155,10 +155,13 @@ void fragment() {
 		quit()
 		return
 	var n := 1 if args.has("essai") else DIRECTIONS
-	var cote := 4 if n > 1 else 1
-	var planche := Image.create(CASE * cote, CASE * cote, false, Image.FORMAT_RGBA8)
+	var vues: PackedStringArray = String(args.get("vues", "")).split(",", false)      # 0.15a4 : --vues=4,5, côte à côte
+	if not vues.is_empty():
+		n = vues.size()
+	var cote := 4 if n == DIRECTIONS else n
+	var planche := Image.create(CASE * cote, CASE * (4 if n == DIRECTIONS else 1), false, Image.FORMAT_RGBA8)
 	for k in n:
-		var dk := 4 if args.has("essai") else k
+		var dk := int(args.get("vue", "4")) if args.has("essai") else (int(vues[k]) if not vues.is_empty() else k)
 		var a := dk * TAU / DIRECTIONS
 		pivot.rotation.y = PI - a          # l'avant du modèle (-X) tourné vers la direction de marche
 		for f in 3:

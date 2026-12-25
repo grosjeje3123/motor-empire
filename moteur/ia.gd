@@ -684,18 +684,20 @@ static func _open_on_lot(world: T.World, c: T.Company, mem: Dictionary) -> void:
 
 ## Règles 0.7 : un terrain pour chaque concession de départ, le meilleur pour la première voiture une
 ## fois payé le supplément éventuel ; puis paiement des suppléments.
-static func _starting_lots(world: T.World, c: T.Company, spec: T.Spec, price: float) -> void:
+static func _starting_lots(world: T.World, c: T.Company, spec: T.Spec, price: float, des: RandomNumberGenerator = null) -> void:
 	for k in c.dealers.duplicate():
 		var best = null
+		var tous := []
 		c.lots.erase(k)     # le terrain réservé pendant le choix du quartier doit rester candidat
 		for id in E.free_lots(world, k):
 			c.lots[k] = id
 			var gross: float = E.forecast(world, c, null, null, [[spec, price]])[1]
 			var score: float = gross - E.lot_supplement(world, id) / LOT_PAYBACK
+			tous.append([score, id])
 			if best == null or score > best[0]:
 				best = [score, id]
 		if best != null:
-			c.lots[k] = best[1]
+			c.lots[k] = (best if des == null else _au_sort(des, tous, "terrain"))[1]
 		else:
 			# jamais de concession sans terrain en règles 0.7 (elle toucherait tout son quartier gratuitement)
 			c.lots.erase(k)
@@ -716,28 +718,51 @@ static func _try_district(world: T.World, c: T.Company, key: String) -> bool:
 	return true
 
 
-## Installe une IA : ses premières concessions et sa première voiture.
-static func setup_ai(world: T.World, c: T.Company, n_dealers: int = 2) -> void:
+## 0.15a4 : un choix de départ tiré au sort parmi ceux qui rapportent presque autant que le meilleur (regles_010.depart :
+## `quoi` donne la part du meilleur score en dessous de laquelle on n'en veut pas). choix : [[score, …], …].
+static func _au_sort(des: RandomNumberGenerator, choix: Array, quoi: String) -> Array:
+	var haut := -INF
+	for x in choix:
+		haut = maxf(haut, float(x[0]))
+	var bas := haut - absf(haut) * (1.0 - float(D.REGLES_010["depart"][quoi]))
+	var bons := choix.filter(func(x): return float(x[0]) >= bas)
+	return bons[des.randi() % bons.size()]
+
+
+## Installe une IA : ses premières concessions et sa première voiture. des (0.15a4) : le tirage de l'ouverture ; null,
+## le meilleur choix à chaque fois (parties de référence).
+static func setup_ai(world: T.World, c: T.Company, n_dealers: int = 2, des: RandomNumberGenerator = null) -> void:
 	for _i in n_dealers:
 		var best = null
+		var tous := []
 		for d in D.DISTRICTS:
 			if c.dealers.has(d.key) or not _try_district(world, c, d.key):
 				continue
 			var found = best_design(world, c, c.dealers + [d.key])
 			c.lots.erase(d.key)
 			var score: float = found[0] if found != null else 0.0
+			tous.append([score, d.key])
 			if best == null or score > best[0]:
 				best = [score, d.key]
+		if des != null:
+			best = _au_sort(des, tous, "quartier")
 		c.dealers.append(best[1])
 		_try_district(world, c, best[1])
 	var bd: Array = best_design(world, c)
+	if des != null:
+		var voitures := []
+		for corps in D.BODIES.keys():
+			var x = best_design(world, c, null, [corps])
+			if x != null:
+				voitures.append(x)
+		bd = _au_sort(des, voitures, "voiture")
 	var spec: T.Spec = bd[1]
 	var price: float = bd[2]
 	var units: Dictionary = E.forecast(world, c, null, null, [[spec, price]])[0]
 	var need: float = 1.15 * D.psum(units.values())
 	_found_for(c, need)
 	if world.regles != "0.6":
-		_starting_lots(world, c, spec, price)
+		_starting_lots(world, c, spec, price, des)
 	E.order_model(world, c, ai_name(c, spec), spec, price, true)
 	c.spend = {}
 	c.ai_mem["model_t"] = 0
@@ -826,19 +851,23 @@ static func new_world(seed: int = 0, player_ai: bool = false, archetype = null, 
 	world.regles = regles
 	if visage != "" and world.regles_010():
 		donner_visage(world, visage)       # avant l'installation des concurrents : ils s'installent dans cette ville-là
+	var des: RandomNumberGenerator = null
+	if visage != "" and world.regles_010() and D.REGLES_010.has("depart"):
+		des = RandomNumberGenerator.new()          # 0.15a4 : tirage propre, comme le visage : il ne prend rien au hasard de la partie
+		des.seed = hash("depart:%d" % world.seed)
 	if rival:
 		var montclair := T.Company.new("Montclair", true, D.MONTCLAIR_BIAS)
 		montclair.ai_mem.merge(D.MONTCLAIR_STYLE, true)
 		if regles != "0.6":
 			montclair.cost_mult = cout_rivaux
 		world.companies.append(montclair)
-		setup_ai(world, montclair)
+		setup_ai(world, montclair, 2, des)
 		if regles != "0.6":
 			var adler := T.Company.new("Adler", true, D.ADLER_BIAS)
 			adler.ai_mem.merge(D.ADLER_STYLE, true)
 			adler.cost_mult = cout_rivaux
 			world.companies.append(adler)
-			setup_ai(world, adler)
+			setup_ai(world, adler, 2, des)
 	if archetype != null:
 		var bot := T.Company.new(archetype)
 		if regles != "0.6":

@@ -483,7 +483,8 @@ func _garer() -> void:
 		elif r.randf() < 0.6:
 			# 0.10a18 : sur les parkings, la plupart des voitures ont une couleur d'époque (noir, gris, beige…) : les
 			# couleurs des marques restent dans les rues et les vitrines (au parking de la gare, tout était bleu Montclair)
-			var m := _teinte_epoque(chemin, TEINTES_EPOQUE[r.randi_range(0, TEINTES_EPOQUE.size() - 1)])
+			var teintes: Array = TEINTES_70 if "70_" in chemin.get_file() else (TEINTES_60 if "60_" in chemin.get_file() else TEINTES_EPOQUE)
+			var m := _teinte_epoque(chemin, teintes[r.randi_range(0, teintes.size() - 1)])
 			if m != null:
 				sp.material = m
 		if sp.hframes > 1:
@@ -1012,6 +1013,9 @@ func _circuler(q: String, delta: float) -> void:
 	var vieilles: int = quota["vieilles"]
 	_attente[q] = _rng.randf_range(0.4, 1.2) * 4.0 / maxi
 	_circulation.reduire(q, maxi)
+	if Jeu.world.complet() and Jeu.world.t >= 44 and int(_renouvele.get(q, -1)) != Jeu.world.t:
+		_renouvele[q] = Jeu.world.t                # 0.15a4 : une voiture sur huit par trimestre, la rue rajeunit en deux ans
+		_circulation.renouveler(q, int(ceil(maxi / 8.0)))
 	var n: int = _circulation.nombre(q)
 	# véhicules de ville (livraisons, autobus) : hors marché, une part de la circulation, et un peu de vie
 	# même avant les premières ventes
@@ -1175,7 +1179,7 @@ func _sprite_deux_roues(nom: String) -> Sprite2D:
 func _peindre(sp: Sprite2D, chemin: String, marque) -> void:
 	if marque is Color and Jeu.joueur != null and marque == Jeu.couleur(Jeu.joueur):
 		sp.material = Jeu.materiau_peinture(chemin)
-	elif marque is Color and marque in Jeu.COULEURS_VENUS.values() and (chemin.get_file().begins_with("elegance_") or chemin.get_file().begins_with("moderne_")):
+	elif marque is Color and marque in Jeu.COULEURS_VENUS.values() and _famille(chemin) in ["elegance", "moderne"]:
 		sp.material = Jeu.materiau_couleur(marque)          # règles 0.10 : Bellandi, en rouge
 
 
@@ -1238,14 +1242,25 @@ func compte_circulation() -> Dictionary:
 ## Couleurs de carrosserie des années cinquante, pour les voitures garées.
 const TEINTES_EPOQUE := [Color("1e1f22"), Color("2a2c30"), Color("5d6166"), Color("8c8f91"), Color("c8bea5"), Color("e6dcc4"),
 		Color("2f4a3a"), Color("5b2a2a"), Color("23324f"), Color("7a6a4f"), Color("9fb3b9")]
+## 0.15a4 : les années soixante s'éclaircissent, les années soixante-dix osent l'orange, le vert et le jaune.
+const TEINTES_60 := [Color("2a2c30"), Color("8c8f91"), Color("e6dcc4"), Color("e9e6dc"), Color("7fa6bf"), Color("4f7f8c"), Color("b7a98a"),
+		Color("8a2f2a"), Color("3f5f4a"), Color("23324f"), Color("c9b98f")]
+const TEINTES_70 := [Color("cf6a24"), Color("d0a02a"), Color("6f7a34"), Color("7a4a2a"), Color("e9e6dc"), Color("a9adb0"), Color("a8322a"),
+		Color("4f7f3a"), Color("3f74a3"), Color("c8b48a"), Color("33363a")]
 const SOURCES_PEINTURE := {"montclair": [0.6034, 0.486], "adler": [0.91, 0.404], "moderne": [0.4132, 0.31], "elegance": [0.4132, 0.31],
 		"minerva": [0.4132, 0.31], "ancienne": [0.4132, 0.31]}
 var _mat_epoque := {}
+var _renouvele := {}                 # quartier -> trimestre du dernier renouvellement des voitures de la rue
+
+
+## La série d'une planche, sans son époque : « moderne » pour moderne60_berline.png.
+static func _famille(chemin: String) -> String:
+	return chemin.get_file().get_slice("_", 0).rstrip("0123456789")
 
 
 ## Repeint une voiture (rendu 3D ou dessin) dans une couleur donnée, quelle que soit la teinte de sa planche.
 func _teinte_epoque(chemin: String, col: Color) -> Material:
-	var famille := chemin.get_file().get_slice("_", 0)
+	var famille := _famille(chemin)
 	if not SOURCES_PEINTURE.has(famille):
 		return null
 	var cle := famille + col.to_html(false)
@@ -1259,6 +1274,11 @@ func _teinte_epoque(chemin: String, col: Color) -> Material:
 	return _mat_epoque[cle]
 
 
+## Longueur des véhicules qui ne font pas celle d'une voiture (mètres) : la distance de sécurité en dépend.
+const LONGUEURS := {"autobus": 8.5, "camion_brasserie": 6.4, "camion_citerne": 6.5, "camion_laitier": 6.2, "camion_plateau": 6.3,
+		"porte_voitures": 11.0, "triporteur": 2.8}
+
+
 ## Sprite d'un véhicule : rendu 3D en 16 directions s'il existe (assets/voitures3d/), sinon le dessin vu de l'avant.
 func _sprite_vehicule(chemin: String) -> Sprite2D:
 	var sp := Sprite2D.new()
@@ -1268,11 +1288,14 @@ func _sprite_vehicule(chemin: String) -> Sprite2D:
 		sp.texture = _texture(rendu)
 		sp.hframes = 4
 		sp.vframes = 4
-		sp.scale *= 2.0                # planches rendues à 82 px/m puis réduites de moitié (assez au zoom maximal)
-		if chemin.get_file() == "porte_voitures.png":
-			sp.scale *= 2.0            # 0.10a10 : rendu à 41 px/m (onze mètres de long : une planche deux fois moins lourde)
-		elif chemin.get_file().begins_with("ancienne_"):
-			sp.scale *= 82.0 / 56.0    # 0.13a1 : les voitures d'avant-guerre sont rendues à 56 px/m
+		var nom := chemin.get_file().get_basename()
+		var px := 41.0                 # camions, autobus, fourgonnettes, porte-voitures : planches à 41 px/m
+		if nom.begins_with("ancienne_"):
+			px = 56.0                  # 0.13a1 : les voitures d'avant-guerre
+		elif SOURCES_PEINTURE.has(_famille(chemin)):
+			px = 62.0                  # 0.15a4 : les voitures des constructeurs
+		sp.scale = Vector2.ONE * Ville.echelle_vehicule(px)
+		sp.set_meta("demi", float(LONGUEURS.get(nom, 4.4)) * Ville.GROSSI / 56.0)      # sa demi-longueur, en côtés d'îlot
 	else:
 		sp.texture = _texture(chemin)
 	sp.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -1664,7 +1687,7 @@ func _rouler_essais(delta: float) -> void:
 			var chemin := Jeu.sprite_voiture(Jeu.joueur, m.spec.body, m)
 			var sp := _sprite_vehicule(chemin)
 			sp.set_meta("marque", Jeu.couleur(Jeu.joueur))
-			var an := D.START_YEAR + int(m.launch_t / 4)
+			var an := D.START_YEAR + int(Jeu.sortie_prevue(m) / 4)
 			var fiche: String = ("Prototype de la %s en essais, sortie prévue en %d" % [m.name, an]) if modeles[k][1] \
 					else ("Essais au circuit : " + _fiche_voiture(Jeu.joueur, m))
 			sp.set_meta("fiche", fiche)

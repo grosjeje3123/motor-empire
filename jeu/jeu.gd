@@ -241,6 +241,65 @@ const SERIES := {"a": "moderne", "b": "elegance"}
 
 static func serie_ligne(l: String) -> String:
 	return SERIES.get(l, "moderne")
+
+
+## 0.15a4 : la carrosserie change avec les années (jeu complet). Une voiture garde la silhouette de l'année où elle est
+## sortie, ou de son dernier restylage : « » jusqu'à la fin de 1960, « 60 » de 1961 à 1969, « 70 » ensuite. Les planches
+## s'appellent moderne60_berline, adler70_coupe… (outils/vehicules3d/epoque/generer.py).
+const STYLE_60 := 44
+const STYLE_70 := 80
+
+
+func style_a(t: int) -> String:
+	if world == null or not world.complet() or t < STYLE_60:
+		return ""
+	return "60" if t < STYLE_70 else "70"
+
+
+## Le trimestre où ce modèle est (ou sera) en concession pour la première fois.
+func sortie_prevue(m: T.Model) -> int:
+	return m.launch_t if m.dev_left <= 0 else world.t + m.dev_left
+
+
+## Le trimestre où sa carrosserie a été dessinée : la sortie, ou le dernier restylage. Les compteurs d'un modèle retiré
+## s'arrêtent, et son âge avec eux : ses voitures roulent encore avec la même silhouette.
+func date_style(m: T.Model) -> int:
+	if m == null:
+		return world.t if world != null else 0
+	return sortie_prevue(m) + (maxi(0, m.q_on_sale - m.q_style) if m.dev_left <= 0 else 0)
+
+
+func style_de(m: T.Model) -> String:
+	return "" if m == null or world == null else style_a(date_style(m))
+
+
+## La silhouette qu'aurait une voiture dessinée aujourd'hui : elle sort dans D.DEV_QUARTERS trimestres.
+func style_projet() -> String:
+	return style_a(world.t + D.DEV_QUARTERS) if world != null else ""
+
+
+## Le dessin de l'écran de conception (assets/catalogue) : celui de l'époque s'il existe, sinon celui de 1950.
+func image_catalogue(body: String) -> String:
+	var s := style_projet()
+	var chemin := "res://assets/catalogue/%s%s.png" % [body, s]
+	return chemin if s != "" and ResourceLoader.exists(chemin) else "res://assets/catalogue/%s.png" % body
+
+
+## Les grandes vues d'une voiture (conception, Salon, une du journal), pour « vue » (4 à 6, trois quarts avant) :
+## {"tex", "case" (la région de la vue), "echelle" (pixels par mètre)} ; vide sans planche. Les voitures de 1950 les
+## prennent dans leur planche de seize directions ; les suivantes ont les leurs (assets/voitures_grandes).
+static func grande_vue(nom: String, vue: int) -> Dictionary:
+	var grande := "res://assets/voitures_grandes/%s.png" % nom
+	if ResourceLoader.exists(grande):
+		var tg: Texture2D = load(grande)
+		var h := float(tg.get_height())
+		return {"tex": tg, "case": Rect2(h * (clampi(vue, 4, 6) - 4), 0, h, h), "echelle": 112.0}
+	var planche := "res://assets/voitures3d/%s.png" % nom
+	if not ResourceLoader.exists(planche):
+		return {}
+	var tp: Texture2D = load(planche)
+	var c := tp.get_width() / 4.0
+	return {"tex": tp, "case": Rect2((vue % 4) * c, (vue / 4) * c, c, c), "echelle": 82.0}
 ## Première année guidée (jeu/principal.gd) : -1 si le didacticiel est arrêté ou terminé, sinon l'étape en cours.
 var guide_etape := -1
 var lecons := false               # après la première année : une explication quand la partie y arrive (0.9a4)
@@ -483,6 +542,10 @@ func initiale(c: T.Company) -> String:
 ## Préfixe des rendus d'une voiture : le joueur roule en « moderne » (ligne a) ou « elegance » (ligne b), repeints à
 ## sa couleur ; Adler et Montclair gardent leurs propres planches.
 func marque_sprite(c: T.Company, m: T.Model = null) -> String:
+	return _serie_marque(c, m) + style_de(m)
+
+
+func _serie_marque(c: T.Company, m: T.Model) -> String:
 	if c == joueur:
 		return serie_ligne(ligne_de(m))
 	if c.name == "Kessler":
@@ -525,7 +588,7 @@ func sprite_marque(c: T.Company, body: String, m: T.Model = null) -> String:
 func image_voiture(c: T.Company, body: String, taille: Vector2, m: T.Model = null, ligne: String = "") -> TextureRect:
 	var chemin := sprite_marque(c, body, m)
 	if c == joueur and ligne != "":
-		chemin = "res://assets/voitures_marque/%s_%s.png" % [serie_ligne(ligne), body]
+		chemin = "res://assets/voitures_marque/%s%s_%s.png" % [serie_ligne(ligne), style_de(m) if m != null else style_projet(), body]
 	var img := U.image(chemin, taille)
 	# les rendus laissent une large marge autour de la voiture : on la rogne, la même pour toutes
 	var rogne := AtlasTexture.new()

@@ -325,6 +325,14 @@ func _essai(i: int) -> void:
 	_principal().fenetre(v, 680)
 
 
+## 0.15a4 : restyler une voiture d'une autre époque lui donne la silhouette du moment (deux trimestres de travaux).
+static func _effet_restylage(m: T.Model) -> String:
+	var apres: String = Jeu.style_a(Jeu.world.t + 2)
+	if apres != Jeu.style_de(m):
+		return "elle prend la ligne des années %s" % ("soixante" if apres == "60" else "soixante-dix")
+	return "la ligne redevient neuve"
+
+
 # --- modernisation : restylage et/ou nouveau moteur
 var _mod := {}
 
@@ -344,7 +352,7 @@ func _fenetre_mod() -> void:
 	v.add_child(U.titre("Moderniser la %s" % m.name, 26, S.BORDEAUX))
 	v.add_child(U.texte("La version actuelle reste en vente pendant les travaux. Restylage : nouvelle ligne, finition et options, en 2 trimestres. Nouveau moteur : 1 trimestre.", 16))
 	var cr := CheckBox.new()
-	cr.text = "Restylage (%s)" % ("déjà fait deux fois" if m.generation >= D.MAX_GENERATIONS else "la ligne redevient neuve")
+	cr.text = "Restylage (%s)" % ("déjà fait deux fois" if m.generation >= D.MAX_GENERATIONS else _effet_restylage(m))
 	cr.button_pressed = _mod["restyle"]
 	cr.disabled = m.generation >= D.MAX_GENERATIONS
 	cr.focus_mode = Control.FOCUS_NONE

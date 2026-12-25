@@ -12,7 +12,8 @@ const Ville = preload("res://ville/ville.gd")
 const ACCEL := 0.55                 # côtés d'îlot par seconde²
 const FREIN := 1.6
 const RAYON := 0.10                 # rayon des virages
-const ECART := 0.21                 # distance de sécurité (centre à centre), pour des voitures à l'échelle (0.9a9)
+const ECART := 0.245                # distance de sécurité (centre à centre) entre deux voitures (4,4 m, grossies de 1,42)
+const DEMI := 0.112                 # demi-longueur d'une voiture ; les autres véhicules portent la leur (« demi »)
 const ZONE := 0.16                  # rayon d'un carrefour pour la priorité
 
 var voies_par_noeud := {}
@@ -299,6 +300,12 @@ func entrer(k: int, sp: Sprite2D, q: String, depuis: Vector2) -> bool:
 	return true
 
 
+static func _demi(a: Dictionary) -> float:
+	if not a.has("demi"):
+		a["demi"] = float(a["sp"].get_meta("demi", DEMI)) if is_instance_valid(a.get("sp")) else DEMI
+	return a["demi"]
+
+
 ## Quand le parc d'un quartier baisse, les voitures en trop quittent la ville par la route (ou, sans route de
 ## sortie, finissent leur chemin et s'effacent).
 func reduire(q: String, maxi: int) -> void:
@@ -311,6 +318,19 @@ func reduire(q: String, maxi: int) -> void:
 					a["partir"] = true
 				else:
 					a["sortir"] = true
+
+
+## 0.15a4 : les plus anciennes voitures de la rue s'en vont, d'autres prendront leur place : sans cela, un quartier plein
+## gardait pour toujours les silhouettes de ses débuts.
+func renouveler(q: String, combien: int) -> int:
+	var n := 0
+	for a in autos:
+		if n >= combien:
+			break
+		if a["q"] == q and not a.get("partir", false) and not a.get("sortir", false) and not a.has("vers_sortie"):
+			a["partir" if sorties.is_empty() else "sortir"] = true
+			n += 1
+	return n
 
 
 ## Voitures du quartier qui y restent (celles qui s'en vont ne comptent plus).
@@ -435,8 +455,10 @@ func _pas(delta_tous: float, parite: int) -> void:
 				continue
 			var rel: Vector2 = (o["p"] as Vector2) - ap
 			var devant := rel.dot(adir)
-			if devant > 0.0 and devant < ECART * 1.6 and absf(rel.cross(adir)) < 0.035:
-				cible = minf(cible, a["vmax"] * clampf((devant - ECART * 0.75) / (ECART * 0.8), 0.0, 1.0))
+			# 0.15a4 : pare-chocs contre pare-chocs, chacun avec sa longueur (avant, une file se chevauchait à moitié)
+			var e: float = _demi(a) + _demi(o) + 0.012
+			if devant > 0.0 and devant < e * 1.6 and absf(rel.cross(adir)) < 0.035:
+				cible = minf(cible, a["vmax"] * clampf((devant - e) / (e * 0.5), 0.0, 1.0))
 		# 0.11a5 : un passant sur la chaussée, devant soi le long du trajet (virages compris) : on ralentit, on s'arrête
 		if not passants.is_empty() and _passant_devant(a, s):
 			cible = 0.0

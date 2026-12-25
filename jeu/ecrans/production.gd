@@ -350,12 +350,12 @@ func _chaine(c: T.Company, w: T.World) -> Control:
 		var n: float = float(m.last.get("prod", 0)) if m.last.has("prod") else units.get(m, 0.0)
 		if not m.auto_prod:
 			n = maxf(n, float(m.target))
-		parts.append([m.spec.body, maxf(n, 0.0), Jeu.serie_ligne(Jeu.ligne_de(m))])
+		parts.append([m.spec.body, maxf(n, 0.0), Jeu.marque_sprite(c, m)])
 		total += maxf(n, 0.0)
 	if total <= 0.0:
 		for m in c.active_models():
 			file.append(m.spec.body)
-			series.append(Jeu.serie_ligne(Jeu.ligne_de(m)))
+			series.append(Jeu.marque_sprite(c, m))
 	else:
 		# fabrication par séries : un modèle occupe toute la chaîne un moment (au moins six voitures de suite, assez
 		# pour la remplir), puis le suivant ; la longueur des séries suit la production
