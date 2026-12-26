@@ -62,6 +62,10 @@ réponse, la conduite prudente s'applique à la fin du trimestre. Les deux derni
 
 **Des goûts plus marqués selon la ville.** La meilleure première voiture change : coupé ou berline chez les notables,
 utilitaire dans la ville d'ateliers, coupé à la mer, citadine dans la ville ouvrière, break dans la ville de familles.
+Mesure sur douze carrières automatiques jusqu'en 1975, avant et après : le rang moyen du joueur ne bouge pas (2,9 puis 2,8),
+mais tout se joue à la première voiture. Une ouverture populaire bien choisie finit première avec deux fois la valeur du
+deuxième ; une ouverture sur le coupé finit troisième ou quatrième. C'était déjà vrai en 0.15a4. À revoir : les concurrents
+suivent trop tard (deux à quatre ans) un segment qui rapporte.
 
 **En ville**, autobus, camions et camionnettes de 1965–1975 remplacent peu à peu ceux de 1950 (1963 à 1972).
 **Bellandi et Kessler** reçoivent de l'argent frais de leur maison mère, trois et deux fois au plus.

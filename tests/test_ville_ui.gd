@@ -51,8 +51,11 @@ func _essai() -> void:
 	p.fermer_fenetres()
 
 	print("Fondation : deux terrains précis")
-	p._fondation_usine()
-	await _attendre()
+	for essai in 12:                     # 0.15a4 : les concurrents s'installent au hasard ; il nous faut deux terrains libres au résidentiel
+		p._fondation_usine()
+		await _attendre()
+		if E.free_lots(jeu.world, "residentiel").size() >= 2 and E.free_lots(jeu.world, "centre").size() >= 1 and E.free_lots(jeu.world, "ouvrier").size() >= 1:
+			break
 	p._fondation_quartiers()
 	var ville = p.ecrans["ville"]
 	var carte = ville.carte

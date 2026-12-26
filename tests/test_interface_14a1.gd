@@ -240,7 +240,7 @@ func _essai() -> void:
 	await _attendre(10)
 	var ind = D.DISTRICT["industriel"]
 	var i_ut: int = D.ATTRS.find("utilite")
-	_verifier(jeu.world.visage == "ateliers" and jeu.world.poids_de(ind)[i_ut] > ind.w[i_ut] and "l'utilité compte bien plus" in jeu.phrase_visage(),
+	_verifier(jeu.world.visage == "ateliers" and jeu.world.poids_de(ind)[i_ut] > ind.w[i_ut] and "l'utilité écrase tout le reste" in jeu.phrase_visage(),
 			"ville d'ateliers : l'utilité pèse plus dans le quartier industriel, et la fondation le dit")
 	await _photo("5_ville_d_ateliers")
 	_fonder(["centre", "industriel"])

@@ -558,7 +558,7 @@ func _essai() -> void:
 				for nd in st["noeuds"]:
 					if nd is Sprite2D and nd.texture.resource_path.contains("/chantier/"):
 						etapes += 1
-		var tous_pavillons: bool = cro.sites.all(func(st): return st["etat"] != "chantier" or st["fam"] == "pavillons")    # un lotissement sort de terre sans grue
+		var tous_pavillons: bool = cro.sites.all(func(st): return st["etat"] != "chantier" or st["fam"] == "pavillons" or int(st["annee"]) >= 1952)    # un lotissement, et les immeubles de la Reconstruction, montent par le bas
 		_verifier(decor_ok and (etapes > 0 or tous_pavillons), "les chantiers ont leur décor (grue, baraque, bétonnière…) et leurs étapes de construction (%d dessins)" % etapes)
 		jeu.world.t = t_av
 		jeu.chantiers_debuts = debuts_av

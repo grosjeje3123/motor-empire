@@ -112,8 +112,8 @@ func _essai() -> void:
 	_verifier(p.fenetre_ouverte == "direction" and "Vos concurrents" in _textes(p.cadre), "onglet « Concurrents et ville » : il a quitté les concessions")
 	p.aller("reseau")
 	await _attendre(8)
-	_verifier(p.fenetre_ouverte == "reseau" and p.onglets.get_child_count() == 2 and p.titre_cadre.text == "Commerce Minerva" and "notoriété" in p.sous_titre_cadre.text,
-			"le Commerce : concessions et publicité (%s — %s)" % [p.titre_cadre.text, p.sous_titre_cadre.text])
+	_verifier(p.fenetre_ouverte == "reseau" and p.onglets.get_child_count() == 3 and p.titre_cadre.text == "Commerce Minerva" and "notoriété" in p.sous_titre_cadre.text,
+			"le Commerce : concessions, publicité, étranger (%s — %s)" % [p.titre_cadre.text, p.sous_titre_cadre.text])
 	_verifier(not p.lectures.visible, "une fenêtre ouverte cache les lectures de la carte")
 	p._annuaire()
 	await _attendre(5)

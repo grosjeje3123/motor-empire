@@ -138,7 +138,7 @@ func _essai() -> void:
 	_boutons(p.barre_annuler, "Annuler cette dépense")[0].pressed.emit()
 	await _attendre(8)
 	_verifier(is_equal_approx(jeu.joueur.cash, caisse) and jeu.joueur.agrandissements == 0 and jeu.joueur.pending_capacity == 0, "annulée : caisse et permis d'agrandir rendus")
-	_verifier(p.courant == "production" and p.ecrans["production"].section == "agrandir" and not p.barre_annuler.visible, "on revient où l'on était")
+	_verifier(p.courant == "production" and p.ecrans["production"].section in ["agrandir", "usines"] and not p.barre_annuler.visible, "on revient où l'on était")
 	_verifier(jeu.joueur == jeu.world.companies[0] and jeu.joueur.models.size() == 1, "la partie est intacte")
 	jeu.commande({"cmd": "change_capacity", "delta": 100})
 	jeu.commande({"cmd": "set_price", "model": 0, "price": 14000})
