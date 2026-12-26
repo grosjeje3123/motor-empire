@@ -19,6 +19,51 @@ partie de onze ans.
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
 
+## Ce que la 0.16a1 apporte : un classement qui bouge, un bureau, des exportations justes
+
+Réponse à l'audit de la 0.15a7. Les règles valent dans les parties neuves ; les parties en cours gardent les leurs.
+
+**Les remontées.** Cause trouvée : dès 1959, les usines des concurrents étaient à leur taille limite et vendaient le même
+nombre de voitures seize ans de suite. Cinq règles : un agrandissement de plus en 1960, 1965 et 1971 (sauf au-delà de 40 % de
+la ville) ; les concurrents bâtissent aussi sur les terrains de la carte ; ils suivent un segment qui rapporte en trois
+trimestres ; une marque qui dépasse 35 % des ventes de la ville lasse ; les directions changent, un premier s'endort, un
+dernier ose. Les nouvelles et la fenêtre Concurrents le disent.
+
+Mesure : carrières automatiques jusqu'en 1975, cinq ouvertures, sept villes (14 avant, 100 après).
+
+| | Visé par l'audit | 0.15a7 | 0.16a1 |
+|---|---|---|---|
+| Premier fin 1955, encore premier fin 1975 | 40 à 60 % | 79 % | 55 % |
+| Dernier fin 1955, premier fin 1975 | 10 à 20 % | 7 % | 18 % |
+| Changements durables de premier | 2 à 5 | 1,0 | 1,5 |
+| Constructeurs en vie en 1975 | 3 à 5 | 3,8 | 3,5 |
+| Trimestres seul sur sa carrosserie (médiane) | 2 à 5 | 8 | 5 |
+
+Reste : le premier change trop peu (une carrière sur cinq n'en voit aucun). L'ouverture compte encore : la citadine finit
+première 17 fois sur 20, le coupé 2 fois sur 20. La citadine ne donne pourtant pas une avance immédiate : dans plusieurs
+carrières elle reste derrière jusqu'en 1961 ; elle grandit mieux ensuite. Le joueur automatique ne s'endort jamais et produit
+7 % moins cher que ses concurrents : un vrai joueur aura d'autres résultats.
+
+**Le bureau du directeur.** « À votre attention », à gauche : rouge, orange, vert, avec le bouton qui mène à la décision ; la
+ligne part quand c'est réglé, « Vu » la met de côté un an et demi. La fenêtre du bureau montre tout, et le calendrier.
+
+**À l'étranger.** L'audit avait raison : des voitures restaient au parc pendant que des clients attendaient. Partage au plus
+fort reste, vérifié sur 3 000 cas tirés au sort. Chaque pays montre la demande et ce que l'usine peut livrer.
+
+**Aux enchères** : la caisse après l'achat, le temps de remboursement, ce que le concurrent y vendrait.
+
+**Prévisions, vérifiées** (quatre parties, 1950–1960, `tests/diag_previsions.gd`) : la demande annoncée en ville est juste à 15 %
+près 93 fois sur cent (médiane 1,01) ; à l'étranger la moyenne est juste (1,04) mais un trimestre donné varie davantage
+(57 fois sur cent à 15 % près), car il s'agit de petits nombres.
+
+**Vue lointaine.** Les images les plus lentes ne venaient pas des points de la circulation : à chaque voiture qui partait, le
+jeu recomptait les antennes et les vitrines de toute la ville, et relisait les images du train. Temps du script, image la plus
+lente sur cent, sur la machine d'essai : 13 → 1,5 ms de très loin, 21 → 9 ms de loin. Les réclames ont rejoint l'image
+commune de la vue lointaine. Non mesuré sur la tablette.
+
+Tests : `tests/test_interface_16a1.gd`, `tests/test_exterieur.gd`. Mesures : `tests/diag_carrieres.gd`,
+`outils/mesures/carrieres.py`, `outils/mesures/banc_images.gd`.
+
 ## Ce que la 0.15a7 apporte : l'étranger, les banques, les enchères, les défis, la musique
 
 Tout ce qui suit vaut dans les parties neuves du joueur (`World.chaine`), démonstration comprise. Les parties

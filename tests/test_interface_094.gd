@@ -446,7 +446,7 @@ func _essai() -> void:
 	var sons0 = root.get_node("Sons")
 	sons0.cote_ouvert = false
 	p._maj_cote()
-	_verifier(not p.cote_defile.visible and p.cote_replie.visible and "Conseils" in p.cote_replie.text, "la colonne se replie en un bouton (%s)" % p.cote_replie.text)
+	_verifier(not p.cote_defile.visible and p.cote_replie.visible and ("à votre attention" in p.cote_replie.text or "Bureau" in p.cote_replie.text), "la colonne se replie en un bouton (%s)" % p.cote_replie.text)
 	p.cote_replie.pressed.emit()
 	await _attendre()
 	_verifier(p.cote_defile.visible and not p.cote_replie.visible and sons0.cote_ouvert, "et se rouvre d'un clic")
