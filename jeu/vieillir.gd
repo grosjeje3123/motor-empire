@@ -27,7 +27,7 @@ func _init(ville: Ville) -> void:
 
 
 func regler(annee: float) -> void:
-	var n := _ville.objets.get_child_count()
+	var n: int = _ville.batis
 	if n != _vus:                          # un îlot bâti, une partie reprise : on recense
 		_vus = n
 		_annee = -1.0

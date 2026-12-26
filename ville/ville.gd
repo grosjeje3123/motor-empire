@@ -238,6 +238,16 @@ var sol: Node2D                  # sol vectoriel, net de près
 var masque_champs: ImageTexture    # vue de loin : où sont les cultures (un genre par niveau de gris)
 var sol_cuit: Sprite2D            # le même sol cuit en texture, lisse de loin
 signal sol_pret
+## 0.16a1 : monte d'un cran quand un bâtiment arrive ou change d'état (jeu/croissance.gd), jamais pour une voiture ou un
+## passant : ceux qui recensent la ville (antennes, devantures) ne la relisent qu'alors.
+var batis := 0
+
+
+func _noter_objet(n: Node) -> void:
+	if is_instance_valid(n) and n is Sprite2D and n.texture != null and n.texture.resource_path.begins_with("res://assets/batiments"):
+		batis += 1
+
+
 var objets: Node2D
 var echelle_ecran := 0.0            # pixels dessinés par unité, quand la ville a sa propre fenêtre de rendu (jeu/rendu_ville.gd)
 ## 0.14a2 : les ombres portées. Chaque bâtiment jette sur le sol une ombre de la longueur de sa hauteur (profil du
@@ -605,6 +615,7 @@ func _construire() -> void:
 	_groupes_portees.clear()
 	_portees_signe = 0
 	objets = Node2D.new()
+	objets.child_entered_tree.connect(_noter_objet, CONNECT_DEFERRED)
 	objets.y_sort_enabled = true
 	add_child(objets)
 	echelles = preload("res://ville/echelles.gd").new(objets)

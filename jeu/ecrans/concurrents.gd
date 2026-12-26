@@ -67,6 +67,9 @@ func _concurrents() -> void:
 			v.add_child(U.texte("[i]En faillite : ses terrains sont de nouveau à vendre.[/i]", 15))
 			continue
 		v.add_child(U.texte("[color=#6b5d4f][i]%s[/i][/color]" % V.PROFILS.get(r.name, ""), 14))
+		var forme: String = r.ai_mem.get("forme", "") if Jeu.world.chaine and Jeu.world.t < int(r.ai_mem.get("forme_fin", 0)) else ""
+		if forme != "":                # 0.16a1 : une direction endormie laisse une ouverture ; un nouveau patron presse le pas
+			v.add_child(U.ligne("Direction", "se repose sur ses lauriers" if forme == "endormi" else "nouveau patron, pressé", S.POSITIF if forme == "endormi" else S.NEGATIF))
 		v.add_child(U.ligne("Notoriété", "%d %%" % int(round(r.awareness * 100))))
 		v.add_child(U.texte("[b]Concessions :[/b] " + ", ".join(E.dealer_keys(r).map(func(k): return D.DISTRICT[k].name)), 15))
 		var noms := []

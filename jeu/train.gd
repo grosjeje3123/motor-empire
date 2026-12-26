@@ -43,6 +43,7 @@ func _init(ville: Ville) -> void:
 	for k in range(1, rail.size()):
 		cumul.append(cumul[-1] + rail[k - 1].distance_to(rail[k]))
 	longueur = cumul[-1]
+	_Vehicule.charger()
 	for k in 4:                          # 0.11a5 : deux voitures et non trois, sinon la rame à quai barrait le boulevard
 		var v := _Vehicule.new()
 		v.genre = ["loco", "tender", "voiture", "voiture"][k]
@@ -165,6 +166,13 @@ class _Vehicule extends Node2D:
 		_sp.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		add_child(_sp)
 
+	static var _images := {}             # 0.16a1 : gardées en mémoire ; relues du disque, elles bloquaient une image à chaque départ
+
+	static func charger() -> void:
+		for nom in IMAGES:
+			if not _images.has(nom):
+				_images[nom] = load("res://assets/vehicules/train_%s.png" % nom)
+
 	func regler_image() -> void:
 		var vers_nous := avant.y > 0.0                       # il descend vers la gare : on le voit de l'avant
 		var vue := "av" if vers_nous or (genre == "voiture" and not dernier) else "ar"
@@ -178,7 +186,7 @@ class _Vehicule extends Node2D:
 		_cle = cle
 		var nom := "%s_%s" % [genre, vue]
 		var rep: Array = IMAGES[nom]
-		_sp.texture = load("res://assets/vehicules/train_%s.png" % nom)
+		_sp.texture = _images[nom]
 		_sp.offset = -rep[0]
 		_sp.scale = Vector2(-ECHELLE if miroir else ECHELLE, ECHELLE)
 		if rep.size() > 1:

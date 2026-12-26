@@ -386,6 +386,7 @@ static func world_from_dict(doc) -> Array:
 				if c.name == o.get("company", ""):
 					o["places"] = c.capacity
 
+	Cf.actualiser(world)                # 0.16a1 : la part de chacun en ville demande que tous soient relus
 	return [world, null]
 
 

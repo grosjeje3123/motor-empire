@@ -95,7 +95,7 @@ static func commandes_pays(world: T.World, comp: T.Company, x: Dictionary, noto:
 	var maj := majoration(x, world.t)
 	var items := []
 	for m in comp.active_models():
-		items.append([m, m.spec.body, exp(E.utility_base(m.spec, comp, d, world, m.q_mature, m.q_style) - d.beta * m.price * maj / d.budget(world.t))])
+		items.append([m, m.spec.body, exp(E.utility_base(m.spec, comp, d, world, m.q_mature, m.q_style) - float(comp.cf.get("banal", 0.0)) - d.beta * m.price * maj / d.budget(world.t))])
 	if items.is_empty():
 		return out
 	var parts := E.nested_shares(items, world.u_out() + float(x["rivaux"]) + float(p()["rivaux_an"]) * world.t / 4.0)
@@ -135,6 +135,44 @@ static func prevision(world: T.World, comp: T.Company, x: Dictionary, noto: floa
 	return [n, g - fixe(world, x)]
 
 
+## 0.16a1 : ce que l'usine pourra vraiment envoyer dans un pays à cette notoriété, une fois la ville et les autres agences
+## servies, en régime établi (le stock du moment n'y compte pas). {"demande", "n", "marge_demande", "marge", "frein"} ;
+## frein : "" tout part, "usine" la capacité manque, "manuel" des voitures sont fixées à la main trop bas.
+static func livrables(world: T.World, comp: T.Company, x: Dictionary, noto: float = -1.0) -> Dictionary:
+	var c := commandes_pays(world, comp, x, noto)
+	var ici: Dictionary = demande(world, comp)
+	if comp.export.has(x["cle"]):
+		var deja := commandes_pays(world, comp, x)
+		for m in deja:
+			ici[m] = maxf(0.0, ici.get(m, 0.0) - deja[m])
+	var voulus := {}
+	var pris := 0.0
+	for m in comp.active_models():
+		voulus[m] = ici.get(m, 0.0) + c.get(m, 0.0) if m.auto_prod else float(m.target)
+		pris += ici.get(m, 0.0) if m.auto_prod else float(m.target)
+	var libre: float = maxf(0.0, E.capacite_utile(world, comp, voulus) - pris)
+	var auto := 0.0
+	for m in c:
+		if m.auto_prod:
+			auto += c[m]
+	var part: float = 1.0 if auto <= libre else libre / auto
+	var r := {"demande": 0.0, "n": 0.0, "marge_demande": -fixe(world, x), "marge": -fixe(world, x), "frein": ""}
+	var manuel := 0.0
+	for m in c:
+		var g: float = net(m.price) - E.unit_cost(m.spec, comp, world, m.cum_prod) - E.warranty_cost(m.spec, comp, m.q_mature)
+		var n: float = c[m] * part if m.auto_prod else clampf(m.target - ici.get(m, 0.0), 0.0, c[m])
+		if not m.auto_prod:
+			manuel += c[m] - n
+		r["demande"] += c[m]
+		r["n"] += n
+		r["marge_demande"] += c[m] * g
+		r["marge"] += n * g
+	var manque: float = r["demande"] - r["n"]
+	if manque > maxf(1.0, 0.05 * r["demande"]):
+		r["frein"] = "manuel" if manuel > manque / 2.0 else "usine"
+	return r
+
+
 ## Ce qui revient au constructeur sur une voiture vendue p francs, commission de l'importateur déduite.
 static func net(prix: float) -> float:
 	return prix * (1.0 - float(p()["commission"]))
@@ -157,23 +195,43 @@ static func preparer(world: T.World, comp: T.Company) -> void:
 		comp.last["export_pays"][cle] = {"n": 0, "manque": 0, "rev": 0.0, "marge": 0.0}
 
 
+## 0.16a1 : `stock` voitures entre des commandes, au prorata, sans en laisser au parc quand quelqu'un attend : chacun reçoit
+## la partie entière de sa part, puis les restes vont aux plus fortes fractions ; à égalité, la priorité tourne (`tour`).
+static func partager(stock: int, commandes: Array, tour: int = 0) -> Array:
+	var veut := 0
+	for q in commandes:
+		veut += int(q)
+	if veut <= stock:
+		return commandes.duplicate()
+	var out := []
+	var restes := []
+	var donne := 0
+	for i in commandes.size():
+		var produit: int = int(commandes[i]) * maxi(0, stock)      # en entiers : pas d'égalité faussée par les virgules
+		out.append(produit / veut)
+		donne += produit / veut
+		restes.append([produit % veut, posmod(i - tour, commandes.size()), i])
+	restes.sort_custom(func(a, b): return a[0] > b[0] or (a[0] == b[0] and a[1] < b[1]))
+	for k in maxi(0, stock) - donne:
+		out[restes[k][2]] += 1
+	return out
+
+
 ## Après les ventes de la ville : la voiture m part à l'étranger, dans la limite de ce qui reste au parc.
-static func livrer(comp: T.Company, m: T.Model, fiab: float) -> void:
+static func livrer(world: T.World, comp: T.Company, m: T.Model, fiab: float) -> void:
 	if not comp.last.has("export_dem") or not m.active():
 		return
-	var veut := 0
-	for cle in comp.last["export_dem"]:
-		veut += int(comp.last["export_dem"][cle].get(m, 0))
-	if veut <= 0:
+	var pays_: Array = comp.last["export_dem"].keys()
+	var qs: Array = pays_.map(func(cle): return int(comp.last["export_dem"][cle].get(m, 0)))
+	if qs.all(func(q): return q <= 0):
 		return
-	var part: float = minf(1.0, float(m.stock) / veut)
+	var parts := partager(m.stock, qs, world.t)
 	var recu: float = net(m.price)
 	var tot := 0
-	for cle in comp.last["export_dem"]:
-		var q := int(comp.last["export_dem"][cle].get(m, 0))
-		var n: int = mini(D.rnd(q * part), m.stock)
-		var b: Dictionary = comp.last["export_pays"][cle]
-		b["manque"] = int(b["manque"]) + q - n
+	for i in pays_.size():
+		var n: int = parts[i]
+		var b: Dictionary = comp.last["export_pays"][pays_[i]]
+		b["manque"] = int(b["manque"]) + int(qs[i]) - n
 		if n <= 0:
 			continue
 		var cout: float = m.stock_value / m.stock * n

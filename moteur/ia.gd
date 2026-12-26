@@ -9,6 +9,7 @@ const E = preload("res://moteur/moteur.gd")
 const O = preload("res://moteur/offres.gd")
 const R = preload("res://moteur/reseau.gd")
 const Fmt = preload("res://moteur/fmt.gd")
+const Us = preload("res://moteur/usine.gd")
 
 
 ## Pré-calcul du marché sans le modèle `removed` : un contexte par quartier et par
@@ -227,8 +228,105 @@ static func _terrain_rentable(world: T.World, c: T.Company, o: Dictionary) -> bo
 
 
 ## Décisions trimestrielles d'une entreprise pilotée par l'IA.
+static func essor(world: T.World) -> Dictionary:
+	return D.REGLES_010.get("essor", {}) if world.chaine else {}
+
+
+## 0.16a1 : les directions des concurrents passent. Un numéro un s'endort plus volontiers, un dernier ose davantage ; la
+## presse l'annonce, c'est au joueur d'en profiter. Appelé au début de chaque trimestre ; tiré de la graine de la partie.
+static func directions(world: T.World) -> void:
+	var p: Dictionary = essor(world).get("formes", {})
+	if p.is_empty() or world.t < int(p["des_t"]):
+		return
+	var rang: Array = world.active()
+	rang.sort_custom(func(x, y): return x.value() > y.value())
+	for c in rang:
+		if not c.is_ai or (world.has_meta("joueur_auto") and c == world.companies[0]) or world.t < int(c.ai_mem.get("forme_fin", 0)):
+			continue
+		var des := RandomNumberGenerator.new()
+		des.seed = hash([world.seed, "direction", c.name, world.t])
+		des.randi()
+		var avant: String = c.ai_mem.get("forme", "")
+		var e: float = float(p["endormi_tete"]) if c == rang[0] else float(p["endormi"])
+		var o: float = float(p["audace_queue"]) if c == rang[-1] else float(p["audace"])
+		var joueur := _joueur_face_a(world, c)
+		if joueur != null and rang[0] == joueur:        # le joueur mène : c'est aux autres de se réveiller
+			e = float(p["endormi_mene"])
+			o = maxf(o, float(p["audace_mene"]))
+		var x := des.randf()
+		var forme := "endormi" if x < e else ("audace" if x < e + o else "")
+		if forme == "endormi" and avant == "endormi":
+			forme = "audace"                 # après l'assoupissement, les actionnaires changent les têtes
+		c.ai_mem["forme"] = forme
+		c.ai_mem["forme_fin"] = world.t + des.randi_range(int(p["duree"][0]), int(p["duree"][1]))
+		if forme == "endormi":
+			world.news.append("%s se repose sur ses lauriers : la direction ne voit « aucune raison de changer une formule qui marche »." % c.name)
+		elif forme == "audace":
+			var rl: Dictionary = essor(world).get("relance", {})
+			var apport: float = float(rl["montant"]) * E.wage(world.t) / E.wage(0)
+			if c.value() < float(rl["seuil"]) * rang[0].value() and int(c.ai_mem.get("relances", 0)) < int(rl["fois"]):
+				c.ai_mem["relances"] = int(c.ai_mem.get("relances", 0)) + 1
+				c.cash += apport
+				var rendu: float = minf(c.debt, c.cash)
+				c.debt -= rendu
+				c.cash -= rendu
+				c.over_limit = 0
+				world.news.append("%s change de direction : ses actionnaires remettent %s, et le nouveau patron promet « une nouveauté par an »." % [c.name, Fmt.money(roundf(apport / 100000.0) * 100000.0)])
+			else:
+				world.news.append("%s change de direction. Le nouveau patron promet « une nouveauté par an »." % c.name)
+
+
+## 0.16a1 : un concurrent à l'étroit bâtit ailleurs — sur un des terrains que le joueur peut prendre aussi.
+static func _batir_ailleurs(world: T.World, c: T.Company, besoin: float) -> void:
+	var p: Dictionary = essor(world).get("site_ia", {})
+	if p.is_empty() or world.t < int(p["des_t"]) or world.t % 4 != 1 or c.ai_mem.get("importateur", false) or c.pending_capacity > 0 \
+			or c.sites.any(func(s): return int(s["reste"]) > 0) or E.agrandissements_restants(world, c) > 0 or besoin < 1.1 * c.capacity:
+		return
+	var libres := []
+	for k in Us.p()["sites"]:
+		if Us.occupant(world, k) == null:
+			libres.append(k)
+	if libres.size() <= int(p.get("garde", 1)):
+		return
+	var tot := 0.0
+	var moi := 0.0
+	var n := 0.0
+	var marge := 0.0
+	for x in world.active():
+		var v := D.psum_last(x.units_hist, 4)
+		tot += v
+		if x == c:
+			moi = v
+	for m in c.active_models():
+		var v := float(m.last.get("sold", 0))
+		n += v
+		marge += v * E.unit_margin(m.price, m.spec, c, world, m.cum_prod, m.q_mature)
+	if n <= 0.0:
+		return
+	var best := []
+	for k in libres:
+		for places in Us.p()["places"]:
+			var dv := Us.devis(world, c, k, int(places), moi / maxf(1.0, tot))
+			if not dv["possible"] or c.cash < dv["cout"] + 500000.0:
+				continue
+			var gain: float = minf(float(places), besoin - c.capacity) * marge / n - float(dv["frais"])
+			if gain * float(p["retour"]) > dv["cout"] and (best.is_empty() or gain > best[0]):
+				best = [gain, k, int(places), dv]
+	if best.is_empty():
+		return
+	c.cash -= best[3]["cout"]
+	c.factory_book += best[3]["cout"]
+	E.book(c, "capex", best[3]["cout"])
+	c.sites.append({"site": best[1], "places": best[2], "reste": int(best[3]["delai"]), "corps": "", "part": 0.0})
+	world.news.append("%s bâtit une usine de %d places, %s." % [c.name, best[2], Us.p()["sites"][best[1]]["ou"]])
+
+
 static func ai_decide(world: T.World, c: T.Company) -> void:
 	var mem := c.ai_mem
+	var es := essor(world)
+	var pf: Dictionary = es.get("formes", {})
+	var forme: String = mem.get("forme", "") if not pf.is_empty() else ""
+	var credit: float = 1.0 if forme == "audace" else 0.5
 	if world.offres_actives():
 		answer_offers(world, c)
 	if world.variete_active() and world.t >= 8 and not c.ai_mem.get("sans_permanentes", false):
@@ -265,9 +363,12 @@ static func ai_decide(world: T.World, c: T.Company) -> void:
 	else:
 		c.rd_budget = 0
 	c.ad_budget = maxf(15000, (0.04 if healthy else 0.02) * annual / 4)
+	if forme != "":
+		c.rd_budget *= float(pf["recherche_" + forme])
+		c.ad_budget *= float(pf["pub_" + forme])
 
 	# Prix : petite optimisation locale, modèle par modèle
-	for m in c.active_models():
+	for m in (c.active_models() if forme != "endormi" else []):
 		var floor_p: float = 1.15 * E.unit_cost(m.spec, c, world, m.cum_prod)
 		var best_p: float = m.price
 		var best_g = null
@@ -315,7 +416,7 @@ static func ai_decide(world: T.World, c: T.Company) -> void:
 		var add: int = int(maxf(0.2 * c.capacity, need * 1.15 - c.capacity))
 		if world.regles_010():          # règles 0.10 : trois tranches franches au plus, comme le joueur
 			add = clampi(maxi(add, int(D.rnd10(float(D.REGLES_010["usine"].get("part_ia", 0.4)) * c.capacity))), 50, E.pas_maxi_usine(world))
-		if earning and c.cash + 0.5 * maxf(0, room) > add * D.CAPEX_UNIT + 150000 \
+		if earning and c.cash + credit * maxf(0, room) > add * D.CAPEX_UNIT + 150000 \
 				and not (world.regles != "0.6" and _en_difficulte(c)) and E.agrandissements_restants(world, c) != 0:
 			E.buy_capacity(c, add)
 			if world.regles_010():
@@ -357,6 +458,8 @@ static func ai_decide(world: T.World, c: T.Company) -> void:
 	# 0.15a3 : le choix industriel de 1962 (jeu complet)
 	if not en_repli and healthy and earning:
 		_choisir_industrie(world, c, need)
+		if forme != "endormi":
+			_batir_ailleurs(world, c, need)
 
 	# Nouveau modèle
 	var active := c.active_models()
@@ -364,8 +467,8 @@ static func ai_decide(world: T.World, c: T.Company) -> void:
 	# 0.14a4 : un segment que le joueur tient seul et qui lui rapporte ne reste pas sans réponse — le concurrent placé
 	# pour le faire met en chantier une voiture de cette carrosserie sans attendre son rythme habituel de deux ans
 	if world.regles_010() and not en_repli and c.in_dev().is_empty():
-		var ps: Dictionary = D.REGLES_010.get("suiveurs", {})
-		var corps := segment_convoite(world, c)
+		var ps: Dictionary = _suiveurs(world)
+		var corps := segment_convoite(world, c) if forme != "endormi" else ""
 		if corps == "":
 			mem.erase("convoite")
 		elif since >= int(ps.get("delai", 4)):
@@ -377,7 +480,7 @@ static func ai_decide(world: T.World, c: T.Company) -> void:
 			if f != null:
 				var dev_s: float = E.cout_dev(world, c, f[1])
 				var jeune: bool = f[3] != null and f[3].q_on_sale < 16
-				if f[0] * float(ps.get("retour", 16)) > dev_s and not jeune and c.cash + 0.5 * maxf(0, room) > dev_s + 400000:
+				if f[0] * float(ps.get("retour", 16)) > dev_s and not jeune and c.cash + credit * maxf(0, room) > dev_s + 400000:
 					E.order_model(world, c, ai_name(c, f[1]), f[1], f[2], false, f[3])
 					mem["model_t"] = world.t
 					mem["suivi"] = int(mem.get("suivi", 0)) + 1
@@ -385,7 +488,8 @@ static func ai_decide(world: T.World, c: T.Company) -> void:
 							c.name, String(ps.get("noms", {}).get(corps, "une " + corps))])
 					if world.has_meta("joueur_auto"):
 						world.set_meta("suivis", world.get_meta("suivis", []) + [[world.t, c.name, corps]])
-	if c.in_dev().is_empty() and since >= 8:
+	var rythme: int = int(pf["rythme_" + forme]) if forme != "" else int(es.get("rythme", 8))
+	if c.in_dev().is_empty() and since >= rythme:
 		var planned := mem.has("pipeline")
 		var found = next_in_pipeline(world, c) if planned else best_design(world, c)
 		if found != null:
@@ -395,7 +499,7 @@ static func ai_decide(world: T.World, c: T.Company) -> void:
 			var removed = found[3]
 			var dev: float = E.cout_dev(world, c, spec)
 			var young: bool = removed != null and removed.q_on_sale < 16
-			if (planned or gain * 12 > dev) and not young and c.cash + 0.5 * maxf(0, room) > dev + 400000:
+			if (planned or gain * 12 > dev) and not young and c.cash + credit * maxf(0, room) > dev + 400000:
 				E.order_model(world, c, ai_name(c, spec), spec, price, false, removed)
 				mem["model_t"] = world.t
 				mem["pipeline_i"] = int(mem.get("pipeline_i", 0)) + 1
@@ -544,8 +648,15 @@ static func _choisir_industrie(world: T.World, c: T.Company, besoin: float) -> v
 ## chantier — et qui lui rapporte : la marge du dernier trimestre sur ses voitures de cette carrosserie atteint
 ## « marge », pour une voiture en vente depuis « trimestres » au moins. La plus lucrative, ou "". Paramètres : bloc
 ## « suiveurs » de regles_010. Sans joueur en activité, rien (comme les coups de caractère).
+static func _suiveurs(world: T.World) -> Dictionary:
+	var p: Dictionary = D.REGLES_010.get("suiveurs", {}).duplicate()
+	if not p.is_empty():
+		p.merge(essor(world).get("suiveurs", {}), true)
+	return p
+
+
 static func segment_convoite(world: T.World, c: T.Company) -> String:
-	var p: Dictionary = D.REGLES_010.get("suiveurs", {})
+	var p: Dictionary = _suiveurs(world)
 	if p.is_empty() or world.t < int(p.get("des_t", 0)):
 		return ""
 	var joueur := _joueur_face_a(world, c)

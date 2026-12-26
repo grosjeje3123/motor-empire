@@ -33,11 +33,9 @@ var ville: Ville
 var calque := _Calque.new()
 var _points := _Points.new()         # 0.11a4 : les voitures vues de loin ont leur propre calque, sous les étiquettes
 var rendu                            # 0.11a4 : le rendu de la ville (jeu/rendu_ville.gd), à comparer dans les options
-var _points_t := 0.0
 var _passage                         # jeu/passage_niveau.gd
 var colonne := Rect2()              # 0.11a6 : la colonne de gauche de l'interface, en coordonnées de la carte (vide : repliée)
 var allure := 1.0                    # 0.11a5 : vitesse des animations de la ville (0 : tout s'arrête) ; réglée par principal.gd
-var _points_vue := Vector3.ZERO      # la vue au dernier dessin des points (position, zoom)
 var zoom := 0.1
 ## 0.12a1 : la lecture de la carte — « ville » (les noms seulement), « commerce » (vos ventes par quartier, vos
 ## concessions, les terrains à vendre), « industrie » (les usines), « concurrence » (les parts de chacun, qui tient quoi).
@@ -56,6 +54,7 @@ var _rues := {}                    # quartier -> voies qui le bordent
 var _voies_par_noeud := {}         # Vector2i -> voies qui en partent
 var _autos := {}                   # quartier -> [{sprite, chemin, t, longueur}]
 var _attente := {}
+var _rural_prevu: Array = []       # 0.16a1 : la prochaine voiture de campagne, le temps que sa planche soit lue
 var _ruraux: Array = []            # voitures sur les routes de campagne redessinées
 var _attente_rurale := 1.0
 var _glisse := false
@@ -293,8 +292,39 @@ func _preparer() -> void:
 
 func _texture(chemin: String) -> Texture2D:
 	if not _tex.has(chemin):
-		_tex[chemin] = load(chemin)
+		_tex[chemin] = ResourceLoader.load_threaded_get(chemin) if _demandes.has(chemin) else load(chemin)
+		_demandes.erase(chemin)
 	return _tex[chemin]
+
+
+## 0.16a1 : la planche d'un véhicule (jusqu'à 2 048 pixels de côté) se lit en tâche de fond : lue d'un coup, elle bloquait
+## l'image. Vrai quand elle est prête ; sinon la voiture sortira au tour suivant.
+var _demandes := {}
+
+func _prete(chemin: String) -> bool:
+	var f := "res://assets/voitures3d/" + chemin.get_file()
+	if not ResourceLoader.exists(f):
+		f = chemin
+	if _tex.has(f):
+		return true
+	if not _demandes.has(f):
+		if ResourceLoader.load_threaded_request(f) == OK:
+			_demandes[f] = true
+			return false
+		return true
+	return ResourceLoader.load_threaded_get_status(f) != ResourceLoader.THREAD_LOAD_IN_PROGRESS
+
+
+## 0.16a1 : une fois par an, les planches que plus personne ne montre quittent la mémoire (17 Mo pièce, avec leurs réductions).
+var _menage := -1
+
+func _liberer_textures() -> void:
+	if _menage == Jeu.world.t / 4:
+		return
+	_menage = Jeu.world.t / 4
+	for f in _tex.keys():
+		if String(f).begins_with("res://assets/voitures3d/") and _tex[f] != null and _tex[f].get_reference_count() <= 1:
+			_tex.erase(f)
 
 
 ## Modèle exposé en vitrine : le plus vendu du dernier trimestre, sinon le plus récent.
@@ -571,6 +601,25 @@ func plan_vers_ecran(p: Vector2) -> Vector2:
 	return vers_ecran(Ville.ecran(p.x, p.y))
 
 
+## 0.16a1 : la vue se déplace. Les étiquettes suivent d'un bloc ; elles ne sont redessinées que dix fois par seconde (celles
+## qui passent sous la colonne de gauche ou entrent par un bord), et une dernière fois à l'arrêt.
+var _calque_du := false
+var _calque_t := 0.0
+
+func glisser(d: Vector2) -> void:
+	monde.position += d
+	calque.position += d
+	_calque_du = true
+
+
+func _etiquettes(delta: float) -> void:
+	_calque_t += delta
+	if _calque_du and _calque_t >= 0.1:
+		_calque_du = false
+		_calque_t = 0.0
+		calque.queue_redraw()
+
+
 func _zoomer(facteur: float, autour: Vector2) -> void:
 	_utilisateur = true
 	var avant := vers_monde(autour)
@@ -622,8 +671,7 @@ func _gui_input(ev: InputEvent) -> void:
 		_zoomer(ev.factor, ev.position)
 	elif ev is InputEventPanGesture:
 		_utilisateur = true
-		monde.position -= ev.delta * 12.0
-		calque.queue_redraw()
+		glisser(-ev.delta * 12.0)
 	elif ev is InputEventMouseMotion:
 		if ev.button_mask != 0 and _doigts.size() >= 2:
 			pass                    # le pincement s'en charge
@@ -631,8 +679,7 @@ func _gui_input(ev: InputEvent) -> void:
 			if _glisse or ev.position.distance_to(_depart_glisse) > 6:
 				_glisse = true
 				_utilisateur = true
-				monde.position += ev.relative
-				calque.queue_redraw()
+				glisser(ev.relative)
 		else:
 			var s := _touche(ev.position)
 			if s != survol:
@@ -840,27 +887,51 @@ func _regler_saison() -> void:
 	_fondu_saison.tween_property(monde, "modulate", LUMIERES[s], 5.0)
 
 
+var _pas_loin := 0.0                 # temps écoulé depuis le dernier pas de la circulation vue de loin
+var _de_loin := false
+
+## Les voitures dont le point dit tout n'ont plus à être dessinées dessous.
+func _voir_autos(oui: bool) -> void:
+	for a in _circulation.autos:
+		if is_instance_valid(a["sp"]) and a["sp"].has_meta("marque"):
+			a["sp"].visible = oui
+	for r in _ruraux:
+		if is_instance_valid(r["sprite"]) and r["sprite"].has_meta("marque"):
+			r["sprite"].visible = oui
+
+
 func _process(delta: float) -> void:
 	if rendu != null:
 		rendu.regler(Sons.rendu, Sons.finesse)
 	ville.regler_detail(zoom)
 	_regler_saison()
 	_sol_saison.regler_bitume(annee_montree())
+	if Jeu.en_cours():
+		_liberer_textures()
 	if not Jeu.en_cours() or not montrer_circulation or not is_visible_in_tree():
 		return
 	# 0.11a5 : la ville suit le temps du jeu — arrêtée en pause, plus vive aux vitesses rapides. Le pas reste borné :
 	# à grande vitesse sur une tablette lente, les voitures ne doivent pas sauter un carrefour.
+	var delta_reel := delta
 	delta = delta * allure if allure <= 1.0 else minf(delta * allure, maxf(delta, 0.12))
 	var vu := Rect2(-monde.position / zoom, size / zoom).grow(160.0)     # ce qui est à l'écran, en pixels de la ville
-	_circulation.avancer(delta, vu)
-	# vue d'ensemble : les points de couleur suivent les voitures, douze fois par seconde (et à chaque mouvement de la
-	# vue) ; les étiquettes, elles, ne sont redessinées que si la vue ou l'économie change (0.11a4)
-	_points_t += delta
-	var vue := Vector3(monde.position.x, monde.position.y, zoom)
-	if vue != _points_vue or (zoom < SEUIL_POINTS and _points_t >= 1.0 / 12.0):
-		_points_t = 0.0
-		_points_vue = vue
+	# 0.16a1 : de loin, une voiture est un point de couleur. La circulation avance alors par douzièmes de seconde, et le
+	# calque des points glisse avec la vue au lieu d'être redessiné à chaque mouvement.
+	_etiquettes(delta_reel)
+	var loin: bool = zoom < SEUIL_POINTS
+	_pas_loin += delta
+	if loin != _de_loin:
+		_de_loin = loin
+		_voir_autos(not loin)
 		_points.queue_redraw()
+	if not loin:
+		_circulation.avancer(_pas_loin, vu)
+		_pas_loin = 0.0
+	elif _pas_loin >= 1.0 / 12.0:
+		_circulation.avancer(minf(_pas_loin, 0.12))
+		_pas_loin = 0.0
+		_points.queue_redraw()
+	_points.suivre()
 	_pietons.avancer(delta, zoom, vu)
 	_large.avancer(delta, zoom)
 	_plage.avancer(delta, zoom)
@@ -1113,6 +1184,9 @@ func _circuler(q: String, delta: float) -> void:
 	if ancienne:
 		chemin = _ancienne(_rng)
 		marque = null
+	if deux == "" and not _prete(chemin):
+		_attente[q] = 0.1
+		return
 	var sp := _sprite_deux_roues(deux) if deux != "" else _sprite_vehicule(chemin)
 	sp.modulate.a = 0.0
 	if ancienne:
@@ -1400,12 +1474,19 @@ func _circuler_campagne(delta: float) -> void:
 	var longueur := 0.0
 	for k in range(1, trace.size()):
 		longueur += trace[k].distance_to(trace[k - 1])
-	var tire: Array = _tirer(flotte)       # au prorata du parc : les marques qui vendent le plus se voient le plus
-	var chemin_r: String = tire[0]
-	var marque = tire[1]
-	if _rng.randf() < 0.3:
-		chemin_r = "res://assets/vehicules/%s.png" % (UTILITAIRES_70["route"] if _moderne() else ["camion_plateau", "camion_citerne", "camion_laitier", "autobus"])[_rng.randi_range(0, 3)]
-		marque = null
+	if _rural_prevu.is_empty():
+		var tire_: Array = _tirer(flotte)      # au prorata du parc : les marques qui vendent le plus se voient le plus
+		_rural_prevu = [tire_, tire_[0], tire_[1]]
+		if _rng.randf() < 0.3:
+			_rural_prevu[1] = "res://assets/vehicules/%s.png" % (UTILITAIRES_70["route"] if _moderne() else ["camion_plateau", "camion_citerne", "camion_laitier", "autobus"])[_rng.randi_range(0, 3)]
+			_rural_prevu[2] = null
+	if not _prete(_rural_prevu[1]):            # 0.16a1 : elle partira dès que sa planche sera lue
+		_attente_rurale = 0.15
+		return
+	var tire: Array = _rural_prevu[0]
+	var chemin_r: String = _rural_prevu[1]
+	var marque = _rural_prevu[2]
+	_rural_prevu = []
 	var sp := _sprite_vehicule(chemin_r)
 	var vers_ville := true                   # les tracés vont du bord de la carte vers la ville
 	if sp.hframes == 1 and Ville.ecran(trace[0].x, trace[0].y).y > Ville.ecran(trace[-1].x, trace[-1].y).y:
@@ -1436,29 +1517,58 @@ class _Points:
 	extends Control
 	var carte
 	var dessins := 0                   # pour les tests
+	var nombre := 0                    # points au dernier dessin
+	var _ref := Vector3(0, 0, 1)       # la vue au dernier dessin : position, zoom
+	static var _pastille: ImageTexture
+
+	## Une pastille blanche, teintée à chaque emploi : tous les points partent en un seul appel de dessin.
+	static func pastille() -> ImageTexture:
+		if _pastille == null:
+			var im := Image.create(32, 32, true, Image.FORMAT_RGBA8)
+			for y in 32:
+				for x in 32:
+					im.set_pixel(x, y, Color(1, 1, 1, clampf(15.5 - Vector2(x - 15.5, y - 15.5).length(), 0.0, 1.0)))
+			im.generate_mipmaps()
+			_pastille = ImageTexture.create_from_image(im)
+		return _pastille
+
+	## Entre deux dessins, le calque suit la carte.
+	func suivre() -> void:
+		var k: float = carte.zoom / _ref.z
+		scale = Vector2(k, k)
+		position = carte.monde.position - Vector2(_ref.x, _ref.y) * k
 
 	func _draw() -> void:
 		if carte == null or not Jeu.en_cours():
 			return
 		dessins += 1
+		nombre = 0
 		var z: float = carte.zoom
+		_ref = Vector3(carte.monde.position.x, carte.monde.position.y, z)
+		suivre()
 		# vue d'ensemble : un point à la couleur de la marque sur chaque voiture en circulation
-		if z < carte.SEUIL_POINTS and carte.montrer_circulation:
-			var rp := clampf(2.2 + 9.0 * z, 2.6, 4.2)
-			for auto in carte._circulation.autos:
-				var spv: Sprite2D = auto["sp"]
-				if not is_instance_valid(spv) or not spv.has_meta("marque") or spv.modulate.a < 0.5:
-					continue
-				var pp: Vector2 = carte.vers_ecran(spv.position)
-				draw_circle(pp, rp + 1.2, Color(0.97, 0.95, 0.9, 0.9))
-				draw_circle(pp, rp, spv.get_meta("marque"))
-			for rural in carte._ruraux:
-				var spr: Sprite2D = rural["sprite"]
-				if not is_instance_valid(spr) or not spr.has_meta("marque") or spr.modulate.a < 0.5:
-					continue
-				var pr: Vector2 = carte.vers_ecran(spr.position)
-				draw_circle(pr, rp + 1.2, Color(0.97, 0.95, 0.9, 0.9))
-				draw_circle(pr, rp, spr.get_meta("marque"))
+		if z >= carte.SEUIL_POINTS or not carte.montrer_circulation:
+			return
+		var rp := clampf(2.2 + 9.0 * z, 2.6, 4.2)
+		var cadre: Rect2 = Rect2(Vector2.ZERO, carte.size).grow(60.0)
+		var ou := []
+		for auto in carte._circulation.autos:
+			ou.append(auto["sp"])
+		for rural in carte._ruraux:
+			ou.append(rural["sprite"])
+		var tex := pastille()
+		var grand := Vector2.ONE * (rp + 1.7) * 2.0
+		var petit := Vector2.ONE * (rp + 0.5) * 2.0
+		for sp in ou:
+			if not is_instance_valid(sp) or not sp.has_meta("marque"):
+				continue
+			sp.visible = false
+			var p: Vector2 = carte.vers_ecran(sp.position)
+			if sp.modulate.a < 0.5 or not cadre.has_point(p):
+				continue
+			nombre += 1
+			draw_texture_rect(tex, Rect2(p - grand / 2.0, grand), false, Color(0.97, 0.95, 0.9, 0.9))
+			draw_texture_rect(tex, Rect2(p - petit / 2.0, petit), false, sp.get_meta("marque"))
 
 
 # ----------------------------------------------------------------------------- calque : noms, pastilles, sélection
@@ -1472,6 +1582,7 @@ class _Calque:
 		if carte == null or not Jeu.en_cours():
 			return
 		dessins += 1
+		position = Vector2.ZERO           # 0.16a1 : il avait glissé avec la vue (glisser)
 		ecrits = []
 		var f := S.police("Bitter", 700)
 		var f2 := S.police("SourceSans3", 600)

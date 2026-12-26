@@ -108,7 +108,7 @@ func _essai() -> void:
 	p._maj()
 	await _attendre()
 	var etudier := _bouton(p.decider, "Étudier l'offre")
-	_verifier(etudier != null and "À décider" in _textes(p.decider), "le panneau montre l'offre avec « Étudier l'offre »")
+	_verifier(etudier != null and "À votre attention" in _textes(p.decider), "le panneau montre l'offre avec « Étudier l'offre »")
 	if etudier != null:
 		etudier.pressed.emit()
 	await _attendre()
@@ -124,7 +124,11 @@ func _essai() -> void:
 	p.fermer_fenetres()
 	p._maj()
 	await _attendre()
-	_verifier("Échéances" in _textes(p.decider) and "Flotte pour la commune" in _textes(p.decider), "le panneau passe en « Échéances » avec la livraison")
+	_verifier(_bouton(p.decider, "Étudier l'offre") == null, "l'offre traitée quitte « À votre attention »")
+	p._agenda()
+	await _attendre()
+	_verifier("Flotte pour la commune" in _textes(p.calque_fenetres), "la livraison est au calendrier du bureau")
+	p.fermer_fenetres()
 
 	print("Rapport : livraison de flotte")
 	jeu.rapports_importants = false

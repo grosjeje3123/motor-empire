@@ -10,7 +10,7 @@ const VARIANTE := "res://assets/batiments_tv/"
 
 var ville
 var part := -1.0                     # la part de toits équipés au dernier réglage
-var _vus := 0                        # nombre d'objets de la ville au dernier recensement
+var _vus := -1                       # état des bâtiments au dernier recensement (ville.batis)
 var toits: Array = []                # [{sp, seuil, base, variante, pose, decalage (celui de l'image d'origine)}]
 
 
@@ -20,7 +20,7 @@ func _init(v) -> void:
 
 ## Recense les bâtiments qui peuvent porter une antenne (une fois, puis quand la ville a de nouveaux dessins).
 func _recenser() -> void:
-	var n: int = ville.objets.get_child_count()
+	var n: int = ville.batis             # 0.16a1 : pas le nombre d'objets, qui bouge à chaque voiture
 	if n == _vus:
 		return
 	_vus = n

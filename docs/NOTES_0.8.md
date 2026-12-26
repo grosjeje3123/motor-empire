@@ -1,6 +1,6 @@
 # Motor Empire 0.8 et 0.9 — notes pour la relecture et la session de test
 
-État au 25 décembre 2026, version 0.15-alpha7. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 35.
+État au 26 décembre 2026, version 0.16-alpha1. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 36.
 
 ## Ce que la 0.8 ajoute
 
@@ -64,8 +64,7 @@ réponse, la conduite prudente s'applique à la fin du trimestre. Les deux derni
 utilitaire dans la ville d'ateliers, coupé à la mer, citadine dans la ville ouvrière, break dans la ville de familles.
 Mesure sur douze carrières automatiques jusqu'en 1975, avant et après : le rang moyen du joueur ne bouge pas (2,9 puis 2,8),
 mais tout se joue à la première voiture. Une ouverture populaire bien choisie finit première avec deux fois la valeur du
-deuxième ; une ouverture sur le coupé finit troisième ou quatrième. C'était déjà vrai en 0.15a4. À revoir : les concurrents
-suivent trop tard (deux à quatre ans) un segment qui rapporte.
+deuxième ; une ouverture sur le coupé finit troisième ou quatrième. C'était déjà vrai en 0.15a4. Repris en 0.16a1.
 
 **En ville**, autobus, camions et camionnettes de 1965–1975 remplacent peu à peu ceux de 1950 (1963 à 1972).
 **Bellandi et Kessler** reçoivent de l'argent frais de leur maison mère, trois et deux fois au plus.

@@ -95,6 +95,7 @@ var cap: VBoxContainer            # 0.10a24 : le cap de carrière et les deux am
 var _cap_panneau: PanelContainer
 const Carriere = preload("res://jeu/carriere.gd")
 const Defis = preload("res://jeu/defis.gd")
+const Attention = preload("res://jeu/attention.gd")
 var stats := {}
 var bouton_suivant: Button
 var boutons_vitesse: Array = []
@@ -643,13 +644,10 @@ func _maj_cote() -> void:
 	cote_replie.visible = en_jeu and not Sons.cote_ouvert
 	if not cote_replie.visible:
 		return
-	var offres: int = Jeu.offres().size() if Jeu.en_cours() and Jeu.joueur != null else 0
-	var n_conseils := 0
-	for x in conseil.get_children():
-		if x is RichTextLabel or x is VBoxContainer or x is HBoxContainer:
-			n_conseils += 1
-	cote_replie.text = ("%d offre%s à décider  ·  " % [offres, "s" if offres > 1 else ""] if offres > 0 else "") + "Conseils  ▸"
-	cote_replie.add_theme_color_override("font_color", S.OR if offres > 0 else S.PAPIER_CLAIR)
+	var att: Array = Attention.liste(Jeu) if Jeu.en_cours() and Jeu.joueur != null else []
+	var graves: int = att.filter(func(x): return x["n"] == 2).size()
+	cote_replie.text = ("%d à votre attention  ▸" % att.size()) if not att.is_empty() else "Bureau  ▸"
+	cote_replie.add_theme_color_override("font_color", S.OR if graves > 0 else S.PAPIER_CLAIR)
 
 
 ## La fenêtre d'un bâtiment : un voile sur la ville (le toucher referme), un cadre, un titre, des onglets.
@@ -1133,37 +1131,8 @@ func _conseil() -> void:
 	elif etape.begins_with("fondation"):
 		lignes.append(["Suivez les étapes de la fondation. Rien n'est définitif : vous pourrez agrandir l'usine et ouvrir d'autres concessions.", ""])
 	else:
-		if c.last.has("profit") and c.last["profit"] < 0:
-			var be := E.break_even(w, c)
-			if be[1] > 0 and is_finite(be[2]):
-				lignes.append(["Vous perdez de l'argent : vos charges fixes (%s par trimestre) demandent environ [b]%d ventes[/b] ; vous en prévoyez %d. Vendez plus (concessions, publicité, nouveau modèle) ou réduisez les frais." % [Fmt.money(be[0]), int(ceil(be[2])), int(round(be[3]))], "finances"])
-		var manque := 0
-		for m in c.active_models():
-			manque += m.last.get("missed", 0)
-		if c.last.get("util", 0.0) > 0.97 and manque > 0:
-			lignes.append(["Votre usine tourne à plein et [b]%d clients[/b] sont repartis sans voiture : agrandissez-la." % manque, "production"])
-		for m in c.active_models():
-			if m.stock > 2.5 * maxf(1.0, m.last.get("sold", 0)) and m.stock > 40:
-				lignes.append(["Les [b]%s[/b] s'accumulent en stock (%d) : baissez le prix ou passez en production manuelle." % [m.name, m.stock], "production"])
-				break
-		var neufs: Array = Jeu.nouveaux_programmes()
-		if not neufs.is_empty():
-			lignes.push_front(["Le bureau d'études peut maintenant travailler sur [b]%s[/b]." % ", ".join(neufs.map(func(x): return x.name)), "recherche"])
-		if c.research == null and c.rd_budget > 0:
-			lignes.append(["Votre budget de recherche ne finance aucun programme : choisissez-en un.", "recherche"])
-		if c.rd_budget == 0 and w.t >= 2:
-			lignes.append(["Aucune recherche en cours : vos concurrents finiront par déposer les brevets avant vous.", "recherche"])
-		if c.debt > c.credit_line():
-			var delai_l: int = c.delai_faillite if w.regles_010() else 4
-			lignes.append(["[color=#a33a2a][b]Dette au-delà de votre ligne de crédit[/b][/color] : %s trimestre%s ainsi et c'est la faillite." % [{1: "un", 2: "deux", 3: "trois", 4: "quatre", 6: "six", 8: "huit"}.get(delai_l, str(delai_l)), "s" if delai_l > 1 else ""], "finances"])
-		for m in c.active_models():
-			if m.q_style >= 24 and not m.pending and m.generation < D.MAX_GENERATIONS:
-				lignes.append(["La [b]%s[/b] a six ans : un restylage la remettrait au goût du jour." % m.name, "catalogue"])
-				break
-		if c.active_models().size() == 1 and c.in_dev().is_empty() and w.t >= 4:
-			lignes.append(["Une seule voiture au catalogue : une deuxième carrosserie toucherait d'autres clientèles.", "conception"])
-		if lignes.is_empty():
-			lignes.append(["Tout va bien. Comparez vos ventes à celles de %s quartier par quartier sur la carte." % Jeu.noms_rivaux(), ""])
+		pass                             # 0.16a1 : en partie, tout est dans « À votre attention » (jeu/attention.gd)
+	conseil.get_parent().visible = not lignes.is_empty()
 	U.vider(conseil)
 	var noms := {}
 	for e in ECRANS:
@@ -1926,9 +1895,11 @@ const GUIDE := [
 	["La première année guidée", "À la fondation, une case à cocher : pendant 1950, un bandeau sous la barre du haut vous dit quoi regarder, étape par étape (la ville, vos concessions, l'usine, la recherche, la publicité, le bilan, la banque, les terrains, une deuxième voiture, les occasions). Chaque étape se valide quand c'est fait ; on peut en passer une ou arrêter le guide."],
 	["L'usine dans le détail", "· [b]La chaîne[/b] : cinq postes, trente équipes. Le poste le plus lent commande la cadence ; votre directeur les répartit, ou vous le faites. Une machine par poste, une cadence soignée ou forcée.\n· [b]Le parc des voitures neuves[/b] : 40 % de la capacité, agrandissable. Ce qui n'y tient pas se loue dehors et perd de sa valeur.\n· [b]Usines[/b] : trois autres terrains en ville, de 150 à 450 places, qu'on peut réserver à une carrosserie."],
 	["Les grandes décisions", "Suez en 1956, Mai 68, la sécurité en 1970, le choc pétrolier en 1973 : à chacune, trois conduites chiffrées, et vos concurrents choisissent aussi. Sans réponse avant la fin du trimestre, la plus prudente s'applique."],
-	["À l'étranger", "Commerce, onglet [b]À l'étranger[/b]. Belgique (1951), Suisse (1952), Allemagne (1954), Italie (1956) : une agence, des frais fixes, une notoriété qui monte quand on livre. La ville est servie d'abord. Dans le Marché commun, la douane baisse chaque année de 1959 à juillet 1968."],
+	["À l'étranger", "Commerce, onglet [b]À l'étranger[/b]. Belgique (1951), Suisse (1952), Allemagne (1954), Italie (1956) : une agence, des frais fixes, une notoriété qui monte quand on livre. La ville est servie d'abord ; ce qui reste se partage entre les commandes. Chaque pays montre ce que vous y [b]vendriez[/b] et ce que l'usine peut y [b]livrer[/b] aujourd'hui. Dans le Marché commun, la douane baisse chaque année de 1959 à juillet 1968."],
 	["Banques et enchères", "En plus de la ligne de crédit, [b]trois banques[/b] prêtent, chacune à son taux et à ses conditions (Finances). Un terrain qu'un concurrent veut aussi part [b]aux enchères[/b] : il suit jusqu'à un plafond que personne ne connaît."],
 	["Les défis", "À la fondation, « Un défi court » : quatre parties de cinq à huit ans avec un seul but, rappelé dans la colonne de gauche."],
+	["À votre attention", "À gauche, ce que le trimestre vous demande, du plus grave au plus léger : [b]rouge[/b] ce qui vous coûte de l'argent ou expire, [b]orange[/b] ce qui mérite un regard, [b]vert[/b] une occasion. Le bouton de chaque ligne mène à la décision ; la ligne s'en va quand c'est réglé. « Vu » la met de côté pour un an et demi. [b]Le bureau du directeur[/b] montre tout, avec le calendrier."],
+	["Rien n'est joué", "À partir de 1953, les directions des autres constructeurs passent. Un premier de la classe [b]s'endort[/b] volontiers : il garde ses prix et ses vieux modèles. Un dernier change de patron et [b]ose[/b] : une nouveauté par an, plus de recherche et de publicité. Les nouvelles l'annoncent, et la fenêtre Concurrents le rappelle.\n· Une marque qui vend plus d'une voiture sur trois en ville finit par [b]lasser[/b] : il faut alors aller chercher des clients à l'étranger.\n· En 1960, 1965 et 1971, la commune accorde à chaque constructeur [b]un agrandissement de plus[/b], sauf à qui tient déjà quatre dixièmes du marché."],
 	["Ce que le jeu ne fait pas encore", "· Une seule carte, mais six visages de ville tirés au sort, comme les quartiers et la première voiture de vos concurrents.\n· L'emplacement de la [b]première usine[/b] est imposé ; les suivantes se choisissent.\n· Une seule voiture par carrosserie, cinq au plus ; une seule couleur par marque.\n· À l'étranger, vos concurrents de la ville ne se voient pas : ils comptent parmi les rivaux du pays.\n· Les montants sont en [b]francs[/b], à l'échelle du nouveau franc de 1960 pendant toute la partie : avant 1960, on comptait en anciens francs, cent fois plus (une petite voiture valait alors plus de 400 000 F).\n· Les bruits et la musique sont synthétisés."],
 ]
 
@@ -2623,28 +2594,81 @@ func _decider() -> void:
 	if decider == null:
 		return
 	U.vider(decider)
-	var items: Array = Jeu.echeances() if etape == "jeu" else []
-	decider.get_parent().visible = not items.is_empty()
-	if items.is_empty():
+	var items: Array = Attention.liste(Jeu) if etape == "jeu" and Jeu.en_cours() else []
+	decider.get_parent().visible = etape == "jeu"
+	if etape != "jeu":
 		return
-	decider.add_child(U.titre("À décider" if items[0][1] >= 0 else "Échéances", 17, S.BORDEAUX))
-	for it in items.slice(0, 3):
-		decider.add_child(U.texte(it[0], 14))
-		if it[1] >= 0:
-			var o := O.trouver(Jeu.world, Jeu.joueur, it[1])
-			decider.add_child(U.bouton("Étudier l'offre", func(): _fenetre_offre(o), "", 15))
-		elif it[2] == "crise":
-			decider.add_child(U.bouton_fort("Réunion de crise…", _crise, S.BORDEAUX, 15))
-		elif it[2] == "salon":
-			decider.add_child(U.bouton_fort("Visiter le Salon", salon, S.BORDEAUX, 15))
-		elif it[2] == "carrefour":
-			decider.add_child(U.bouton_fort("Décider…", carrefour, S.BORDEAUX, 15))
-		elif it[2] != "":
-			var e: String = it[2]
-			decider.add_child(U.bouton("→ " + _nom_ecran(e), func(): aller(e), "", 14))
-	if items.size() > 3:
-		var reste := items.size() - 3
-		decider.add_child(U.label("… et %d autre%s échéance%s" % [reste, "s" if reste > 1 else "", "s" if reste > 1 else ""], 13, S.ENCRE_DOUCE))
+	decider.add_child(U.titre("À votre attention", 18, S.BORDEAUX))
+	if items.is_empty():
+		decider.add_child(U.texte("Rien ne presse : le trimestre peut passer.", 15))
+	for it in items.slice(0, 4):
+		decider.add_child(_ligne_attention(it, 14))
+	var bas := U.hbox(6)
+	bas.add_child(U.bouton("Le bureau%s" % (" (+%d)" % (items.size() - 4) if items.size() > 4 else ""), _agenda, "Tout ce qui attend, et le calendrier : modèles à l'étude, prêts, livraisons.", 14))
+	decider.add_child(bas)
+
+
+const COULEUR_ATTENTION := [Color("3f7d54"), Color("d08a2a"), Color("b23a2c")]
+
+
+## Une ligne « À votre attention » : une pastille, la phrase, le bouton qui mène à la décision, et « Vu » si rien ne presse.
+func _ligne_attention(it: Dictionary, taille: int, large: bool = false) -> Control:
+	var v := U.vbox(4)
+	var h := U.hbox(8)
+	var pt := Panel.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = COULEUR_ATTENTION[it["n"]]
+	sb.set_corner_radius_all(7)
+	pt.add_theme_stylebox_override("panel", sb)
+	pt.custom_minimum_size = Vector2(13, 13)
+	pt.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	pt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(pt)
+	var t := U.texte(it["t"], taille)
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(t)
+	v.add_child(h)
+	var hb := U.hbox(6)
+	var agir := func(): _faire(it["f"])
+	var b := U.bouton_fort(it["b"], agir, S.BORDEAUX, taille + 1) if it["n"] == 2 else U.bouton(it["b"], agir, "", taille + 1)
+	b.set_meta("attention", it["cle"])
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hb.add_child(b)
+	if it["n"] < 2:
+		var x := U.bouton("Vu", func():
+			Jeu.vus[it["cle"]] = Jeu.world.t
+			_decider()
+			_maj_cote()
+			if calque_fenetres.get_child_count() > 0:
+				_agenda(), "Ne plus me le montrer pendant un an et demi.", taille)
+		x.set_meta("vu", it["cle"])
+		x.custom_minimum_size.x = 54
+		hb.add_child(x)
+	if large:                      # au bureau : le bouton au bout de la ligne
+		t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		pt.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		b.size_flags_horizontal = Control.SIZE_FILL
+		b.custom_minimum_size.x = 210
+		h.add_child(hb)
+	else:
+		v.add_child(hb)
+	return v
+
+
+## Mène à la décision d'une ligne « À votre attention ».
+func _faire(f: Array) -> void:
+	match f[0]:
+		"crise": _crise()
+		"carrefour": carrefour()
+		"salon": salon()
+		"offre": _fenetre_offre(O.trouver(Jeu.world, Jeu.joueur, int(f[1])))
+		"enchere": enchere(f[1])
+		"usine": _usine_section(f[1])
+		"ecran": _vers(f[1])
+		"commande":
+			Jeu.commande(f[1])
+			if calque_fenetres.get_child_count() > 0:
+				_agenda()
 
 
 func _nom_ecran(e: String) -> String:
@@ -2935,6 +2959,14 @@ func enchere(lot: String) -> void:
 	_salle(lot)
 
 
+## « 7 trimestres », « 3 ans », « 4 ans et demi ».
+static func _duree(trimestres: float) -> String:
+	var n := int(ceil(trimestres))
+	if n < 8:
+		return "%d trimestre%s" % [n, "s" if n > 1 else ""]
+	return "%d ans%s" % [n / 4, " et demi" if n % 4 >= 2 else ""]
+
+
 func _salle(lot: String) -> void:
 	var c := Jeu.joueur
 	var r := En.rival(Jeu.world, c, lot)
@@ -2980,6 +3012,14 @@ func _salle(lot: String) -> void:
 		var mg: float = pv2.get("marge", 0.0)
 		v.add_child(U.texte("Cette concession vous %s environ [b]%s par trimestre[/b]%s. Personne ne sait jusqu'où %s ira ; il vous reste %s." % [
 				"rapporterait" if mg >= 0.0 else "coûterait", Fmt.money(absf(mg)), "" if mg >= 0.0 else " avec votre gamme actuelle", qui.name, Fmt.money(c.cash)], 16, 620))
+		# 0.16a1 : ce que vaut une mise de plus
+		v.add_child(U.ligne("En caisse, une fois payé %s" % Fmt.money(suite), Fmt.money(c.cash - suite), S.ENCRE if c.cash - suite > 200000.0 else S.NEGATIF, 16))
+		v.add_child(U.ligne("Le terrain se rembourse en", "jamais, à ce compte" if mg <= 0.0 else _duree(suite / mg), S.ENCRE if mg > 0.0 else S.NEGATIF, 16))
+		var pq := E.dealer_forecast(Jeu.world, qui, q, lot)
+		var tot_q: float = D.psum(Jeu.ventes_quartier(q).values())
+		var pr: float = pq["possibles"]
+		v.add_child(U.ligne("Si %s l'emporte" % qui.name, "%d ventes par trimestre pour lui, environ %d %% du quartier" % [int(round(pr)), int(round(100.0 * pr / maxf(1.0, tot_q + 0.5 * pr)))] if pr >= 1.0
+				else ("il prend la place, sans vendre plus : son usine est pleine" if pq["clients"] >= 1.0 else "il prend la place, sans y vendre beaucoup"), S.ENCRE, 16))
 		var m := U.bouton_fort("Monter à %s" % Fmt.money(suite), func():
 			_mise = suite
 			_contre = En.riposte(r, suite)
@@ -3571,10 +3611,17 @@ func _agenda() -> void:
 	if etape != "jeu" or not Jeu.en_cours():
 		return
 	var v := U.vbox(10)
-	v.add_child(U.titre("Le calendrier", 28, S.BORDEAUX))
+	v.add_child(U.titre("Le bureau du directeur", 28, S.BORDEAUX))
+	var att: Array = Attention.liste(Jeu, true)
+	if att.is_empty():
+		v.add_child(U.texte("Rien ne presse : le trimestre peut passer.", 17))
+	for it in att:
+		v.add_child(_ligne_attention(it, 16, true))
+	v.add_child(U.separateur())
+	v.add_child(U.titre("Le calendrier", 22, S.BORDEAUX))
 	v.add_child(U.texte("[i]%s. Les comptes du trimestre tombent à la fin de %s.[/i]" % [_date_mois(Jeu.world),
 			MOIS[(Jeu.world.t % 4) * 3 + 2].to_lower()], 16))
-	var items: Array = Jeu.echeances()
+	var items: Array = Jeu.echeances().filter(func(x): return x[1] < 0 and not x[2] in ["crise", "carrefour", "salon"])      # dites au-dessus
 	if items.is_empty():
 		v.add_child(U.texte("Rien d'inscrit : ni offre à étudier, ni modèle à l'étude, ni prêt en cours.", 16))
 	for it in items:

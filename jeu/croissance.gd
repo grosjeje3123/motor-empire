@@ -268,6 +268,7 @@ func _mettre_a_jour(tau: float) -> void:
 			change = true
 		if etat != s["etat"]:
 			change = true
+			_ville.batis += 1                  # 0.16a1 : antennes et devantures refont leur compte
 		s["etat"] = etat
 		_montrer(s, clampf(q, 0.0, 1.0))
 	if change:

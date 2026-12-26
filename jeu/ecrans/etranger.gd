@@ -121,17 +121,21 @@ func _carte(w: T.World, c: T.Company, x: Dictionary) -> Control:
 				v.add_child(U.texte("[color=#a33a2a]%d commandes non servies : le parc était vide.[/color]" % int(b["manque"]), 15))
 			v.add_child(U.ligne("Depuis l'ouverture", "%d voitures, %s" % [int(ag["vendues"]), Fmt.money(ag["marge"])], S.ENCRE_DOUCE, 15))
 		_par_modele(v, Ex.commandes_pays(w, c, x), "Commandes attendues ce trimestre")
+		var lv := Ex.livrables(w, c, x)
+		_deux_estimations(v, lv, "Ce trimestre")
+		_adapter(v, c, lv)
 		v.add_child(_pousse())
 		var f := U.bouton("Fermer l'agence", func(): Jeu.commande({"cmd": "agence_fermer", "pays": x["cle"]}), "La marque y sera vite oubliée.", 15)
 		f.set_meta("agence_fermer", x["cle"])
 		f.custom_minimum_size.y = 56
 		v.add_child(f)
 		return pn
-	var debut := Ex.prevision(w, c, x)
-	var plein := Ex.prevision(w, c, x, 1.0)
+	var debut := Ex.livrables(w, c, x)
+	var plein := Ex.livrables(w, c, x, 1.0)
 	_par_modele(v, Ex.commandes_pays(w, c, x, 1.0), "Votre gamme, une fois la marque connue")
-	v.add_child(U.ligne("Au début", "%d voitures, %s%s par trimestre" % [int(round(debut[0])), "+" if debut[1] >= 0 else "", Fmt.money(debut[1])], S.POSITIF if debut[1] >= 0 else S.NEGATIF, 16))
-	v.add_child(U.ligne("Dans trois ans, bien livrée", "%d voitures, %s%s" % [int(round(plein[0])), "+" if plein[1] >= 0 else "", Fmt.money(plein[1])], S.POSITIF if plein[1] >= 0 else S.NEGATIF, 16))
+	_deux_estimations(v, debut, "Au début")
+	_deux_estimations(v, plein, "Marque connue (trois ans)")
+	_adapter(v, c, plein)
 	v.add_child(_pousse())
 	var prix := Ex.prix_agence(w, x)
 	var o := U.bouton_fort("Ouvrir une agence à %s — %s" % [x["ville"], Fmt.money(prix)], func(): Jeu.commande({"cmd": "agence_ouvrir", "pays": x["cle"]}), S.VERT, 16)
@@ -140,6 +144,36 @@ func _carte(w: T.World, c: T.Company, x: Dictionary) -> Control:
 	o.disabled = c.cash < prix or c.active_models().is_empty()
 	v.add_child(o)
 	return pn
+
+
+## 0.16a1 : ce que le pays achèterait, et ce que l'usine peut vraiment y envoyer une fois la ville servie.
+func _deux_estimations(v: VBoxContainer, r: Dictionary, quand: String) -> void:
+	var n := int(round(r["n"]))
+	var d := int(round(r["demande"]))
+	var plus: String = "+" if r["marge"] >= 0.0 else ""
+	if r["frein"] == "":
+		v.add_child(U.ligne(quand, "%d voitures, %s%s par trimestre" % [d, plus, Fmt.money(r["marge"])], S.POSITIF if r["marge"] >= 0.0 else S.NEGATIF, 16))
+		return
+	v.add_child(U.ligne(quand + ", demande", "%d voitures, %s%s" % [d, "+" if r["marge_demande"] >= 0.0 else "", Fmt.money(r["marge_demande"])], S.ENCRE_DOUCE, 15))
+	v.add_child(U.ligne("… livrables aujourd'hui", "%d voitures, %s%s" % [n, plus, Fmt.money(r["marge"])], S.POSITIF if r["marge"] >= 0.0 else S.NEGATIF, 16))
+
+
+## Ce qui empêche de livrer, et le bouton qui y remédie.
+func _adapter(v: VBoxContainer, c: T.Company, r: Dictionary) -> void:
+	if r["frein"] == "":
+		return
+	var manuel: bool = r["frein"] == "manuel"
+	v.add_child(U.texte("[color=#a33a2a]%s[/color]" % ("Une production fixée à la main ne laisse rien pour ce pays." if manuel else "L'usine n'a pas de quoi servir la ville et ce pays."), 15))
+	var b := U.bouton("Produire à la demande" if manuel else "Adapter la production", func():
+		if manuel:
+			for i in c.models.size():
+				if c.models[i].active() and not c.models[i].auto_prod:
+					Jeu.commande({"cmd": "set_production", "model": i, "auto": true})
+		else:
+			get_tree().call_group("principal", "_usine_section", "usines"), "Toutes les voitures passent en production automatique." if manuel else "Agrandir l'usine, ou en bâtir une autre.", 15)
+	b.set_meta("adapter", r["frein"])
+	b.custom_minimum_size.y = 56
+	v.add_child(b)
 
 
 func _pousse() -> Control:

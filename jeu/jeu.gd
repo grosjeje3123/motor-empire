@@ -27,6 +27,7 @@ const FICHIER_FIN := "user://motor_empire_fin.json"     # état final (faillite,
 const FICHIER_AUTO := "user://motor_empire_auto.json"   # sauvegarde automatique : chaque trimestre, et quand l'appli passe en arrière-plan
 const FIN := 1960                  # la démonstration
 const FIN_COMPLET := 1975          # 0.15a1 : le jeu complet (en chantier)
+var vus := {}                      # 0.16a1 : lignes « À votre attention » déjà vues, clé -> trimestre (jeu/attention.gd)
 var defi := ""                     # 0.15a7 : le défi de la partie (jeu/defis.gd), ou ""
 var defi_fait := ""                # la date où il a été réussi
 var defi_acquis := 0               # voitures vendues à l'étranger par des agences fermées depuis
@@ -148,6 +149,7 @@ func nouvelle_partie(nom: String, graine: int = -1, visage: String = "") -> void
 	defi = ""
 	defi_fait = ""
 	defi_acquis = 0
+	vus = {}
 	world.news.clear()
 	change.emit()
 
@@ -964,7 +966,7 @@ func _extra() -> Dictionary:
 			"lecons": lecons, "lecons_vues": lecons_vues,
 			"chantiers": {"debuts": chantiers_debuts, "besoin": croissance_besoin, "cap": cap_vue}, "journaux": journaux,
 			"temps_jeu": temps_jeu, "livraisons": livraisons, "salons": salons, "fer": fer,
-			"etat_bilan": etat_bilan, "causes": causes, "records": records, "defi": [defi, defi_fait, defi_acquis]}
+			"etat_bilan": etat_bilan, "causes": causes, "records": records, "defi": [defi, defi_fait, defi_acquis], "vus": vus}
 
 
 # ----------------------------------------------------------------------------- gestionnaire de sauvegardes (0.10)
@@ -1252,6 +1254,7 @@ func charger(chemin: String = FICHIER) -> bool:
 		world.regles = REGLES     # les parties reprises reçoivent les offres (0.8), les coups bas (0.9), les halls (0.9b)
 	for c in world.active():
 		R.regler(world, c)
+	vus = extra["vus"] if extra.get("vus") is Dictionary else {}
 	var df = extra.get("defi", ["", "", 0])
 	defi = String(df[0]) if df is Array and df.size() == 3 and not Defis.un(String(df[0])).is_empty() else ""
 	defi_fait = String(df[1]) if defi != "" else ""

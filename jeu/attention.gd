@@ -1,0 +1,156 @@
+# 0.16a1 : « À votre attention » — ce que le trimestre demande au joueur, du plus grave au plus léger, chaque ligne menant
+# d'un toucher à la décision elle-même. Une ligne disparaît quand la cause a disparu ; les lignes légères peuvent être
+# marquées « vu ». Les simples échéances (modèle à l'étude, prêt, flotte) restent au calendrier du bureau.
+#   [{n: 2 grave, 1 à voir, 0 occasion, cle, t (texte), b (bouton), f: [action, argument]}]
+extends RefCounted
+
+const D = preload("res://moteur/D.gd")
+const T = preload("res://moteur/types.gd")
+const E = preload("res://moteur/moteur.gd")
+const O = preload("res://moteur/offres.gd")
+const Us = preload("res://moteur/usine.gd")
+const Ex = preload("res://moteur/export.gd")
+const Bq = preload("res://moteur/banques.gd")
+const En = preload("res://moteur/encheres.gd")
+const Cf = preload("res://moteur/carrefours.gd")
+const Fmt = preload("res://moteur/fmt.gd")
+
+const RAPPEL := 6                    # une ligne vue revient au bout de tant de trimestres si rien n'a changé
+static var _terrain := {}            # le terrain convoité du trimestre (le calcul essaie chaque quartier)
+
+
+static func liste(jeu, tout: bool = false) -> Array:
+	var w: T.World = jeu.world
+	var c: T.Company = jeu.joueur
+	var out := []
+	if w == null or c == null or not jeu.fondee() or jeu.finie():
+		return out
+	var l := func(n: int, cle: String, t: String, b: String, f: Array) -> void:
+		out.append({"n": n, "cle": cle, "t": t, "b": b, "f": f})
+	# ------------------------------------------------------------ ce qui ne peut pas attendre
+	if c.over_limit >= 1 and not c.bankrupt:
+		l.call(2, "crise", jeu.echeances()[0][0], "Réunion de crise…", ["crise"])
+	var cf := Cf.du_moment(w, c)
+	if not cf.is_empty():
+		l.call(2, "carrefour", "[b]%s[/b] : une grande décision, avant la fin du trimestre." % cf["titre"], "Décider…", ["carrefour"])
+	for o in jeu.offres():
+		var dernier: bool = O.tours_restants(w, o) <= 1
+		l.call(2 if dernier else 1, "offre:%d" % int(o["id"]), "[b]Offre[/b] — %s%s" % [O._maj(O.resume(o)), " [b]Dernier trimestre pour répondre.[/b]" if dernier else ""], "Étudier l'offre", ["offre", int(o["id"])])
+	_ventes_perdues(w, c, l)
+	if float(c.last.get("profit", 0.0)) < 0.0:
+		var be := E.break_even(w, c)
+		if be[1] > 0 and is_finite(be[2]):
+			l.call(2, "pertes", "[b]Vous perdez de l'argent[/b] : il faudrait environ %d ventes par trimestre, vous en prévoyez %d." % [int(ceil(be[2])), int(round(be[1]))], "Voir les comptes", ["ecran", "finances"])
+	# ------------------------------------------------------------ ce qui mérite un regard
+	if jeu.salon_ouvert():
+		l.call(1, "salon:%d" % (w.t / 4), "[b]Salon de l'automobile[/b] : %s" % ("votre stand vous attend." if jeu.a_un_stand() else "les concurrents exposent, vous n'avez pas de stand."), "Visiter le Salon", ["salon"])
+	var tc := _terrain_convoite(w, c)
+	if not tc.is_empty():
+		l.call(1, "terrain:" + tc["lot"], "%s convoite un terrain, quartier [b]%s[/b]. Il vous rapporterait %s par trimestre." % [tc["qui"], D.DISTRICT[tc["q"]].name, Fmt.money(tc["marge"])], "Participer aux enchères", ["enchere", tc["lot"]])
+	for m in c.active_models():
+		if m.q_style >= 20 and not m.pending and m.generation < D.MAX_GENERATIONS and not c.in_dev().any(func(x): return x.replaces == m):
+			l.call(1, "age:%s:%d" % [m.name, m.generation], "La [b]%s[/b] vieillit : %d ans sans restylage." % [m.name, m.q_style / 4], "Étudier un restylage", ["ecran", "catalogue"])
+			break
+	if w.chaine:
+		var trop := Us.debordement(w, c)
+		if trop["n"] > 0:
+			l.call(1, "parc", "[b]%d voitures[/b] dorment hors du parc : %s ce trimestre." % [trop["n"], Fmt.money(trop["cout"])], "Voir le parc", ["usine", "produire"])
+	if not out.any(func(x): return x["cle"] == "parc"):
+		for m in c.active_models():
+			if m.stock > 2.5 * maxf(1.0, m.last.get("sold", 0)) and m.stock > 40:
+				l.call(1, "stock:" + m.name, "Les [b]%s[/b] s'accumulent : %d en stock." % [m.name, m.stock], "Régler la production", ["usine", "produire"])
+				break
+	if c.research == null and w.t >= 2 and D.TECHS.any(func(x): return not c.techs.has(x.key) and w.an_tech(x.key) <= w.year() + 1 and E.tech_terms(w, c, x.key)[0]):
+		l.call(1, "recherche", "Aucune recherche en cours : vos concurrents déposeront les brevets avant vous.", "Choisir un programme", ["ecran", "recherche"])
+	# ------------------------------------------------------------ les occasions
+	var neufs: Array = jeu.nouveaux_programmes()
+	if not neufs.is_empty() and c.research != null:
+		l.call(0, "neufs:%d" % w.t, "Le bureau d'études peut maintenant travailler sur [b]%s[/b]." % ", ".join(neufs.map(func(x): return x.name)), "Voir la recherche", ["ecran", "recherche"])
+	if c.active_models().size() == 1 and c.in_dev().is_empty() and w.t >= 4:
+		l.call(0, "une_seule", "Une seule voiture au catalogue : une deuxième carrosserie toucherait d'autres clients.", "Dessiner une voiture", ["ecran", "conception"])
+	if w.chaine:
+		for x in Ex.pays():
+			if Ex.ouvert(w, x) and not c.export.has(x["cle"]) and w.t - int(x["des_t"]) < 8 and not c.active_models().is_empty():
+				var pv := Ex.livrables(w, c, x, 1.0)
+				if pv["marge"] > 0.0 and c.cash >= Ex.prix_agence(w, x):
+					l.call(0, "pays:" + x["cle"], "[b]%s[/b] s'ouvre aux constructeurs français : %d voitures par trimestre, une fois la marque connue." % [x["nom"], int(round(pv["n"]))], "Étudier ce marché", ["ecran", "etranger"])
+		if c.cash < 900000.0 and c.debt <= 0.0:
+			for b in Bq.liste():
+				if float(b["taux"]) < 0.02 and Bq.refus(c, b) == "":
+					l.call(0, "banque:" + b["cle"], "[b]%s[/b] accepterait votre dossier : jusqu'à %s." % [b["nom"], Fmt.money(Bq.plafond(c, b))], "Voir le financement", ["ecran", "finances"])
+					break
+		for x in w.active():
+			if x != c and x.ai_mem.get("forme", "") == "endormi" and w.t < int(x.ai_mem.get("forme_fin", 0)):
+				l.call(0, "endormi:%s:%d" % [x.name, int(x.ai_mem["forme_fin"])], "[b]%s[/b] se repose sur ses lauriers : ses voitures vieillissent, ses prix ne bougent plus." % x.name, "Comparer", ["ecran", "concurrents"])
+				break
+	if not tout:
+		out = out.filter(func(x): return x["n"] == 2 or w.t - int(jeu.vus.get(x["cle"], -99)) >= RAPPEL)
+	var rang := {}
+	for i in out.size():
+		rang[out[i]["cle"]] = i
+	out.sort_custom(func(a, b): return a["n"] > b["n"] or (a["n"] == b["n"] and rang[a["cle"]] < rang[b["cle"]]))
+	return out
+
+
+## Des clients repartis sans voiture, en ville ou à l'étranger : la cause, et le geste qui la règle.
+static func _ventes_perdues(w: T.World, c: T.Company, l: Callable) -> void:
+	var ville := 0
+	var vendues := 0
+	var fautive: T.Model = null          # la voiture fixée à la main qui manque le plus
+	for m in c.active_models():
+		ville += int(m.last.get("missed", 0))
+		vendues += int(m.last.get("sold", 0))
+		if not m.auto_prod and int(m.last.get("missed", 0)) > (0 if fautive == null else int(fautive.last.get("missed", 0))):
+			fautive = m
+	var dehors := 0
+	var voulu := 0
+	var ou := ""
+	var pire := 0
+	for cle in c.last.get("export_pays", {}):
+		var b: Dictionary = c.last["export_pays"][cle]
+		dehors += int(b["manque"])
+		voulu += int(b["manque"]) + int(b["n"])
+		if int(b["manque"]) > pire and c.export.has(cle):
+			pire = int(b["manque"])
+			ou = Ex.un_pays(cle)["nom"]
+	var perd_ville: bool = ville > maxi(10, vendues / 10)
+	var perd_dehors: bool = ou != "" and dehors > maxi(8, voulu / 5)
+	if not perd_ville and not perd_dehors:
+		return
+	var quoi: String = "[b]%d clients[/b] repartis sans voiture" % ville if perd_ville else "[b]%d commandes perdues[/b] à l'étranger (surtout %s)" % [dehors, ou]
+	if perd_ville and perd_dehors:
+		quoi += ", et %d commandes perdues à l'étranger" % dehors
+	if fautive == null and perd_dehors and not perd_ville:
+		for m in c.active_models():
+			if not m.auto_prod:
+				fautive = m
+	if fautive != null:
+		l.call(2, "manque", "%s : la production de la [b]%s[/b] est fixée à la main, trop bas." % [quoi, fautive.name], "Passer en automatique", ["commande", {"cmd": "set_production", "model": c.models.find(fautive), "auto": true}])
+	elif float(c.last.get("util", 0.0)) > 0.93:
+		if c.pending_capacity > 0:
+			return                           # l'agrandissement est déjà en route
+		l.call(2, "manque", "%s : l'usine tourne à plein." % quoi, "Agrandir ou bâtir", ["usine", "usines" if w.chaine else "agrandir"])
+	else:
+		l.call(2, "manque", "%s : le stock n'a pas suivi." % quoi, "Régler la production", ["usine", "produire"])
+
+
+## Un terrain qu'un concurrent veut aussi, dans un quartier où vous n'êtes pas et où il vous rapporterait. Cherché une
+## fois par trimestre et par réseau.
+static func _terrain_convoite(w: T.World, c: T.Company) -> Dictionary:
+	if not w.chaine or c.active_models().is_empty():
+		return {}
+	var cle := [w.get_instance_id(), w.t, c.dealers.size(), c.active_models().size()]
+	if _terrain.get("cle", []) != cle:
+		_terrain = {"cle": cle, "x": {}}
+		for d in D.DISTRICTS:
+			if c.dealers.has(d.key):
+				continue
+			for lot in E.free_lots(w, d.key):
+				var r := En.rival(w, c, lot)
+				if r.is_empty():
+					continue
+				var pv := E.dealer_forecast(w, c, d.key, lot)
+				if pv["marge"] > float(_terrain["x"].get("marge", 8000.0)):
+					_terrain["x"] = {"lot": lot, "q": d.key, "qui": r["qui"].name, "marge": pv["marge"], "prix": r["prix"]}
+	var x: Dictionary = _terrain["x"]
+	return x if not x.is_empty() and c.cash >= float(x["prix"]) and E.lot_owner(w, x["lot"]) == null else {}

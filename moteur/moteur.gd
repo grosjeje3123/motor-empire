@@ -272,7 +272,7 @@ static func utility_base(spec: T.Spec, comp: T.Company, d: D.District, world: T.
 		u -= D.SEGMENT_WEIGHT * (g[2] - g[1]) / 100
 	if spec.body == "coupe" and world.complet():      # 0.15a3 : la clientèle sportive
 		u += gout_sport(world) * 0.5 * (w[3] + w[4]) * envie_sport(s["perf"])
-	return u + D.U_BASE + float(comp.cf.get("attrait", 0.0))
+	return u + D.U_BASE + float(comp.cf.get("attrait", 0.0)) + float(comp.cf.get("banal", 0.0))
 
 
 ## 0.15a3 : la force de la clientèle sportive ce trimestre (bloc « sport »), et ce qu'une voiture en capte selon ses
@@ -1016,7 +1016,14 @@ static func fixed_charges_at(world: T.World, comp: T.Company, capacity: int) -> 
 static func agrandissements_restants(world: T.World, comp: T.Company) -> int:
 	if not world.regles_010():
 		return -1
-	return maxi(0, int(D.REGLES_010.get("usine", {}).get("agrandissements", 3)) - comp.agrandissements)
+	return maxi(0, int(D.REGLES_010.get("usine", {}).get("agrandissements", 3)) + permis_de_plus(world, comp) - comp.agrandissements)
+
+
+## 0.16a1 : les agrandissements que la commune a accordés à chacun depuis, avec les années.
+static func permis_de_plus(world: T.World, comp: T.Company) -> int:
+	if not world.chaine or world.t < 40 or part_ville(world, comp) > float(D.REGLES_010.get("essor", {}).get("permis_part", 1.0)):
+		return 0
+	return (D.REGLES_010.get("essor", {}).get("permis", []) as Array).filter(func(t): return world.t >= int(t)).size()
 
 
 static func pas_maxi_usine(world: T.World) -> int:
@@ -1632,7 +1639,7 @@ static func run_quarter(world: T.World) -> void:
 			warranty += m_warranty
 			fiab_sum += sold * fiab
 			if not c.export.is_empty():
-				Ex.livrer(c, m, fiab)
+				Ex.livrer(world, c, m, fiab)
 			if m.last.has("bloque"):             # 0.8 : voitures retenues par la grève, de retour au stock
 				m.stock += int(m.last["bloque"][0])
 				m.stock_value += float(m.last["bloque"][1])

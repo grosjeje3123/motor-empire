@@ -144,7 +144,7 @@ func _proposition(c: T.Company, w: T.World, prevu: float) -> Array:
 		if E.agrandissements_restants(w, c) == 0:
 			if w.chaine:
 				return ["Patron, la demande dépasse l'usine, et le terrain est plein. Il reste des terrains en ville pour en bâtir une autre.", "Voir les terrains", func(): section = "usines"; rafraichir()]
-			return ["Patron, la demande dépasse l'usine, mais le terrain est plein : elle a fait ses trois agrandissements. Il faudra vendre un peu plus cher, ou racheter l'usine d'un concurrent.", "", Callable()]
+			return ["Patron, la demande dépasse l'usine, mais le terrain est plein : elle a fait tous ses agrandissements. Il faudra vendre un peu plus cher, ou racheter l'usine d'un concurrent.", "", Callable()]
 		if n * D.CAPEX_UNIT <= c.cash:
 			return ["Patron, avec %d voitures demandées l'usine ne suivra pas. Je peux lancer %d places de plus dès ce trimestre." % [int(round(prevu)), n],
 					"Agrandir de %d places (%s)" % [n, Fmt.money(n * D.CAPEX_UNIT)], func(): Jeu.commande({"cmd": "change_capacity", "delta": n})]
@@ -508,15 +508,21 @@ func _section_agrandir(c: T.Company, w: T.World, prevu: float) -> void:
 	var restants := E.agrandissements_restants(w, c)
 	if restants >= 0:
 		var faits: int = c.agrandissements
-		info.add_child(U.ligne("Agrandissements", ("%d sur 3 — le terrain est plein" % faits) if restants == 0 else ("%d sur 3 (encore %d possible%s)" % [faits, restants, "s" if restants > 1 else ""]),
+		info.add_child(U.ligne("Agrandissements", ("%d sur %d — le terrain est plein" % [faits, faits]) if restants == 0 else ("%d sur %d (encore %d possible%s)" % [faits, faits + restants, restants, "s" if restants > 1 else ""]),
 				S.NEGATIF if restants == 0 else S.ENCRE))
+		if w.chaine and w.complet():        # 0.16a1 : la commune en accorde d'autres avec les années
+			var ps: Dictionary = D.REGLES_010.get("essor", {})
+			var suite: Array = (ps.get("permis", []) as Array).filter(func(t): return int(t) > w.t)
+			var trop: bool = w.t >= 40 and E.part_ville(w, c) > float(ps.get("permis_part", 1.0))
+			info.add_child(U.texte("[color=#8c6a2a]%s[/color]" % (("Vous vendez plus de %d %% des voitures de la ville : la commune ne vous accorde pas les agrandissements qu'elle donne aux autres depuis 1960." % int(100 * float(ps["permis_part"]))) if trop
+					else (("La commune en accordera un de plus à chacun en %d." % (D.START_YEAR + int(suite[0]) / 4)) if not suite.is_empty() else "")), 15))
 	var b := U.hbox(8)
 	# 0.10a21 : trois agrandissements au plus, donc des tranches qui comptent (règles plus anciennes : +50 ou +100)
 	for n in ([100, 200, 300] if restants >= 0 else [50, 100]):
 		var bt := U.bouton_fort("+%d (%s)" % [n, Fmt.money(n * D.CAPEX_UNIT)], func(): Jeu.commande({"cmd": "change_capacity", "delta": n}), S.VERT, 17)
 		bt.disabled = n * D.CAPEX_UNIT > c.cash or restants == 0
 		if restants == 0:
-			bt.tooltip_text = "Le terrain de l'usine est plein : elle a fait ses trois agrandissements."
+			bt.tooltip_text = "Le terrain de l'usine est plein : elle a fait tous ses agrandissements."
 		b.add_child(bt)
 	var red := U.bouton("−50 (récupère %s)" % Fmt.money(0.3 * 50 * D.CAPEX_UNIT), func(): Jeu.commande({"cmd": "change_capacity", "delta": -50}))
 	red.disabled = c.capacity - Us.places_sites(c) - 50 < 50

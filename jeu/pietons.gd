@@ -243,6 +243,8 @@ var _tour := 0
 var _hors := PackedByteArray()
 
 
+const DEMI_CADENCE := 0.45           # sous ce zoom, les passants avancent une image sur deux
+
 func avancer(delta: float, zoom: float, vu := Rect2()) -> void:
 	if not _a_basculer.is_empty():                 # la pluie arrive ou s'en va : les parapluies suivent en cinq secondes
 		for k in mini(maxi(1, int(ceil(parapluies.size() * delta / 5.0))), _a_basculer.size()):
@@ -266,6 +268,12 @@ func avancer(delta: float, zoom: float, vu := Rect2()) -> void:
 		if _hors[i] == 1 and (i + _tour) % 8 != 0:
 			continue
 		var g: Dictionary = gens[i]
+		# 0.16a1 : à moyenne distance, un passant fait six pixels : un sur deux avance à chaque image. Celui qui traverse
+		# reste signalé aux voitures.
+		if zoom < DEMI_CADENCE and not tout and (i + _tour) % 2 == 1 and _hors[i] == 0:
+			if g.get("engage", false):
+				_signaler(g["p"], g.get("vers", Vector2.ZERO))
+			continue
 		if not tout:
 			_hors[i] = 0 if vu.has_point((g["sp"] as Sprite2D).position) else 1
 		var dt: float = _horloge - float(g.get("maj", _horloge - delta))
@@ -317,6 +325,7 @@ func avancer(delta: float, zoom: float, vu := Rect2()) -> void:
 		g["pas"] += pas
 		_poser(g, dv.normalized())
 		if g.get("engage", false):
+			g["vers"] = dv.normalized()
 			_signaler(p, dv.normalized())
 
 

@@ -1384,6 +1384,17 @@
         "mer": {"nom": "Route de la Mer", "ou": "au-dessus de la plage", "terrain": 260000, "parc": 0.5, "atout": "Beaucoup de terrain au bord de la route : un parc de livraison en plus, la moitié de ses places."},
         "terril": {"nom": "Le Terril", "ou": "derrière la fosse, au bout de la ville", "terrain": 70000, "delai": 4, "cout": 1.01, "libre": true, "atout": "Terrain bon marché et aucune limite de la préfecture, mais tout y arrive par camion : coût de revient +1 %."}
       }},
+    "essor": {
+      "doc": "0.16a1 : ce qui laisse le classement bouger (World.chaine ; moteur/ia.gd et moteur.gd). Mesuré avant : à partir de 1959 les usines des concurrents, pleines, vendaient le même nombre de voitures seize ans de suite, et le premier de 1955 finissait premier neuf fois sur dix. « permis » : trimestres où la commune accorde à chacun un agrandissement de plus, sauf à qui vend déjà « permis_part » des voitures de la ville. « site_ia » : un concurrent dont l'usine et le terrain sont pleins bâtit sur un des terrains de la carte à partir de « des_t », si l'usine se rembourse en « retour » trimestres, en en laissant « garde » de libre au moins. « suiveurs » : remplace les valeurs du bloc du même nom. « rythme » : trimestres entre deux modèles d'un concurrent. « formes » : une direction dure « duree » trimestres (tirée entre les deux bornes) ; elle est endormie (« endormi », ou « endormi_tete » pour le premier de la ville), audacieuse (« audace », ou « audace_queue » pour le dernier) ou ordinaire ; « endormi_mene » et « audace_mene » quand c'est le joueur qui mène. Endormie, elle ne revoit plus ses prix, sort un modèle tous les « rythme_endormi » trimestres et cherche peu ; audacieuse, un tous les « rythme_audace », avec plus de recherche et de publicité, et la banque la suit.",
+      "permis": [40, 60, 84],
+      "permis_part": 0.4,
+      "banalite": {"doc": "à trop voir la même marque, on s'en lasse : au-delà de « seuil » des ventes de la ville sur un an, l'attrait de toute la gamme baisse de « force » par unité de part, « maxi » au plus. En ville seulement.", "des_t": 12, "seuil": 0.35, "force": 1.8, "maxi": 0.8},
+      "relance": {"doc": "les actionnaires d'un concurrent tombé sous « seuil » fois la valeur du premier remettent « montant » francs (aux salaires du jour) quand sa direction change, « fois » au plus.", "seuil": 0.3, "montant": 2000000, "fois": 2},
+      "site_ia": {"des_t": 32, "retour": 16, "garde": 1},
+      "suiveurs": {"delai": 3, "patience": 1, "marge": 100000, "retour": 20},
+      "rythme": 6,
+      "formes": {"des_t": 12, "duree": [12, 24], "endormi": 0.15, "endormi_tete": 0.55, "audace": 0.3, "audace_queue": 0.55, "endormi_mene": 0.08, "audace_mene": 0.55, "rythme_endormi": 16, "rythme_audace": 4, "recherche_endormi": 0.3, "recherche_audace": 1.7, "pub_endormi": 0.5, "pub_audace": 1.5}
+    },
     "export": {
       "doc": "0.15a7 : vendre à l'étranger (moteur/export.gd). « acheteurs » par trimestre en 1950, « croissance » par an, « budget » et « beta » comme un quartier ; « rivaux » : force des constructeurs du pays, qui monte de « rivaux_an » par an ; « droit » : droit de douane, ordre de grandeur de l'époque ; « union » : le pays est dans le Marché commun, le droit y baisse chaque année de 1959 à juillet 1968 puis disparaît ; « des_t » : trimestre où le pays s'ouvre. La notoriété de l'agence part de « notoriete » et gagne « notoriete_pas » par trimestre bien servi.",
       "commission": 0.15,

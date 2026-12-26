@@ -1,6 +1,6 @@
 {
 "echelle": 0.5,
-"hauteur": 2664,
+"hauteur": 2688,
 "limite": 480,
 "limite_nu": 2075,
 "places": {
@@ -928,182 +928,278 @@
 165,
 256
 ],
-"res://assets/mobilier/kiosque.png": [
+"res://assets/mobilier/reclame_blanciel_u.png": [
 3065,
 2096,
+97,
+242
+],
+"res://assets/mobilier/reclame_blanciel_v.png": [
+3135,
+2096,
+97,
+242
+],
+"res://assets/mobilier/reclame_chicoree_u.png": [
+3205,
+2096,
+97,
+242
+],
+"res://assets/mobilier/reclame_chicoree_v.png": [
+3275,
+2096,
+97,
+242
+],
+"res://assets/mobilier/reclame_frilene_u.png": [
+3345,
+2096,
+97,
+242
+],
+"res://assets/mobilier/reclame_frilene_v.png": [
+3415,
+2096,
+97,
+242
+],
+"res://assets/mobilier/reclame_ondelys_u.png": [
+3485,
+2096,
+97,
+242
+],
+"res://assets/mobilier/reclame_ondelys_v.png": [
+3555,
+2096,
+97,
+242
+],
+"res://assets/mobilier/reclame_telenord_u.png": [
+3625,
+2096,
+97,
+242
+],
+"res://assets/mobilier/reclame_telenord_v.png": [
+3695,
+2096,
+97,
+242
+],
+"res://assets/mobilier/reclame_vacances_u.png": [
+3765,
+2096,
+97,
+242
+],
+"res://assets/mobilier/reclame_vacances_v.png": [
+3835,
+2096,
+97,
+242
+],
+"res://assets/mobilier/reclame_velorive_u.png": [
+3905,
+2096,
+97,
+242
+],
+"res://assets/mobilier/reclame_velorive_v.png": [
+3975,
+2096,
+97,
+242
+],
+"res://assets/mobilier/reclame_verlune_u.png": [
+21,
+2522,
+97,
+242
+],
+"res://assets/mobilier/reclame_verlune_v.png": [
+91,
+2522,
+97,
+242
+],
+"res://assets/mobilier/kiosque.png": [
+161,
+2522,
 174,
 240
 ],
 "res://assets/mobilier/feu_tricolore.png": [
-3173,
-2096,
+269,
+2522,
 55,
 228
 ],
 "res://assets/mobilier/panneau_4x3.png": [
-3222,
-2096,
+318,
+2522,
 206,
 228
 ],
 "res://assets/mobilier/panneau_affichage.png": [
-3346,
-2096,
+442,
+2522,
 176,
 228
 ],
 "res://assets/mobilier/reverbere_boule.png": [
-3455,
-2096,
+551,
+2522,
 64,
 228
 ],
 "res://assets/mobilier/cabine.png": [
-3508,
-2096,
+604,
+2522,
 112,
 212
 ],
 "res://assets/mobilier/cabine_alu.png": [
-3585,
-2096,
+681,
+2522,
 121,
 212
 ],
 "res://assets/mobilier/abribus.png": [
-3667,
-2096,
+763,
+2522,
 196,
 204
 ],
 "res://assets/mobilier/abribus_70.png": [
-3786,
-2096,
+882,
+2522,
 258,
 204
 ],
 "res://assets/mobilier/panneau_ancien.png": [
-3936,
-2096,
+1032,
+2522,
 144,
 204
 ],
 "res://assets/mobilier/vespasienne.png": [
-21,
+1125,
 2522,
 143,
 200
 ],
 "res://assets/mobilier/panneau_limitation.png": [
-114,
+1218,
 2522,
 84,
 196
 ],
 "res://assets/mobilier/panneau_cedez.png": [
-177,
+1281,
 2522,
 105,
 188
 ],
 "res://assets/mobilier/sens_interdit.png": [
-251,
+1355,
 2522,
 58,
 188
 ],
 "res://assets/mobilier/pompe_ancienne.png": [
-301,
+1405,
 2522,
 78,
 180
 ],
 "res://assets/mobilier/pompe_70.png": [
-361,
+1465,
 2522,
 117,
 156
 ],
 "res://assets/mobilier/pompe_moderne.png": [
-441,
+1545,
 2522,
 81,
 152
 ],
 "res://assets/mobilier/transformateur.png": [
-503,
+1607,
 2522,
 124,
 136
 ],
 "res://assets/mobilier/boite_jaune.png": [
-586,
+1690,
 2522,
 61,
 128
 ],
 "res://assets/mobilier/banc_dos.png": [
-638,
+1742,
 2522,
 146,
 123
 ],
 "res://assets/mobilier/banc_face.png": [
-732,
+1836,
 2522,
 146,
 123
 ],
 "res://assets/mobilier/parcmetre.png": [
-826,
+1930,
 2522,
 40,
 124
 ],
 "res://assets/mobilier/boite_lettres.png": [
-867,
+1971,
 2522,
 68,
 112
 ],
 "res://assets/mobilier/fontaine.png": [
-922,
+2026,
 2522,
 81,
 112
 ],
 "res://assets/mobilier/lueur.png": [
-984,
+2088,
 2522,
 96,
 96
 ],
 "res://assets/mobilier/corbeille.png": [
-1053,
+2157,
 2522,
 61,
 92
 ],
 "res://assets/mobilier/banc_beton.png": [
-1105,
+2209,
 2522,
 122,
 88
 ],
 "res://assets/mobilier/poubelle.png": [
-1187,
+2291,
 2522,
 55,
 80
 ],
 "res://assets/mobilier/borne_incendie.png": [
-1236,
+2340,
 2522,
 43,
 76
 ],
 "res://assets/mobilier/jardiniere.png": [
-1279,
+2383,
 2522,
 96,
 76

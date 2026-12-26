@@ -6,6 +6,7 @@ extends RefCounted
 
 const D = preload("res://moteur/D.gd")
 const T = preload("res://moteur/types.gd")
+const E = preload("res://moteur/moteur.gd")
 
 ## Les effets qui se multiplient ; les autres s'ajoutent.
 const FACTEURS := ["salaire", "capacite", "fixe", "greve"]
@@ -71,6 +72,12 @@ static func recalculer(world: T.World, comp: T.Company) -> void:
 				comp.cf[q] = float(comp.cf.get(q, 1.0)) * float(e["val"])
 			else:
 				comp.cf[q] = float(comp.cf.get(q, 0.0)) + float(e["val"])
+	# 0.16a1 : à trop voir la même marque en ville, on s'en lasse
+	var b: Dictionary = D.REGLES_010.get("essor", {}).get("banalite", {}) if world.chaine else {}
+	if not b.is_empty() and world.t >= int(b["des_t"]):
+		var trop: float = E.part_ville(world, comp) - float(b["seuil"])
+		if trop > 0.0:
+			comp.cf["banal"] = -minf(float(b["maxi"]), float(b["force"]) * trop)
 
 
 ## Au moment de jouer le trimestre : les concurrents tranchent, et le joueur qui n'a rien dit laisse faire.

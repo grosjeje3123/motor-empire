@@ -77,6 +77,21 @@ func _initialize() -> void:
 	C.advance(w2)
 	_verifier(absf(w.companies[0].cash - w2.companies[0].cash) < 0.01, "la suite est la même après rechargement")
 	_verifier(C.execute(w, j, {"cmd": "agence_fermer", "pays": "belgique"})["ok"] and j.export.is_empty(), "on peut fermer l'agence")
+	print("Le partage entre pays (0.16a1)")
+	_verifier(Ex.partager(1, [1, 1, 1], 0) == [1, 0, 0] and Ex.partager(1, [1, 1, 1], 1) == [0, 1, 0] and Ex.partager(1, [1, 1, 1], 2) == [0, 0, 1], "une voiture pour trois pays : elle part, chacun son tour")
+	_verifier(Ex.partager(2, [1, 1, 1], 0) == [1, 1, 0] and Ex.partager(10, [10, 10, 10], 1) == [3, 4, 3] and Ex.partager(50, [10, 10, 10]) == [10, 10, 10] and Ex.partager(0, [3, 2]) == [0, 0], "rien ne reste au parc quand on attend dehors")
+	var juste := true
+	var des := RandomNumberGenerator.new()
+	des.seed = 5
+	for k in 3000:
+		var qs := []
+		for i in 1 + des.randi() % 4:
+			qs.append(des.randi() % 60)
+		var st: int = des.randi() % 120
+		var pt: Array = Ex.partager(st, qs, k)
+		var so: int = pt.reduce(func(a, b): return a + b, 0)
+		juste = juste and so == mini(st, qs.reduce(func(a, b): return a + b, 0)) and range(qs.size()).all(func(i): return pt[i] >= 0 and pt[i] <= qs[i])
+	_verifier(juste, "3 000 partages au hasard : le compte y est toujours, personne ne reçoit plus que sa commande")
 	print("Les banques")
 	for b in Bq.liste():
 		print("    %-24s plafond %8d F  intérêts pour 500 000 F : %6d F  échéance %6d F  %s" % [b["nom"], Bq.plafond(j, b), Bq.interets(b, 500000), Bq.echeance(b, 500000), Bq.refus(j, b)])

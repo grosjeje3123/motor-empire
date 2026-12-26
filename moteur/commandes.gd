@@ -172,6 +172,10 @@ static func _execute(world: T.World, comp: T.Company, order: Dictionary) -> Dict
 static func advance(world: T.World) -> void:
 	if world.regles_010():
 		IA.nouveaux_venus(world)          # règles 0.10 : Bellandi s'installe en 1958
+		if world.chaine:                  # 0.16a1 : le classement peut bouger
+			IA.directions(world)
+			if (D.REGLES_010.get("essor", {}).get("permis", []) as Array).any(func(t): return int(t) == world.t) and world.t < world.end_t - 4:
+				world.news.append("La commune agrandit la zone industrielle : chaque constructeur peut demander un agrandissement de plus.")
 	for c in world.active():
 		if c.is_ai:
 			IA.ai_decide(world, c)
@@ -762,7 +766,7 @@ static func change_capacity(world: T.World, comp: T.Company, delta) -> Dictionar
 	var dl := int(delta)
 	if dl > 0:
 		if E.agrandissements_restants(world, comp) == 0:
-			return no("Le terrain de l'usine est plein : elle a fait ses trois agrandissements.")
+			return no("Le terrain de l'usine est plein : elle a fait tous ses agrandissements.")
 		if dl > E.pas_maxi_usine(world):
 			return no("Un agrandissement ne dépasse pas %d places." % E.pas_maxi_usine(world))
 		if dl * D.CAPEX_UNIT > comp.cash:
