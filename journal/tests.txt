@@ -1,0 +1,485 @@
+ innovant_1950_1975           104 trimestres    4564 ms  conforme
+ generaliste_1950_1975        104 trimestres    4135 ms  conforme
+ premium_1950_1975            104 trimestres    4377 ms  conforme
+ adler_montclair_1950_1975    104 trimestres    6222 ms  conforme
+ trio_1950_1960                44 trimestres    6759 ms  conforme
+ populaire_trio_1950_1975     104 trimestres   13534 ms  conforme
+ ia_trio_1950_1975            104 trimestres   15608 ms  conforme
+ trio_offres_1950_1960         44 trimestres    6932 ms  conforme
+ trio_refus_1950_1960          44 trimestres    6876 ms  conforme
+ ia_trio_offres_1950_1975     104 trimestres   16212 ms  conforme
+ trio_coups_1950_1960          44 trimestres    7092 ms  conforme
+ ia_trio_coups_1950_1975      104 trimestres   16338 ms  conforme
+ trio_reseau_1950_1960         44 trimestres    9331 ms  conforme
+ ia_trio_reseau_1950_1975     104 trimestres   22340 ms  conforme
+ trio_atelier_1950_1960        44 trimestres    9767 ms  conforme
+ ia_trio_atelier_1950_1975    104 trimestres   24802 ms  conforme
+ trio_variete_1950_1960        44 trimestres    9532 ms  conforme
+ ia_trio_variete_1950_1975    104 trimestres   24482 ms  conforme
+ trio_chronique_1950_1960      44 trimestres    9451 ms  conforme
+ ia_trio_chronique_1950_1975  104 trimestres   24227 ms  conforme
+ trio_foncier_1950_1960        44 trimestres    9484 ms  conforme
+ ia_trio_foncier_1950_1975    104 trimestres   25144 ms  conforme
+ trio_lignes_1950_1960         44 trimestres    9672 ms  conforme
+ ia_trio_lignes_1950_1975     104 trimestres   24125 ms  conforme
+Total : 319643 ms — TOUT CONFORME
+  ok      pas de nouvelle revendication dans les deux ans qui suivent une grève
+  ok      la grève est gardée dans la sauvegarde
+Terrain à prix d'ami
+  ok      le maire propose un terrain libre là où l'on n'est pas, à 80 % du prix (la ville vous cède son meilleur terrain libre du quartier ouvrier pour 123 000 € au lieu de 154 000 €, si vous y ouvrez une concession.)
+  ok      la carte donne la prévision (-23459 € de marge par trimestre après frais)
+  ok      acceptée : concession ouverte sur ce terrain, au prix réduit, valeur inchangée (Concession ouverte dans le quartier ouvrier, pour 123 000 € au lieu de 154 000 €.)
+  ok      le terrain pris n'est plus proposé
+  ok      un concurrent ne peut plus l'accepter : « Vous avez déjà une concession dans le quartier ouvrier. »
+Match de presse
+  ok      la journaliste propose un match (Montclair : L'Écho de l'Automobile propose un match entre votre Montclair Berline 3 et l'Adler Berline 2. ; 10 chances sur 10)
+  ok      accepté : la réputation suit le verdict (68.6 → 73.6)
+  ok      le verdict paraît dans les nouvelles : Match de L'Écho de l'Automobile : la Montclair Berline 3 bat l'Adler Berline 2.
+  ok      pronostic à 30 % : l'IA décline
+  ok      pronostic à 59 % : l'IA décline
+  ok      pronostic à 60 % : l'IA accepte
+  ok      pronostic à 90 % : l'IA accepte
+Transfert de technologie
+  ok      une technologie libre à chercher (mono)
+  ok      l'ingénieur propose le savoir-faire à 150 % de ce qui reste (un constructeur étranger vous cède son savoir-faire (carrosserie monocoque) pour 750 000 €.)
+  ok      presque fini (20 % restants) : pas d'offre
+  ok      accepté : technologie et brevet acquis tout de suite, prix dans les frais du trimestre (Savoir-faire acheté : carrosserie monocoque est acquise dès maintenant.)
+  ok      l'IA ne paie que pour gagner une course au brevet
+Sauvegarde et reprise
+  ok      reprise avec flotte, prêt et offre en attente : même valeur six trimestres plus tard (2705530 / 2705530)
+TOUT BON
+Deux voitures ne peuvent pas porter le même nom
+  ok      règles 0.8 : refusé (Vous avez déjà une voiture appelée Familiale : choisissez un autre nom.)
+  ok      un autre nom passe
+Sauvegardes incomplètes ou abîmées : refusées proprement
+  ok      la sauvegarde intacte se relit
+  ok      entreprises absentes : Sauvegarde incomplète ou abîmée (« companies » absent).
+  ok      aucune entreprise : Sauvegarde incomplète ou abîmée (entreprises, journal ou brevets mal formés).
+  ok      joueur hors limites : Sauvegarde incomplète ou abîmée (joueur inconnu).
+  ok      détenteur de brevet inconnu : Sauvegarde incomplète ou abîmée (brevet au détenteur inconnu).
+  ok      offre sans identifiant : Sauvegarde incomplète ou abîmée (offre mal formée).
+  ok      offre d'une entreprise inconnue : Sauvegarde incomplète ou abîmée (offre mal formée).
+  ok      modèle remplacé inconnu : Sauvegarde incomplète ou abîmée (modèle remplacé inconnu).
+  ok      modèle sans fiche : Sauvegarde incomplète ou abîmée (modèle sans « spec »).
+  ok      entreprise sans trésorerie : Sauvegarde incomplète ou abîmée (entreprise sans « cash »).
+  ok      monde absent : Sauvegarde incomplète ou abîmée (monde absent).
+  ok      première écriture
+  ok      seconde écriture : l'ancienne partie reste dans le fichier .bak, pas de fichier temporaire oublié
+  ok      les deux fichiers se relisent, à un trimestre d'écart
+ERROR: Parse JSON failed. Error at line 0: Unterminated string
+   at: parse_string (core/io/json.cpp:582)
+  ok      sauvegarde abîmée : la précédente (.bak) est reprise, avec un message (Sauvegarde illisible. La sauvegarde précédente a été reprise à la place.)
+Comptes et tirages
+  ok      le flux de trésorerie compte le capital du prêt, encaissé et remboursé (écart 0.00 €)
+  ok      clients tirés quand la flotte est retenue parmi trois familles : { "une entreprise de la région": 52, "un réseau de représentants de commerce": 42, "une coopérative agricole": 39 }
+TOUT BON
+  ok      extension faite : 300 places équipées, toujours une modernisation
+  ok      modernisation n° 2
+  ok      modernisation n° 3
+  ok      pas de quatrième (L'outillage a déjà été modernisé 3 fois : il n'y a plus rien à gagner de ce côté.)
+Savoir-faire acheté
+  ok      une technologie de 1952 ou d'avant à acquérir (mono)
+  ok      avant 1952 : refusé (Les constructeurs étrangers ne cèdent leur savoir-faire qu'à partir de 1952.)
+  ok      ce n'est pas le programme en cours (<null>)
+  ok      prix : deux fois ce qui reste à financer (1000000 pour 500000)
+  ok      acquise sur-le-champ, brevet déposé (Savoir-faire acheté : carrosserie monocoque est acquise dès maintenant.)
+  ok      pas deux fois
+  ok      le concurrent ne peut plus l'acheter : un brevet la protège (Un brevet la protège : aucun constructeur étranger ne peut vous céder ce savoir-faire.)
+  ok      technologie ou décision inconnue : refusées
+Essai de presse demandé
+  ok      match possible contre la Familiale de Rival, pronostic serré, coût 20000
+  ok      verdict rendu : réputation +5, 20000 de frais (Votre Familiale remporte le match : la réputation de la marque monte de 5 points.)
+  ok      pas deux fois dans l'année (La rédaction ne revient pas avant 4 trimestres.)
+  ok      la dépense est au compte de résultat du trimestre
+  ok      le délai d'un an survit à la sauvegarde
+  ok      un an plus tard, la rédaction peut revenir
+  ok      modèle inconnu : refusé
+Garde-fous
+  ok      règles 0.7 : aucune décision permanente
+  ok      sans financement : refusé, rien ne reste en attente (Financement insuffisant (trésorerie et crédit disponible).)
+TOUT BON
+  ok      un an plus tard, on ne voit plus ses projets
+  ok      manqué et découvert : amende de deux fois le coût, réputation −3, scandale dans la presse
+Débauchage
+  ok      réussi : son programme recule de 30 % de son coût, le nôtre avance d'un quart (Un ingénieur de Rival rejoint notre bureau d'études : son ancien programme prend du retard, le nôtre avance de 112 500 €.)
+  ok      refusé par l'ingénieur : seuls les frais d'approche (30000)
+  ok      cible sans programme de recherche : impossible (Rival ne mène aucun programme de recherche : personne à débaucher.)
+Sabotage
+  ok      réussi : la remise en état est à la charge de la victime (151000)
+  ok      la réparation est au compte de résultat de la victime
+  ok      réussi : l'usine visée sort 100 voitures au lieu de 200 ce trimestre
+  ok      le trimestre suivant, elle retrouve sa capacité
+  ok      découvert : 150 000 d'amende et réputation −4
+Service de sécurité
+  ok      le concurrent engage un service de sécurité
+  ok      contre lui : réussite 24 % au lieu de 60, découverte 60 % au lieu de 30
+  ok      il le paie chaque trimestre (6000)
+  ok      la sauvegarde garde le service et les règles 0.9
+Garde-fous
+  ok      règles 0.8 : ni coups bas ni service de sécurité
+  ok      soi-même, une cible inconnue, un coup inconnu : refusés
+  ok      sans financement : refusé, sans rien consommer
+Les concurrents en usent aussi
+  ok      en 12 parties automatiques : 40 coups visibles dans la presse, dont 0 annoncés à la victime
+  ok      en règles 0.8 : aucun
+TOUT BON
+  ok      8 % de remise : +1.2 voitures et +9316 de marge au trimestre, comme annoncé
+  ok      la recette est encaissée remise déduite (936722 au lieu de 965700)
+  ok      bilan par concession : 49 et 124 voitures sur 182 vendues ; résultat 87655 et 131326
+  ok      résultat d'une concession : marge de ses ventes moins ses frais fixes
+  ok      Bourgeois : plus de remise.
+Agrandissement
+  ok      Bourgeois : le hall passe à 3 places, pour 63 000 €. (immobilisé avec la concession)
+  ok      le troisième modèle entre au hall : +2.6 voitures au trimestre, comme annoncé
+  ok      le hall plafonne à 5 places
+  ok      refusé sans trésorerie
+Une remise se sait moins qu'un prix affiché
+  ok      10 % de remise partout : 194.0 voitures, contre 180.8 sans remise et 206.0 avec des prix affichés 10 % plus bas
+Sauvegarde et fermeture
+  ok      la sauvegarde garde les règles 0.9b et les halls
+  ok      même prévision après reprise
+  ok      une concession fermée n'a plus de hall
+Sans rien régler
+  ok      gamme qui tient dans les halls, aucune remise : mêmes comptes qu'en règles 0.9 (5707684.55)
+  ok      règles 0.9 : ni hall, ni remise, ni agrandissement
+  ok      trois modèles pour deux places : on vend moins qu'en 0.9 (187 voitures contre 191 au dernier trimestre)
+Concurrents
+  ok      en 4 parties automatiques : halls tenus, jamais plus de modèles que de places, remises au barème
+  ok      les constructeurs accordent des remises là où la prévision les dit rentables (9 concessions en fin de partie)
+  ok      les constructeurs agrandissent leurs halls quand la gamme s'étoffe (23 halls agrandis)
+TOUT BON
+  ok      refusés : deuxième atelier, quartier sans concession, tarif inconnu
+  ok      au trimestre : 256 entretiens, recette 3730, résultat -3710, comme prévu
+  ok      au compte de résultat : recette et coûts de l'atelier
+  ok      le bilan de la concession inclut son atelier
+Comptes
+  ok      sans atelier : rien au compte ; avec : 3730 d'entretiens
+  ok      le même trimestre, l'atelier fait vendre 2 voitures de plus
+Tarifs
+  ok      plus le tarif est bas, plus de propriétaires reviennent
+  ok      plus il est haut, plus chaque entretien rapporte
+  ok      attrait : 0.04 avec l'atelier au tarif normal, rien sans atelier
+  ok      tarif modéré : +0.9 voitures vendues, -344 à l'atelier, +1376 en tout
+  ok      Résidentiel : tarif d'atelier élevé.
+  ok      refusé : pas d'atelier dans ce quartier
+Fermeture, sauvegarde
+  ok      la sauvegarde garde les règles 0.9c, les ateliers et le parc
+  ok      même atelier et même prévision après reprise
+  ok      Résidentiel : atelier fermé ; 46 992 € de valeur comptable perdus.
+  ok      fermer la concession emporte son atelier
+Sans atelier
+  ok      personne n'ouvre d'atelier : mêmes comptes qu'en règles 0.9b (4579145.64)
+  ok      règles 0.9b : ni parc ni atelier
+Concurrents
+  ok      en 4 parties automatiques jusqu'en 1962 : 22 ateliers ouverts, le premier au T1 1953 ; tarifs { "modere": 16, "normal": 6 }
+TOUT BON
+Salon de l'automobile
+  ok      proposé au printemps ou à l'été (T3)
+  ok      la carte : notoriété de 52 à 56 %, gain attendu 51371 pour 62000 de stand
+  ok      Stand retenu : la notoriété de la marque monte de 4 points dès ce trimestre, puis revient peu à peu vers son niveau habituel.
+  ok      le stand est au compte de résultat ; l'effet commence à s'estomper
+  ok      pas de Salon en hiver (T1)
+  ok      pas de stand pour une marque déjà connue de presque tous
+Rallye
+  ok      proposé en fin d'année : victoire 48 %, abandon 5 %
+          arrivee : Critérium du Littoral : la Familiale termine, sans gagner sa classe. Notoriété +1,5 point.
+          victoire : Critérium du Littoral : la Familiale remporte sa classe ! Notoriété +5 points, réputation +4.
+          abandon : Critérium du Littoral : la Familiale abandonne sur panne. Réputation −3 points.
+  ok      les trois issues : victoire, arrivée, abandon, avec leurs effets
+  ok      pas de rallye en été
+Rotation des familles
+  ok      une famille déjà proposée une fois attend deux fois plus longtemps
+  ok      règles 0.9c : ni Salon ni rallye
+  ok      en 3 parties automatiques : 8 familles proposées, aucune plus de 2 fois dans une partie ({ "flotte": 6, "transfert": 4, "terrain": 5, "outillage": 5, "revendication": 3, "essai": 2, "salon": 1, "rallye": 1 })
+Concurrents à égalité
+  ok      en 4 parties automatiques, les constructeurs prennent des décisions permanentes : { "decide_essai": 50, "decide_outillage": 1 }
+  ok      un service de sécurité chez le mieux valorisé (4 en fin de partie, sur 4 parties)
+  ok      règles 0.9c : ni décision permanente ni service de sécurité chez les concurrents
+Sauvegarde
+  ok      une offre de rallye en attente survit à la sauvegarde
+TOUT BON
+  ok      chaque année de 1950 à 1960 a son événement (10 dans la chronique, manquent : [])
+  ok      l'événement de l'année se lit dès janvier, avec son titre (10)
+Les effets
+  ok      1951 : l'acier renchérit le prix de revient (3374 → 3428), annoncé une fois
+  ok      l'annonce ne revient pas au trimestre suivant, l'effet dure
+  ok      été 1951 : le prix de revient est revenu
+  ok      été 1953 : les usines aux trois quarts, piquets en ville
+  ok      automne 1953 : le travail a repris
+  ok      hiver 1954 : moins d'acheteurs, la ville sous la neige
+  ok      été 1955 : la fiabilité pèse plus lourd (3.532 → 3.812), épreuves suspendues
+  ok      pas de rallye proposé à l'automne 1955
+  ok      les rallyes reviennent à l'automne 1956
+  ok      été 1956 : congés payés, la plage se remplit
+  ok      1957 : essence rationnée (Suez), rues vides ; la plage reste courue
+  ok      1958 : le ralentissement est toujours là
+  ok      1959 : le Marché commun prend quelques clients
+  ok      été 1960 : la course cycliste en ville, sans effet sur les comptes
+  ok      été 1950 : la ville pavoise, l'année guidée n'est pas touchée
+Hors chronique
+  ok      en règles 0.9d : ni effet, ni décor, ni annonce
+Sauvegarde
+  ok      partie jouée jusqu'à l'hiver 1951 : l'acier est cher
+  ok      la partie rechargée retrouve l'effet en cours
+  ok      et donne les mêmes comptes au trimestre suivant
+TOUT BON
+    touristique  224666.666666667 (avant : 213666.666666667)
+    industriel   111333.333333333 (avant : 192666.666666667)
+    bourgeois    225500.0 (avant : 146000.0)
+    residentiel  168000.0 (avant : 151000.0)
+    ouvrier      122666.666666667 (avant : 160666.666666667)
+  ok      bourgeois > résidentiel > ouvrier > industriel
+  ok      le centre et le front de mer valent plus que le résidentiel
+  ok      le terrain le plus cher fait face à la mairie (t2, 323000.0)
+  ok      dans un quartier, le terrain le plus proche de la mairie vaut plus, à visibilité égale ou presque (t12 173000.0, t11 158000.0)
+  ok      en règles 0.9e : prix et suppléments d'avant
+Un peu de hasard (règles 0.9g)
+  ok      deux parties, deux prix pour 18 terrains sur 18 (écart au plus 19 %)
+  ok      même partie, même prix
+  ok      le bourgeois reste plus cher que le résidentiel, lui-même plus cher que l'industriel (40 parties sur 40)
+La fondation
+  ok      0.9f : terrains ouvrier et industriel, trésorerie 3351000.0
+  ok      des terrains bon marché laissent plus d'argent en caisse
+  ok      la valeur des concessions suit le prix payé
+  ok      0.9e : terrains ouvrier et industriel, trésorerie 3200000.0
+  ok      face à la mairie et chez les bourgeois : un supplément sensible (reste 3002000.0)
+Ouverture en cours de partie
+  ok      une concession industrielle coûte son prix de quartier (99000.0)
+Sauvegarde
+  ok      la partie rechargée garde les mêmes prix
+TOUT BON
+Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
+
+  ok      en règles 0.9f : une seule concession par quartier
+Ouverture
+  ok      la prévision d'une deuxième concession au centre (266000.0, +26 clients)
+  ok      deuxième concession au centre, face à la mairie, payée 266000.0
+  ok      le terrain est pris
+  ok      ses frais fixes s'ajoutent
+  ok      le hall du centre gagne des places (2 → 5)
+  ok      elle porte vers le résidentiel au moins autant (0.060 → 0.208)
+  ok      dans son quartier, la portée reste la meilleure des deux, sans s'additionner (1.000)
+  ok      une troisième, sur l'autre terrain face à la mairie
+  ok      le trimestre se joue avec trois concessions au centre
+Sauvegarde et fermeture
+  ok      la partie rechargée garde ses deux concessions en plus
+  ok      on ferme la troisième : le terrain se libère
+  ok      fermer le centre ferme aussi ce qui reste du quartier
+TOUT BON
+Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
+
+La fiche
+  ok      trois fiches distinctes
+  ok      ronde : plus logeable, plus confortable, moins de prestige
+  ok      basse : plus de prestige, moins de place, plus de main-d'œuvre ; plus rapide et plus sobre (Cx)
+    berline 4s eco : utilité 55/59/51, prestige 30/26/35, conso 7.8/7.8/7.7, vmax 107/107/109
+  ok      la recette garde la ligne (et reste à cinq éléments sans ligne)
+Au dessin
+  ok      en règles 0.9f : pas de ligne
+  ok      en 0.9f, une ligne demandée est refusée
+  ok      en règles 0.9g : la ligne basse est retenue
+  ok      sans ligne demandée : la ronde
+  ok      une ligne inconnue est refusée
+Concurrents, modernisation, sauvegarde
+  ok      Adler dessine en ligne basse, Montclair en ligne ronde
+  ok      la partie rechargée garde la ligne basse
+TOUT BON
+Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
+
+  ok      en règles 0.9f : une seule équipe
+  ok      deux programmes à portée en 1950 : ["mono", "oht"]
+  ok      une deuxième équipe embauchée (Nouvelle équipe d'ingénieurs : 12 000 € de salaires par trimestre.)
+  ok      elle ne peut pas mener le même programme que la première
+  ok      elle mène oht
+  ok      deux équipes en plus au plus
+  ok      deux programmes avancent le même trimestre (60000.0, 60000.0)
+  ok      la recherche coûte les deux budgets et le salaire (132000.0)
+  ok      la partie rechargée garde l'équipe et son programme
+  ok      oht acquise au bout de 7 trimestres de plus ; l'équipe est libre
+  ok      une équipe sans programme coûte encore son salaire
+TOUT BON
+Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
+
+  ok      en règles 0.9f : pas d'enveloppe
+  ok      enveloppe acceptée
+  ok      terrain bourgeois 245000.0 → 196000.0, loyers allégés
+  ok      pas deux enveloppes dans l'année
+  ok      la concession bourgeoise s'ouvre au prix du maire
+  ok      la faveur survit à la sauvegarde
+Scandales
+  ok      après le scandale, la faveur s'arrête
+  ok      12 scandales sur 40 enveloppes (attendu vers 16)
+TOUT BON
+Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
+
+Essai de presse
+  ok      baisser le prix le temps de commander l'essai ne change ni les chances ni le verdict ([0.3913, 0.3913, 0.3913], [-5.0, -5.0, -5.0])
+Fermetures
+  ok      même valeur d'entreprise quel que soit l'ordre des fermetures ([3495017.61, 3495017.61])
+Terrains de prix différents
+  ok      deux terrains de prix différents (centre : 349000.0, industriel : 106000.0)
+  ok      fermer le terrain cher retire sa propre valeur (349000.0), pas la moyenne
+  ok      les valeurs des terrains passent la sauvegarde
+  ok      et s'amortissent comme le reste des concessions
+Outillage
+  ok      une seule modernisation par trimestre ([true, false, false])
+  ok      la suivante est possible au trimestre d'après
+Débauchage
+  ok      débauchage réussi à 94 % : 470000.0 → 475000.0, sans recul
+  ok      débauchage réussi à 95 % : 475000.0 → 475000.0, sans recul
+  ok      débauchage réussi à 99 % : 495000.0 → 495000.0, sans recul
+  ok      un débauchage réussi a été trouvé
+TOUT BON
+Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
+
+  ok      les réglages des suiveurs sont dans regles_010
+Une berline seule dans les beaux quartiers
+  ok      au départ, aucun concurrent n'a de berline
+  ok      la berline du joueur est repérée comme un segment qui rapporte, pas avant le trimestre 3
+  ok      un concurrent met une berline en chantier dès le trimestre 7 (sans la règle : le neuvième)
+  ok      la nouvelle le dit : « Adler met en chantier une berline : votre succès sur ce marché n'est pas passé inaperçu. »
+  ok      c'est le mieux placé qui répond : Adler (quartiers en commun avec le joueur : { "Montclair": 0, "Adler": 2 })
+  ok      une fois la berline concurrente en chantier, le segment n'est plus à prendre
+  ok      une seule réponse pour ce segment (1)
+Ce qui ne déclenche rien
+  ok      deux berlines vendues par trimestre : le segment ne rapporte pas assez pour être suivi
+  ok      deux cents : il l'est
+  ok      une voiture en vente depuis un trimestre seulement : on attend de voir
+  ok      rien avant le trimestre 3
+  ok      une citadine comme celle de Montclair : le segment est déjà disputé
+  ok      sans joueur à la main, les concurrents ne suivent personne
+  ok      règles 0.9g : rien de tout cela, pas de berline concurrente avant le rythme habituel
+Sauvegarde
+  ok      la partie relue garde la réponse en cours
+TOUT BON
+Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
+
+  ok      les réglages de la Bourse sont dans regles_010, et rien ne commence avant la fin de la démonstration
+La démonstration (1950–1960) : rien ne change
+  ok      après trois ans : pas de cote, pas de survaleur, pas de dividende ; la valeur est l'actif net comptable
+Le jeu complet (1950–1975)
+  ok      la valeur boursière de Montclair : actif net 4225619 F plus 12 années du bénéfice moyen de trois ans, soit 1866767 F de survaleur
+  ok      une entreprise en perte n'a pas de survaleur : jamais négative
+  ok      une entreprise jeune se fait sa cote peu à peu : deux bons trimestres ne valent pas douze ans de bénéfices
+  ok      un hiver en perte, comme chaque année, ne fait pas bouger la cote
+  ok      un très mauvais trimestre la fait baisser peu à peu, pas d'un coup
+  ok      aucun dividende avant 1961
+  ok      en cours d'année, rien n'est versé
+  ok      fin 1961 : Montclair verse 7553000 F à ses actionnaires (caisse avant le trimestre : 18968242 F)
+  ok      c'est la moitié de ce qui dépassait la réserve (3291045 F : 6 trimestres de frais fixes) ; il lui reste 10844787 F
+  ok      une entreprise endettée ne verse rien
+Sauvegarde et règles d'avant
+  ok      les dividendes versés sont gardés dans la sauvegarde
+  ok      la partie relue retrouve sa cote dès le chargement (E.poser_cote)
+  ok      règles 0.9g jusqu'en 1975 : ni cote ni dividende
+TOUT BON
+  ok      soudage automatisé et anticorrosion : prix de revient 3720 F au lieu de 3822, fiabilité +4
+Les options selon la carrosserie
+  ok      le hayon se pose sur une citadine, pas sur un coupé
+  ok      pas de Diesel dans un coupé
+  ok      en 1970 le moteur économe de 1972 est encore refusé
+La clientèle sportive
+  ok      nulle en 1955, à son plein en 1968 (0.80), fondue par le choc pétrolier (0.47), absente de la démonstration
+  ok      elle ne regarde que les voitures rapides
+Le choix industriel
+  ok      pas avant 1962
+  ok      la préfecture refuse une seconde usine au constructeur dominant (« La préfecture refuse : vous vendez déjà 71 % des voitures de la ville, plus que les 35 % admis. »)
+  ok      un challenger la bâtit : 1200000 F, 6 trimestres
+  ok      et ne peut plus moderniser : le choix est fait
+  ok      un choix inconnu est refusé
+  ok      le chantier est gardé dans la sauvegarde
+  ok      elle ouvre : 400 places au lieu de 100, frais fixes en hausse
+  ok      l'usine modernisée : rien pendant les travaux, puis des frais fixes en baisse
+Bellandi, importateur
+  ok      il arrive en 1958 dans les deux durées
+  ok      dans le jeu complet il ne paie que sa part du développement et un dépôt ; dans la démonstration, comme avant
+Kessler, 1968
+  ok      le constructeur allemand s'installe au troisième trimestre 1968, avec ses techniques : ["residentiel", "centre", "industriel"]
+  ok      Montclair n'est pas un importateur
+  ok      règles 0.9g : personne n'arrive
+TOUT BON
+Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
+
+  ok      la même graine redonne la même ouverture
+  ok      la même ville choisie par son nom aussi (la fondation peut se refaire)
+  ok      le tirage ne prend rien au hasard de la partie
+  ok      sans visage de ville (parties de référence), quartiers et voitures ne varient pas
+  ok      dans une même ville, 24 ouvertures différentes sur 24 parties
+  ok      les premières voitures changent : ["berline", "break", "citadine"] ; ["coupe", "break", "berline"]
+  ok      toutes tiennent la route : deux terrains à soi, de l'argent en caisse, des ventes rentables
+TOUT BON
+  ok      une machine au poste de peinture : +5 % (52000 F), une seule fois
+  ok      les cinq machines : +30 %
+  ok      cadence forcée : 12 % de plus, 3 points de fiabilité en moins
+  ok      cadence soignée : 10 % de moins, 2 points de fiabilité en plus
+Le parc des voitures neuves
+  ok      200 places d'usine, 80 places de parc
+  ok      un agrandissement : 120
+  ok      trop de voitures : 314 dehors, 70241 F
+  ok      « garnir le parc » : le stock monte (13 → 119) sans déborder de beaucoup (120 places)
+Les autres usines
+  ok      pas la première année
+  ok      Les Corons, 150 places : 729000 F, la capacité ne change pas pendant le chantier
+  ok      un terrain ne sert qu'une fois
+  ok      trois trimestres plus tard, 350 places
+  ok      réservée à la berline, elle la fait moins cher (3601 → 3356 F)
+  ok      l'usine réservée ne fait pas les citadines : 100 berlines, 199 citadines (au plus 200)
+  ok      une direction de plus à payer
+  ok      revendue : 200 places, 216000 F
+  ok      à 60 % des ventes de la ville, la préfecture refuse la Route de la Mer ; pas le Terril
+Le concurrent et la sauvegarde
+  ok      la seconde usine de Montclair prend un des terrains de la carte (corons)
+  ok      elle ouvre, ses places ne sont comptées qu'une fois (200 → 500)
+  ok      la partie se relit
+  ok      l'usine se retrouve telle quelle
+TOUT BON
+
+Les dates
+  ok      [["suez", 1956, 4], ["mai68", 1968, 2], ["securite", 1970, 1], ["petrole", 1973, 4]]
+  ok      trois conduites à chaque fois ; celles des concurrents et celle par défaut existent
+  ok      une partie d'avant n'en a pas
+Mai 68
+  ok      négocier tout de suite : 145 voitures sorties, contre 139 à qui attend
+  ok      la grève passée, il en reste les salaires (+9 %)
+  ok      la voiture coûte plus cher à qui a le plus cédé
+  ok      qui n'a rien cédé tourne à 70 % et y laisse sa réputation
+  ok      … jusqu'à l'automne
+  ok      Montclair tient bon, Adler signe : c'est dans les nouvelles
+  ok      on ne choisit qu'une fois, et seulement ce trimestre-là
+Sans réponse
+  ok      la conduite par défaut s'applique, et on le dit
+La sécurité et le choc pétrolier
+  ok      tout équiper : fiabilité +3, chaque voiture coûte plus cher
+  ok      et se vend mieux que chez qui fait le dos rond
+  ok      des moteurs sobres : 1152000 F
+  ok      payés dans les comptes du trimestre
+  ok      six mois plus tard, l'économie monte (14 → 26)
+  ok      le ralenti coûte 40 % de moins ; brader vend davantage
+La sauvegarde
+  ok      les choix se retrouvent, et ce qu'ils pèsent aussi
+TOUT BON
+  ok      un prêt à la fois
+  ok      remboursé au bout de deux ans
+  ok      on peut solder d'un coup
+  ok      la Banque des Flandres regarde la réputation
+Les enchères
+  ok      des terrains convoités, pas tous : 8 sur 10
+  ok      le prix affiché ne suffit plus
+  ok      rouvrir la fiche ne change rien
+  ok      au bout de 2 tours, il est à nous pour 183000 F (affiché 133000 F)
+  ok      ou bien on le lui laisse
+  ok      à travers 400 parties, le même terrain est convoité 116 fois
+Une petite voiture sobre et une grande routière
+    Citadine, 4 cyl. 1,0 L économe, Économique sim 4200 F en 1956 : belgique 89, suisse 37, allemagne 150, italie 25
+    Citadine, 4 cyl. 1,0 L économe, Économique sim 4200 F en 1965 : belgique 61, suisse 14, allemagne 111, italie 53
+    Citadine, 4 cyl. 0,8 L, Standard std 5200 F en 1956 : belgique 52, suisse 30, allemagne 76, italie 6
+    Citadine, 4 cyl. 0,8 L, Standard std 5200 F en 1965 : belgique 54, suisse 16, allemagne 79, italie 27
+    Berline, 6 cyl. 2,2 L, Luxe luxe 14000 F en 1956 : belgique 0, suisse 13, allemagne 0, italie 0
+    Berline, 6 cyl. 2,2 L, Luxe luxe 14000 F en 1965 : belgique 1, suisse 12, allemagne 4, italie 0
+La gamme
+  ok      citadine : Xcitadine sera commercialisé dans 3 trimestres.
+  ok      break : Xbreak sera commercialisé dans 3 trimestres.
+  ok      coupe : Xcoupe sera commercialisé dans 3 trimestres.
+  ok      utilitaire : Xutilitaire sera commercialisé dans 3 trimestres.
+  ok      cinq voitures au catalogue, une par carrosserie
+TOUT BON
