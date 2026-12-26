@@ -73,7 +73,7 @@ static func liste(jeu, tout: bool = false) -> Array:
 			if Ex.ouvert(w, x) and not c.export.has(x["cle"]) and w.t - int(x["des_t"]) < 8 and not c.active_models().is_empty():
 				var pv := Ex.livrables(w, c, x, 1.0)
 				if pv["marge"] > 0.0 and c.cash >= Ex.prix_agence(w, x):
-					l.call(0, "pays:" + x["cle"], "[b]%s[/b] s'ouvre aux constructeurs français : %d voitures par trimestre, une fois la marque connue." % [x["nom"], int(round(pv["n"]))], "Étudier ce marché", ["ecran", "etranger"])
+					l.call(0, "pays:" + x["cle"], "[b]%s%s[/b] s'ouvre aux constructeurs français : %d voitures par trimestre, une fois la marque connue." % ["L'" if String(x["nom"])[0] in "AEIOU" else "La ", x["nom"], int(round(pv["n"]))], "Étudier ce marché", ["ecran", "etranger"])
 		if c.cash < 900000.0 and c.debt <= 0.0:
 			for b in Bq.liste():
 				if float(b["taux"]) < 0.02 and Bq.refus(c, b) == "":
@@ -117,7 +117,7 @@ static func _ventes_perdues(w: T.World, c: T.Company, l: Callable) -> void:
 	var perd_dehors: bool = ou != "" and dehors > maxi(8, voulu / 5)
 	if not perd_ville and not perd_dehors:
 		return
-	var quoi: String = "[b]%d clients[/b] repartis sans voiture" % ville if perd_ville else "[b]%d commandes perdues[/b] à l'étranger (surtout %s)" % [dehors, ou]
+	var quoi: String = "[b]%d clients[/b] repartis sans voiture" % ville if perd_ville else "[b]%d commandes perdues[/b] à l'étranger (surtout en %s)" % [dehors, ou]
 	if perd_ville and perd_dehors:
 		quoi += ", et %d commandes perdues à l'étranger" % dehors
 	if fautive == null and perd_dehors and not perd_ville:

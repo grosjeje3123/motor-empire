@@ -50,10 +50,11 @@ func _initialize() -> void:
 	_verifier(not r["ok"] and "voitures vendues" in r["message"], "trop peu vendue : refusée")
 	m.sold_total = 2000
 	var cash0 := p.cash
+	var pub0: float = p.spend.get("promotion", 0.0)
 	var aw0 := p.awareness
 	r = C.execute(w, p, {"cmd": "anniversary", "model": 0})
 	_verifier(r["ok"] and m.serie_t == w.t, "acceptée : %s" % r["message"])
-	_verifier(absf(p.cash - (cash0 - E.cout_serie(w))) < 1.0 and p.awareness > aw0, "payée (%s), notoriété en hausse" % E.cout_serie(w))
+	_verifier(p.cash == cash0 and absf(p.spend.get("promotion", 0.0) - pub0 - E.cout_serie(w)) < 1.0 and p.awareness > aw0, "inscrite une seule fois aux frais du trimestre (%s), notoriété en hausse" % E.cout_serie(w))
 	_verifier(E.attrait_serie(w, m) > 0.0, "attrait en plus ce trimestre")
 	w.t += 4
 	_verifier(E.attrait_serie(w, m) == 0.0, "quatre trimestres plus tard, c'est fini")
@@ -456,9 +457,9 @@ func _initialize() -> void:
 	d13["monde"].erase("poids")
 	var lu13: Array = SV.world_from_dict(JSON.parse_string(JSON.stringify(d13)))
 	_verifier(lu13[0] is T.World and lu13[0].visage == "ateliers" and lu13[0].poids.is_empty() and lu13[0].poids_de(ind_g) == ind_g.w, "une partie de la 0.13 (un visage, pas de goûts) garde les poids d'origine")
-	for cle_g in ["ouvriere", "commerce", "familles"]:
-		var w_sans = IA.new_world(9, false, null, true, 1960, true, "0.10", 1.0, 1.0, cle_g)
-		_verifier(w_sans.visage == cle_g and w_sans.poids.is_empty(), "%s : pas de goûts, la ville de la 0.13" % cle_g)
+	for cle_g in ["ouvriere", "commerce", "familles"]:      # 0.15a6 : elles ont leurs goûts, elles aussi
+		var w_avec = IA.new_world(9, false, null, true, 1960, true, "0.10", 1.0, 1.0, cle_g)
+		_verifier(w_avec.visage == cle_g and not w_avec.poids.is_empty(), "%s : ses goûts à elle" % cle_g)
 
 	print("Sauvegarde")
 	w = _monde(11)

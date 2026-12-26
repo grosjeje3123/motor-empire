@@ -703,3 +703,22 @@ voiture, fiab, prestige, eco, attrait, fixe, capacite, geste), recalculés au ch
 - **Enchères** (`moteur/encheres.gd`) : `rival` tire de la graine, du terrain et du semestre ; `dealer_open` accepte une
   `mise` ; `enchere_ceder` donne le terrain au concurrent.
 - **Gamme** : `Company.gamme` (5) remplace `MAX_MODELS` (4) pour le joueur.
+
+## 36. Règles 0.10 : ce qui laisse le classement bouger (0.16a1)
+
+Tout est dans `regles_010.essor` et ne vaut que si `World.chaine`.
+
+- **Partage à l'étranger** (`Export.partager`) : au plus fort reste, en nombres entiers ; à égalité, la priorité tourne
+  d'un trimestre à l'autre. La somme livrée vaut toujours le plus petit de « commandé » et « en stock ».
+- **Livrables** (`Export.livrables`) : la demande d'un pays, et ce que l'usine peut y envoyer au rythme du trimestre.
+- **Permis** : en 1960, 1965 et 1971, un agrandissement de plus pour chacun (`agrandissements_restants`), sauf au-delà de
+  40 % des ventes de la ville.
+- **Lassitude** (`cf["banal"]`, posé par `Carrefours.recalculer`) : au-delà de 35 % des ventes de la ville sur un an,
+  l'attrait de toute la gamme baisse. Pas à l'étranger. Se recalcule au chargement (`Carrefours.actualiser`), une fois
+  toutes les entreprises relues.
+- **Directions** (`IA.directions`, au début de chaque trimestre) : endormie, audacieuse ou ordinaire, pour 3 à 6 ans ;
+  tirée de la graine, du nom et du trimestre. Dans `ai_mem` : `forme`, `forme_fin`, `relances`.
+- **Autres usines** (`IA._batir_ailleurs`) : à partir de 1958, sur les terrains de la carte ; un reste toujours libre.
+- **Suiveurs** : délai de trois trimestres au lieu de la valeur du bloc `suiveurs`.
+
+Mesure : `tests/diag_carrieres.gd` (une ligne JSON par carrière), lue par `outils/mesures/carrieres.py`.
