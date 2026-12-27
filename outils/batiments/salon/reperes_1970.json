@@ -1,0 +1,9 @@
+{
+ "convention":"Estimations visuelles en pixels, origine en haut à gauche. Centres [x,y]. Enseignes dans le sens horaire depuis le coin supérieur gauche.",
+ "Salon_1970":{"taille":[1402,1122],"stands":[
+ {"estrades":[[221,765],[373,727],[536,731]],"enseigne":[[164,598],[417,506],[417,587],[164,681]]},
+ {"estrades":[[645,545],[782,515],[929,518]],"enseigne":[[596,400],[814,324],[814,393],[596,471]]},
+ {"estrades":[[1056,359],[1174,332],[1300,336]],"enseigne":[[1016,231],[1204,169],[1204,228],[1016,292]]}]},
+ "Bureau_1972":{"taille":[1674,940],"miniatures":[[673,695],[904,695],[1139,695]],"telephone":[431,531],"interphone":[555,529],"journal":[481,630],"livre":[867,570],"calendrier":[1245,540],"lampe":[1290,382],"cendrier":[1302,636],"carte":[1128,200],"trophees":[664,242],"dossiers":[1564,289],"fenetre":[314,207]},
+ "Usine_1969":{"taille":[1536,1024],"cases":[512,512],"ordre":["halle_tete","halle_travee","halle_pignon","usine_bureaux","chaufferie","cheminee"]}
+}

@@ -1310,8 +1310,8 @@ func echeances() -> Array:
 	if not cf.is_empty():
 		out.append(["[b][color=#a33a2a]%s[/color][/b] — une grande décision à prendre avant la fin du trimestre." % cf["titre"], -1, "carrefour"])
 	if salon_ouvert():
-		out.append(["[b]Salon de l'automobile[/b] — octobre, au Grand Palais : %s" % ("votre stand vous attend." if a_un_stand() else
-				"Montclair et Adler y exposent leurs nouveautés ; vous n'avez pas de stand cette année."), -1, "salon"])
+		out.append(["[b]Salon de l'automobile[/b] — octobre, %s : %s" % ["porte de Versailles" if world.t >= 48 else "au Grand Palais", "votre stand vous attend." if a_un_stand() else
+				"Montclair et Adler y exposent leurs nouveautés ; vous n'avez pas de stand cette année."], -1, "salon"])
 	for o in offres():
 		var reste := O.tours_restants(world, o)
 		out.append(["[b]Offre[/b] — %s %s" % [O._maj(O.resume(o)), "[color=#a33a2a]Dernier trimestre pour répondre.[/color]" if reste <= 1 else "Deux trimestres pour répondre."], int(o["id"]), ""])

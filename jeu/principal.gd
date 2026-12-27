@@ -3729,7 +3729,7 @@ func salon() -> void:
 	var tt := U.titre("Le Salon de l'automobile", 30, S.BORDEAUX)
 	tt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tete.add_child(tt)
-	tete.add_child(U.label("Grand Palais, octobre %d" % (D.START_YEAR + int(w.t / 4)), 18, S.ENCRE_DOUCE))
+	tete.add_child(U.label("%s, octobre %d" % ["Porte de Versailles" if D.START_YEAR + int(w.t / 4) >= 1962 else "Grand Palais", D.START_YEAR + int(w.t / 4)], 18, S.ENCRE_DOUCE))
 	v.add_child(tete)
 	var ordre: Array = [Jeu.joueur]
 	for c in w.active():
@@ -3788,7 +3788,7 @@ func _salon_illustre(v: VBoxContainer, ordre: Array) -> void:
 	if liste[0].is_empty() and liste.size() > 3 and not liste[3].is_empty():
 		liste[0] = liste[3]
 	var h := U.hbox(20)
-	var vue = preload("res://jeu/salon_vue.gd").new(liste, clampf(size.y - 260.0, 420.0, 800.0))
+	var vue = preload("res://jeu/salon_vue.gd").new(liste, clampf(size.y - 260.0, 420.0, 800.0), D.START_YEAR + int(Jeu.world.t / 4))
 	h.add_child(vue)
 	var droite := U.vbox(10)
 	droite.custom_minimum_size.x = 400
@@ -3823,9 +3823,22 @@ func _salon_illustre(v: VBoxContainer, ordre: Array) -> void:
 ## 0.10a13 : le bureau évolue avec l'entreprise : les débuts (petite entreprise qui démarre), la prospérité (le dessin
 ## d'origine), les années 1960 (rénové). Une variante absente des fichiers retombe sur le dessin d'origine.
 const BUREAUX := {"debuts": "res://assets/bureau/bureau_debuts.png", "prosperite": "res://assets/bureau/bureau.png",
-		"annees_60": "res://assets/bureau/bureau_1960.png"}
+		"annees_60": "res://assets/bureau/bureau_1960.png", "annees_70": "res://assets/bureau/bureau_1972.png"}
 ## Zones propres à une variante, si GPT y a déplacé des objets (sinon, celles de ZONES_BUREAU).
-const ZONES_VARIANTES := {}
+const ZONES_VARIANTES := {"res://assets/bureau/bureau_1972.png": [
+	["fenetre_usine", Rect2(140, 0, 333, 424), "La fenêtre : l'usine"],
+	["trophees", Rect2(538, 38, 256, 420), "La vitrine des trophées : le musée de toutes vos marques"],
+	["carte", Rect2(832, 6, 594, 392), "La carte de la ville : le registre de vos établissements"],
+	["dossiers", Rect2(1450, 60, 214, 462), "Les dossiers : projets au bureau d'études"],
+	["telephone", Rect2(335, 480, 272, 104), "Le téléphone : votre équipe"],
+	["journal", Rect2(323, 586, 316, 98), "Le journal : L'Écho de l'Automobile"],
+	["comptes", Rect2(638, 520, 458, 98), "Le grand livre : comptes et banque"],
+	["calendrier", Rect2(1184, 484, 130, 106), "Le calendrier : les échéances"],
+	["cendrier", Rect2(1244, 604, 118, 62), "Le cendrier"],
+	["miniature_bleue", Rect2(571, 654, 202, 80), "La miniature bleue : Montclair"],
+	["miniature_bordeaux", Rect2(804, 654, 200, 80), "La miniature bordeaux : Adler"],
+	["miniature_verte", Rect2(1036, 654, 206, 80), "La miniature verte : votre gamme"],
+]}
 
 
 ## L'étape du bureau : les débuts tant que l'entreprise a vendu peu de voitures et vaut peu ; les années 1960 pour
@@ -3835,6 +3848,8 @@ static func etape_bureau(c: T.Company, w: T.World) -> String:
 	var vendues := 0
 	for m in c.models:
 		vendues += m.sold_total
+	if annee >= 1970 and vendues >= 4000:            # 0.16a2
+		return "annees_70"
 	if annee >= 1960 and vendues >= 4000:
 		return "annees_60"
 	if vendues < 2500 and c.value() < 5000000.0:

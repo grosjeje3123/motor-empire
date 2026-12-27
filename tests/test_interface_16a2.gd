@@ -1,4 +1,5 @@
-# 0.16a2 (sous xvfb-run, 1920 × 1200) : les concessions changent d'époque, chacune à sa date ; reconstruction en chantier.
+# 0.16a2 (sous xvfb-run, 1920 × 1200) : les concessions et les usines changent d'époque, chacune à sa date ; le bureau de
+# 1972 et le Salon de la porte de Versailles.
 extends SceneTree
 
 const C = preload("res://moteur/commandes.gd")
@@ -143,6 +144,56 @@ func _essai() -> void:
 			_verifier(visibles, "enseigne, drapeau et voiture sont revenus")
 		_photo_ville(carte, ici)
 		await _photo("%d" % cas[1])
+	print("L'usine")
+	var c = jeu.joueur
+	c.capacity = 450
+	jeu.world.t = 44
+	carte.rafraichir()
+	var modules := func(): return carte.ville.usines["usine_joueur"].filter(func(m): return m[0].texture.resource_path.ends_with("_70.png")).size()
+	_verifier(modules.call() == 0, "en 1961, les bâtiments de 1950")
+	var avant := {}
+	for m in carte.ville.usines["usine_joueur"]:
+		avant[m[0]] = [m[0].offset, m[0].texture]
+	_photo_usine(carte)
+	await _photo("5_usine_1961")
+	c.industrie = "moderne"
+	c.industrie_reste = 2
+	carte.rafraichir()
+	_verifier(modules.call() == 0, "travaux en cours : rien ne change encore")
+	c.industrie_reste = 0
+	carte.rafraichir()
+	_verifier(modules.call() == 10, "modernisation finie : %d modules refaits" % modules.call())
+	carte.ville.echelles.regler(0.2)
+	_verifier(carte.ville.usines["usine_joueur"].all(func(m): return not m[0].has_meta("module") or carte.ville.echelles._places.has(m[0].texture.resource_path)), "la vue lointaine connaît les nouveaux bâtiments")
+	carte.ville.echelles.regler(1.3)
+	_photo_usine(carte)
+	await _photo("6_usine_moderne")
+	c.industrie = ""
+	carte.rafraichir()
+	var pareil := true
+	for sp in avant:
+		pareil = pareil and sp.offset.is_equal_approx(avant[sp][0]) and sp.texture == avant[sp][1]
+	_verifier(pareil, "retour en arrière (autre partie) : les dessins d'origine, à leur place")
+	jeu.world.t = 88
+	carte.rafraichir()
+	_verifier(modules.call() == 10 and Carte.usine_moderne(jeu.rivaux()[0], "usine_rival", 88) and not Carte.usine_moderne(jeu.rivaux()[0], "usine_rival", 60), "en 1972, toutes les usines sont refaites")
+	print("Le bureau et le Salon")
+	c.models[0].sold_total = 9000
+	_verifier(p.etape_bureau(c, jeu.world) == "annees_70", "en 1972, le bureau des années 1970")
+	p.bureau()
+	await _photo("7_bureau")
+	p.fermer_fenetres()
+	jeu.world.t = 83
+	p.salon()
+	await _attendre(3)
+	_verifier("Porte de Versailles, octobre 1970" in _textes(p.calque_fenetres), "le Salon, porte de Versailles")
+	await _photo("8_salon")
+	p.fermer_fenetres()
+	jeu.world.t = 23
+	p.salon()
+	await _attendre(3)
+	_verifier("Grand Palais, octobre 1955" in _textes(p.calque_fenetres), "en 1955, au Grand Palais")
+	p.fermer_fenetres()
 	print("TOUT BON" if echecs == 0 else "%d ÉCHEC(S)" % echecs)
 	quit(1 if echecs else 0)
 
@@ -150,3 +201,9 @@ func _essai() -> void:
 func _photo_ville(carte, id: String) -> void:
 	p.fermer_fenetres()
 	carte.viser(carte.ville.centre_parcelle(carte.ville.parcelle(id)), 1.3)
+
+
+func _photo_usine(carte) -> void:
+	p.fermer_fenetres()
+	var a: Dictionary = carte.parcelle_usine("usine_joueur")
+	carte.viser(carte.ville.centre_parcelle(a), 1.05)

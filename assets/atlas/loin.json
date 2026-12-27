@@ -1,8 +1,8 @@
 {
 "echelle": 0.5,
-"hauteur": 2688,
+"hauteur": 2716,
 "limite": 480,
-"limite_nu": 2075,
+"limite_nu": 2103,
 "places": {
 "res://assets/campagne/bosquet_1.png": [
 21,
@@ -172,1035 +172,1071 @@
 333,
 499
 ],
-"res://assets/batiments/halle.png": [
+"res://assets/batiments/chaufferie_70.png": [
 21,
+925,
+334,
+499
+],
+"res://assets/batiments/halle.png": [
+209,
 925,
 331,
 499
 ],
 "res://assets/batiments/centre_a6.png": [
-208,
+396,
 925,
 303,
 497
 ],
+"res://assets/batiments/cheminee_70.png": [
+569,
+925,
+243,
+492
+],
 "res://assets/batiments/centre_b3.png": [
-381,
+712,
 925,
 245,
 490
 ],
 "res://assets/batiments/centre_b6.png": [
-525,
+856,
 925,
 293,
 481
 ],
 "res://assets/batiments/centre_m1.png": [
-693,
+1024,
 925,
 393,
 481
 ],
 "res://assets/batiments/equip_cinema.png": [
-911,
+1242,
 925,
 386,
 481
 ],
 "res://assets/batiments/centre_b2.png": [
-1125,
+1456,
 925,
 242,
 479
 ],
 "res://assets/batiments/cheminee.png": [
-1267,
+1598,
 925,
 236,
 479
 ],
 "res://assets/batiments/centre_a3.png": [
-1406,
+1737,
 925,
 270,
 477
 ],
 "res://assets/batiments/centre_b4.png": [
-1562,
+1893,
 925,
 272,
 471
 ],
 "res://assets/batiments/centre_a2.png": [
-1719,
+2050,
 925,
 246,
 470
 ],
 "res://assets/batiments/centre_a4.png": [
-1863,
+2194,
 925,
 270,
 465
 ],
 "res://assets/batiments/centre_b5.png": [
-2019,
+2350,
 925,
 261,
 465
 ],
 "res://assets/batiments/equip_caserne.png": [
-2171,
+2502,
 925,
 437,
 466
 ],
 "res://assets/batiments/centre_a5.png": [
-2411,
+2742,
 925,
 264,
 464
 ],
 "res://assets/batiments/eglise_village.png": [
-2564,
+2895,
 925,
 316,
 463
 ],
 "res://assets/batiments/chevalement.png": [
-2743,
+3074,
 925,
 321,
 461
 ],
 "res://assets/batiments/centre_m3.png": [
-2925,
+3256,
 925,
 332,
 457
 ],
 "res://assets/batiments/centre_r2.png": [
-3112,
+3443,
 925,
 295,
 457
 ],
 "res://assets/batiments/chateau_eau_village.png": [
-3281,
+3612,
 925,
 195,
 456
 ],
 "res://assets/batiments/equip_ecole.png": [
-3400,
+3731,
 925,
 480,
 448
 ],
 "res://assets/batiments/centre_a1.png": [
-3661,
-925,
+21,
+1217,
 244,
 440
 ],
 "res://assets/batiments/centre_r6.png": [
-3804,
-925,
+164,
+1217,
 311,
 440
 ],
 "res://assets/batiments/grand_hotel.png": [
-21,
+341,
 1217,
 326,
 439
 ],
 "res://assets/batiments/entrepot.png": [
-205,
+525,
 1217,
 326,
 433
 ],
 "res://assets/batiments/angle_artdeco.png": [
-389,
+709,
 1217,
 328,
 428
 ],
 "res://assets/batiments/centre_r1.png": [
-574,
+894,
 1217,
 252,
 418
 ],
 "res://assets/batiments/coron_b6.png": [
-721,
+1041,
 1217,
 338,
 417
 ],
 "res://assets/batiments/moulin.png": [
-911,
+1231,
 1217,
 310,
 417
 ],
 "res://assets/batiments/coron_a6.png": [
-1087,
+1407,
 1217,
 329,
 414
 ],
 "res://assets/batiments/centre_b1.png": [
-1273,
+1593,
 1217,
 234,
 412
 ],
+"res://assets/batiments/halle_tete_70.png": [
+1731,
+1217,
+636,
+409
+],
 "res://assets/batiments/usine_bureaux.png": [
-1411,
+2070,
 1217,
 283,
 409
 ],
+"res://assets/batiments/usine_bureaux_70.png": [
+2233,
+1217,
+286,
+409
+],
 "res://assets/batiments/halle_tete.png": [
-1574,
+2397,
 1217,
 618,
 407
 ],
 "res://assets/batiments/coron_b4.png": [
-1904,
+2727,
 1217,
 367,
 405
 ],
 "res://assets/batiments/coron_b2.png": [
-2109,
+2932,
 1217,
 356,
 403
 ],
 "res://assets/batiments/ferme_carre.png": [
-2308,
+3131,
 1217,
 332,
 404
 ],
 "res://assets/batiments/equip_kiosque.png": [
-2495,
+3318,
 1217,
 309,
 402
 ],
 "res://assets/batiments/usine_sheds.png": [
-2671,
+3494,
 1217,
 332,
 401
 ],
 "res://assets/batiments/coron_a2.png": [
-2858,
+3681,
 1217,
 337,
 400
 ],
 "res://assets/batiments/coron_a4.png": [
-3048,
+3871,
 1217,
 331,
 396
 ],
 "res://assets/batiments/usine_emboutissage.png": [
-3235,
-1217,
+21,
+1479,
 326,
 393
 ],
 "res://assets/batiments/hotel_particulier.png": [
-3419,
-1217,
+205,
+1479,
 322,
 390
 ],
 "res://assets/batiments/centre_r5.png": [
-3601,
-1217,
+387,
+1479,
 264,
 388
 ],
 "res://assets/batiments/centre_m4.png": [
-3754,
-1217,
+540,
+1479,
 315,
 385
 ],
 "res://assets/batiments/equip_garage.png": [
-21,
+719,
 1479,
 425,
 385
 ],
 "res://assets/batiments/gare_voyageurs.png": [
-255,
+953,
 1479,
 330,
 383
 ],
 "res://assets/batiments/centre_r4.png": [
-441,
+1139,
 1479,
 269,
 380
 ],
 "res://assets/batiments/coron_a5.png": [
-597,
+1295,
 1479,
 293,
 374
 ],
 "res://assets/batiments/villa_balneaire.png": [
-765,
+1463,
 1479,
 319,
 373
 ],
 "res://assets/batiments/villa_maitre.png": [
-946,
+1644,
 1479,
 315,
 371
 ],
 "res://assets/batiments/calvaire.png": [
-1125,
+1823,
 1479,
 319,
 370
 ],
 "res://assets/batiments/coron_b5.png": [
-1306,
+2004,
 1479,
 306,
 370
 ],
 "res://assets/batiments/pont_roulant.png": [
-1480,
+2178,
 1479,
 336,
 370
 ],
 "res://assets/batiments/villa_artdeco.png": [
-1669,
+2367,
 1479,
 312,
 368
 ],
 "res://assets/batiments/villa_flamande.png": [
-1846,
+2544,
 1479,
 304,
 368
 ],
 "res://assets/batiments/recon_angle.png": [
-2019,
+2717,
 1479,
 263,
 366
 ],
 "res://assets/batiments/coron_b3.png": [
-2172,
+2870,
 1479,
 302,
 363
 ],
 "res://assets/batiments/recon_angle_b.png": [
-2344,
+3042,
 1479,
 254,
 363
 ],
 "res://assets/batiments/gare_marchandises.png": [
-2492,
+3190,
 1479,
 338,
 357
 ],
 "res://assets/batiments/garde_barriere.png": [
-2682,
+3380,
 1479,
 256,
 353
 ],
 "res://assets/batiments/equip_cine.png": [
-2831,
+3529,
 1479,
 282,
 347
 ],
 "res://assets/batiments/chateau_eau_usine.png": [
-2993,
+3691,
 1479,
 172,
 346
 ],
 "res://assets/batiments/coron_a3.png": [
-3100,
+3798,
 1479,
 273,
 344
 ],
 "res://assets/batiments/casino.png": [
-3258,
-1479,
+21,
+1718,
 320,
 342
 ],
 "res://assets/batiments/coron_b1.png": [
-3439,
-1479,
+202,
+1718,
 278,
 342
 ],
 "res://assets/batiments/circuit_tribune.png": [
-3599,
-1479,
+362,
+1718,
 338,
 336
 ],
 "res://assets/batiments/centre_m5.png": [
-3789,
-1479,
+552,
+1718,
 285,
 329
 ],
 "res://assets/batiments/circuit_tour.png": [
-3953,
-1479,
+716,
+1718,
 170,
 330
 ],
 "res://assets/batiments/coron_a1.png": [
-21,
-1714,
+822,
+1718,
 258,
 328
 ],
 "res://assets/batiments/equip_college.png": [
-171,
-1714,
+972,
+1718,
 350,
 327
 ],
 "res://assets/batiments/gare_centre.png": [
-367,
-1714,
+1168,
+1718,
 323,
 327
 ],
+"res://assets/batiments/halle_pignon_70.png": [
+1351,
+1718,
+409,
+327
+],
+"res://assets/batiments/halle_travee_70.png": [
+1577,
+1718,
+418,
+327
+],
 "res://assets/batiments/equip_cafe_tabac.png": [
-550,
-1714,
+1807,
+1718,
 228,
 326
 ],
 "res://assets/batiments/equip_epicerie.png": [
-685,
-1714,
+1942,
+1718,
 205,
 325
 ],
 "res://assets/batiments/equip_epicerie_1960.png": [
-809,
-1714,
+2066,
+1718,
 204,
 325
 ],
 "res://assets/batiments/equip_epicerie_1975.png": [
-932,
-1714,
+2189,
+1718,
 205,
 323
 ],
 "res://assets/batiments/halle_travee.png": [
-1056,
-1714,
+2313,
+1718,
 412,
 323
 ],
 "res://assets/batiments/equip_pharmacie.png": [
-1283,
-1714,
+2540,
+1718,
 238,
 321
 ],
 "res://assets/batiments/halle_pignon.png": [
-1423,
-1714,
+2680,
+1718,
 403,
 321
 ],
 "res://assets/batiments/depot.png": [
-1646,
-1714,
+2903,
+1718,
 302,
 319
 ],
 "res://assets/batiments/gare_pavillon.png": [
-1818,
-1714,
+3075,
+1718,
 271,
 317
 ],
 "res://assets/batiments/equip_station_service.png": [
-1975,
-1714,
+3232,
+1718,
 415,
 313
 ],
 "res://assets/batiments/villa_normande.png": [
-2204,
-1714,
+3461,
+1718,
 312,
 314
 ],
 "res://assets/batiments/chalet.png": [
-2381,
-1714,
+3638,
+1718,
 312,
 307
 ],
 "res://assets/batiments/equip_radio.png": [
-2558,
-1714,
+3815,
+1718,
 193,
 306
 ],
 "res://assets/batiments/equip_cafe_1960.png": [
-2676,
-1714,
+3933,
+1718,
 181,
 302
 ],
 "res://assets/batiments/equip_cafe_1975.png": [
-2788,
-1714,
+21,
+1931,
 189,
 302
 ],
 "res://assets/batiments/equip_boulangerie.png": [
-2904,
-1714,
+137,
+1931,
 175,
 296
 ],
 "res://assets/batiments/equip_boulangerie_1960.png": [
-3013,
-1714,
+246,
+1931,
 174,
 295
 ],
 "res://assets/batiments/equip_boulangerie_1975.png": [
-3121,
-1714,
+354,
+1931,
 175,
 288
 ],
 "res://assets/batiments/equip_groupe_scolaire.png": [
-3230,
-1714,
+463,
+1931,
 335,
 288
 ],
 "res://assets/batiments/equip_poste.png": [
-3419,
-1714,
+652,
+1931,
 233,
 288
 ],
 "res://assets/batiments/terril.png": [
-3557,
-1714,
+790,
+1931,
 340,
 287
 ],
 "res://assets/batiments/marquise.png": [
-3748,
-1714,
+981,
+1931,
 306,
 283
 ],
 "res://assets/batiments/equip_cafe.png": [
-3922,
-1714,
+1155,
+1931,
 189,
 282
 ],
 "res://assets/batiments/equip_supermarche.png": [
-21,
-1920,
+1271,
+1931,
 316,
 268
 ],
 "res://assets/batiments/gare_aile.png": [
-200,
-1920,
+1450,
+1931,
 314,
 268
 ],
 "res://assets/batiments/groupe_scolaire_b.png": [
-378,
-1920,
+1628,
+1931,
 248,
 259
 ],
 "res://assets/batiments/equip_agence_bancaire.png": [
-523,
-1920,
+1773,
+1931,
 254,
 237
 ],
 "res://assets/batiments/equip_station_70.png": [
-671,
-1920,
+1921,
+1931,
 284,
 232
 ],
 "res://assets/batiments/parc_voitures.png": [
-834,
-1920,
+2084,
+1931,
 341,
 228
 ],
 "res://assets/batiments/equip_libre_service.png": [
-1026,
-1920,
+2276,
+1931,
 199,
 220
 ],
 "res://assets/batiments/equip_mjc.png": [
-1147,
-1920,
+2397,
+1931,
 252,
 200
 ],
 "res://assets/batiments/equip_station_moderne.png": [
-1294,
-1920,
+2544,
+1931,
 185,
 185
 ],
 "res://assets/batiments/pavillon_pente.png": [
-1408,
-1920,
+2658,
+1931,
 204,
 183
 ],
 "res://assets/batiments/equip_atelier.png": [
-1531,
-1920,
+2781,
+1931,
 159,
 177
 ],
 "res://assets/batiments/equip_atelier_1960.png": [
-1632,
-1920,
+2882,
+1931,
 159,
 178
 ],
 "res://assets/batiments/pavillon_moderne.png": [
-1733,
-1920,
+2983,
+1931,
 192,
 172
 ],
 "res://assets/batiments/equip_atelier_1975.png": [
-1850,
-1920,
+3100,
+1931,
 159,
 166
 ],
 "res://assets/batiments/circuit_portail.png": [
-1951,
-1920,
+3201,
+1931,
 207,
 131
 ],
 "res://assets/pietons/enfant.png": [
 21,
-2096,
+2124,
 512,
 768
 ],
 "res://assets/pietons/femme_beige.png": [
 298,
-2096,
+2124,
 512,
 768
 ],
 "res://assets/pietons/femme_rouge.png": [
 575,
-2096,
+2124,
 512,
 768
 ],
 "res://assets/pietons/femme_verte.png": [
 852,
-2096,
+2124,
 512,
 768
 ],
 "res://assets/pietons/homme_beret.png": [
 1129,
-2096,
+2124,
 512,
 768
 ],
 "res://assets/pietons/homme_brun.png": [
 1406,
-2096,
+2124,
 512,
 768
 ],
 "res://assets/pietons/homme_gris.png": [
 1683,
-2096,
+2124,
 512,
 768
 ],
 "res://assets/pietons/ouvrier.png": [
 1960,
-2096,
+2124,
 512,
 768
 ],
 "res://assets/mobilier/poteau_beton.png": [
 2237,
-2096,
+2124,
 134,
 344
 ],
 "res://assets/mobilier/poteau_bois.png": [
 2325,
-2096,
+2124,
 147,
 344
 ],
 "res://assets/mobilier/reverbere_crosse.png": [
 2420,
-2096,
+2124,
 201,
 316
 ],
 "res://assets/mobilier/reverbere.png": [
 2542,
-2096,
+2124,
 120,
 295
 ],
 "res://assets/mobilier/reverbere_moderne.png": [
 2623,
-2096,
+2124,
 169,
 288
 ],
 "res://assets/mobilier/feu_potence.png": [
 2729,
-2096,
+2124,
 206,
 260
 ],
 "res://assets/mobilier/horloge.png": [
 2853,
-2096,
+2124,
 74,
 260
 ],
 "res://assets/mobilier/reverbere_ancien.png": [
 2911,
-2096,
+2124,
 57,
 260
 ],
 "res://assets/mobilier/colonne.png": [
 2961,
-2096,
+2124,
 165,
 256
 ],
 "res://assets/mobilier/reclame_blanciel_u.png": [
 3065,
-2096,
+2124,
 97,
 242
 ],
 "res://assets/mobilier/reclame_blanciel_v.png": [
 3135,
-2096,
+2124,
 97,
 242
 ],
 "res://assets/mobilier/reclame_chicoree_u.png": [
 3205,
-2096,
+2124,
 97,
 242
 ],
 "res://assets/mobilier/reclame_chicoree_v.png": [
 3275,
-2096,
+2124,
 97,
 242
 ],
 "res://assets/mobilier/reclame_frilene_u.png": [
 3345,
-2096,
+2124,
 97,
 242
 ],
 "res://assets/mobilier/reclame_frilene_v.png": [
 3415,
-2096,
+2124,
 97,
 242
 ],
 "res://assets/mobilier/reclame_ondelys_u.png": [
 3485,
-2096,
+2124,
 97,
 242
 ],
 "res://assets/mobilier/reclame_ondelys_v.png": [
 3555,
-2096,
+2124,
 97,
 242
 ],
 "res://assets/mobilier/reclame_telenord_u.png": [
 3625,
-2096,
+2124,
 97,
 242
 ],
 "res://assets/mobilier/reclame_telenord_v.png": [
 3695,
-2096,
+2124,
 97,
 242
 ],
 "res://assets/mobilier/reclame_vacances_u.png": [
 3765,
-2096,
+2124,
 97,
 242
 ],
 "res://assets/mobilier/reclame_vacances_v.png": [
 3835,
-2096,
+2124,
 97,
 242
 ],
 "res://assets/mobilier/reclame_velorive_u.png": [
 3905,
-2096,
+2124,
 97,
 242
 ],
 "res://assets/mobilier/reclame_velorive_v.png": [
 3975,
-2096,
+2124,
 97,
 242
 ],
 "res://assets/mobilier/reclame_verlune_u.png": [
 21,
-2522,
+2550,
 97,
 242
 ],
 "res://assets/mobilier/reclame_verlune_v.png": [
 91,
-2522,
+2550,
 97,
 242
 ],
 "res://assets/mobilier/kiosque.png": [
 161,
-2522,
+2550,
 174,
 240
 ],
 "res://assets/mobilier/feu_tricolore.png": [
 269,
-2522,
+2550,
 55,
 228
 ],
 "res://assets/mobilier/panneau_4x3.png": [
 318,
-2522,
+2550,
 206,
 228
 ],
 "res://assets/mobilier/panneau_affichage.png": [
 442,
-2522,
+2550,
 176,
 228
 ],
 "res://assets/mobilier/reverbere_boule.png": [
 551,
-2522,
+2550,
 64,
 228
 ],
 "res://assets/mobilier/cabine.png": [
 604,
-2522,
+2550,
 112,
 212
 ],
 "res://assets/mobilier/cabine_alu.png": [
 681,
-2522,
+2550,
 121,
 212
 ],
 "res://assets/mobilier/abribus.png": [
 763,
-2522,
+2550,
 196,
 204
 ],
 "res://assets/mobilier/abribus_70.png": [
 882,
-2522,
+2550,
 258,
 204
 ],
 "res://assets/mobilier/panneau_ancien.png": [
 1032,
-2522,
+2550,
 144,
 204
 ],
 "res://assets/mobilier/vespasienne.png": [
 1125,
-2522,
+2550,
 143,
 200
 ],
 "res://assets/mobilier/panneau_limitation.png": [
 1218,
-2522,
+2550,
 84,
 196
 ],
 "res://assets/mobilier/panneau_cedez.png": [
 1281,
-2522,
+2550,
 105,
 188
 ],
 "res://assets/mobilier/sens_interdit.png": [
 1355,
-2522,
+2550,
 58,
 188
 ],
 "res://assets/mobilier/pompe_ancienne.png": [
 1405,
-2522,
+2550,
 78,
 180
 ],
 "res://assets/mobilier/pompe_70.png": [
 1465,
-2522,
+2550,
 117,
 156
 ],
 "res://assets/mobilier/pompe_moderne.png": [
 1545,
-2522,
+2550,
 81,
 152
 ],
 "res://assets/mobilier/transformateur.png": [
 1607,
-2522,
+2550,
 124,
 136
 ],
 "res://assets/mobilier/boite_jaune.png": [
 1690,
-2522,
+2550,
 61,
 128
 ],
 "res://assets/mobilier/banc_dos.png": [
 1742,
-2522,
+2550,
 146,
 123
 ],
 "res://assets/mobilier/banc_face.png": [
 1836,
-2522,
+2550,
 146,
 123
 ],
 "res://assets/mobilier/parcmetre.png": [
 1930,
-2522,
+2550,
 40,
 124
 ],
 "res://assets/mobilier/boite_lettres.png": [
 1971,
-2522,
+2550,
 68,
 112
 ],
 "res://assets/mobilier/fontaine.png": [
 2026,
-2522,
+2550,
 81,
 112
 ],
 "res://assets/mobilier/lueur.png": [
 2088,
-2522,
+2550,
 96,
 96
 ],
 "res://assets/mobilier/corbeille.png": [
 2157,
-2522,
+2550,
 61,
 92
 ],
 "res://assets/mobilier/banc_beton.png": [
 2209,
-2522,
+2550,
 122,
 88
 ],
 "res://assets/mobilier/poubelle.png": [
 2291,
-2522,
+2550,
 55,
 80
 ],
 "res://assets/mobilier/borne_incendie.png": [
 2340,
-2522,
+2550,
 43,
 76
 ],
 "res://assets/mobilier/jardiniere.png": [
 2383,
-2522,
+2550,
 96,
 76
 ]

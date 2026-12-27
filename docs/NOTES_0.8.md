@@ -1,6 +1,6 @@
 # Motor Empire 0.8 et 0.9 — notes pour la relecture et la session de test
 
-État au 26 décembre 2026, version 0.16-alpha1. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 36.
+État au 27 décembre 2026, version 0.16-alpha2. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 36.
 
 ## Ce que la 0.8 ajoute
 
@@ -19,12 +19,21 @@ partie de onze ans.
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
 
-## En préparation pour la 0.16a2 : les concessions changent d'époque
+## Ce que la 0.16a2 apporte : les années 1960 et 1970 en images
 
-Chaque concession est modernisée entre 1963 et 1967, puis reconstruite (un trimestre de chantier) entre 1971 et 1974, à une
-date qui lui est propre. Image seule : le moteur n'en sait rien. Images de GPT découpées par
-`outils/batiments/concessions/decouper.py` ; `ville/ville.gd` (`CONC_EPOQUES`), `jeu/carte.gd` (`epoque_concession`),
-`tests/test_interface_16a2.gd`. À venir avec d'autres images : l'usine, le bureau et le Salon des années 1970.
+Images de GPT, découpées et calées ici. Affaire de dessin seulement : aucune règle ne change.
+
+- **Les concessions** : modernisées entre 1963 et 1967, reconstruites entre 1971 et 1974 (un trimestre de chantier), chacune
+  à sa date. Bandeau, enseigne et plateau prennent la couleur de la marque.
+- **L'usine** : bardage clair, sheds vitrés, bureaux de verre, chaufferie au fioul, cheminée d'acier. Dès la fin des travaux
+  pour qui a choisi de moderniser en 1962 ; entre 1968 et 1971 pour les autres ; à partir de 1965 pour les usines bâties
+  ailleurs.
+- **Le bureau du président** : une quatrième étape, à partir de 1970, pour une marque installée (4 000 voitures vendues).
+- **Le Salon de l'automobile** : porte de Versailles à partir de 1962, comme en vrai.
+
+Fichiers : `outils/batiments/concessions/decouper.py`, `outils/batiments/usine_70/decouper.py`, `ville/ville.gd`
+(`CONC_EPOQUES`, `USINE_70`, `moderniser_usine`), `jeu/carte.gd` (`epoque_concession`, `usine_moderne`), `jeu/salon_vue.gd`,
+`jeu/principal.gd` (`ZONES_VARIANTES`). Essai : `tests/test_interface_16a2.gd`.
 
 ## Ce que la 0.16a1 apporte : un classement qui bouge, un bureau, des exportations justes
 

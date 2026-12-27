@@ -348,6 +348,18 @@ static func epoque_concession(id: String, t: int) -> int:
 	return 1950
 
 
+## 0.16a2 : l'usine a-t-elle ses bâtiments modernes ? Dès la fin des travaux pour qui a choisi de moderniser en 1962 ;
+## à partir de 1965 pour celles bâties ailleurs ; entre 1968 et 1971 pour les autres.
+static func usine_moderne(c: T.Company, usage: String, t: int) -> bool:
+	if c == null:
+		return false
+	if usage.begins_with("usine_site_"):
+		return t >= (1965 - D.START_YEAR) * 4 + absi(hash([usage, "epoque"])) % 8
+	if c.industrie == "moderne" and c.industrie_reste == 0:
+		return true
+	return t >= (1968 - D.START_YEAR) * 4 + absi(hash([usage, "epoque"])) % 14
+
+
 func rafraichir() -> void:
 	_points.queue_redraw()
 	if not Jeu.en_cours():
@@ -393,6 +405,8 @@ func rafraichir() -> void:
 	if _usines_ville == null:
 		_usines_ville = preload("res://jeu/usines_ville.gd").new(ville, _croissance)
 	_usines_ville.regler()
+	for usage in usages_usine():
+		ville.moderniser_usine(usage, usine_moderne(Jeu.entreprise_usine(usage), usage, Jeu.world.t))
 	_chantiers.noter_concessions(_concessions)
 	_garer()
 	calque.queue_redraw()

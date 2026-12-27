@@ -14,17 +14,28 @@ const STANDS := [
 	{"panneau": [Vector2(611, 400), Vector2(819, 331), Vector2(819, 395), Vector2(611, 469)], "estrade": [786.0, 512.0, 191.0, 86.0]},
 	{"panneau": [Vector2(1026, 230), Vector2(1197, 174), Vector2(1197, 229), Vector2(1026, 289)], "estrade": [1174.0, 329.0, 163.0, 71.0]},
 ]
+## 0.16a2 : à partir de 1962, le Salon se tient porte de Versailles (image GPT de 1970, repères dans
+## outils/batiments/salon/reperes_1970.json, largeurs mesurées sur l'image).
+const IMAGE_70 := "res://assets/salon/salon_1970.png"
+const STANDS_70 := [
+	{"panneau": [Vector2(164, 598), Vector2(417, 509), Vector2(417, 587), Vector2(164, 681)], "estrade": [373.0, 727.0, 217.0, 102.0]},
+	{"panneau": [Vector2(596, 400), Vector2(814, 325), Vector2(814, 393), Vector2(596, 471)], "estrade": [782.0, 515.0, 194.0, 86.0]},
+	{"panneau": [Vector2(1016, 231), Vector2(1204, 169), Vector2(1204, 228), Vector2(1016, 292)], "estrade": [1174.0, 332.0, 164.0, 70.0]},
+]
 const LARGEUR_BERLINE := 362.0       # largeur à l'écran d'une berline de trois quarts dans les planches 3D (82 px/m)
 
 var exposants: Array = []            # par stand : {} (vide) ou {"nom", "couleur", "chemin", "materiau", "fiche"}
+var stands: Array = STANDS
 var _scene: Node2D
 var _voitures: Array = []
 const VUE := 4                       # le rendu de trois quarts avant, tourné vers le bas à gauche, face à l'allée
 
 
-func _init(liste: Array, hauteur: float) -> void:
+func _init(liste: Array, hauteur: float, annee := 1955) -> void:
 	exposants = liste
-	var tex: Texture2D = load(IMAGE)
+	if annee >= 1962 and ResourceLoader.exists(IMAGE_70):
+		stands = STANDS_70
+	var tex: Texture2D = load(IMAGE_70 if stands == STANDS_70 else IMAGE)
 	var f := hauteur / tex.get_height()
 	custom_minimum_size = Vector2(tex.get_width(), tex.get_height()) * f
 	clip_contents = true
@@ -39,11 +50,11 @@ func _init(liste: Array, hauteur: float) -> void:
 	var panneaux := _Panneaux.new()
 	panneaux.vue = self
 	_scene.add_child(panneaux)
-	for k in mini(exposants.size(), STANDS.size()):
+	for k in mini(exposants.size(), stands.size()):
 		var e: Dictionary = exposants[k]
 		if e.is_empty():
 			continue
-		var est: Array = STANDS[k]["estrade"]
+		var est: Array = stands[k]["estrade"]
 		var sp := Sprite2D.new()
 		var gv: Dictionary = Jeu.grande_vue(String(e["chemin"]).get_file().get_basename(), VUE)
 		var px := 82.0
@@ -76,11 +87,11 @@ class _Panneaux:
 
 	func _draw() -> void:
 		var f := S.police("Bitter", 700)
-		for k in mini(vue.exposants.size(), vue.STANDS.size()):
+		for k in mini(vue.exposants.size(), vue.stands.size()):
 			var e: Dictionary = vue.exposants[k]
 			if e.is_empty():
 				continue
-			var pn: Array = vue.STANDS[k]["panneau"]
+			var pn: Array = vue.stands[k]["panneau"]
 			var W := 400.0
 			var H := 120.0
 			var tl: Vector2 = pn[0]

@@ -163,6 +163,12 @@ const MONUMENTS := {
 	"cheminee": [Vector2(117.0, 457.9), 115.0, 115.0],
 	"pont_roulant": [Vector2(232.1, 339.1), 230.1, 100.9],
 }
+## 0.16a2 : l'usine modernisée (planche GPT de 1969, outils/batiments/usine_70/decouper.py). Les modules <nom>_70 ont
+## l'emprise des anciens ; ici, la marge ajoutée à gauche et en haut de leur image (auvent, extracteurs, haubans).
+const USINE_70 := {
+	"halle_tete": Vector2(17, 2), "halle_travee": Vector2(2, 3), "halle_pignon": Vector2(3, 5),
+	"usine_bureaux": Vector2(0, 0), "chaufferie": Vector2(1, 0), "cheminee": Vector2(7, 10),
+}
 const CORPS := ["berline", "break", "coupe", "citadine", "utilitaire"]
 ## 0.10a3 : bâtiments des interlocuteurs (planche GPT redressée, outils/batiments/interlocuteurs/redresser.py), posés à
 ## l'angle avant d'un îlot du centre à la place d'un bâtiment d'angle : ancre = coin avant au sol, largeurs au sol.
@@ -2905,6 +2911,7 @@ func _poser_usine(a: Dictionary) -> void:
 		var n0 := _ombres_attente.size()
 		var sp := _monument(nom, i, j, coin, e)
 		_ombre_liee(sp, n0)
+		sp.set_meta("module", nom)
 		return sp
 	# tête de halle à l'entrée (-u), travées, puis pignon de brique qui ferme la halle au bout visible (+u)
 	var u := 0.04 + _long_u("halle_tete", eh)
@@ -2954,6 +2961,23 @@ func regler_usine(usage: String, f: float, visible_: bool) -> void:
 			demander_ombres()
 		sp.visible = montre
 		sp.modulate = teinte_u
+
+
+## 0.16a2 : les bâtiments d'une usine, ceux de 1950 ou ceux d'après la modernisation. Un module en train de monter
+## (jeu/chantiers.gd) attend la fin de son chantier.
+func moderniser_usine(usage: String, moderne: bool) -> void:
+	for m in usines.get(usage, []):
+		var sp: Sprite2D = m[0]
+		var nom: String = sp.get_meta("module", "")
+		if not USINE_70.has(nom) or sp.get_meta("moderne", false) == moderne or sp.region_enabled:
+			continue
+		sp.set_meta("moderne", moderne)
+		sp.texture = load("res://assets/batiments/%s%s.png" % [nom, "_70" if moderne else ""])
+		sp.offset += USINE_70[nom] * (-1.0 if moderne else 1.0)
+		if sp.has_meta("offset0_ch"):
+			sp.set_meta("offset0_ch", sp.offset)
+		if echelles != null:
+			echelles._matiere(sp)
 
 
 # ----------------------------------------------------------------------------- les terrains des autres usines (0.15a5)
