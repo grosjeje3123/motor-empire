@@ -44,12 +44,14 @@ func noter_concessions(posees: Dictionary) -> void:
 		u["cle"] = -1                                    # la carte vient de régler les usines : on reprend la main
 	for id in posees:
 		if not _connues.has(id):
-			_connues[id] = true
 			if _pret and not concessions.has(id):
 				concessions[id] = {"t": w.t, "sp": posees[id], "decor": _decor_concession(id), "cle": -1}
 		elif concessions.has(id) and concessions[id]["sp"] != posees[id]:
 			concessions[id]["sp"] = posees[id]          # redessinée (vedette, teinte) : le chantier continue dessus
 			concessions[id]["cle"] = -1
+		if _pret and posees[id].get_meta("epoque", 1950) == 1973 and int(_connues.get(id, 1973)) < 1973 and not concessions.has(id):
+			concessions[id] = {"t": w.t, "sp": posees[id], "decor": _decor_concession(id), "cle": -1}      # 0.16a2 : on reconstruit
+		_connues[id] = posees[id].get_meta("epoque", 1950)
 	for id in _connues.keys():
 		if not posees.has(id):
 			_connues.erase(id)

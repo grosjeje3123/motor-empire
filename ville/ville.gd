@@ -34,6 +34,19 @@ const CONC := {"tex": "res://assets/plaques/concession.png", "ancre": Vector2(31
 		"voiture": Vector2(331.7, 387.9), "echelle_voiture": 0.341 * 1280.0 / 384.0 * 640.0 / 1254.0}
 const VITRE := [Vector2(395, 590), Vector2(850, 545), Vector2(1150, 470), Vector2(1165, 730), Vector2(1000, 870),
 		Vector2(790, 905), Vector2(395, 855)]
+## 0.16a2 : la concession change d'époque. Même terrain, même socle, même plateau : seuls le dessin, le calque de la
+## marque, la vitre et l'enseigne diffèrent. En 1965 et 1973, l'enseigne est un caisson clair, aux lettres de la marque.
+const CONC_EPOQUES := {
+	1950: {"tex": "res://assets/plaques/concession.png", "marque": "res://assets/plaques/concession_marque.png"},
+	1965: {"tex": "res://assets/plaques/concession_1965.png", "marque": "res://assets/plaques/concession_1965_marque.png",
+		"enseigne": {"centre": Vector2(447.4, 231.2), "dir": Vector2(0.957, -0.289), "demi_l": 72.0, "demi_h": 15.0},
+		"vitre": [Vector2(390, 605), Vector2(480, 632), Vector2(640, 636), Vector2(850, 585), Vector2(1155, 485), Vector2(1155, 690),
+			Vector2(1000, 860), Vector2(850, 832), Vector2(730, 868), Vector2(560, 876), Vector2(390, 828)]},
+	1973: {"tex": "res://assets/plaques/concession_1973.png", "marque": "res://assets/plaques/concession_1973_marque.png",
+		"enseigne": {"centre": Vector2(441.6, 234.5), "dir": Vector2(0.963, -0.271), "demi_l": 82.0, "demi_h": 15.0},
+		"vitre": [Vector2(380, 595), Vector2(484, 622), Vector2(845, 545), Vector2(1148, 450), Vector2(1148, 710), Vector2(940, 800),
+			Vector2(845, 815), Vector2(760, 852), Vector2(645, 878), Vector2(484, 880), Vector2(380, 832)]},
+}
 const BOSQUET_BAS := Vector2(485.5, 834.0)
 ## Cimetière : pointe avant du mur dans le dessin ; le losange y fait 640 px, on lui donne 90 % d'un îlot.
 const CIMETIERE := {"ancre": Vector2(313.1, 502.2), "echelle": 0.9 * 685.0 / 640.0}
@@ -2078,6 +2091,7 @@ class _Enseigne:
 	var police: Font
 	var demi_l := 78.0
 	var demi_h := 15.0
+	var encre := Color("f8f3e8")
 
 	func _draw() -> void:
 		if texte == "" or police == null:
@@ -2086,7 +2100,7 @@ class _Enseigne:
 		var w := police.get_string_size(texte, HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x
 		var f := minf(1.0, 2.0 * demi_l / maxf(1.0, w))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2(f, f))
-		draw_string(police, Vector2(-w / 2.0, taille * 0.36), texte, HORIZONTAL_ALIGNMENT_LEFT, -1, taille, Color("f8f3e8"))
+		draw_string(police, Vector2(-w / 2.0, taille * 0.36), texte, HORIZONTAL_ALIGNMENT_LEFT, -1, taille, encre)
 
 
 static var _police_enseigne: Font
@@ -2104,13 +2118,14 @@ static func police_enseigne() -> Font:
 ## Concession sur un terrain ; voiture en vitrine si tex est donnée. Renvoie le dessin, à retirer avec queue_free().
 ## La concession porte la couleur de sa marque : bandeau, enseigne (avec le nom) et liserés repeints, drapeau
 ## à l'angle du toit.
-func poser_concession(a: Dictionary, couleur: Color, nom: String, tex: Texture2D) -> Sprite2D:
+func poser_concession(a: Dictionary, couleur: Color, nom: String, tex: Texture2D, epoque: int = 1950) -> Sprite2D:
+	var ep: Dictionary = CONC_EPOQUES[epoque]
 	var centre := centre_parcelle(a)
 	var pointe := ecran(bloc_u(a["i"]) + 1.0, bloc_v(a["j"]) + 1.0)
 	var e: float = CONC["echelle"]
 	var avant := _courante
 	_courante = a["id"]
-	var sp := _image(CONC["tex"], centre, centre, CONC["ancre"], e)       # 0.10a18 : rangée par son centre (passants)
+	var sp := _image(ep["tex"], centre, centre, CONC["ancre"], e)       # 0.10a18 : rangée par son centre (passants)
 	_courante = avant
 	# 0.14a2 : son ombre portée — le hall, pris pour une boîte de 150 pixels de côté et 105 de haut dans son image ;
 	# un groupe à elle (elle s'ouvre et se ferme en cours de partie)
@@ -2128,7 +2143,7 @@ func poser_concession(a: Dictionary, couleur: Color, nom: String, tex: Texture2D
 		var vitre := Polygon2D.new()
 		vitre.texture = sp.texture
 		var poly := PackedVector2Array()
-		for p in VITRE:
+		for p in ep.get("vitre", VITRE):
 			poly.append(p * 640.0 / 1254.0)
 		vitre.polygon = poly
 		vitre.uv = poly
@@ -2138,7 +2153,7 @@ func poser_concession(a: Dictionary, couleur: Color, nom: String, tex: Texture2D
 	# couleur de la marque : le calque garde le relief du dessin, la teinte vient de modulate
 	var vif := Color(minf(1.6, couleur.r * 1.3), minf(1.6, couleur.g * 1.3), minf(1.6, couleur.b * 1.3))
 	var m := Sprite2D.new()
-	m.texture = load("res://assets/plaques/concession_marque.png")
+	m.texture = load(ep["marque"])
 	m.centered = false
 	m.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	m.position = sp.offset
@@ -2147,9 +2162,12 @@ func poser_concession(a: Dictionary, couleur: Color, nom: String, tex: Texture2D
 	var en := _Enseigne.new()
 	en.texte = nom.to_upper()
 	en.police = police_enseigne()
-	en.demi_l = ENSEIGNE["demi_l"]
-	en.demi_h = ENSEIGNE["demi_h"]
-	en.transform = Transform2D(ENSEIGNE["dir"], Vector2(0, 1), sp.offset + ENSEIGNE["centre"])
+	var place: Dictionary = ep.get("enseigne", ENSEIGNE)
+	en.demi_l = place["demi_l"]
+	en.demi_h = place["demi_h"]
+	if epoque != 1950:                           # caisson clair : les lettres prennent la couleur de la marque, assombrie
+		en.encre = couleur.darkened(0.25)
+	en.transform = Transform2D(place["dir"], Vector2(0, 1), sp.offset + place["centre"])
 	sp.add_child(en)
 	# drapeau
 	var pied: Vector2 = sp.offset + MAT

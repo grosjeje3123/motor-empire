@@ -337,6 +337,17 @@ func _vedette(c: T.Company) -> T.Model:
 	return best
 
 
+## 0.16a2 : l'âge du dessin d'une concession. Chacune est modernisée entre 1963 et 1967, puis reconstruite entre 1971 et
+## 1974, à une date qui lui est propre : la ville ne change pas d'un coup. Affaire d'image seule, le moteur n'en sait rien.
+static func epoque_concession(id: String, t: int) -> int:
+	var h: int = absi(hash([id, "epoque"]))
+	if t >= (1971 - D.START_YEAR) * 4 + h % 14:
+		return 1973
+	if t >= (1963 - D.START_YEAR) * 4 + (h / 14) % 18:
+		return 1965
+	return 1950
+
+
 func rafraichir() -> void:
 	_points.queue_redraw()
 	if not Jeu.en_cours():
@@ -357,7 +368,7 @@ func rafraichir() -> void:
 				voulues[id] = [c, Jeu.sprite_marque(c, m.spec.body, m) if m else ""]
 	for id in _concessions.keys():
 		var sp: Sprite2D = _concessions[id]
-		if not voulues.has(id) or sp.get_meta("cle", "") != "%s|%s|%s" % [voulues[id][0].name, voulues[id][1], Jeu.teinte]:
+		if not voulues.has(id) or sp.get_meta("cle", "") != "%s|%s|%s|%d" % [voulues[id][0].name, voulues[id][1], Jeu.teinte, epoque_concession(id, Jeu.world.t)]:
 			sp.queue_free()
 			_concessions.erase(id)
 	for id in voulues:
@@ -365,8 +376,9 @@ func rafraichir() -> void:
 			continue
 		var c: T.Company = voulues[id][0]
 		var chemin: String = voulues[id][1]
-		var sp := ville.poser_concession(ville.parcelle(id), Jeu.couleur(c), c.name, _texture(chemin) if chemin != "" else null)
-		sp.set_meta("cle", "%s|%s|%s" % [c.name, chemin, Jeu.teinte])
+		var sp := ville.poser_concession(ville.parcelle(id), Jeu.couleur(c), c.name, _texture(chemin) if chemin != "" else null, epoque_concession(id, Jeu.world.t))
+		sp.set_meta("epoque", epoque_concession(id, Jeu.world.t))
+		sp.set_meta("cle", "%s|%s|%s|%d" % [c.name, chemin, Jeu.teinte, sp.get_meta("epoque")])
 		if chemin != "" and sp.get_child_count() > 0 and Jeu.materiau_marque(c, chemin) != null:
 			sp.get_child(0).material = Jeu.materiau_marque(c, chemin)      # la voiture en vitrine, à la couleur de la marque
 		_concessions[id] = sp

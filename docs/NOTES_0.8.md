@@ -19,6 +19,13 @@ partie de onze ans.
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
 
+## En préparation pour la 0.16a2 : les concessions changent d'époque
+
+Chaque concession est modernisée entre 1963 et 1967, puis reconstruite (un trimestre de chantier) entre 1971 et 1974, à une
+date qui lui est propre. Image seule : le moteur n'en sait rien. Images de GPT découpées par
+`outils/batiments/concessions/decouper.py` ; `ville/ville.gd` (`CONC_EPOQUES`), `jeu/carte.gd` (`epoque_concession`),
+`tests/test_interface_16a2.gd`. À venir avec d'autres images : l'usine, le bureau et le Salon des années 1970.
+
 ## Ce que la 0.16a1 apporte : un classement qui bouge, un bureau, des exportations justes
 
 Réponse à l'audit de la 0.15a7. Les règles valent dans les parties neuves ; les parties en cours gardent les leurs.
