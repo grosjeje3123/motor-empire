@@ -158,6 +158,11 @@ func _essai() -> void:
 	for x in RegEx.create_from_string("\\d+").search_all(lt[0].get_parsed_text()):
 		nombres.append(int(x.get_string()))
 	_verifier(nombres[0] == nombres.slice(1).reduce(func(a, b): return a + b, 0), "et la phrase aussi : %s" % lt[0].get_parsed_text())
+	_verifier(not ("valeur 1" in _textes(r)) and c.dealers.all(func(k): return jeu.adresse(jeu.lot_de(c, k)) in _textes(r)), "chaque concession a une adresse qu'on comprend")
+	var lignes := 0
+	for x in _avec_meta(r, "vendues"):
+		lignes += int(x.get_meta("vendues"))
+	_verifier(lignes == nombres[1], "les lignes du tableau font le nombre de la phrase : %d" % lignes)
 	for x in _avec_meta(r, "concession"):
 		_verifier(x.get_global_rect().end.x <= r.get_global_rect().end.x, "la ligne « %s » tient dans la fenêtre" % x.get_meta("concession"))
 	print("Essayer un prix")

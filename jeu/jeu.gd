@@ -1433,6 +1433,21 @@ func terrains_concession(q: String) -> Array:
 	return _terrains.get(q, [])
 
 
+## 0.16a4 : l'adresse d'une concession en trois mots. Le tableau disait « valeur 1,37 », un coefficient du moteur.
+func adresse(id: String) -> String:
+	for q in D.DISTRICT:
+		for t in terrains_concession(q):
+			if t["id"] == id:
+				if t.get("face_mairie", false):
+					return "face à la mairie"
+				if t.get("face_mer", false):
+					return "face à la mer"
+				if t.get("sur_route", false):
+					return "sur une route principale"
+				return "à un carrefour" if t.get("angle", false) else "dans une rue du quartier"
+	return ""
+
+
 ## Qui occupe un terrain : l'entreprise, ou null s'il est à vendre.
 func occupant(id: String) -> T.Company:
 	return E.lot_owner(world, id)

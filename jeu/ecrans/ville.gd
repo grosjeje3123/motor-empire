@@ -644,10 +644,10 @@ func _terrain(id: String) -> void:
 		return
 	var deuxieme: bool = c.dealers.has(k)
 	if deuxieme and not Jeu.world.annexes_actives():
-		panneau.add_child(U.texte("Vous avez déjà une concession dans ce quartier (%s) : une seule par quartier." % _nom_terrain(c.lots.get(k, "")), 16))
+		panneau.add_child(U.texte("Vous avez déjà une concession dans ce quartier (%s) : une seule par quartier." % Jeu.adresse(c.lots.get(k, "")), 16))
 		return
 	if deuxieme:
-		panneau.add_child(U.texte("[color=#6b5d4f]Vous avez déjà une concession dans ce quartier (%s). Une deuxième n'y attire pas plus de clients que la mieux placée des deux : elle agrandit le hall du quartier (plus de modèles exposés) et porte vers les quartiers voisins. Ses frais sont ceux d'une concession.[/color]" % _nom_terrain(c.lots.get(k, "")), 15))
+		panneau.add_child(U.texte("[color=#6b5d4f]Vous avez déjà une concession dans ce quartier (%s). Une deuxième n'y attire pas plus de clients que la mieux placée des deux : elle agrandit le hall du quartier (plus de modèles exposés) et porte vers les quartiers voisins. Ses frais sont ceux d'une concession.[/color]" % Jeu.adresse(c.lots.get(k, "")), 15))
 	var pv: Dictionary = Jeu.prevision_concession(k, id)
 	_texte_prevision(pv)
 	var rv := En.rival(Jeu.world, c, id)

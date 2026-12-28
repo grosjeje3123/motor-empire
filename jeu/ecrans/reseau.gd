@@ -88,14 +88,14 @@ func _reseau() -> void:
 		p.add_child(v)
 		var h := U.hbox(10)
 		h.add_child(U.titre(d.name, 20))
-		h.add_child(U.label(V._nom_terrain(id), 15, S.ENCRE_DOUCE))
+		h.add_child(U.label(Jeu.adresse(id), 15, S.ENCRE_DOUCE))
 		h.add_child(U.etire())
 		h.add_child(U.bouton("Voir dans la ville", _voir.bind("lot:" + id), "", 15))
 		v.add_child(h)
 		for a in c.annexes:                            # règles 0.9g : les concessions en plus du quartier
 			if a["q"] == k:
 				var ha := U.hbox(10)
-				ha.add_child(U.label("   + concession en plus : " + V._nom_terrain(a["lot"]), 15, S.ENCRE_DOUCE))
+				ha.add_child(U.label("   + concession en plus : " + Jeu.adresse(a["lot"]), 15, S.ENCRE_DOUCE))
 				ha.add_child(U.etire())
 				ha.add_child(U.bouton("Voir", _voir.bind("lot:" + a["lot"]), "", 14))
 				v.add_child(ha)
@@ -159,6 +159,31 @@ func _deux(haut: String, bas: String, i: int, couleur: Color = S.ENCRE, droite :
 	return _case(v, i)
 
 
+## Les ventes de chaque concession, en voitures entières. Le moteur les partage en fractions ; arrondies une à une, elles
+## pouvaient dépasser d'une voiture le total de la marque : la moins proche de son arrondi rend alors la sienne.
+func _ventes_entieres(c: T.Company) -> Dictionary:
+	var out := {}
+	var reste := {}
+	var somme := 0
+	for k in c.dealers:
+		var bl: Dictionary = Jeu.ventes_concession(c, k).get("bilan", {})
+		var x: float = float(bl.get("total", 0.0))
+		out[k] = int(round(x))
+		reste[k] = float(out[k]) - x
+		somme += out[k]
+	while somme > int(round(float(c.last.get("units", 0)))) and somme > 0:
+		var pire := ""
+		for k in out:
+			if out[k] > 0 and (pire == "" or reste[k] > reste[pire]):
+				pire = k
+		if pire == "":
+			break
+		out[pire] -= 1
+		reste[pire] -= 1.0
+		somme -= 1
+	return out
+
+
 func _tableau(c: T.Company, w: T.World) -> void:
 	var tete := U.hbox(18)
 	var noms := ["Concession", "Ventes", "Résultat", "Hall", "Remise", "Atelier" if w.apres_vente_actif() else "", ""]
@@ -169,7 +194,8 @@ func _tableau(c: T.Company, w: T.World) -> void:
 	mt.add_child(tete)
 	centre.add_child(mt)
 	var n_modeles: int = c.active_models().size()
-	var servies := 0.0
+	var vendues := _ventes_entieres(c)
+	var servies := 0
 	var bilan_fait := false
 	for k in c.dealers:
 		if not c.halls.has(k):
@@ -185,14 +211,15 @@ func _tableau(c: T.Company, w: T.World) -> void:
 		var h := U.hbox(18)
 		p.add_child(h)
 		var annexes: Array = c.annexes.filter(func(a): return a["q"] == k)
-		h.add_child(_deux(d.name, V._nom_terrain(id) + ("" if annexes.is_empty() else " ; et %s" % ", ".join(annexes.map(func(a): return V._nom_terrain(a["lot"])))), 0))
+		h.add_child(_deux(d.name, Jeu.adresse(id) + ("" if annexes.is_empty() else " ; et %s" % ", ".join(annexes.map(func(a): return Jeu.adresse(a["lot"])))), 0))
 		if vc.get("nouvelle", false) or bl.is_empty():
 			h.add_child(_deux("—", "premier bilan au prochain trimestre", 1, S.ENCRE, true))
 			h.add_child(_deux("—", "%s de loyer et personnel" % Fmt.money(frais), 2, S.ENCRE, true))
 		else:
 			bilan_fait = true
-			servies += float(bl["total"])
-			h.add_child(_deux("%d" % int(round(bl["total"])), "voitures", 1, S.ENCRE, true))
+			servies += int(vendues[k])
+			p.set_meta("vendues", int(vendues[k]))
+			h.add_child(_deux("%d" % int(vendues[k]), "voitures", 1, S.ENCRE, true))
 			h.add_child(_deux(("+" if bl["resultat"] >= 0 else "") + Fmt.money(bl["resultat"]), "après %s de loyer et personnel" % Fmt.money(frais), 2, S.POSITIF if bl["resultat"] >= 0 else S.NEGATIF, true))
 		var absents: int = n_modeles - (hl["vitrine"] as Array).size()
 		var exposes: Array = R.exposes(c, k).map(func(m): return m.name)
@@ -218,7 +245,7 @@ func _tableau(c: T.Company, w: T.World) -> void:
 		return
 	var autres := []
 	var detail: float = float(c.last.get("units", 0))
-	var ailleurs: int = int(round(detail)) - int(round(servies))
+	var ailleurs: int = int(round(detail)) - servies
 	if ailleurs > 0:
 		autres.append("%d à des acheteurs venus de quartiers sans concession" % ailleurs)
 	if int(c.last.get("fleet_units", 0)) > 0:
@@ -226,6 +253,6 @@ func _tableau(c: T.Company, w: T.World) -> void:
 	if int(c.last.get("export_units", 0)) > 0:
 		autres.append("%d à l'étranger" % int(c.last["export_units"]))
 	var tout: int = int(round(detail)) + int(c.last.get("fleet_units", 0)) + int(c.last.get("export_units", 0))
-	var lt := U.texte("[b]%d voitures vendues[/b] au dernier trimestre : %d par vos concessions%s." % [tout, int(round(servies)), "" if autres.is_empty() else ", " + ", ".join(autres)], 16)
+	var lt := U.texte("[b]%d voitures vendues[/b] au dernier trimestre : %d par vos concessions%s." % [tout, servies, "" if autres.is_empty() else ", " + ", ".join(autres)], 16)
 	lt.set_meta("ventes_reconciliees", tout)
 	centre.add_child(lt)
