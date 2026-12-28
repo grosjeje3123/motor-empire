@@ -130,7 +130,7 @@ func _essai() -> void:
 	p._agenda()
 	await _attendre(6)
 	tx = _textes(p.calque_fenetres)
-	_verifier("Le bureau du directeur" in tx and "Le calendrier" in tx and _avec_meta(p.calque_fenetres, "attention").size() >= 1, "le bureau : ce qui attend, puis le calendrier")
+	_verifier("Votre courrier" in tx and "Le calendrier" in tx and _avec_meta(p.calque_fenetres, "attention").size() >= 1, "le bureau : ce qui attend, puis le calendrier")
 	await _photo("2_bureau")
 	p.fermer_fenetres()
 	print("L'étranger")

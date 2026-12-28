@@ -98,6 +98,15 @@ func _visite() -> void:
 	await _ecran("reseau", "14_commerce_concessions")
 	await _ecran("publicite", "15_commerce_publicite")
 	await _ecran("catalogue", "16_catalogue")
+	var cat = p.ecrans["catalogue"]
+	cat._essayer(jeu.joueur.active_models()[0], jeu.joueur.active_models()[0].price + 500.0)
+	await _photo("16b_catalogue_essai")
+	cat._essayer(jeu.joueur.active_models()[0], jeu.joueur.active_models()[0].price)
+	p.aller("conception")
+	p.ecrans["conception"].rafraichir()
+	for b in p.ecrans["conception"].pied.get_children():
+		b.pressed.emit()
+	await _photo("11b_etude_douteuse")
 	await _ecran("finances", "17_finances")
 	await _ecran("cap", "18_direction_cap")
 	await _ecran("concurrents", "19_direction_concurrents")
@@ -110,4 +119,11 @@ func _visite() -> void:
 	p.lire_carte("ville")
 	p.bureau()
 	await _photo("22_bureau_du_directeur")
+	for b in p.calque_fenetres.find_children("*", "Button", true, false):
+		if b.has_meta("voir_objets"):
+			b.button_pressed = true
+	await _photo("22b_bureau_objets")
+	p.fermer_fenetres()
+	p._regler_vitesse(1)
+	await _photo("23_temps_en_marche")
 	quit()

@@ -47,7 +47,7 @@ const FENETRES := [
 ## 0.14a1 (audit de la 0.13a1) : elles portent le nom de ce qu'on y lit — Ventes, Production, Parts de marché — et plus
 ## celui des services de la barre (Commerce était à la fois un bouton de la barre et une lecture de la carte).
 const LECTURES := [
-	["ville", "Ville", "La ville telle qu'elle est : les quartiers, les usines, les concessions."],
+	["ville", "Vue normale", "La ville telle qu'elle est : les quartiers, les usines, les concessions."],
 	["commerce", "Ventes", "Vos ventes quartier par quartier, vos concessions, les terrains à vendre."],
 	["industrie", "Production", "Les usines : capacité, utilisation, ateliers, stock."],
 	["concurrence", "Parts de marché", "Qui vend quoi dans chaque quartier, et qui tient chaque quartier."],
@@ -157,10 +157,9 @@ func _ready() -> void:
 	add_child(calque_fenetres)
 	toast = U.label("", 18, S.PAPIER_CLAIR, 600)
 	toast.add_theme_stylebox_override("normal", S.boite(Color(0.16, 0.13, 0.11, 0.92), S.OR, 1, 6, 14))
-	toast.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	toast.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	toast.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	toast.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	toast.position.y -= 110
+	toast.position.y = 88              # 0.16a4 : sous la barre du haut ; en bas, il recouvrait le grand bouton des fenêtres
 	toast.visible = false
 	toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(toast)
@@ -278,7 +277,7 @@ func _barre() -> PanelContainer:
 	# le temps : pause et trois vitesses ; il avance mois par mois, les comptes tombent à la fin de chaque trimestre
 	var temps := U.hbox(10)          # écartés : un doigt ne passe plus de la pause à la vitesse maximale
 	bouton_reprendre = U.bouton_fort("Reprendre ▶", func(): _regler_vitesse(maxi(1, _vitesse_avant)), S.VERT, 17)
-	bouton_reprendre.tooltip_text = "Le temps s'est arrêté pendant votre réglage : il reprend à la vitesse d'avant."
+	bouton_reprendre.tooltip_text = "Le temps est arrêté : il reprend à la vitesse d'avant (barre d'espace)."
 	bouton_reprendre.custom_minimum_size = Vector2(160, 62)
 	bouton_reprendre.visible = false
 	temps.add_child(bouton_reprendre)
@@ -287,6 +286,9 @@ func _barre() -> PanelContainer:
 		var bv := U.bouton(VITESSES[k][0], _regler_vitesse.bind(k), VITESSES[k][1], 18)
 		bv.toggle_mode = true
 		bv.custom_minimum_size = Vector2(64, 62)
+		if k == 0:
+			bv.text = "❚❚  Pause"
+			bv.custom_minimum_size.x = 160
 		temps.add_child(bv)
 		boutons_vitesse.append(bv)
 	h.add_child(temps)
@@ -644,9 +646,6 @@ func _cote() -> void:
 	conseil = U.vbox(6)
 	cp.add_child(conseil)
 	cote.add_child(cp)
-	var rep := U.bouton("◂  Replier", func(): Sons.cote_ouvert = false; Sons.enregistrer(); _maj_cote(), "Plus de place pour la ville ; les conseils et les offres restent à un clic.", 14)
-	rep.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	cote.add_child(rep)
 	cote_replie = U.bouton("", func(): Sons.cote_ouvert = true; Sons.enregistrer(); _maj_cote(), "Afficher les conseils de l'équipe et les offres à décider.", 15)
 	cote_replie.position = Vector2(12, 12)
 	cote_replie.visible = false
@@ -664,7 +663,7 @@ func _maj_cote() -> void:
 		return
 	var att: Array = Attention.liste(Jeu) if Jeu.en_cours() and Jeu.joueur != null else []
 	var graves: int = att.filter(func(x): return x["n"] == 2).size()
-	cote_replie.text = ("%d à votre attention  ▸" % att.size()) if not att.is_empty() else "Bureau  ▸"
+	cote_replie.text = ("%d à votre attention  ▸" % att.size()) if not att.is_empty() else "Courrier  ▸"
 	cote_replie.add_theme_color_override("font_color", S.OR if graves > 0 else S.PAPIER_CLAIR)
 
 
@@ -976,11 +975,6 @@ func _maj_cap() -> void:
 		oc.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		hc.add_child(oc)
 		cap.add_child(hc)
-	if not e["ambitions"].is_empty():
-		cap.add_child(U.espace(2))
-		cap.add_child(U.label("Ambitions, si le cœur vous en dit", 15, S.ENCRE_DOUCE, 600))
-		for a in e["ambitions"]:
-			cap.add_child(_ligne_objectif(a[1], a[2], S.OR))
 
 
 func _ligne_objectif(texte: String, m: Array, couleur: Color) -> Control:
@@ -1200,7 +1194,9 @@ func _maj_vitesses() -> void:
 		boutons_vitesse[k].disabled = bouton_suivant.disabled
 		boutons_vitesse[k].set_pressed_no_signal(k == vitesse)
 	if bouton_reprendre != null:
-		bouton_reprendre.visible = pause_de_reglage and vitesse == 0 and not bouton_suivant.disabled
+		# 0.16a4 : un seul bouton à la fois, celui qui change l'état — « Pause » quand le temps passe, « Reprendre » à l'arrêt
+		bouton_reprendre.visible = vitesse == 0 and not bouton_suivant.disabled
+		boutons_vitesse[0].visible = not bouton_reprendre.visible
 		bouton_reprendre.text = "Reprendre " + VITESSES[clampi(_vitesse_avant, 1, 3)][0]
 
 
@@ -1318,7 +1314,7 @@ func _bilan_serie(serie: Array) -> Dictionary:
 
 
 func _message(t: String, ok: bool) -> void:
-	toast.text = t
+	toast.text = U.accorde(t)
 	toast.add_theme_color_override("font_color", S.PAPIER_CLAIR if ok else Color("f6c7bb"))
 	toast.visible = true
 	toast.modulate.a = 1.0
@@ -1498,6 +1494,45 @@ func fermer_fenetres() -> void:
 	calque_fenetres.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
+## 0.16a4 : le bouton qui referme est toujours au même endroit, en haut à droite, sur la ligne du titre, et toujours le
+## même (papier clair, une croix). Les fenêtres l'écrivent en bas de leur contenu ; il est monté ici.
+func _fermeture_en_haut(contenu: Control) -> void:
+	if not contenu is VBoxContainer or contenu.get_child_count() < 2:
+		return
+	var b: Button = null
+	for x in contenu.find_children("*", "Button", true, false):
+		if x.text in ["Fermer", "Plus tard"]:
+			b = x
+	if b == null:
+		return
+	var rang := b.get_parent()
+	rang.remove_child(b)
+	if rang != contenu and rang.get_children().all(func(x): return not (x is Button or x is Label or x is RichTextLabel)):
+		rang.visible = false                     # la rangée du bas n'avait que lui
+	b.text += "  ✕"
+	for k in ["normal", "hover", "pressed", "disabled"]:
+		b.remove_theme_stylebox_override(k)
+	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color", "font_disabled_color"]:
+		b.remove_theme_color_override(k)
+	b.custom_minimum_size = Vector2(0, S.HAUT_BOUTON)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_END
+	b.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	b.set_meta("fermeture", true)
+	var titre := contenu.get_child(0)
+	if titre is HBoxContainer:
+		if not titre.get_children().any(func(x): return x.size_flags_horizontal & Control.SIZE_EXPAND):
+			titre.add_child(U.etire())
+		titre.add_child(b)
+		return
+	contenu.remove_child(titre)
+	var h := U.hbox(12)
+	titre.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(titre)
+	h.add_child(b)
+	contenu.add_child(h)
+	contenu.move_child(h, 0)
+
+
 ## Ouvre une fenêtre centrée, sur un voile qui bloque le reste de l'écran.
 func fenetre(contenu: Control, largeur: float = 760, voile: bool = true, ancre := Vector2(0.5, 0.5)) -> PanelContainer:
 	if toast != null:
@@ -1510,6 +1545,7 @@ func fenetre(contenu: Control, largeur: float = 760, voile: bool = true, ancre :
 		v.set_anchors_preset(Control.PRESET_FULL_RECT)
 		calque_fenetres.add_child(v)
 		calque_fenetres.mouse_filter = Control.MOUSE_FILTER_STOP
+	_fermeture_en_haut(contenu)
 	var p := U.panneau(S.PAPIER, 26)
 	p.add_theme_stylebox_override("panel", S.papier(26))
 	p.custom_minimum_size.x = largeur
@@ -1905,14 +1941,14 @@ func _unhandled_input(ev: InputEvent) -> void:
 ## Guide du joueur : ce que chaque espace permet, et ce que la démonstration ne fait pas (encore).
 const GUIDE := [
 	["Le principe", "Vous dirigez un constructeur automobile de 1950 à 1960 (ou à 1975 dans le jeu complet, en chantier), dans une ville de six quartiers, face à [b]Montclair[/b] (bleu, populaire) et [b]Adler[/b] (prune, prestige). Le jeu avance [b]trimestre par trimestre[/b] : vous réglez ce que vous voulez, puis « Trimestre suivant ». « Un an » joue quatre trimestres ; « Décision » avance jusqu'à ce que quelque chose demande votre attention. À la fin de 1960, on compare la [b]valeur des entreprises[/b], et un [b]palmarès[/b] de six titres est décerné (le plus de voitures vendues, de technologies, de concessions, la meilleure réputation, le plus de trimestres en bénéfice) : la vitrine du bureau dit à tout moment qui les tient. Une trésorerie à sec ne suffit pas à vous couler : le découvert devient une dette ; c'est [b]plusieurs trimestres de suite au-delà de votre ligne de crédit[/b] qui mènent à la faillite : quatre en normal, huit en facile, deux en difficile."],
-	["La ville et la barre des bâtiments", "La ville reste toujours à l'écran. En bas, la [b]barre[/b] : Ville, Direction, Études, Usine, Commerce, Catalogue, Finances, Journal. En haut de la ville, quatre [b]lectures de la carte[/b] : Ville, Ventes, Production, Parts de marché. Chaque bâtiment s'ouvre en fenêtre par-dessus la ville ; « Retour à la ville », ou toucher la ville autour de la fenêtre, la referme. À gauche, ce que votre équipe a à vous dire et les offres [b]à décider[/b] ; « Replier » range cette colonne dans un bouton qui compte les offres. En haut, « Journal » ouvre [b]L'Écho de l'Automobile[/b] (une une par trimestre, anciens numéros compris) et « Contempler » masque toute l'interface pour regarder la ville vivre."],
+	["La ville et la barre des bâtiments", "La ville reste toujours à l'écran. En bas, la [b]barre[/b] : Ville, Direction, Études, Usine, Commerce, Catalogue, Finances, Journal. En haut de la ville, quatre [b]lectures de la carte[/b] : Vue normale, Ventes, Production, Parts de marché. Chaque bâtiment s'ouvre en fenêtre par-dessus la ville ; « Retour à la ville », ou toucher la ville autour de la fenêtre, la referme. À gauche, vos affaires [b]à décider[/b] ; la flèche de l'en-tête range cette colonne dans un bouton qui les compte. En haut, « Journal » ouvre [b]L'Écho de l'Automobile[/b] (une une par trimestre, anciens numéros compris) et « Contempler » masque toute l'interface pour regarder la ville vivre."],
 	["Dans la ville", "· Toucher un [b]quartier[/b] : ses acheteurs, ce qu'ils attendent d'une voiture, qui leur en vend.\n· Toucher un [b]terrain à vendre[/b] : son adresse, sa portée (les quartiers d'où l'on vient jusqu'à lui), son prix, la prévision de ventes ; vous y ouvrez une concession. Une seule concession par quartier et par marque.\n· Toucher une [b]concession[/b] (la vôtre ou celle d'un concurrent) : ce qu'elle expose, ce qu'elle a vendu au dernier trimestre, ce qu'elle coûte ; vous pouvez fermer la vôtre. Une concession qui vient d'ouvrir donne son premier bilan au trimestre suivant.\n· Toucher votre [b]usine[/b] : on y entre, ou on monte au bureau d'études.\n· Les voitures qui roulent sont celles qui ont été vendues, à la couleur de leur marque : la rue montre qui gagne le quartier.\n· [b]La ville change de visage d'une partie à l'autre[/b] : ville ouvrière, ville de notables, station balnéaire… La carte reste la même, mais les quartiers n'ont pas le même nombre d'acheteurs ni tout à fait les mêmes moyens. La fenêtre de la fondation le dit, et la fiche de chaque quartier donne ses chiffres : la voiture et les adresses qui gagnaient la dernière fois ne sont pas forcément les bonnes."],
 	["Votre marque", "À la fondation, vous choisissez un [b]nom[/b], une [b]couleur[/b] parmi huit teintes d'époque et un [b]emblème[/b]. La couleur est celle de vos voitures, de vos concessions et des drapeaux de votre usine ; elle ne change plus en cours de partie."],
 	["L'usine", "En haut, [b]la chaîne[/b] : vos modèles y avancent de poste en poste, au rythme de la production. Par modèle : production [b]automatique[/b] (elle suit les ventes) ou [b]objectif[/b] fixé à la main ; le stock. Pour l'usine : [b]agrandir ou réduire[/b] la capacité (l'agrandissement arrive au trimestre suivant ; [b]trois agrandissements au plus[/b], de 100 à 300 places, pour vous comme pour les concurrents : ensuite le terrain est plein). Une usine pleine laisse partir des clients ; une usine à moitié vide coûte ses frais fixes."],
 	["Le bureau d'études", "Deux onglets.\n· [b]Dessiner une voiture[/b] : type de carrosserie (berline, break, coupé, citadine, utilitaire), [b]ligne[/b] (Moderne ou Élégance : chacune sa silhouette ; selon les règles de la partie, elle change aussi les notes), moteur, finition, options, prix. Le développement prend plusieurs trimestres et coûte cher. Les notes (confort, fiabilité, économie, prestige, performances, utilité) sont celles que comparent les acheteurs de chaque quartier.\n· [b]Recherche[/b] : un budget par trimestre et un programme à la fois, rangés en trois sous-catégories — [b]Conception[/b] (vos prochaines voitures), [b]Fabrication[/b] (l'usine, toute la gamme), [b]Équipements[/b] (des options). Le premier à aboutir dépose un [b]brevet[/b] : six trimestres d'exclusivité, puis les suivants paient une licence."],
-	["Commerce", "Votre marque (notoriété, réputation, image), le [b]budget de publicité[/b], la liste de vos concessions avec leurs ventes et leur marge estimée, les quartiers où vous n'êtes pas, et ce que font vos concurrents."],
+	["Commerce", "Votre marque (notoriété, réputation, image), le [b]budget de publicité[/b] et les campagnes, avec leur coût total et leur effet estimé, le [b]tableau de vos concessions[/b] (ventes, résultat, hall, atelier), les quartiers où vous n'êtes pas, et ce que font vos concurrents."],
 	["Catalogue et musée", "Toutes les voitures en vente, les vôtres et celles des concurrents, avec leurs notes et leurs prix ; et les modèles retirés. C'est ici qu'on change un [b]prix[/b], qu'on [b]modernise[/b] une voiture (retouche de style, autre moteur, autre finition) ou qu'on la [b]retire[/b]."],
-	["La banque", "Le compte de résultat, la trésorerie, la valeur de l'entreprise et son historique. Vous pouvez [b]emprunter[/b] (dans la limite de votre crédit) et commander une [b]étude de marché[/b] qui chiffre ce que chaque quartier pense de chaque voiture."],
+	["La banque", "En tête, [b]le diagnostic[/b] : combien de voitures il faut vendre pour l'équilibre, combien il en manque, et trois chemins pour agir. Dessous, le compte de résultat, la trésorerie, la valeur de l'entreprise et son historique. Vous pouvez [b]emprunter[/b] (dans la limite de votre crédit) et commander une [b]étude de marché[/b] qui chiffre ce que chaque quartier pense de chaque voiture."],
 	["Les interventions", "De temps en temps, un personnage vient vous proposer quelque chose : commande de flotte, prêt, modernisation de l'outillage, terrain cédé par la ville, transfert de technologie, match de presse, revendication du personnel. Chaque carte donne ses chiffres et son revers ; vous avez [b]deux trimestres[/b] pour répondre, et ne rien répondre vaut refus. Montclair et Adler reçoivent les mêmes offres."],
 	["Les décisions permanentes", "Trois de ces interventions se décident aussi [b]à tout moment[/b], sans attendre qu'on vous les propose, mais plus cher :\n· [b]Moderniser l'outillage[/b] (fenêtre de l'usine) : coût de revient −4 % sur les places du moment, trois fois au plus ; 25 % de plus que le devis du directeur d'usine.\n· [b]Acheter un savoir-faire[/b] (bureau d'études, Recherche) : une technologie accessible et sans brevet, acquise sur-le-champ pour deux fois ce qui reste à financer (une fois et demie quand l'ingénieur le propose).\n· [b]Faire essayer une voiture par la presse[/b] (Catalogue) : le même match que celui de la journaliste, mais vous payez la réception, et une fois par an au plus.\nQuand une occasion est en attente, la fenêtre la rappelle : c'est la même décision, moins chère."],
 	["Les concessions une par une", "Chaque quartier achète à votre concession [b]la plus proche[/b]. Dans la fenêtre [b]Commerce[/b] (ou sur la concession, dans la ville), « Gérer la concession » ouvre son bilan : ventes par modèle, marge, loyer, résultat.\n· [b]Le hall[/b] n'expose que deux modèles (trois sur un terrain en vue). Les autres s'y vendent sur catalogue, à peu près deux fois moins. Le concessionnaire expose de lui-même ce que ses acheteurs demandent le plus ; vous pouvez choisir à sa place — une berline chère dans le quartier bourgeois rapporte parfois plus que la voiture la plus demandée.\n· [b]Agrandir le hall[/b] : une place de plus, jusqu'à cinq. La fenêtre dit en combien de trimestres elle se paie.\n· [b]Remise locale[/b] : 3, 5, 8 ou 10 % sur tous les modèles, pour les acheteurs de cette concession seulement. Une remise attire moins qu'une baisse de prix affichée du même montant : elle sert à ajuster un quartier, pas à remplacer le bon prix. La fenêtre chiffre les ventes gagnées et la marge, avant de décider.\nSans rien régler, le réseau tourne : les halls sont tenus automatiquement, sans remise. Vos concurrents agrandissent leurs halls et règlent leurs remises une fois par an."],
@@ -1927,7 +1963,7 @@ const GUIDE := [
 	["Les défis", "À la fondation, « Un défi court » : quatre parties de cinq à huit ans avec un seul but, rappelé dans la colonne de gauche."],
 	["L'histoire à la une", "Suez, Mai 68, le choc pétrolier… Quand un événement compte, [b]L'Écho[/b] sort une édition spéciale : ce qui change dans le pays, ce que cela vous coûte ou vous rapporte ce trimestre, et ce que vivent vos concurrents. S'il y a une décision à prendre, elle est dessous."],
 	["Le Tour et le meeting", "Tous les trois ou quatre ans, le Tour cycliste traverse la ville en juillet, sur un parcours à chaque fois différent : rues fermées, foule, caravane, peloton. En août, d'autres années, un meeting aérien. Un bandeau propose d'aller voir ; vos comptes n'en dépendent pas."],
-	["À votre attention", "À gauche, ce que le trimestre vous demande, du plus grave au plus léger : [b]rouge[/b] ce qui vous coûte de l'argent ou expire, [b]orange[/b] ce qui mérite un regard, [b]vert[/b] une occasion. Le bouton de chaque ligne mène à la décision ; la ligne s'en va quand c'est réglé. « Vu » la met de côté pour un an et demi. [b]Le bureau du directeur[/b] montre tout, avec le calendrier."],
+	["À votre attention", "À gauche, ce que le trimestre vous demande, du plus grave au plus léger : [b]rouge[/b] ce qui vous coûte de l'argent ou expire, [b]orange[/b] ce qui mérite un regard, [b]vert[/b] une occasion. La plus pressée est ouverte ; touchez une autre ligne pour l'ouvrir. Son bouton mène à la décision, et la ligne s'en va quand c'est réglé. « Vu » la met de côté pour un an et demi. [b]Tout le courrier[/b] montre le reste, avec le calendrier."],
 	["Rien n'est joué", "À partir de 1953, les directions des autres constructeurs passent. Un premier de la classe [b]s'endort[/b] volontiers : il garde ses prix et ses vieux modèles. Un dernier change de patron et [b]ose[/b] : une nouveauté par an, plus de recherche et de publicité. Les nouvelles l'annoncent, et la fenêtre Concurrents le rappelle.\n· Une marque qui vend plus d'une voiture sur trois en ville finit par [b]lasser[/b] : il faut alors aller chercher des clients à l'étranger.\n· En 1960, 1965 et 1971, la commune accorde à chaque constructeur [b]un agrandissement de plus[/b], sauf à qui tient déjà quatre dixièmes du marché."],
 	["Ce que le jeu ne fait pas encore", "· Une seule carte, mais six visages de ville tirés au sort, comme les quartiers et la première voiture de vos concurrents.\n· L'emplacement de la [b]première usine[/b] est imposé ; les suivantes se choisissent.\n· Une seule voiture par carrosserie, cinq au plus ; une seule couleur par marque.\n· À l'étranger, vos concurrents de la ville ne se voient pas : ils comptent parmi les rivaux du pays.\n· Les montants sont en [b]francs[/b], à l'échelle du nouveau franc de 1960 pendant toute la partie : avant 1960, on comptait en anciens francs, cent fois plus (une petite voiture valait alors plus de 400 000 F).\n· Les bruits et la musique sont synthétisés."],
 ]
@@ -2169,9 +2205,8 @@ func _fondation_quartiers() -> void:
 	_maj()
 	var v := U.vbox(8)
 	v.add_child(U.titre("Vos deux premières concessions", 22, S.BORDEAUX))
-	var info := U.texte("Choisissez [b]deux terrains[/b], dans deux quartiers différents : touchez un quartier pour vous en approcher, puis un terrain encadré de blanc " +
-			"(ou la liste à droite). La fondation paie %s par concession ; une meilleure adresse se paie en supplément. " % Fmt.money(D.DEALER_OPEN) +
-			"Montclair (bleu) et Adler (prune) ont déjà pris leurs terrains.", 16, 560)
+	var info := U.texte("Touchez un quartier, puis un terrain [b]encadré de blanc[/b]. Il en faut deux, dans deux quartiers différents ; " +
+			"%s par concession sont déjà prévus." % Fmt.money(D.DEALER_OPEN), 16, 560)
 	v.add_child(info)
 	var pv: String = Jeu.phrase_visage()   # 0.11a3 : la ville n'a pas le même visage d'une partie à l'autre
 	if pv != "":
@@ -2192,7 +2227,14 @@ func _fondation_quartiers() -> void:
 	ok.disabled = true
 	h.add_child(ok)
 	v.add_child(h)
+	var compare := U.hbox(10)
+	compare.set_meta("compare_quartiers", true)
+	v.add_child(compare)
+	v.move_child(compare, h.get_index())
 	ville.fondation_change.connect(func(ch):
+		U.vider(compare)
+		for k in ch:
+			compare.add_child(_quartier_en_bref(k))
 		ok.disabled = ch.size() != 2
 		var sup: float = ville.supplement_fondation()
 		choix.text = ("Choisis : " + " et ".join(ch.map(func(k): return D.DISTRICT[k].name)) + (" — supplément %s" % Fmt.money(sup) if sup >= 1.0 else "")
@@ -2200,6 +2242,30 @@ func _fondation_quartiers() -> void:
 	var vue := U.bouton("Voir toute la ville", func(): ville.carte.ajuster(); ville.carte.calque.queue_redraw())
 	v.add_child(vue)
 	fenetre(v, 620, false, Vector2(0.42, 0.02))
+
+
+## 0.16a4 : un quartier choisi, en quatre lignes, à côté de l'autre.
+func _quartier_en_bref(k: String) -> Control:
+	var d: D.District = D.DISTRICT[k]
+	var w := Jeu.world
+	var p := U.panneau(S.PAPIER_CLAIR, 10)
+	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var v := U.vbox(2)
+	p.add_child(v)
+	v.add_child(U.titre(d.name, 18))
+	v.add_child(U.ligne("Acheteurs", "%s par trim." % Fmt.entier(w.acheteurs(d) * w.demand), S.ENCRE, 15))
+	v.add_child(U.ligne("Prix normal", Fmt.money(w.budget_de(d)), S.ENCRE, 15))
+	var poids := []
+	for i in D.ATTRS.size():
+		poids.append([w.poids_de(d)[i], String(D.ATTR_LABEL[D.ATTRS[i]]).to_lower()])
+	poids.sort_custom(func(a, b): return a[0] > b[0])
+	v.add_child(U.texte("Veulent : [b]%s[/b] et [b]%s[/b]" % [poids[0][1], poids[1][1]], 15))
+	var la := []
+	for r in Jeu.rivaux():
+		if r.dealers.has(k):
+			la.append(r.name)
+	v.add_child(U.texte("En face : %s" % (", ".join(la) if not la.is_empty() else "personne"), 15))
+	return p
 
 
 ## 0.14a1 : depuis le choix de la première voiture, revenir au choix des terrains en gardant celui du quartier
@@ -2392,6 +2458,13 @@ func _rapport(r: Dictionary) -> void:
 	v.add_child(U.separateur())
 	var corps := U.vbox(10)
 	v.add_child(_defilant(corps, size.y - 300))
+	# 0.16a4 : ce qu'on veut savoir d'abord, en grand ; le reste vient dessous
+	var gros := U.hbox(10)
+	gros.set_meta("trois_chiffres", true)
+	gros.add_child(U.case_chiffre("Résultat", Fmt.money(r["profit"]), "bénéfice" if r["profit"] >= 0 else "perte", S.POSITIF if r["profit"] >= 0 else S.NEGATIF))
+	gros.add_child(U.case_chiffre("Vos ventes", "%d voitures" % (int(r["units"]) + int(r.get("flottes", 0))), ("dont %d aux flottes" % r["flottes"]) if r.get("flottes", 0) > 0 else Fmt.money(r["revenue"]) + " de recette"))
+	gros.add_child(U.case_chiffre("Trésorerie", Fmt.money(r["cash"]), "en caisse", S.ENCRE if r["cash"] >= 0 else S.NEGATIF))
+	corps.add_child(gros)
 	if r.get("premieres", false):
 		_premier_bilan(r, corps)
 	elif float(r.get("profit", 0.0)) < 0.0 and Jeu.pertes_de_suite() >= 2:
@@ -2438,12 +2511,9 @@ func _rapport(r: Dictionary) -> void:
 	if r.has("periode"):
 		corps.add_child(U.texte("[i]Les ventes du tableau sont celles du dernier trimestre ; les comptes et les ventes ci-dessous couvrent toute la période.[/i]", 14))
 	col.add_child(U.ligne("Chiffre d'affaires", Fmt.money(r["revenue"])))
-	col.add_child(U.ligne("Résultat", Fmt.money(r["profit"]), S.POSITIF if r["profit"] >= 0 else S.NEGATIF))
-	col.add_child(U.ligne("Trésorerie", Fmt.money(r["cash"])))
 	col.custom_minimum_size.x = 330
 	h.add_child(col)
 	var col2 := U.vbox(4)
-	col2.add_child(U.ligne("Vos ventes", ("%d voitures, dont %d aux flottes" % [r["units"] + r["flottes"], r["flottes"]]) if r.get("flottes", 0) > 0 else "%d voitures" % r["units"]))
 	for x in r.get("rivaux", [{"name": "Montclair", "units": r["rival_units"], "bankrupt": false}]):
 		col2.add_child(U.ligne("Ventes " + Jeu.de(x["name"]), "faillite" if x["bankrupt"] else "%d voitures" % x["units"]))
 	col2.custom_minimum_size.x = 330
@@ -2645,14 +2715,75 @@ func _decider() -> void:
 	decider.get_parent().visible = etape == "jeu"
 	if etape != "jeu":
 		return
-	decider.add_child(U.titre("À votre attention", 18, S.BORDEAUX))
-	if items.is_empty():
-		decider.add_child(U.texte("Rien ne presse : le trimestre peut passer.", 15))
-	for it in items.slice(0, 4):
-		decider.add_child(_ligne_attention(it, 14))
-	var bas := U.hbox(6)
-	bas.add_child(U.bouton("Le bureau%s" % (" (+%d)" % (items.size() - 4) if items.size() > 4 else ""), _agenda, "Tout ce qui attend, et le calendrier : modèles à l'étude, prêts, livraisons.", 14))
-	decider.add_child(bas)
+	# 0.16a4 (audit d'ergonomie) : une seule affaire développée, la plus pressée ; les autres en une ligne, qu'un toucher
+	# développe à son tour. La ville reprend la place, et l'on voit quoi faire d'abord.
+	var tete := U.hbox(6)
+	var tt := U.titre("À votre attention", 19, S.BORDEAUX)
+	tt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tt.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tete.add_child(tt)
+	var rep := U.bouton("‹", func(): Sons.cote_ouvert = false; Sons.enregistrer(); _maj_cote(), "Replier : plus de place pour la ville ; vos affaires restent à un toucher.", 26)
+	rep.set_meta("replier", true)
+	rep.custom_minimum_size = Vector2(62, 52)
+	tete.add_child(rep)
+	decider.add_child(tete)
+	if items.is_empty() and Jeu.world.t == 0 and not Jeu.joueur.active_models().is_empty():
+		decider.add_child(U.texte("[b]Votre première voiture est en vente ![/b]\nLa [b]%s[/b] est dans vos concessions. Ses premières ventes tombent à la fin du trimestre." % Jeu.joueur.active_models()[0].name, 16))
+		var bv := U.bouton_fort("Découvrir mes ventes  ▶", _suivant, S.VERT, 16)
+		bv.set_meta("premieres_ventes", true)
+		decider.add_child(bv)
+		decider.add_child(U.bouton("Voir mon usine", aller.bind("production"), "", 16))
+	elif items.is_empty():
+		decider.add_child(U.texte("Rien ne presse : le trimestre peut passer.", 16))
+	if _att_t != Jeu.world.t:                    # nouveau trimestre : la plus pressée de nouveau
+		_att_ouverte = ""
+	if not items.is_empty() and not items.slice(0, 5).any(func(x): return x["cle"] == _att_ouverte):
+		_att_ouverte = items[0]["cle"]
+	for it in items.slice(0, 5):
+		if it["cle"] == _att_ouverte:
+			decider.add_child(_ligne_attention(it, 16))
+		else:
+			decider.add_child(_ligne_repliee(it))
+	decider.add_child(U.bouton("Tout le courrier%s" % (" (+%d)" % (items.size() - 5) if items.size() > 5 else ""), _agenda, "Tout ce qui attend, et le calendrier : modèles à l'étude, prêts, livraisons.", 16))
+
+
+var _att_ouverte := ""             # l'affaire développée dans la colonne
+var _att_t := -1                   # le trimestre où le joueur l'a choisie lui-même
+
+
+## Une affaire en une ligne : sa pastille, trois mots, un chevron. La toucher la développe.
+func _ligne_repliee(it: Dictionary) -> Control:
+	var b := U.bouton("", func(): _att_ouverte = it["cle"]; _att_t = Jeu.world.t; _decider(), "", 16)
+	b.set_meta("attention_ligne", it["cle"])
+	b.custom_minimum_size.y = 54
+	var h := U.hbox(8)
+	h.set_anchors_preset(Control.PRESET_FULL_RECT)
+	h.offset_left = 10
+	h.offset_right = -12
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(_pastille_attention(it["n"], Control.SIZE_SHRINK_CENTER))
+	var l := U.label(it["c"], 16, S.ENCRE, 600)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.clip_text = true
+	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	h.add_child(l)
+	h.add_child(U.label("›", 22, S.ENCRE_DOUCE, 700))
+	for x in h.get_children():
+		x.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(h)
+	return b
+
+
+func _pastille_attention(n: int, place: int) -> Panel:
+	var pt := Panel.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = COULEUR_ATTENTION[n]
+	sb.set_corner_radius_all(7)
+	pt.add_theme_stylebox_override("panel", sb)
+	pt.custom_minimum_size = Vector2(13, 13)
+	pt.size_flags_vertical = place
+	pt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return pt
 
 
 const COULEUR_ATTENTION := [Color("3f7d54"), Color("d08a2a"), Color("b23a2c")]
@@ -2662,22 +2793,18 @@ const COULEUR_ATTENTION := [Color("3f7d54"), Color("d08a2a"), Color("b23a2c")]
 func _ligne_attention(it: Dictionary, taille: int, large: bool = false) -> Control:
 	var v := U.vbox(4)
 	var h := U.hbox(8)
-	var pt := Panel.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = COULEUR_ATTENTION[it["n"]]
-	sb.set_corner_radius_all(7)
-	pt.add_theme_stylebox_override("panel", sb)
-	pt.custom_minimum_size = Vector2(13, 13)
-	pt.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	pt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var pt := _pastille_attention(it["n"], Control.SIZE_SHRINK_BEGIN)
 	h.add_child(pt)
-	var t := U.texte(it["t"], taille)
+	var chiffres: Array = it.get("d", []) if not large else []
+	var t := U.texte(it["t"] if chiffres.is_empty() else "[b]Vous perdez de l'argent[/b]", taille)
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(t)
 	v.add_child(h)
+	for x in chiffres:
+		v.add_child(U.ligne(x[0], x[1], S.NEGATIF if x == chiffres[-1] else S.ENCRE, taille))
 	var hb := U.hbox(6)
 	var agir := func(): _faire(it["f"])
-	var b := U.bouton_fort(it["b"], agir, S.BORDEAUX, taille + 1) if it["n"] == 2 else U.bouton(it["b"], agir, "", taille + 1)
+	var b := U.bouton_fort(it["b"], agir, S.VERT, taille + 1) if it["n"] == 2 else U.bouton(it["b"], agir, "", taille + 1)
 	b.set_meta("attention", it["cle"])
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hb.add_child(b)
@@ -2867,6 +2994,9 @@ func _carte_offre(o: Dictionary, largeur: float = 0.0) -> Control:
 	if o["type"] == "flotte" and not (o.get("de", []) as Array).is_empty():
 		details.push_front("[i]Commande d'abord proposée à %s, qui n'y a pas donné suite.[/i]" % " puis à ".join(o["de"]))
 	v.add_child(_parole(P.qui_offre(o, w), parole, 16, 84, largeur))
+	var bandeau := _chiffres_offre(o, ch)
+	if bandeau != null:
+		v.add_child(bandeau)
 	if not details.is_empty():
 		v.add_child(U.texte("\n".join(details), 15, largeur))
 	var reste := O.tours_restants(w, o)
@@ -2895,6 +3025,30 @@ func _carte_offre(o: Dictionary, largeur: float = 0.0) -> Control:
 	bas.add_child(oui)
 	v.add_child(bas)
 	return v
+
+
+## 0.16a4 : les chiffres d'une offre, avant le détail : ce qu'on paie, ce qui reste en caisse, ce que ça rapporte.
+func _chiffres_offre(o: Dictionary, ch: Dictionary) -> Control:
+	if o["type"] == "flotte":
+		if not ch.get("possible", false):
+			return null
+		var hf := U.hbox(8)
+		hf.add_child(U.case_chiffre("La commande", "%d voitures" % int(o["qte"]), "à %s pièce" % Fmt.money(o["prix"]), S.ENCRE, 21))
+		hf.add_child(U.case_chiffre("Marge totale", Fmt.money(ch["total"]), "%s par voiture" % Fmt.money(ch["marge"]), S.POSITIF if ch["total"] > 0 else S.NEGATIF, 21))
+		hf.add_child(U.case_chiffre("À livrer en", "%d trimestres" % int(o["delai"]), "environ %d par trimestre" % int(ch["par_trimestre"]), S.ENCRE, 21))
+		return hf
+	var prix: float = float(o.get("prix", o.get("cout", o.get("prime", 0.0)))) if not o["type"] in ["pret", "essai"] else 0.0
+	if prix <= 0.0:
+		return null
+	var h := U.hbox(8)
+	h.set_meta("chiffres_offre", o["type"])
+	h.add_child(U.case_chiffre("À payer", Fmt.money(prix), ("au lieu de %s" % Fmt.money(o["prix_normal"])) if o.has("prix_normal") else "", S.ENCRE, 21))
+	var reste: float = Jeu.joueur.cash - prix
+	h.add_child(U.case_chiffre("Il vous restera", Fmt.money(reste), "en caisse", S.ENCRE if reste >= 0.0 else S.NEGATIF, 21))
+	if o["type"] == "terrain" and ch.get("libre", false):
+		var m: float = ch["marge"]
+		h.add_child(U.case_chiffre("Remboursé en", ("%d trimestres" % int(ceil(prix / m))) if m > 0.0 else "jamais", "à %s de marge par trimestre" % Fmt.money(round(m / 1000.0) * 1000.0), S.POSITIF if m > 0.0 else S.NEGATIF, 21))
+	return h
 
 
 # ----------------------------------------------------------------------------- ce qui se passe en ville (0.16a3)
@@ -3235,8 +3389,7 @@ func _fenetre_offre(o: Dictionary) -> void:
 	var v := U.vbox(12)
 	v.add_child(U.titre("Une offre à étudier", 28, S.BORDEAUX))
 	v.add_child(_carte_offre(o, 640))
-	var b := U.bouton("Fermer", fermer_fenetres, "", 16)
-	b.size_flags_horizontal = Control.SIZE_SHRINK_END
+	var b := U.bouton("Plus tard", fermer_fenetres, "L'offre reste dans votre courrier.", 16)
 	v.add_child(b)
 	fenetre(v, 760)
 
@@ -3814,7 +3967,7 @@ func _agenda() -> void:
 	if etape != "jeu" or not Jeu.en_cours():
 		return
 	var v := U.vbox(10)
-	v.add_child(U.titre("Le bureau du directeur", 28, S.BORDEAUX))
+	v.add_child(U.titre("Votre courrier", 28, S.BORDEAUX))
 	var att: Array = Attention.liste(Jeu, true)
 	if att.is_empty():
 		v.add_child(U.texte("Rien ne presse : le trimestre peut passer.", 17))
@@ -4119,6 +4272,7 @@ func bureau() -> void:
 	lumiere.border_color = Color("e2c178")
 	lumiere.set_border_width_all(3)
 	lumiere.set_corner_radius_all(6)
+	var etiquettes := []                # 0.16a4 : au doigt, rien ne disait quels objets répondent
 	for z in ZONES_VARIANTES.get(chemin_bureau, ZONES_BUREAU):
 		var bt := Button.new()
 		bt.flat = true
@@ -4135,10 +4289,41 @@ func bureau() -> void:
 		var nom: String = z[2]
 		bt.mouse_entered.connect(func(): legende.text = nom)
 		bt.mouse_exited.connect(func(): legende.text = "Touchez un objet.")
+		var et := U.label(nom.get_slice(" :", 0).get_slice(" (", 0), 15, S.PAPIER_CLAIR, 600)
+		et.add_theme_stylebox_override("normal", S.boite(Color(0.16, 0.13, 0.11, 0.9), S.OR, 1, 5, 7))
+		et.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		et.visible = false
+		etiquettes.append([bt, et])
 		bt.pressed.connect(objet_bureau.bind(z[0]))
 		plan.add_child(bt)
+	for x in etiquettes:
+		plan.add_child(x[1])
 	v.add_child(plan)
-	v.add_child(legende)
+	var bas := U.hbox(12)
+	legende.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bas.add_child(legende)
+	var voir := U.bouton("Voir les objets", Callable(), "Entoure et nomme tout ce qu'on peut toucher.", 16)
+	voir.toggle_mode = true
+	voir.set_meta("voir_objets", true)
+	voir.toggled.connect(func(on):
+		var occupe: Array[Rect2] = []
+		for x in etiquettes:
+			x[0].add_theme_stylebox_override("normal", lumiere if on else vide)
+			x[1].visible = on
+			if not on:
+				continue
+			x[1].reset_size()
+			var ou: Vector2 = x[0].position + Vector2((x[0].size.x - x[1].size.x) / 2.0, (x[0].size.y - x[1].size.y) / 2.0)
+			ou = ou.clamp(Vector2.ZERO, plan.size - x[1].size)
+			for essai in 8:                      # deux étiquettes ne se recouvrent pas : la seconde descend
+				var re := Rect2(ou, x[1].size)
+				if not occupe.any(func(z): return z.intersects(re)):
+					break
+				ou.y = minf(ou.y + x[1].size.y * 0.6, plan.size.y - x[1].size.y)
+			x[1].position = ou
+			occupe.append(Rect2(ou, x[1].size)))
+	bas.add_child(voir)
+	v.add_child(bas)
 	var b := U.bouton_fort("Fermer", fermer_fenetres, S.VERT, 17)
 	b.custom_minimum_size.x = 200
 	b.size_flags_horizontal = Control.SIZE_SHRINK_END

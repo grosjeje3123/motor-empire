@@ -55,8 +55,8 @@ func rafraichir() -> void:
 			continue
 		if x[0] in ["chaine", "usines"] and not w.chaine or x[0] == "agrandir" and w.chaine:
 			continue                                 # 0.15a5 : « Usines » remplace « Agrandir » (anciennes sauvegardes : comme avant)
-		var b := U.bouton_fort(x[1], func(): section = x[0]; rafraichir(), S.VERT if section == x[0] else S.BARRE, 19)
-		b.tooltip_text = x[2]
+		var b := U.bouton(x[1], func(): section = x[0]; rafraichir(), x[2], 19)
+		U.en_onglet(b, section == x[0])                # 0.16a4 : les mêmes onglets que les autres fenêtres
 		b.custom_minimum_size = Vector2(160, 66)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		sel.add_child(b)
@@ -98,7 +98,7 @@ func _tableau(c: T.Company, w: T.World, prevu: float) -> Control:
 		stock += m.stock
 	var places := Us.places_parc(w, c) if w.chaine else 0
 	var utile := E.capacite_utile(w, c, _volumes(c, w))
-	for x in [["Capacité", "%d" % int(round(utile)) + ((" +%d" % c.pending_capacity) if c.pending_capacity else ""), "voitures par trimestre"],
+	for x in [["Capacité ce trimestre", "%d" % int(round(utile)) + ((" +%d" % c.pending_capacity) if c.pending_capacity else ""), "voitures par trimestre"],
 			["Demande prévue", "%d" % int(round(prevu)), "voitures ce trimestre"],
 			["Utilisation", "%d %%" % int(round(util * 100)), "au dernier trimestre"],
 			["Coût de revient", Fmt.money(cout / maxi(1, n)) if n > 0 else "—", "moyen par voiture"],
@@ -736,7 +736,8 @@ func _chaine(c: T.Company, w: T.World) -> Control:
 		ch.arret = "Chantier d'outillage : une partie de la chaîne est arrêtée"
 		ch.cadence *= 1.0 - c.chantier_part
 	if total > 0.0:
-		ch.legende = "%d voitures ce trimestre · usine à %d %%" % [int(round(total)), int(round(100.0 * util))]
+		# 0.16a4 : le trimestre en cours seulement ; l'utilisation du trimestre passé a sa case, en dessous
+		ch.legende = "Ce trimestre : %d voitures prévues, pour %d places" % [int(round(total)), int(round(E.capacite_utile(w, c, _volumes(c, w))))]
 	var cadre := PanelContainer.new()
 	cadre.add_theme_stylebox_override("panel", S.boite(Color("4b4640"), Color("2e2b28"), 2, 6, 4))
 	ch.clip_contents = true

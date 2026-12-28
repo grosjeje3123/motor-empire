@@ -19,6 +19,49 @@ partie de onze ans.
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
 
+## Ce que la 0.16a4 apporte : l'audit d'ergonomie de GPT
+
+Vingt points examinés, un par un, dans le jeu et pas seulement sur les captures.
+
+**La ville**
+- **À votre attention** : une seule affaire développée, la plus pressée ; les autres en une ligne, qu'un toucher ouvre. Un
+  déficit s'y lit en trois chiffres : ventes prévues, ventes pour l'équilibre, combien il en manque. Le repli est dans l'en-tête.
+- **Premier trimestre** : « Votre première voiture est en vente ! », avec le chemin vers ses ventes.
+- **Un seul bouton pour le temps** : « Pause » quand il passe, « Reprendre » à l'arrêt.
+- La fiche d'un quartier ne passe plus sous la barre du bas ; la lecture « Ville » s'appelle « Vue normale ».
+- **Choix des deux quartiers** : les deux choisis côte à côte (acheteurs, prix, goûts, concurrents), texte raccourci.
+
+**Décider**
+- **Essayer un prix** (Catalogue) : ventes, marge par voiture et marge de la gamme, aujourd'hui et à l'essai. Rien ne change
+  avant « Appliquer ». « Prix conseillé » cherche celui qui rapporte le plus à la gamme.
+- **Une étude qui ne se rembourserait pas** avant la fin de la partie le dit et demande confirmation, sans l'interdire.
+- **Offres** : à payer, ce qui restera, remboursé en combien de trimestres (terrains) ; commande de flotte chiffrée en tête.
+- **Campagnes** : coût total de la durée choisie, ventes et marge en plus, calculées par le moteur avec et sans elle.
+- **Recherche** : durée de chaque programme au budget d'aujourd'hui ; les équipes en plus passent après les programmes.
+
+**Comprendre**
+- **Finances** : une bande de diagnostic (résultat, trésorerie, ventes, équilibre), le banquier qui dit pourquoi, trois chemins.
+- **Concessions** en tableau, et le compte des ventes enfin complet : par les concessions, venues de quartiers sans concession,
+  flottes, étranger.
+- **Usine** : le bandeau de la chaîne ne parle que du trimestre en cours ; l'utilisation est celle du trimestre passé.
+- **Rapport trimestriel** : résultat, ventes et trésorerie en grand, d'abord.
+
+**Voir et toucher**
+- **Fermer** est toujours en haut à droite, avec le même bouton. Les messages s'affichent en haut : en bas, ils pouvaient
+  recouvrir le grand bouton d'une fenêtre.
+- L'italique sortait à la graisse la plus maigre : gris pâle, illisible. Corrigé partout. Cases à cocher deux fois plus grandes.
+- Montants insécables (« 88 444 F » ne se coupe plus) ; « l'Aronde » et non « la Aronde ».
+- **Concurrents** : leurs voitures en image, avec prix et ventes. **Votre cap** : les trophées gagnés. **Bureau** : « Voir les objets ».
+
+**Défauts corrigés** : l'alerte de pertes donnait la marge d'une voiture à la place des ventes prévues ; le bandeau du Tour
+restait après son trimestre.
+
+**Écarté ou remis à plus tard** : le message « usine achetée » sur la première voiture n'existe pas en partie (il venait du
+script de captures) ; « bureau des alertes » contre « bureau du président » est réglé par « Votre courrier » ; la refonte de
+l'écran de la première voiture en deux étapes attend un essai avec de vrais débutants.
+
+Essai : `tests/test_interface_16a4.gd`. Captures d'un parcours : `outils/captures_ux.gd`. Aucune règle du moteur n'a changé.
+
 ## Ce que la 0.16a3 apporte : les retours du 28 décembre
 
 Essai du joueur sur tablette (0.16a2) : le dézoom est bon. Ses remarques, dans l'ordre :

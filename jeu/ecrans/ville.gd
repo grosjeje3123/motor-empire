@@ -99,7 +99,7 @@ func _ready() -> void:
 	fiche.offset_left = -432
 	fiche.offset_right = -12
 	fiche.offset_top = 12
-	fiche.offset_bottom = -12
+	fiche.offset_bottom = -116        # 0.16a4 : au-dessus de la barre des bâtiments, qui recouvrait le bas de la fiche
 	fiche.grow_horizontal = Control.GROW_DIRECTION_BEGIN       # une fiche plus large que prévu s'étend vers la carte, pas hors de l'écran
 	add_child(fiche)
 	var pile := U.vbox(6)
@@ -246,7 +246,7 @@ func _bandeau() -> void:
 		lignes.append("[color=#b08a3e]%s[/color]  %s" % [j[i][0], j[i][1]])
 	if lignes.is_empty():
 		lignes.append("[i]Les nouvelles du marché automobile s'afficheront ici à chaque trimestre.[/i]")
-	bandeau.text = "     ·     ".join(lignes)
+	bandeau.text = U.accorde("     ·     ".join(lignes))
 
 
 # ----------------------------------------------------------------------------- vue d'ensemble de la marque

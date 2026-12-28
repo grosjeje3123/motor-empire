@@ -682,6 +682,9 @@ func _consequences(spec: T.Spec) -> void:
 		b.add_child(U.ligne("Marge supplémentaire", "%s / trim." % Fmt.money(gain), S.POSITIF if gain > 0 else S.NEGATIF))
 		b.add_child(U.ligne("Développement remboursé en", ("%d trimestres" % int(ceil(dev / gain))) if gain > 0 else "jamais", S.ENCRE if gain > 0 else S.NEGATIF))
 		b.add_child(U.ligne("Trésorerie actuelle", Fmt.money(c.cash)))
+		_doute = Projets.doute(w, dev, gain)
+		if _doute != "":
+			_alerte("[b]%s[/b]" % _doute)
 	var top := []
 	var parts: Dictionary = avec[2].get("x0", {})
 	var ds := D.DISTRICTS.duplicate()
@@ -709,7 +712,7 @@ func _consequences(spec: T.Spec) -> void:
 
 	var financement := C.financing(c)
 	var bt := U.bouton_fort("Continuer : dimensionner l'usine" if premiere else ("Lancer l'étude — %s, prête dans %d trimestres" % [Fmt.money(dev), D.DEV_QUARTERS]),
-			(func(): get_tree().call_group("principal", "fondation_dimension")) if premiere else _lancer, S.VERT, 21)
+			(func(): get_tree().call_group("principal", "fondation_dimension")) if premiere else (_lancer if _doute == "" else _confirmer.bind(dev, gain, remplace)), S.VERT if premiere or _doute == "" else S.BARRE, 21)
 	bt.custom_minimum_size.y = 66
 	if not c.in_dev().is_empty() and not premiere:
 		bt.disabled = true
@@ -718,6 +721,35 @@ func _consequences(spec: T.Spec) -> void:
 		bt.disabled = true
 		bt.text = "Financement insuffisant : il faut %s, vous disposez de %s" % [Fmt.money(dev), Fmt.money(financement)]
 	pied.add_child(bt)
+
+
+var _doute := ""                   # 0.16a4 : ce qui rend l'étude difficile à rentabiliser ("" : rien)
+
+
+## 0.16a4 : une étude qui ne se remboursera pas demande confirmation, chiffres en main. Le joueur reste libre.
+func _confirmer(dev: float, gain: float, remplace) -> void:
+	var v := U.vbox(12)
+	v.add_child(U.titre("Une étude qui ne se rembourse pas", 26, S.BORDEAUX))
+	v.add_child(P.parole("banquier", "« %s Vous pouvez avoir vos raisons : occuper un marché, préparer la suite. Mais regardez les chiffres. »" % _doute, 16, 72))
+	var h := U.hbox(8)
+	h.add_child(U.case_chiffre("L'étude coûte", Fmt.money(dev), "prête dans %d trimestres" % D.DEV_QUARTERS, S.ENCRE, 21))
+	h.add_child(U.case_chiffre("Elle rapporterait", Fmt.money(gain), "de marge en plus par trimestre", S.POSITIF if gain > 0.0 else S.NEGATIF, 21))
+	h.add_child(U.case_chiffre("Il vous restera", Fmt.money(Jeu.joueur.cash - dev), "en caisse", S.ENCRE if Jeu.joueur.cash >= dev else S.NEGATIF, 21))
+	v.add_child(h)
+	if remplace != null:
+		v.add_child(U.texte("Elle remplacera la [b]%s[/b], déjà en vente. Un restylage, au Catalogue, coûte bien moins cher." % remplace.name, 16))
+	var bas := U.hbox(10)
+	var non := U.bouton("Modifier le projet", func(): get_tree().call_group("principal", "fermer_fenetres"), "", 17)
+	non.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bas.add_child(non)
+	var oui := U.bouton_fort("Lancer quand même", func():
+		get_tree().call_group("principal", "fermer_fenetres")
+		_lancer(), S.BORDEAUX, 17)
+	oui.set_meta("lancer_quand_meme", true)
+	oui.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bas.add_child(oui)
+	v.add_child(bas)
+	get_tree().call_group("principal", "fenetre", v, 760)
 
 
 func _ligne_etude() -> Dictionary:

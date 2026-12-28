@@ -243,7 +243,7 @@ func _essai() -> void:
 	await _attendre()
 	ecran = _textes(p)
 	_verifier(not ("€" in ecran), "les descriptions des technologies aussi")
-	_verifier(load("res://moteur/fmt.gd").money(6040.0) == "6 040 F" and load("res://moteur/fmt.gd").money_short(1250000.0) == "1,25 MF", "6 040 F, 1,25 MF")
+	_verifier(load("res://moteur/fmt.gd").money(6040.0) == "6\u00a0040\u00a0F" and load("res://moteur/fmt.gd").money_short(1250000.0) == "1,25\u00a0MF", "6 040 F, 1,25 MF")
 
 	print("Sons et guide")
 	var manquants := []

@@ -72,10 +72,22 @@ func _concurrents() -> void:
 			v.add_child(U.ligne("Direction", "se repose sur ses lauriers" if forme == "endormi" else "nouveau patron, pressé", S.POSITIF if forme == "endormi" else S.NEGATIF))
 		v.add_child(U.ligne("Notoriété", "%d %%" % int(round(r.awareness * 100))))
 		v.add_child(U.texte("[b]Concessions :[/b] " + ", ".join(E.dealer_keys(r).map(func(k): return D.DISTRICT[k].name)), 15))
-		var noms := []
+		var gamme := HFlowContainer.new()          # 0.16a4 : ses voitures, pas leur liste
+		gamme.add_theme_constant_override("h_separation", 10)
+		gamme.add_theme_constant_override("v_separation", 10)
 		for m in r.active_models():
-			noms.append("%s (%s)" % [m.name, Fmt.money(m.price)])
-		v.add_child(U.texte("[b]Gamme :[/b] " + (", ".join(noms) if not noms.is_empty() else "aucun modèle"), 15))
+			var pm := U.panneau(S.PAPIER_CLAIR, 8)
+			pm.set_meta("voiture_rivale", m.name)
+			var vm := U.vbox(0)
+			pm.add_child(vm)
+			vm.add_child(U.image(Jeu.sprite_voiture(r, m.spec.body), Vector2(176, 112)))
+			vm.add_child(U.label(m.name.trim_prefix(r.name + " "), 16, Jeu.encre(r), 700))
+			vm.add_child(U.label(Fmt.money(m.price), 16, S.ENCRE, 600))
+			vm.add_child(U.label("%d vendues" % int(m.last.get("sold", 0)), 15, S.ENCRE_DOUCE))
+			gamme.add_child(pm)
+		if r.active_models().is_empty():
+			v.add_child(U.texte("[b]Gamme :[/b] aucun modèle en vente", 15))
+		v.add_child(gamme)
 		if Jeu.world.coups_actifs():
 			v.add_child(U.bouton("Ouvrir son dossier…", func(): get_tree().call_group("principal", "_dossier", r), "Ce qu'on sait de lui, et ce qu'on peut tenter contre lui.", 15))
 

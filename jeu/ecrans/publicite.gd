@@ -100,6 +100,16 @@ func _image() -> void:
 	gauche.add_child(U.bouton("Ouvrir le catalogue", func(): get_tree().call_group("principal", "aller", "catalogue"), "", 16))
 
 
+## 0.16a4 : [ventes en plus, marge en plus] par trimestre si la campagne tournait aujourd'hui. Le calcul du moteur, avec et
+## sans elle ; rien n'est changé.
+func _effet(c: T.Company, type: String, cible: String) -> Array:
+	var avant: Array = E.forecast(Jeu.world, c)
+	c.campagnes.append({"type": type, "cible": cible, "reste": 1})
+	var apres: Array = E.forecast(Jeu.world, c)
+	c.campagnes.pop_back()
+	return [D.psum(apres[0].values()) - D.psum(avant[0].values()), apres[1] - avant[1]]
+
+
 ## Règles 0.9g : les campagnes en cours, puis celles qu'on peut lancer (cible, durée, coût).
 func _campagnes(c: T.Company) -> void:
 	var w := Jeu.world
@@ -174,6 +184,22 @@ func _campagnes(c: T.Company) -> void:
 		b.disabled = String(p["cible"]) != "aucune" and cible.item_count == 0
 		h.add_child(b)
 		v.add_child(h)
+		# 0.16a4 : ce qu'on engage en tout, et ce que la campagne ferait vendre
+		var bilan := U.texte("", 15)
+		bilan.set_meta("campagne", type)
+		var chiffrer := func(_k = 0):
+			var n: int = duree.selected + 1
+			var ef := _effet(c, type, cible.get_item_metadata(cible.selected) if cible.item_count > 0 else "")
+			var net: float = ef[1] - float(p["cout"])
+			bilan.text = "En tout : [b]%s[/b]. %s" % [Fmt.money(n * float(p["cout"])),
+					("Environ %d vente%s de plus par trimestre, soit [color=%s][b]%s[/b][/color] une fois la campagne payée." % [int(round(ef[0])), "s" if ef[0] >= 1.5 else "", "#2f6b3a" if net >= 0.0 else "#a33a2a", ("+" if net > 0.0 else "") + Fmt.money(net)]) if ef[0] >= 0.5
+					else "Peu de ventes tout de suite : elle travaille la notoriété."]
+			if float(p.get("notoriete", 0.0)) > 0.0:
+				bilan.text += " Notoriété : +%d point%s visés." % [int(round(100.0 * float(p["notoriete"]))), "s" if float(p["notoriete"]) >= 0.015 else ""]
+		chiffrer.call()
+		duree.item_selected.connect(chiffrer)
+		cible.item_selected.connect(chiffrer)
+		v.add_child(bilan)
 		grille.add_child(boite)
 
 

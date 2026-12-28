@@ -89,6 +89,20 @@ const PLANCHER_TEXTE := 16
 static var echelle_texte := 1.0      # « Grand texte » (réglages) : 1,15
 
 
+## Une case à cocher de 30 unités (3,7 mm), dessinée : celle de Godot en fait 16.
+static func _case(cochee: bool, force: float) -> ImageTexture:
+	var n := 30
+	var im := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	im.fill(Color(BARRE, force))
+	im.fill_rect(Rect2i(2, 2, n - 4, n - 4), Color(VERT if cochee else Color("fffcf5"), force))
+	if cochee:
+		for i in 60:                       # la coche : deux traits épais
+			var k := i / 59.0
+			var p := Vector2(7, 15).lerp(Vector2(13, 21), k / 0.35) if k < 0.35 else Vector2(13, 21).lerp(Vector2(23, 9), (k - 0.35) / 0.65)
+			im.fill_rect(Rect2i(int(p.x) - 1, int(p.y) - 1, 3, 3), PAPIER_CLAIR)
+	return ImageTexture.create_from_image(im)
+
+
 static func corps(taille: int, plancher: int = PLANCHER_TEXTE) -> int:
 	return int(round(maxi(taille, plancher) * echelle_texte))
 
@@ -101,7 +115,8 @@ static func theme() -> Theme:
 	t.set_color("default_color", "RichTextLabel", ENCRE)
 	t.set_font("normal_font", "RichTextLabel", police("SourceSans3", 450))
 	t.set_font("bold_font", "RichTextLabel", police("SourceSans3", 700))
-	t.set_font("italics_font", "RichTextLabel", load("res://assets/polices/SourceSans3-Italic.ttf"))
+	# 0.16a4 : l'italique sortait à la graisse la plus maigre du fichier (200) : gris pâle sur le papier, illisible
+	t.set_font("italics_font", "RichTextLabel", police("SourceSans3-Italic", 480))
 	t.set_font_size("normal_font_size", "RichTextLabel", corps(17))
 	t.set_font_size("bold_font_size", "RichTextLabel", corps(17))
 	t.set_font_size("italics_font_size", "RichTextLabel", corps(17))
@@ -138,6 +153,9 @@ static func theme() -> Theme:
 	t.set_constant("v_separation", "PopupMenu", 30)
 	t.set_font_size("font_size", "PopupMenu", corps(19))
 	t.set_color("font_color", "CheckBox", ENCRE)
+	for x in [["unchecked", false, 1.0], ["checked", true, 1.0], ["unchecked_disabled", false, 0.45], ["checked_disabled", true, 0.45]]:
+		t.set_icon(x[0], "CheckBox", _case(x[1], x[2]))
+	t.set_constant("h_separation", "CheckBox", 12)
 	t.set_color("font_hover_color", "CheckBox", ENCRE)
 	t.set_color("font_pressed_color", "CheckBox", ENCRE)
 	t.set_color("font_hover_pressed_color", "CheckBox", ENCRE)
@@ -192,6 +210,16 @@ static func theme() -> Theme:
 	t.set_color("font_hovered_color", "TabContainer", ENCRE)
 
 	t.set_stylebox("panel", "ScrollContainer", StyleBoxEmpty.new())
+	# 0.16a4 : la barre de défilement laisse un blanc à sa gauche : les montants alignés à droite ne la touchent plus
+	for x in [["scroll", Color("d3c7ad")], ["scroll_focus", Color("d3c7ad")], ["grabber", Color("8d8069")], ["grabber_highlight", Color("776a55")], ["grabber_pressed", BARRE]]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = x[1]
+		sb.set_corner_radius_all(4)
+		sb.content_margin_left = 11
+		sb.content_margin_right = 11
+		sb.expand_margin_left = -13
+		sb.expand_margin_right = 0
+		t.set_stylebox(x[0], "VScrollBar", sb)
 	t.set_constant("separation", "VBoxContainer", 8)
 	t.set_constant("separation", "HBoxContainer", 8)
 	t.set_constant("h_separation", "GridContainer", 14)

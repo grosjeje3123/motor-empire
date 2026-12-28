@@ -42,7 +42,8 @@ static func liste(jeu, tout: bool = false) -> Array:
 		if be[1] > 0 and is_finite(be[2]):
 			# 0.16a4 : c'est la prévision de ventes (be[3]) ; la phrase donnait la marge moyenne (be[1])
 			if be[3] < be[2]:
-				l.call(2, "pertes", "[b]Vous perdez de l'argent[/b] : il faudrait environ %d ventes par trimestre, vous en prévoyez %d." % [int(ceil(be[2])), int(round(be[3]))], "Voir les comptes", ["ecran", "finances"])
+				l.call(2, "pertes", "[b]Vous perdez de l'argent[/b] : il faudrait environ %d ventes par trimestre, vous en prévoyez %d." % [int(ceil(be[2])), int(round(be[3]))], "Comprendre la perte", ["ecran", "finances"])
+				out[-1]["d"] = [["Ventes prévues", "%d" % int(round(be[3]))], ["Pour l'équilibre", "%d" % int(ceil(be[2]))], ["Il en manque", "%d" % (int(ceil(be[2])) - int(round(be[3])))]]
 			else:
 				l.call(1, "pertes", "[b]Perte au dernier trimestre[/b] : avec %d ventes prévues, celui-ci devrait être bénéficiaire." % int(round(be[3])), "Voir les comptes", ["ecran", "finances"])
 	# ------------------------------------------------------------ ce qui mérite un regard
@@ -87,6 +88,8 @@ static func liste(jeu, tout: bool = false) -> Array:
 			if x != c and x.ai_mem.get("forme", "") == "endormi" and w.t < int(x.ai_mem.get("forme_fin", 0)):
 				l.call(0, "endormi:%s:%d" % [x.name, int(x.ai_mem["forme_fin"])], "[b]%s[/b] se repose sur ses lauriers : ses voitures vieillissent, ses prix ne bougent plus." % x.name, "Comparer", ["ecran", "concurrents"])
 				break
+	for x in out:
+		x["c"] = _court(jeu, x)
 	if not tout:
 		out = out.filter(func(x): return x["n"] == 2 or w.t - int(jeu.vus.get(x["cle"], -99)) >= RAPPEL)
 	var rang := {}
@@ -94,6 +97,36 @@ static func liste(jeu, tout: bool = false) -> Array:
 		rang[out[i]["cle"]] = i
 	out.sort_custom(func(a, b): return a["n"] > b["n"] or (a["n"] == b["n"] and rang[a["cle"]] < rang[b["cle"]]))
 	return out
+
+
+## 0.16a4 : la même chose en trois mots, pour les lignes repliées de la colonne.
+static func _court(jeu, x: Dictionary) -> String:
+	var w: T.World = jeu.world
+	var p: PackedStringArray = String(x["cle"]).split(":")
+	match p[0]:
+		"crise": return "Découvert à la banque"
+		"carrefour": return Cf.du_moment(w, jeu.joueur).get("titre", "Une grande décision")
+		"offre":
+			var o := O.trouver(w, jeu.joueur, int(p[1]))
+			var n: int = O.tours_restants(w, o)
+			var quoi: String = {"flotte": "Commande de flotte", "rachat": "Rachat d'un concurrent", "pret": "Prêt de la banque", "outillage": "Moderniser l'outillage",
+					"transfert": "Savoir-faire à vendre", "salon": "Un stand au Salon", "rallye": "Un rallye", "essai": "Match de presse", "terrain": "Terrain cédé par la ville",
+					"revendication": "Le personnel réclame"}.get(o.get("type", ""), "Une offre")
+			return "%s · %s" % [quoi, "à saisir" if n <= 1 else "%d trim." % n]
+		"manque": return "Clients sans voiture"
+		"pertes": return "Déficit à corriger" if x["n"] == 2 else "Perte passagère"
+		"salon": return "Salon de l'automobile"
+		"terrain": return "Enchères · %s" % D.DISTRICT[_terrain["x"]["q"]].name
+		"age": return "Une voiture vieillit"
+		"parc": return "Voitures hors du parc"
+		"stock": return "Trop de stock"
+		"recherche": return "Recherche à l'arrêt"
+		"neufs": return "Un nouveau programme"
+		"une_seule": return "Une deuxième voiture ?"
+		"pays": return "Un marché s'ouvre"
+		"banque": return "Un financement possible"
+		"endormi": return "%s s'endort" % p[1]
+	return x["b"]
 
 
 ## Des clients repartis sans voiture, en ville ou à l'étranger : la cause, et le geste qui la règle.

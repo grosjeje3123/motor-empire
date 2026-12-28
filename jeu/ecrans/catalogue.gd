@@ -170,17 +170,8 @@ func _carte_modele(i: int, m: T.Model) -> Control:
 		stats.add_child(eco)
 		info.add_child(stats)
 		# prix et actions
+		info.add_child(_prix(i, m))
 		var act := U.hbox(6)
-		act.add_child(U.label("Prix", 17, S.ENCRE_DOUCE))
-		for d in [-500, -100]:
-			act.add_child(U.bouton(str(d), func(): Jeu.commande({"cmd": "set_price", "model": i, "price": maxf(100, m.price + d)}, false)))
-		var pl := U.label(Fmt.money(m.price), 21, S.ENCRE, 700)
-		pl.custom_minimum_size.x = 110
-		pl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		act.add_child(pl)
-		for d in [100, 500]:
-			act.add_child(U.bouton("+%d" % d, func(): Jeu.commande({"cmd": "set_price", "model": i, "price": m.price + d}, false)))
-		act.add_child(U.espace(0, 20))
 		var mod := U.bouton("Moderniser…", _moderniser.bind(i))
 		mod.disabled = m.pending != null
 		act.add_child(mod)
@@ -205,6 +196,101 @@ func _carte_modele(i: int, m: T.Model) -> Control:
 				act.add_child(be)
 		info.add_child(act)
 	return p
+
+
+# ----------------------------------------------------------------------------- essayer un prix (0.16a4)
+## Les prix à l'essai : nom d'origine du modèle -> [prix, trimestre]. Rien ne change en vente avant « Appliquer ».
+var essais := {}
+
+
+func _prix_essaye(m: T.Model) -> float:
+	var x: Array = essais.get(m.base_name, [])
+	return float(x[0]) if not x.is_empty() and x[1] == Jeu.world.t else m.price
+
+
+func _essayer(m: T.Model, p: float) -> void:
+	p = maxf(100.0, p)
+	if absf(p - m.price) < 0.5:
+		essais.erase(m.base_name)
+	else:
+		essais[m.base_name] = [p, Jeu.world.t]
+	Jeu.reglage.emit()                  # le temps s'arrête, comme pour tout réglage
+	rafraichir()
+
+
+## Ce que donnerait la gamme avec ce modèle à ce prix : [voitures de ce modèle, marge par voiture, marge de la gamme].
+func _au_prix(m: T.Model, p: float) -> Array:
+	var c := Jeu.joueur
+	var f: Array = E.forecast(Jeu.world, c, {m: p})
+	return [f[0].get(m, 0.0), E.unit_margin(p, m.spec, c, Jeu.world, m.cum_prod, m.q_mature), f[1]]
+
+
+## Le prix qui rapporte le plus à la gamme entière ce trimestre, à 100 F près.
+func _prix_conseille(m: T.Model) -> float:
+	var c := Jeu.joueur
+	var cout := E.unit_cost(m.spec, c, Jeu.world, m.cum_prod)
+	var mieux := roundf(m.price / 100.0) * 100.0
+	var g: float = _au_prix(m, mieux)[2]
+	for pas in [500.0, 100.0]:
+		var de: float = ceilf(cout * 1.1 / 500.0) * 500.0 if pas > 400.0 else mieux - 400.0
+		var a: float = cout * 3.5 if pas > 400.0 else mieux + 400.0
+		var p := de
+		while p <= a:
+			var x: float = _au_prix(m, p)[2]
+			if x > g + 1.0:
+				g = x
+				mieux = p
+			p += pas
+	return mieux
+
+
+## Le prix d'une voiture, et ce qu'un autre donnerait, avant de l'afficher dans les concessions.
+func _prix(i: int, m: T.Model) -> Control:
+	var v := U.vbox(8)
+	var p := _prix_essaye(m)
+	var change: bool = absf(p - m.price) >= 0.5
+	var act := U.hbox(6)
+	act.add_child(U.label("Prix", 17, S.ENCRE_DOUCE))
+	for d in [-500, -100]:
+		act.add_child(U.bouton("−%d" % -d, _essayer.bind(m, p + d)))
+	var pl := U.label(Fmt.money(p), 23, S.BORDEAUX if change else S.ENCRE, 700)
+	pl.custom_minimum_size.x = 124
+	pl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pl.set_meta("prix_essaye", m.base_name)
+	act.add_child(pl)
+	for d in [100, 500]:
+		act.add_child(U.bouton("+%d" % d, _essayer.bind(m, p + d)))
+	act.add_child(U.bouton("Prix conseillé", func(): _essayer(m, _prix_conseille(m)), "Le prix qui rapporterait le plus à votre gamme ce trimestre. À vous de décider.", 16))
+	if change:
+		act.add_child(U.bouton("Annuler", func(): _essayer(m, m.price), "Revenir au prix affiché en concession.", 16))
+		var ok := U.bouton_fort("Appliquer %s" % Fmt.money(p), func():
+			essais.erase(m.base_name)
+			Jeu.commande({"cmd": "set_price", "model": i, "price": p}, false), S.VERT, 17)
+		ok.custom_minimum_size.y = S.HAUT_BOUTON
+		ok.set_meta("appliquer_prix", m.base_name)
+		act.add_child(ok)
+	v.add_child(act)
+	var avant := _au_prix(m, m.price)
+	var apres := _au_prix(m, p) if change else avant
+	var t := U.grille(4 if change else 2)
+	t.add_theme_constant_override("h_separation", 26)
+	if change:
+		for x in ["", "Aujourd'hui", "À l'essai", "Écart"]:
+			t.add_child(U.label(x, 15, S.ENCRE_DOUCE, 600))
+	for x in [["Ventes prévues ce trimestre", avant[0], apres[0], false], ["Marge par voiture", avant[1], apres[1], true], ["Marge de toute la gamme", avant[2], apres[2], true]]:
+		if not change and x[0] != "Ventes prévues ce trimestre":
+			continue
+		var ecrire := func(n: float) -> String: return Fmt.money(n) if x[3] else "%d voitures" % int(round(n))
+		t.add_child(U.label(x[0], 16, S.ENCRE_DOUCE))
+		t.add_child(U.label(ecrire.call(x[1]), 16, S.ENCRE, 600))
+		if change:
+			var e: float = x[2] - x[1]
+			t.add_child(U.label(ecrire.call(x[2]), 16, S.ENCRE, 700))
+			t.add_child(U.label(("+" if e > 0.0 else "") + (Fmt.money(e) if x[3] else "%d" % int(round(e))), 16, S.POSITIF if e > 0.0 else (S.NEGATIF if e < 0.0 else S.ENCRE), 700))
+	v.add_child(t)
+	if change:
+		v.add_child(U.texte("[color=#6b5d4f]Prévision face aux voitures d'aujourd'hui, si l'usine suit. Rien ne change en concession avant « Appliquer ».[/color]", 15))
+	return v
 
 
 func _carte_rival(r: T.Company, m: T.Model) -> Control:

@@ -83,8 +83,20 @@ func _cap() -> void:
 	var faites := Carriere.ETAPES.filter(func(x): return Carriere.acquis(Jeu, x[0]))
 	if not faites.is_empty():
 		centre.add_child(U.titre("Étapes franchies", 21))
+		var et := HFlowContainer.new()             # 0.16a4 : les trophées gagnés, comme sur l'étagère du bureau
+		et.add_theme_constant_override("h_separation", 14)
+		et.add_theme_constant_override("v_separation", 12)
 		for x in faites:
-			centre.add_child(U.texte("[color=#2e6b45]✓[/color] [b]%s[/b] — %s" % [x[1], Jeu.distinctions[x[0]]], 16))
+			var vt := U.vbox(2)
+			vt.custom_minimum_size.x = 180
+			var tr: Control = p.objet_vitrine(x[0], true, 120)
+			tr.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			vt.add_child(tr)
+			for y in [U.label(x[1], 16, S.ENCRE, 700), U.label(str(Jeu.distinctions[x[0]]), 15, S.ENCRE_DOUCE)]:
+				y.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				vt.add_child(y)
+			et.add_child(vt)
+		centre.add_child(et)
 	var hb := U.hbox(10)
 	hb.add_child(U.bouton("Ouvrir la vitrine", func(): _principal().vitrine(), "Vos trophées sur deux étagères, conquis ou à conquérir.", 16))
 	hb.add_child(U.bouton("Votre bureau", func(): _principal().bureau(), "Téléphone, journal, grand livre, carte de la ville, trophées.", 16))

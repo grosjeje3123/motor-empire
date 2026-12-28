@@ -228,7 +228,7 @@ func _essai() -> void:
 	p.etape = "jeu"
 	p._maj()
 	await _attendre(4)
-	_verifier("VOTRE DÉFI" in _textes(p) and "6 000" in _textes(p), "le défi en tête de la colonne de gauche")
+	_verifier("VOTRE DÉFI" in _textes(p) and "6\u00a0000" in _textes(p), "le défi en tête de la colonne de gauche")
 	await _photo("8_colonne")
 	jeu.joueur.models[0].spec.body = "citadine"
 	jeu.joueur.models[0].sold_total = 6000

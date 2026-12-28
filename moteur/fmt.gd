@@ -6,7 +6,7 @@ static func groupe(n: int) -> String:
 	var s := str(absi(n))
 	var out := ""
 	while s.length() > 3:
-		out = " " + s.right(3) + out
+		out = liant + s.right(3) + out
 		s = s.left(s.length() - 3)
 	return ("-" if n < 0 else "") + s + out
 
@@ -15,22 +15,25 @@ static func groupe(n: int) -> String:
 ## le jeu affiche des francs (« F », posé par jeu/jeu.gd au démarrage). Les montants sont à l'échelle du nouveau
 ## franc de 1960 pendant toute la partie : en anciens francs, tout serait cent fois plus grand.
 static var symbole := "€"
+## 0.16a4 : l'espace dans les nombres. Le jeu le rend insécable (« 88 444 F » ne se coupe plus en fin de ligne) ; le moteur
+## seul garde l'espace ordinaire de ses textes de référence.
+static var liant := " "
 
 
 static func money(x: float) -> String:
 	var n := int(round(x))
 	if n == 0:
-		return "0 " + symbole
-	return groupe(n) + " " + symbole
+		return "0" + liant + symbole
+	return groupe(n) + liant + symbole
 
 
 ## Montant court : 1,25 M€, 350 k€, 900 € (ou MF, kF, F).
 static func money_short(x: float) -> String:
 	var a := absf(x)
 	if a >= 1e6:
-		return fr(x / 1e6, 2) + " M" + symbole
+		return fr(x / 1e6, 2) + liant + "M" + symbole
 	if a >= 1e4:
-		return groupe(int(round(x / 1e3))) + " k" + symbole
+		return groupe(int(round(x / 1e3))) + liant + "k" + symbole
 	return money(x)
 
 

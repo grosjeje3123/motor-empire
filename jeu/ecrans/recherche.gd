@@ -73,8 +73,6 @@ func rafraichir() -> void:
 	else:
 		cours.add_child(U.texte("Aucun programme. Choisissez une technologie ci-dessous.", 16))
 	h.add_child(cours)
-	if w.labos_actifs():
-		_equipes(c, w)
 	liste.add_child(U.separateur())
 
 	# sous-catégories : on choisit à gauche, les programmes de la catégorie s'affichent à droite
@@ -141,6 +139,8 @@ func rafraichir() -> void:
 	if plus_tard > 0:
 		g.add_child(U.texte("[i][color=#6b5d4f]D'autres programmes apparaîtront au fil des années, à mesure que la technique avance.[/color][/i]", 15))
 	corps.add_child(g)
+	if w.labos_actifs():                    # 0.16a4 : le programme d'abord, les équipes en plus ensuite
+		_equipes(c, w)
 
 	liste.add_child(U.separateur())
 	liste.add_child(U.titre("Brevets déposés", 21))
@@ -202,7 +202,9 @@ func _equipes(c: T.Company, w: T.World) -> void:
 			v.add_child(U.label("%s investis sur %s · %s" % [Fmt.money(fait), Fmt.money(tt[1]), ("encore %d trimestre(s) à ce rythme" % n) if n > 0 else "aucun budget : à l'arrêt"], 14, S.ENCRE_DOUCE))
 		liste.add_child(p)
 	if c.labos.size() < int(D.EQUIPES_RD.get("max", 2)):
-		liste.add_child(U.bouton("Embaucher une équipe d'ingénieurs — %s par trimestre" % Fmt.money(salaire), func(): Jeu.commande({"cmd": "lab_hire"}); rafraichir(), "", 16))
+		var be := U.bouton("Embaucher une équipe d'ingénieurs — %s par trimestre" % Fmt.money(salaire), func(): Jeu.commande({"cmd": "lab_hire"}); rafraichir(), "", 16)
+		be.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		liste.add_child(be)
 
 
 ## 0.10a18 : un programme ne se montre qu'à l'approche de son année (au plus deux ans avant), ou s'il est déjà maîtrisé,
@@ -245,6 +247,9 @@ func _carte(t: D.Tech) -> Control:
 		var cout := "Coût : %s" % Fmt.money(tt[1]) + (" (licence de %s comprise)" % tt[2].name if tt[2] != null else "")
 		if fait > 0:
 			cout += " — déjà %s investis" % Fmt.money(fait)
+		if c.rd_budget > 0 and c.research != t.key:       # 0.16a4 : la durée, au budget d'aujourd'hui
+			var nq := int(ceil(maxf(0.0, tt[1] - fait) / c.rd_budget))
+			cout += " · environ %d trimestre%s à %s" % [nq, "s" if nq > 1 else "", Fmt.money_short(c.rd_budget)]
 		var cl := U.label(cout, 16)
 		cl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		bas.add_child(cl)
@@ -255,7 +260,8 @@ func _carte(t: D.Tech) -> Control:
 		elif c.labos.any(func(x): return x["tech"] == t.key):
 			bas.add_child(U.label("En cours (équipe %d)" % (c.labos.map(func(x): return x["tech"]).find(t.key) + 2), 17, S.OR, 700))
 		else:
-			bas.add_child(U.bouton("Lancer ce programme", func(): Jeu.commande({"cmd": "set_research", "tech": t.key})))
+			var lancer := func(): Jeu.commande({"cmd": "set_research", "tech": t.key})
+			bas.add_child(U.bouton_fort("Lancer ce programme", lancer, S.VERT, 17) if c.research == null else U.bouton("Lancer ce programme", lancer))
 			for i in c.labos.size():                 # règles 0.9g : ou le confier à une équipe en plus
 				if c.labos[i]["tech"] == "":
 					bas.add_child(U.bouton("Équipe %d" % (i + 2), func(): Jeu.commande({"cmd": "lab_set", "index": i, "tech": t.key}); rafraichir(), "Confier ce programme à l'équipe %d" % (i + 2), 15))

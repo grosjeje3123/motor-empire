@@ -61,3 +61,14 @@ static func projets_depart(w: T.World, c: T.Company, etude: Array, ligne: String
 					+ ", pour %s de moins par trimestre" % Fmt.money(sacrifice)
 			second = x
 	return [premier, second] if not second.is_empty() else [premier]
+
+
+## 0.16a4 : pourquoi une étude se rembourserait mal, en une phrase, ou "" si elle se rembourse avant la fin de la partie.
+static func doute(w, dev: float, gain: float) -> String:
+	if gain <= 0.0:
+		return "Cette voiture ne rapporterait rien de plus que votre gamme actuelle."
+	var n := int(ceil(dev / gain))
+	var reste: int = w.end_t - w.t - D.DEV_QUARTERS
+	if n > reste:
+		return "Il faudrait %d trimestres pour la rembourser, et il en restera %d à sa sortie." % [n, maxi(0, reste)]
+	return ""

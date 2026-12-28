@@ -3,10 +3,22 @@ extends RefCounted
 
 const S = preload("res://jeu/style.gd")
 
+## 0.16a4 : « la Aronde » → « l'Aronde ». Les noms de voitures sont libres : l'article s'accorde à l'affichage. Seule une
+## majuscule à voyelle après « la » est concernée (un nom propre), jamais « la une ».
+static var _elision: RegEx = null
+
+
+static func accorde(t: String) -> String:
+	if not ("la " in t or "La " in t):
+		return t
+	if _elision == null:
+		_elision = RegEx.create_from_string("\\b([Ll])a ((?:\\[b\\])?)(?=[AEIOUÀÂÉÈÊÎÔÛ][a-zà-ÿ])")
+	return _elision.sub(t, "$1'$2", true)
+
 
 static func label(texte: String, taille: int = 17, couleur: Color = S.ENCRE, poids: int = 450) -> Label:
 	var l := Label.new()
-	l.text = texte
+	l.text = accorde(texte)
 	l.add_theme_font_size_override("font_size", S.corps(taille))
 	l.add_theme_color_override("font_color", couleur)
 	if poids != 450:
@@ -16,7 +28,7 @@ static func label(texte: String, taille: int = 17, couleur: Color = S.ENCRE, poi
 
 static func titre(texte: String, taille: int = 26, couleur: Color = S.ENCRE) -> Label:
 	var l := Label.new()
-	l.text = texte
+	l.text = accorde(texte)
 	l.add_theme_font_override("font", S.police("Bitter", 700))
 	l.add_theme_font_size_override("font_size", S.corps(taille))
 	l.add_theme_color_override("font_color", couleur)
@@ -28,7 +40,7 @@ static func texte(bbcode: String, taille: int = 17, largeur: float = 0.0) -> Ric
 	r.bbcode_enabled = true
 	r.fit_content = true
 	r.scroll_active = false
-	r.text = bbcode
+	r.text = accorde(bbcode)
 	r.add_theme_font_size_override("normal_font_size", S.corps(taille))
 	r.add_theme_font_size_override("bold_font_size", S.corps(taille))
 	r.add_theme_font_size_override("italics_font_size", S.corps(taille))
@@ -40,7 +52,7 @@ static func texte(bbcode: String, taille: int = 17, largeur: float = 0.0) -> Ric
 
 static func bouton(texte: String, action: Callable = Callable(), infobulle: String = "", taille: int = 17) -> Button:
 	var b := Button.new()
-	b.text = texte
+	b.text = accorde(texte)
 	b.tooltip_text = infobulle
 	b.add_theme_font_size_override("font_size", S.corps(taille))
 	b.custom_minimum_size = Vector2(S.HAUT_BOUTON, S.HAUT_BOUTON)
@@ -61,6 +73,17 @@ static func bouton_fort(texte: String, action: Callable = Callable(), couleur: C
 		b.add_theme_color_override(k, S.PAPIER_CLAIR)
 	b.add_theme_color_override("font_disabled_color", Color("ece4d2"))
 	return b
+
+
+## Un onglet : foncé quand il est ouvert, papier clair bordé sinon.
+static func en_onglet(b: Button, ouvert: bool) -> void:
+	b.toggle_mode = true
+	b.set_pressed_no_signal(ouvert)
+	var st := S.boite(S.BARRE if ouvert else S.PAPIER_CLAIR, S.BARRE, 2, 8, 12)
+	for etat in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
+		b.add_theme_stylebox_override(etat, st)
+	for etat in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
+		b.add_theme_color_override(etat, S.PAPIER_CLAIR if ouvert else S.BARRE)
 
 
 static func panneau(fond: Color = S.PAPIER, marge: int = 14) -> PanelContainer:
@@ -147,6 +170,21 @@ static func image(chemin: String, taille: Vector2, couleur: Color = Color.WHITE)
 	t.custom_minimum_size = taille
 	t.modulate = couleur
 	return t
+
+
+## 0.16a4 : un chiffre qui compte, en grand, avec son nom au-dessus et une précision dessous.
+static func case_chiffre(nom: String, valeur: String, precision: String = "", couleur: Color = S.ENCRE, taille: int = 28) -> PanelContainer:
+	var p := panneau(S.PAPIER_CLAIR, 12)
+	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var v := vbox(0)
+	p.add_child(v)
+	v.add_child(label(nom, 15, S.ENCRE_DOUCE, 600))
+	v.add_child(titre(valeur, taille, couleur))
+	if precision != "":
+		var l := label(precision, 15, S.ENCRE_DOUCE)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		v.add_child(l)
+	return p
 
 
 ## Ligne « libellé ........ valeur » pour les fiches.

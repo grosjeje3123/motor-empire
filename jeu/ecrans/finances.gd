@@ -9,7 +9,9 @@ const U = preload("res://jeu/ui.gd")
 const Bq = preload("res://moteur/banques.gd")
 const Fmt = preload("res://moteur/fmt.gd")
 const G = preload("res://jeu/graphique.gd")
+const P = preload("res://jeu/personnages.gd")
 
+var synthese: PanelContainer       # 0.16a4 : le diagnostic, avant les comptes
 var cols: HBoxContainer
 var gauche: VBoxContainer
 var droite: VBoxContainer
@@ -17,8 +19,13 @@ var droite: VBoxContainer
 
 func _ready() -> void:
 	add_theme_stylebox_override("panel", S.vide(22))       # 0.11a3 : le papier est celui de la fenêtre
+	var pile := U.vbox(14)
+	add_child(pile)
+	synthese = U.panneau(S.PAPIER, 14)
+	pile.add_child(synthese)
 	cols = U.hbox(28)
-	add_child(cols)
+	cols.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	pile.add_child(cols)
 	gauche = U.vbox(6)
 	gauche.custom_minimum_size.x = 500
 	cols.add_child(U.defilant(_marge(gauche)))
@@ -47,8 +54,60 @@ func _cellule(l: Label, largeur: float) -> Label:
 func rafraichir() -> void:
 	if not Jeu.en_cours() or not is_inside_tree():
 		return
+	_synthese()
 	_gauche()
 	_droite()
+
+
+## 0.16a4 (audit d'ergonomie) : où en est l'entreprise et sur quoi agir, en une bande. Quatre chiffres, le banquier qui
+## dit pourquoi, et trois chemins. Les comptes complets suivent, inchangés.
+func _synthese() -> void:
+	U.vider(synthese)
+	var c := Jeu.joueur
+	var l := c.last
+	synthese.visible = l.has("revenue") and c.capacity > 0
+	if not synthese.visible:
+		return
+	var h := U.hbox(18)
+	synthese.add_child(h)
+	var g := U.vbox(10)
+	g.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(g)
+	var be := E.break_even(Jeu.world, c)
+	var profit: float = l["profit"]
+	var ventes: int = int(l.get("units", 0)) + int(l.get("fleet_units", 0)) + int(l.get("export_units", 0))
+	var seuil: int = int(ceil(be[2])) if be[1] > 0.0 and is_finite(be[2]) else -1
+	var prevues: int = int(round(be[3]))
+	var t := U.hbox(10)
+	g.add_child(t)
+	t.add_child(U.case_chiffre("Résultat du trimestre", Fmt.money(profit), "bénéfice" if profit >= 0.0 else "perte", S.POSITIF if profit >= 0.0 else S.NEGATIF))
+	t.add_child(U.case_chiffre("Trésorerie", Fmt.money(c.cash), "en caisse" if c.debt <= 0.5 else "%s de dette" % Fmt.money(c.debt), S.ENCRE if c.cash >= 0.0 else S.NEGATIF))
+	t.add_child(U.case_chiffre("Voitures vendues", str(ventes), "au dernier trimestre"))
+	t.add_child(U.case_chiffre("Pour l'équilibre", str(seuil) if seuil >= 0 else "—", "voitures par trimestre"))
+	var dit := ""
+	if seuil < 0:
+		dit = "« Aucune voiture ne rapporte de marge aujourd'hui : chaque vente nous coûte. Il faut revoir le prix ou la conception. »"
+	elif profit < 0.0 and ventes < seuil:
+		dit = "« Nos charges fixes, %s par trimestre, demandent %d voitures ; nous en avons vendu %d : [b]il en manque %d[/b]. Pour ce trimestre, j'en prévois %d. »" % [
+				Fmt.money(be[0]), seuil, ventes, seuil - ventes, prevues]
+	elif profit < 0.0:
+		dit = "« Les ventes couvrent nos charges habituelles : [b]la perte vient d'une dépense du trimestre[/b]. Elle est dans les comptes, ci-dessous. »"
+	elif ventes >= seuil:
+		dit = "« L'équilibre est à %d voitures, nous en avons vendu %d : [b]%d d'avance[/b]. Pour ce trimestre, j'en prévois %d. »" % [seuil, ventes, ventes - seuil, prevues]
+	else:
+		dit = "« Le trimestre est bon, mais au rythme de nos charges il faudrait %d voitures pour s'y retrouver, et nous en avons vendu %d. »" % [seuil, ventes]
+	g.add_child(P.parole("banquier", dit, 16, 62))
+	var leviers := U.vbox(8)
+	leviers.custom_minimum_size.x = 400
+	h.add_child(leviers)
+	var quartiers := D.DISTRICTS.size()
+	for x in [["Examiner les concessions", "%d sur %d quartiers" % [c.dealers.size(), quartiers], "reseau"],
+			["Examiner l'usine", "occupée à %d %%" % int(round(100.0 * float(l.get("util", 0.0)))), "production"],
+			["Essayer un prix", "%s de marge par voiture" % Fmt.money(be[1]), "catalogue"]]:
+		var b := U.bouton("%s\n%s" % [x[0], x[1]], func(): get_tree().call_group("principal", "aller", x[2]), "", 16)
+		b.set_meta("levier", x[2])
+		b.custom_minimum_size.y = 66
+		leviers.add_child(b)
 
 
 func _gauche() -> void:
@@ -237,13 +296,13 @@ func _droite() -> void:
 	for x in Jeu.rivaux():
 		gr.series.append([x.name, Jeu.historique.get(x.name, []), Jeu.couleur(x)])
 	gr.aligner_fin = true            # 0.15a3 : un concurrent arrivé en cours de partie commence à son arrivée
-	droite.add_child(gr)
 	var g2 := G.new()
 	g2.custom_minimum_size = Vector2(0, 200)
 	g2.titre = "Résultat net par trimestre"
 	g2.barres = true
 	g2.series = [[c.name, c.profit_hist, Jeu.couleur(c)]]
 	droite.add_child(g2)
+	droite.add_child(gr)             # 0.16a4 : son propre résultat d'abord, la course ensuite
 
 	droite.add_child(U.titre("Étude de marché", 24, S.BORDEAUX))
 	droite.add_child(U.texte("Pour chaque carrosserie, la voiture que le marché récompenserait le mieux aujourd'hui, face aux gammes de vos concurrents. Elle coûte %s." % Fmt.money(D.STUDY_COST), 16))

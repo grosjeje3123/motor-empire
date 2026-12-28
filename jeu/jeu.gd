@@ -61,6 +61,7 @@ var _terrains := {}               # quartier -> terrains de concession de la car
 func _ready() -> void:
 	D.charger()
 	Fmt.symbole = "F"                 # le jeu compte en francs ; le moteur seul garde « € » (voir moteur/fmt.gd)
+	Fmt.liant = "\u00a0"
 
 
 # ----------------------------------------------------------------------------- partie

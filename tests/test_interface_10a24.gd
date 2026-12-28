@@ -113,7 +113,11 @@ func _essai() -> void:
 	print("Guide et cap")
 	_verifier(p.bandeau_guide.visible and "Passer au trimestre suivant" in _textes(p.bandeau_guide) and "ÉTAPE 1 SUR" in _textes(p.bandeau_guide), "le guide commence par lancer le temps")
 	_verifier(p._cap_panneau.visible and "Les débuts" in _textes(p.cap) and "Vendre 100 voitures" in _textes(p.cap), "la colonne affiche le cap : « Les débuts »")
-	_verifier("Une deuxième voiture au catalogue" in _textes(p.cap) and "Quatre trimestres de suite sans perte" in _textes(p.cap), "et deux ambitions")
+	# 0.16a4 : la colonne ne garde que l'étape visée ; les ambitions sont dans Direction, « Votre cap »
+	p.aller("cap")
+	await _attendre()
+	_verifier(not ("Une deuxième voiture au catalogue" in _textes(p.cap)) and "Une deuxième voiture au catalogue" in _textes(p.ecrans["cap"]) and "Quatre trimestres de suite sans perte" in _textes(p.ecrans["cap"]), "et deux ambitions, dans la Direction")
+	p.aller("ville")
 	await _photo("2_cap")
 
 	print("Une distinction")
