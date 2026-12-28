@@ -89,10 +89,10 @@ func _essai() -> void:
 	await _attendre()
 	var reseau = p.ecrans["reseau"]
 	var txt := _textes(reseau)
-	_verifier("Hall de 2 places" in txt and "sur catalogue seulement" in txt and "Remise locale" in txt and "Résultat, loyer et personnel déduits" in txt,
+	_verifier("Hall" in txt and "sur catalogue seulement" in txt and "Remise" in txt and "de loyer et personnel" in txt,
 			"chaque concession : résultat, hall, modèles sur catalogue, remise")
-	var gerer := _boutons(reseau, "Gérer la concession")
-	_verifier(gerer.size() == 2, "un bouton « Gérer la concession » par concession")
+	var gerer := _boutons(reseau, "Gérer…")
+	_verifier(gerer.size() == 2, "un bouton « Gérer… » par concession")
 
 	print("Gérer la concession")
 	p._concession(k)

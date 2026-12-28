@@ -81,7 +81,7 @@ func _essai() -> void:
 	p.aller("reseau")
 	await _attendre()
 	var txt := _textes(p.ecrans["reseau"])
-	_verifier("Atelier" in txt and "dans ses quartiers" in txt, "fenêtre Concessions : pas d'atelier, et le parc de chaque concession")
+	_verifier("Atelier" in txt and "autour" in txt, "fenêtre Concessions : pas d'atelier, et le parc de chaque concession")
 	p._concession(k)
 	await _attendre()
 	txt = _textes(p.calque_fenetres)
