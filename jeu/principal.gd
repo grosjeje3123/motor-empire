@@ -177,6 +177,13 @@ func _ready() -> void:
 	ha.add_child(U.bouton_fort("Annuler cette dépense", annuler_depense, S.BORDEAUX, 18))
 	barre_annuler.add_child(ha)
 	add_child(barre_annuler)
+	bandeau_ville = PanelContainer.new()
+	bandeau_ville.add_theme_stylebox_override("panel", S.boite(Color(0.16, 0.13, 0.11, 0.94), S.OR, 1, 8, 10))
+	bandeau_ville.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	bandeau_ville.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	bandeau_ville.position.y = 172
+	bandeau_ville.visible = false
+	add_child(bandeau_ville)
 	bulle = PanelContainer.new()
 	bulle.add_theme_stylebox_override("panel", S.boite(Color("fffaf0"), S.ENCRE_DOUCE, 2, 8, 16))
 	bulle.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -565,6 +572,7 @@ func _process(delta: float) -> void:
 	_sonde_fps(delta)
 	_interface_titre()
 	_promenade(delta)
+	bandeau_ville.visible = _en_ville != "" and etape == "jeu" and not contemplation and calque_fenetres.get_child_count() == 0 and fenetre_ouverte == ""
 	_temps(delta)
 	if ecrans.has("ville") and ecrans["ville"].carte != null:
 		var ct = ecrans["ville"].carte
@@ -1475,6 +1483,7 @@ func _reconstruire_ecrans() -> void:
 	for k in ecrans:
 		ecrans[k].queue_free()
 	ecrans = {}
+	_en_ville = ""
 	courant = ""
 	fenetre_ouverte = ""
 	_onglet_de = {}
@@ -2884,6 +2893,35 @@ func _carte_offre(o: Dictionary, largeur: float = 0.0) -> Control:
 	bas.add_child(oui)
 	v.add_child(bas)
 	return v
+
+
+# ----------------------------------------------------------------------------- ce qui se passe en ville (0.16a3)
+var bandeau_ville: PanelContainer
+var _en_ville := ""
+
+
+## Le Tour ou le meeting commence (quoi), ou s'achève (« ») : un bandeau propose d'aller voir.
+func _evenement_en_ville(quoi: String) -> void:
+	_en_ville = quoi
+	U.vider(bandeau_ville)
+	if quoi != "":
+		var h := U.hbox(14)
+		h.add_child(U.label({"tour": "Le Tour traverse la ville", "meeting": "Meeting aérien au-dessus de la ville"}[quoi], 18, S.PAPIER_CLAIR, 600))
+		h.add_child(U.bouton_fort({"tour": "Suivre la course", "meeting": "Aller voir"}[quoi], func():
+			aller("ville")
+			ecrans["ville"].selection = ""            # la fiche du quartier cacherait le spectacle
+			ecrans["ville"].rafraichir()
+			var carte = ecrans["ville"].carte
+			bandeau_ville.visible = false
+			if _en_ville == "tour":
+				carte.accompagner_le_tour()
+			elif _en_ville == "meeting":
+				carte.voir_le_meeting()
+			_en_ville = "", S.VERT, 17))
+		h.add_child(U.bouton("✕", func(): bandeau_ville.visible = false; _en_ville = "", "Ne plus afficher ce bandeau.", 17))
+		bandeau_ville.add_child(h)
+		Sons.jouer("papier", 0.5)
+	bandeau_ville.reset_size()
 
 
 # ----------------------------------------------------------------------------- l'histoire à la une (0.16a3)

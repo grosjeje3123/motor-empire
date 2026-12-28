@@ -28,6 +28,7 @@ var sorties_prises := 0             # voitures parties par une route de sortie, 
 var entrees := 0                    # voitures arrivées par une route
 var passants := {}                  # passants sur la chaussée, par case (jeu/pietons.gd les tient à jour)
 var passage = null                  # jeu/passage_niveau.gd : barrières baissées, on s'arrête
+var fermes := {}                    # 0.16a3 : carrefours fermés au passage du Tour (jeu/tour.gd) : nœud -> true
 var ombre := Callable()             # 0.14a2 : (point du plan) -> 0 à 1, l'ombre portée à cet endroit (ville/ville.gd)
 var arrets := 0                     # pas où une voiture a cédé à un passant, pour les contrôles
 var autos: Array = []               # toutes les voitures, tous quartiers confondus
@@ -51,6 +52,8 @@ static func _cle(a: Vector2i, b: Vector2i) -> String:
 func a_voie(a: Vector2i, b: Vector2i) -> bool:
 	if not en_ville.has(_cle(a, b)):
 		return false
+	if not fermes.is_empty() and (fermes.has(a) or fermes.has(b)):
+		return false                     # la rue est barrée : on n'y entre pas, on n'en traverse pas le carrefour
 	for v in voies_par_noeud.get(a, []):
 		if (v["a"] == a and v["b"] == b) or (v["a"] == b and v["b"] == a):
 			return true
@@ -148,7 +151,7 @@ func _polyligne(noeuds: Array, dirs: Array) -> Dictionary:
 		cum.append(cum[k - 1] + pts[k].distance_to(pts[k - 1]))
 	var carrefours: Array = []
 	for m in marques:
-		carrefours.append({"s": cum[m[0]], "p": Ville.noeud(m[1]), "droit": m[2]})
+		carrefours.append({"s": cum[m[0]], "p": Ville.noeud(m[1]), "droit": m[2], "n": m[1]})
 	return {"pts": pts, "cum": cum, "carrefours": carrefours}
 
 
@@ -176,6 +179,8 @@ func prolonger(a: Dictionary) -> bool:
 
 ## Lance une voiture sur un trajet tiré depuis la rue v. Rend false si la place de départ est prise.
 func lancer(v: Dictionary, sp: Sprite2D, q: String, omni := false, vu := Rect2()) -> bool:
+	if not fermes.is_empty() and (fermes.has(v["a"]) or fermes.has(v["b"])):
+		return false
 	var tr := trajet(v, omni)
 	if tr.is_empty():
 		return false
@@ -473,6 +478,18 @@ func _pas(delta_tous: float, parite: int) -> void:
 					cible = 0.0
 				elif devant_p >= 0.36 and devant_p < 0.55:
 					cible = minf(cible, a["vmax"] * 0.45)
+		if not fermes.is_empty() and not a.has("dedans"):      # 0.16a3 : arrêté à la barrière, la file attend la fin du passage
+			for c in a["carrefours"]:
+				var db: float = c["s"] - s
+				if db > 0.0 and fermes.has(c.get("n")):
+					if db < 0.24 and _horloge - _ferme_t < 3.0:
+						a["dedans"] = true       # déjà engagé quand la barrière tombe : il dégage
+					elif db < 0.40:
+						cible = 0.0
+					elif db < 0.62:
+						cible = minf(cible, a["vmax"] * 0.45)
+					au_passage = au_passage or db < 1.7
+					break
 		a["attente"] = (a.get("attente", 0.0) + delta) if cible < 0.01 and not au_passage else 0.0
 		# dernier recours : une voiture immobile depuis longtemps (rues saturées) se range et disparaît en fondu
 		if a["attente"] > PATIENCE and not a.has("fondu"):
@@ -559,6 +576,29 @@ func voiture_devant(p: Vector2, d: Vector2) -> bool:
 				if devant > -0.09 and devant < 0.12 and absf(rel.cross(dir)) < 0.045 and absf((p - (o["p"] as Vector2)).cross(dir)) > 0.03:
 					return true
 	return false
+
+
+## 0.16a3 : le Tour passe. Les rues dont les deux bouts sont dans « noeuds » se vident, les voitures des rues voisines
+## s'arrêtent aux barrières. Un tableau vide rouvre tout.
+var _ferme_t := -99.0
+
+func fermer(noeuds: Array) -> void:
+	_ferme_t = _horloge
+	fermes.clear()
+	for n in noeuds:
+		fermes[n] = true
+	for a in autos:
+		a.erase("dedans")
+
+
+## Les voitures encore sur la course quand elle arrive se rangent. sur : (point du plan) -> bool. Rend leur nombre.
+func degager(sur: Callable) -> int:
+	var n := 0
+	for a in autos:
+		if not a.has("fondu") and not a.has("finie") and sur.call(a["p"]):
+			a["fondu"] = 0.8
+			n += 1
+	return n
 
 
 ## Un passant peut-il traverser de a à b ? Non si une voiture qui roule va couper son chemin bientôt, ou s'y trouve.

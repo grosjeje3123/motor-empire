@@ -295,6 +295,9 @@ func avancer(delta: float, zoom: float, vu := Rect2()) -> void:
 				continue
 		if not etapes.is_empty() and etapes[0][1]:
 			# au bord du trottoir : on laisse passer les voitures, quatre secondes au plus ; ensuite elles s'arrêtent
+			if not g.get("engage", false) and circulation != null and not circulation.fermes.is_empty() and circulation.fermes.has(g["a"]):
+				(g["sp"] as Sprite2D).frame = ((g["sp"] as Sprite2D).frame / 8) * 8      # 0.16a3 : on ne traverse pas devant le Tour
+				continue
 			if not g.get("engage", false):
 				g["attend"] = g.get("attend", 0.0) + dt
 				if circulation != null and g["attend"] < 4.0 and not circulation.voie_libre(p, but):

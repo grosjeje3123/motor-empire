@@ -17,6 +17,7 @@ signal usine_choisie(usage: String)
 signal lot_choisi(id: String)
 signal vide_choisi
 signal interlocuteur_choisi(id: String)
+signal evenement_en_ville(quoi: String)     # 0.16a3 : « tour » ou « meeting » commence, « » : c'est fini
 signal voiture_choisie(fiche: String)       # 0.10a5 : une voiture qu'on touche dans la rue (marque, modèle, année)     # 0.10a3 : bâtiment d'un interlocuteur (agence, cabinet, journal, mairie...)
 
 const ZOOM_MIN := 0.025
@@ -85,6 +86,8 @@ var _antennes                       # jeu/antennes.gd : les antennes de télévi
 var _an_film := -1                  # l'année que montre le film de la ville (-1 : pas de film)
 var _usines_ville                   # jeu/usines_ville.gd : les autres usines et les voitures neuves dans les cours (0.15a5)
 var _chantiers                      # jeu/chantiers.gd : concessions qui ouvrent, usines qui s'agrandissent
+var tour                             # jeu/tour.gd : le Tour traverse la ville
+var suivre := false                  # la vue accompagne la course, jusqu'à ce que le joueur bouge la carte
 var _calendrier                     # jeu/calendrier.gd : 14 Juillet, Noël, carnaval, braderie, muguet
 var _train                          # jeu/train.gd : le train de la gare
 var _economie := false              # mode économie appliqué
@@ -156,6 +159,7 @@ func _ready() -> void:
 	_croissance.chantiers = _chantiers
 	_antennes = preload("res://jeu/antennes.gd").new(ville)
 	_calendrier = preload("res://jeu/calendrier.gd").new(ville, _rues, _pietons.textures)
+	tour = preload("res://jeu/tour.gd").new(ville, _circulation, _pietons.textures)
 	_train = preload("res://jeu/train.gd").new(ville)
 	_passage = preload("res://jeu/passage_niveau.gd").new(ville, _train)
 	_circulation.passage = _passage
@@ -715,6 +719,7 @@ func _gui_input(ev: InputEvent) -> void:
 		elif ev.button_mask != 0:
 			if _glisse or ev.position.distance_to(_depart_glisse) > 6:
 				_glisse = true
+				suivre = false
 				_utilisateur = true
 				glisser(ev.relative)
 		else:
@@ -998,6 +1003,7 @@ func _process(delta: float) -> void:
 	else:
 		_calendrier.regler(-1, self)
 	_calendrier.avancer(delta, zoom)
+	_le_tour(delta, delta_reel)
 	_train.avancer(delta, zoom)
 	_passage.avancer(delta, _train, zoom)
 	meteo.allure = allure
@@ -1343,6 +1349,59 @@ const ANCIENNES := [["ancienne_berline", "Berline d'avant-guerre (1938) : elle r
 		["ancienne_populaire", "Petite voiture populaire d'avant-guerre (1939)"]]
 const TEINTES_ANCIENNES := [Color("1e1f22"), Color("1e1f22"), Color("2a2c30"), Color("2a2c30"), Color("4b4f54"), Color("23324f"), Color("5b2a2a"),
 		Color("2f4a3a"), Color("6b5d49")]
+
+
+## 0.16a3 : le Tour, en juillet des années prévues pour cette partie. Lancé une fois, il va à son terme.
+func _le_tour(delta: float, delta_reel: float) -> void:
+	if tour.actif() and (not Jeu.fondee() or _croissance.tau_force >= 0.0):
+		tour.arreter()
+		suivre = false
+		evenement_en_ville.emit("")
+	elif not tour.actif() and Jeu.fondee() and _croissance.tau_force < 0.0 and Jeu.mois_annee() == 6 and tour.annee != Jeu.world.year() \
+			and tour.annees(Jeu.world.seed).has(Jeu.world.year()):
+		tour.annee = Jeu.world.year()
+		if tour.lancer(Jeu.world.seed, Jeu.world.year(), _vehicule_du_tour):
+			evenement_en_ville.emit("tour")
+	if not tour.actif():
+		return
+	tour.avancer(delta, zoom)
+	if not tour.actif():
+		suivre = false
+		evenement_en_ville.emit("")
+	elif suivre and tour.phase != "fin":
+		var ecart: Vector2 = size / 2.0 - (monde.position + tour.a_suivre() * zoom)
+		if ecart.length() > 1.0:
+			glisser(ecart * minf(1.0, delta_reel * 3.0))
+
+
+func accompagner_le_tour() -> void:
+	if tour.actif():
+		viser(tour.a_suivre(), 0.62)
+		suivre = true
+
+
+## Les véhicules du Tour : la voiture du directeur de course est la dernière-née du joueur, à sa couleur.
+func _vehicule_du_tour(quoi: String) -> Sprite2D:
+	var sp: Sprite2D
+	match quoi:
+		"moto":
+			sp = _sprite_deux_roues("moto" if annee_montree() >= 1963.0 else "velomoteur")
+			sp.set_meta("fiche", "Un motard du Tour ouvre la route")
+		"balai":
+			sp = _sprite_vehicule("res://assets/vehicules/%s.png" % ("camionnette" if annee_montree() < 1968.0 else "camionnette70"))
+			sp.set_meta("fiche", "La voiture-balai : elle ramasse ceux qui n'en peuvent plus")
+		_:
+			var c := Jeu.joueur
+			var l: Array = c.active_models()
+			var m = l[-1] if not l.is_empty() else null
+			var chemin := Jeu.sprite_voiture(c, m.spec.body if m != null else "berline", m)
+			sp = _sprite_vehicule(chemin)
+			_peindre(sp, chemin, Jeu.couleur(c))
+			sp.set_meta("fiche", "La voiture du directeur de course : une %s" % c.name)
+	if sp.hframes == 1:
+		sp.queue_free()
+		return null
+	return sp
 
 
 ## L'année que la ville montre : celle de la partie, ou celle du film de la ville quand il se joue.
