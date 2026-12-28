@@ -14,6 +14,10 @@ const VITESSE := 0.40                # côtés d'îlot par seconde
 const ZOOM_MINI := 0.16
 const ZOOM_FOULE := 0.30             # de plus loin, un spectateur fait quatre pixels et coûte autant à dessiner
 const MAILLOTS := 8
+## La caravane (planche de GPT) : nom -> [échelle, ce qu'on lit en le touchant]. Deux vues côte à côte, comme les deux-roues.
+const CARAVANE := {"podium": [0.54, "Le camion-podium du Tour : musique et réclame"], "bouteille": [0.42, "La caravane publicitaire du Tour"],
+		"moto": [0.29, "La moto de reportage : le Tour passera aux actualités"], "suiveuse": [0.41, "Une voiture suiveuse, vélos de rechange sur le toit"],
+		"balai": [0.42, "La voiture-balai : elle ramasse ceux qui n'en peuvent plus"]}
 
 var phase := ""                      # "", "barrage", "passage", "fin"
 var annee := 0                       # le dernier passage montré
@@ -152,7 +156,7 @@ func actif() -> bool:
 
 ## Où regarder pour suivre la course : l'échappée, ou le départ tant qu'elle n'est pas là.
 func a_suivre() -> Vector2:
-	var p: Vector2 = lieu(maxf(0.0, tete - 1.6) if phase == "passage" else 0.0)[0]
+	var p: Vector2 = lieu(maxf(0.0, tete - 3.0) if phase == "passage" else 0.0)[0]
 	return Ville.ecran(p.x, p.y)
 
 
@@ -266,9 +270,11 @@ func _poser_coureurs(voitures: Callable) -> void:
 		_coureurs.append({"sp": sp, "retard": retard, "ecart": ecart, "genre": genre, "base": base, "phase": r.randf() * TAU})
 		_longueur = maxf(_longueur, retard)
 	_longueur = 0.0
-	ajouter.call(voitures.call("directeur"), 0.0, 0.0, "voiture", 0)
-	ajouter.call(voitures.call("moto"), 0.42, -0.028, "moto", 0)
-	ajouter.call(voitures.call("moto"), 0.62, 0.030, "moto", 0)
+	ajouter.call(_caravane("podium"), 0.0, 0.0, "velo", 0)
+	ajouter.call(_caravane("bouteille"), 0.48, 0.0, "velo", 0)
+	ajouter.call(voitures.call("directeur"), 1.15, 0.0, "voiture", 0)
+	ajouter.call(voitures.call("moto"), 1.55, -0.028, "moto", 0)
+	ajouter.call(voitures.call("moto"), 1.72, 0.030, "moto", 0)
 	var coureur := func(maillot: int) -> Sprite2D:
 		var sp := Sprite2D.new()
 		sp.texture = tex
@@ -280,15 +286,31 @@ func _poser_coureurs(voitures: Callable) -> void:
 		return sp
 	for k in 3:                                        # l'échappée
 		var m: int = [1, 3, 5][k]
-		ajouter.call(coureur.call(m), 1.5 + 0.10 * k, [0.0, 0.022, -0.02][k], "velo", 2 * m)
+		ajouter.call(coureur.call(m), 2.35 + 0.10 * k, [0.0, 0.022, -0.02][k], "velo", 2 * m)
+	ajouter.call(_caravane("moto"), 2.80, 0.0, "velo", 0)
+	ajouter.call(_caravane("suiveuse"), 3.15, 0.0, "velo", 0)
 	for k in 42:                                       # le peloton, le maillot jaune bien placé
 		var m := 0 if k == 6 else r.randi_range(1, MAILLOTS - 1)
 		var rang := k / 4
-		ajouter.call(coureur.call(m), 2.9 + 0.075 * rang + r.randf_range(-0.018, 0.018), (float(k % 4) / 1.5 - 1.0) * demi + r.randf_range(-0.006, 0.006), "velo", 2 * m)
+		ajouter.call(coureur.call(m), 3.95 + 0.075 * rang + r.randf_range(-0.018, 0.018), (float(k % 4) / 1.5 - 1.0) * demi + r.randf_range(-0.006, 0.006), "velo", 2 * m)
 	for k in 3:                                        # les attardés
 		var m := r.randi_range(1, MAILLOTS - 1)
-		ajouter.call(coureur.call(m), 4.3 + 0.16 * k, r.randf_range(-0.03, 0.03), "velo", 2 * m)
-	ajouter.call(voitures.call("balai"), 5.2, 0.0, "voiture", 0)
+		ajouter.call(coureur.call(m), 5.75 + 0.16 * k, r.randf_range(-0.03, 0.03), "velo", 2 * m)
+	ajouter.call(_caravane("suiveuse"), 5.15, 0.0, "velo", 0)
+	ajouter.call(_caravane("balai"), 6.6, 0.0, "velo", 0)
+
+
+static func _caravane(nom: String) -> Sprite2D:
+	var sp := Sprite2D.new()
+	sp.texture = load("res://assets/vehicules/tour_%s.png" % nom)
+	sp.hframes = 2
+	sp.centered = false
+	var l := sp.texture.get_width() / 2.0
+	sp.offset = -Vector2(l / 2.0, sp.texture.get_height() - 3.0 - l * (0.08 if nom == "moto" else 0.15))
+	sp.scale = Vector2.ONE * float(CARAVANE[nom][0])
+	sp.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	sp.set_meta("fiche", CARAVANE[nom][1])
+	return sp
 
 
 ## La foule : des tronçons de trottoir, chacun dessiné d'un seul tenant et rangé à sa profondeur parmi les bâtiments.

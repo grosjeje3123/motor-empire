@@ -139,7 +139,8 @@ void fragment() {
 	ALPHA = 0.42 * smoothstep(1.0, 0.35, r);
 }"""
 	ombre.material_override = m
-	pivot.add_child(ombre)
+	if not args.has("sansombre"):       # 0.16a3 : un avion en vol n'a pas d'ombre sous lui
+		pivot.add_child(ombre)
 	if args.has("tourner"):
 		# vidéo : tour complet lent, une image par degré et demi, dans un dossier
 		var dossier: String = args["tourner"]

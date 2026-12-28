@@ -87,6 +87,7 @@ var _an_film := -1                  # l'année que montre le film de la ville (-
 var _usines_ville                   # jeu/usines_ville.gd : les autres usines et les voitures neuves dans les cours (0.15a5)
 var _chantiers                      # jeu/chantiers.gd : concessions qui ouvrent, usines qui s'agrandissent
 var tour                             # jeu/tour.gd : le Tour traverse la ville
+var meeting                          # jeu/meeting.gd : le meeting aérien de la fin de l'été
 var suivre := false                  # la vue accompagne la course, jusqu'à ce que le joueur bouge la carte
 var _calendrier                     # jeu/calendrier.gd : 14 Juillet, Noël, carnaval, braderie, muguet
 var _train                          # jeu/train.gd : le train de la gare
@@ -160,6 +161,9 @@ func _ready() -> void:
 	_antennes = preload("res://jeu/antennes.gd").new(ville)
 	_calendrier = preload("res://jeu/calendrier.gd").new(ville, _rues, _pietons.textures)
 	tour = preload("res://jeu/tour.gd").new(ville, _circulation, _pietons.textures)
+	meeting = preload("res://jeu/meeting.gd").new()
+	meeting.visible = false
+	ville.add_child(meeting)                 # après les objets : au-dessus de tout
 	_train = preload("res://jeu/train.gd").new(ville)
 	_passage = preload("res://jeu/passage_niveau.gd").new(ville, _train)
 	_circulation.passage = _passage
@@ -1002,6 +1006,7 @@ func _process(delta: float) -> void:
 		_calendrier.regler(Jeu.mois_annee(), self)
 	else:
 		_calendrier.regler(-1, self)
+	_calendrier.annee = int(annee_montree())
 	_calendrier.avancer(delta, zoom)
 	_le_tour(delta, delta_reel)
 	_train.avancer(delta, zoom)
@@ -1362,6 +1367,17 @@ func _le_tour(delta: float, delta_reel: float) -> void:
 		tour.annee = Jeu.world.year()
 		if tour.lancer(Jeu.world.seed, Jeu.world.year(), _vehicule_du_tour):
 			evenement_en_ville.emit("tour")
+	if meeting.actif() and (not Jeu.fondee() or _croissance.tau_force >= 0.0):
+		meeting.arreter()
+		evenement_en_ville.emit("")
+	elif not meeting.actif() and not tour.actif() and Jeu.fondee() and _croissance.tau_force < 0.0 and Jeu.mois_annee() == 7 \
+			and meeting.annee != Jeu.world.year() and meeting.annees(Jeu.world.seed, tour.annees(Jeu.world.seed)).has(Jeu.world.year()):
+		meeting.lancer(Jeu.world.year(), Ville.plan(ville.centre_quartier("centre")))
+		evenement_en_ville.emit("meeting")
+	if meeting.actif():
+		meeting.avancer(delta)
+		if not meeting.actif():
+			evenement_en_ville.emit("")
 	if not tour.actif():
 		return
 	tour.avancer(delta, zoom)
@@ -1372,6 +1388,11 @@ func _le_tour(delta: float, delta_reel: float) -> void:
 		var ecart: Vector2 = size / 2.0 - (monde.position + tour.a_suivre() * zoom)
 		if ecart.length() > 1.0:
 			glisser(ecart * minf(1.0, delta_reel * 3.0))
+
+
+func voir_le_meeting() -> void:
+	var c := Ville.ecran(meeting.centre.x, meeting.centre.y)
+	viser(c - Vector2(0, 260), clampf(size.x / 1920.0, 0.6, 1.4) * 0.36)
 
 
 func accompagner_le_tour() -> void:
@@ -1387,9 +1408,6 @@ func _vehicule_du_tour(quoi: String) -> Sprite2D:
 		"moto":
 			sp = _sprite_deux_roues("moto" if annee_montree() >= 1963.0 else "velomoteur")
 			sp.set_meta("fiche", "Un motard du Tour ouvre la route")
-		"balai":
-			sp = _sprite_vehicule("res://assets/vehicules/%s.png" % ("camionnette" if annee_montree() < 1968.0 else "camionnette70"))
-			sp.set_meta("fiche", "La voiture-balai : elle ramasse ceux qui n'en peuvent plus")
 		_:
 			var c := Jeu.joueur
 			var l: Array = c.active_models()

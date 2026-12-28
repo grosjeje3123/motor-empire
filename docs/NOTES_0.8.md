@@ -1,6 +1,6 @@
 # Motor Empire 0.8 et 0.9 — notes pour la relecture et la session de test
 
-État au 27 décembre 2026, version 0.16-alpha2. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 36.
+État au 28 décembre 2026, version 0.16-alpha3. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 36.
 
 ## Ce que la 0.8 ajoute
 
@@ -19,11 +19,27 @@ partie de onze ans.
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
 
-## En préparation pour la 0.16a3
+## Ce que la 0.16a3 apporte : les retours du 28 décembre
 
-- **L'accueil** : la ville derrière le menu n'est plus qu'un décor. La toucher n'ouvre plus la fiche d'un quartier, et la barre
-  « Ville, Ventes, Production… » ne reste plus affichée au retour d'une partie. Essai : `tests/test_interface_16a3.gd`.
-- Retour du joueur sur tablette (28 décembre) : le dézoom est bon.
+Essai du joueur sur tablette (0.16a2) : le dézoom est bon. Ses remarques, dans l'ordre :
+
+- **L'accueil** : la ville derrière le menu n'est plus qu'un décor. La toucher n'ouvre plus de fiche, et la barre « Ville,
+  Ventes, Production… » ne reste plus affichée au retour d'une partie.
+- **Le doigt fait défiler partout.** Dans toutes les fenêtres, textes, cadres et boutons retenaient le glissement : seuls les
+  vides répondaient. Réglé d'un coup (`jeu/principal.gd`, `_laisser_defiler`).
+- **Le dossier d'un concurrent** : les trois coups bas côte à côte, chance et risque en grand, sans rien faire défiler, même
+  en grand texte. On passe d'un concurrent à l'autre en haut.
+- **L'histoire à la une** : quatorze événements en édition spéciale de L'Écho, photo, article, conséquences pour le pays, pour
+  le joueur et pour ses concurrents, chiffrées par le moteur (`jeu/evenements.gd`). La décision, s'il y en a une, est dans la
+  même page. Aucun effet n'a changé.
+- **Le Tour traverse la ville** (`jeu/tour.gd`) : en juillet, tous les trois ou quatre ans, parcours différent à chaque fois.
+  Les rues ferment, les voitures attendent aux barrières ou font le tour, jusqu'à 800 spectateurs, la caravane, l'échappée,
+  un peloton de 45 coureurs. Bandeau « Suivre la course ».
+- **Le meeting aérien** (`jeu/meeting.gd`) : en août, d'autres années que le Tour, cinq numéros, avec les avions de l'époque.
+  Les mêmes avions servent au 14 Juillet.
+
+Images de GPT : `outils/presse`, `outils/deux_roues_tour`. Avions vus sous 16 angles : `outils/vehicules3d/avion.gd`.
+Essais : `tests/test_interface_16a3.gd`, `tests/test_evenements.gd`, `tests/test_tour.gd`.
 
 ## Ce que la 0.16a2 apporte : les années 1960 et 1970 en images
 

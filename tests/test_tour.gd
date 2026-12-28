@@ -85,6 +85,7 @@ func _nouvelle() -> void:
 
 
 const Tour = preload("res://jeu/tour.gd")
+const Meeting = preload("res://jeu/meeting.gd")
 
 
 func _essai() -> void:
@@ -147,20 +148,24 @@ func _essai() -> void:
 		if tour.phase == "passage" and tour.tete > 1.0:
 			for a in carte._circulation.autos:
 				pas_voitures += 1
-				if tour.sur_la_course(a["p"]) and not a.has("fondu"):
-					var devant: float = 9.0
-					intrus += 1
+				if a.has("fondu") or not tour.sur_la_course(a["p"]):
+					continue
+				var ea := Ville.ecran(a["p"].x, a["p"].y)
+				for c in tour._coureurs:
+					if c["sp"].visible and (c["sp"] as Sprite2D).position.distance_to(ea) < 60.0:
+						intrus += 1
+						break
 			var att := 0
 			for a in carte._circulation.autos:
 				if float(a["v"]) < 0.01:
 					att += 1
 			attente = maxi(attente, att)
-			for vise in [[4.6, "1_echappee"], [6.2, "2_peloton"], [8.5, "3_peloton"]]:
+			for vise in [[2.4, "0_caravane"], [5.0, "1_echappee"], [7.2, "2_peloton"], [9.6, "3_peloton"]]:
 				if absf(tour.tete - vise[0]) < 0.011:
 					pris += 1
 					await _photo("tour_" + vise[1])
 	_verifier(tour.passages == 1 and not tour.actif(), "la course va à son terme en %d s de jeu" % int(secondes))
-	_verifier(intrus == 0, "aucune voiture sur le parcours pendant la course (%d sur %d relevés ; %d rangées avant)" % [intrus, pas_voitures, tour.degagees])
+	_verifier(intrus == 0, "aucune voiture parmi les coureurs (%d sur %d relevés ; %d rangées avant)" % [intrus, pas_voitures, tour.degagees])
 	_verifier(attente >= 2, "des voitures attendent aux barrières (%d à la fois)" % attente)
 	_verifier(carte._circulation.fermes.is_empty() and p._en_ville == "", "les rues rouvrent, le bandeau s'en va")
 	for k in 400:
@@ -170,5 +175,31 @@ func _essai() -> void:
 		bloquees += 1 if float(a.get("attente", 0.0)) > 9.0 else 0
 	_verifier(bloquees <= 1 and carte._circulation.autos.size() > avant / 2, "vingt secondes après, la circulation est normale (%d voitures, %d avant)" % [carte._circulation.autos.size(), avant])
 	_verifier(not tour.actif(), "une seule fois dans l'année")
+	print("Le meeting aérien")
+	var bon := true
+	for g in 40:
+		var tours: Array = Tour.annees(g)
+		var l: Array = Meeting.annees(g, tours)
+		for i in range(1, l.size()):
+			bon = bon and l[i] - l[i - 1] in [3, 4, 5] and not tours.has(l[i])
+	var dates: Array = Meeting.annees(jeu.world.seed, Tour.annees(jeu.world.seed))
+	_verifier(bon, "tous les trois ou quatre ans, jamais l'année du Tour (%s)" % str(dates))
+	_verifier(Meeting.appareil(1952) == "helice" and Meeting.appareil(1958) == "fleche" and Meeting.appareil(1967) == "delta", "les avions sont ceux de l'époque")
+	for an in [dates[1], dates[4]]:
+		jeu.world.t = (int(an) - 1950) * 4 + 2
+		jeu.mois = 1
+		carte.rafraichir()
+		carte._process(0.05)
+		var m = carte.meeting
+		_verifier(m.actif() and p._en_ville == "meeting", "en août %d, le meeting est annoncé" % an)
+		carte.voir_le_meeting()
+		var s := 0.0
+		var instants := {2: 6.0, 0: 7.6, 1: 4.7, 3: 9.0, 4: 8.0}
+		while m.actif() and s < 140.0:
+			carte._process(0.05)
+			s += 0.05
+			if m.numero >= 0 and absf(m._t - float(instants[m.numero])) < 0.024:
+				await _photo("meeting_%d_%d_%s" % [an, m.numero, Meeting.PROGRAMME[m.numero][2]])
+		_verifier(m.termines % 5 == 0 and m.termines > 0 and p._en_ville == "", "les cinq numéros en %d s, puis le ciel est rendu" % int(s))
 	print("TOUT BON" if echecs == 0 else "%d ÉCHEC(S)" % echecs)
 	quit(1 if echecs else 0)

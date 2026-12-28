@@ -11,10 +11,12 @@ extends RefCounted
 const Ville = preload("res://ville/ville.gd")
 const Pietons = preload("res://jeu/pietons.gd")
 const Chronique = preload("res://jeu/chronique.gd")
+const Meeting = preload("res://jeu/meeting.gd")
 const ZOOM_MINI := 0.14
 const EVENEMENTS := {1: "carnaval", 4: "muguet", 6: "quatorze", 8: "braderie", 11: "noel"}
 const NOMS := {"carnaval": "Carnaval", "muguet": "1er mai", "quatorze": "14 Juillet", "braderie": "Braderie", "noel": "Noël"}
 
+var annee := 1950                    # 0.16a3 : les avions du défilé sont ceux de l'année
 var mois := -1                       # mois montré (0 : janvier)
 var actif := ""                      # événement montré
 var groupes := {}                    # événement -> [nœuds]
@@ -65,6 +67,9 @@ func regler(m: int, hote: Node) -> void:
 func avancer(delta: float, zoom: float) -> void:
 	var voir := zoom >= ZOOM_MINI
 	if actif == "quatorze" and defile != null:
+		if defile.annee != annee:
+			defile.annee = annee
+			defile._tex = null
 		defile.avancer(delta)
 		for c in groupes["quatorze"][0].get_children():      # 0.11a4 : de loin, des fanions de deux pixels
 			c.visible = voir
@@ -148,9 +153,9 @@ func _poser_quatorze() -> void:
 	compte["quatorze"] = _guirlandes(g, Chronique.TRICOLORE, false)
 	defile = _Defile.new()
 	defile.u0 = -2.0
-	defile.v0 = Ville.axe_v(_ville.gh) * 0.15
+	defile.v0 = Ville.axe_v(_ville.gh) * 0.5       # 0.16a3 : dans l'axe des rues, l'angle sous lequel les avions sont dessinés
 	defile.u1 = Ville.axe_u(_ville.gw) + 2.0
-	defile.v1 = Ville.axe_v(_ville.gh) * 0.85
+	defile.v1 = Ville.axe_v(_ville.gh) * 0.5
 	defile.visible = false
 	defile.modulate = Color(1, 1, 1, 0)
 	_ville.add_child(defile)                 # au-dessus de tout
@@ -358,6 +363,8 @@ class _Muguet extends "res://ville/dessin_fige.gd":
 ## fumées bleu, blanc, rouge, longues et qui se dissipent. Dans le plan, projeté à l'écran (vol à hauteur fixe).
 class _Defile extends Node2D:
 	const HAUTEUR := 320.0           # pixels au-dessus du sol
+	var annee := 1950
+	var _tex: Texture2D
 	var u0 := 0.0
 	var v0 := 0.0
 	var u1 := 0.0
@@ -409,7 +416,7 @@ class _Defile extends Node2D:
 		var n := Vector2(-d.y, d.x)
 		var rang := int((k + 1) / 2)
 		var cote := 0.0 if k == 0 else (1.0 if k % 2 == 1 else -1.0)
-		return a.lerp(b, _pos) - d * 70.0 * rang + n * 62.0 * rang * cote
+		return a.lerp(b, _pos) - d * 110.0 * rang + n * 100.0 * rang * cote
 
 	func _draw() -> void:
 		if _traces.is_empty():
@@ -446,14 +453,10 @@ class _Defile extends Node2D:
 			draw_polygon(gauche, cg)
 		if _attente > 0.0:
 			return
-		var d := (Ville.ecran(u1, v1) - Ville.ecran(u0, v0)).normalized()
-		var n := Vector2(-d.y, d.x)
+		if _tex == null:                           # 0.16a3 : les appareils de l'année, dessinés par GPT
+			_tex = load(Meeting.AVIONS2[Meeting.appareil(annee)])
 		for k in _traces.size():
-			var p := _avion(k)
-			var gris := Color("6f7478")
-			draw_colored_polygon(PackedVector2Array([p + d * 40, p - d * 18 + n * 38, p - d * 8, p - d * 18 - n * 38]), gris)
-			draw_line(p - d * 26, p + d * 36, Color("4f5357"), 8.0, true)
-			draw_colored_polygon(PackedVector2Array([p - d * 20, p - d * 30 + n * 12, p - d * 30 - n * 12]), Color("4f5357"))
+			Meeting.dessiner_avion2(self, _tex, _avion(k), Vector2(u1 - u0, v1 - v0), 0.62)
 
 
 ## La bande du carnaval : costumes, parapluies de toutes les couleurs, qui remonte et redescend le front de mer.

@@ -1925,6 +1925,8 @@ const GUIDE := [
 	["À l'étranger", "Commerce, onglet [b]À l'étranger[/b]. Belgique (1951), Suisse (1952), Allemagne (1954), Italie (1956) : une agence, des frais fixes, une notoriété qui monte quand on livre. La ville est servie d'abord ; ce qui reste se partage entre les commandes. Chaque pays montre ce que vous y [b]vendriez[/b] et ce que l'usine peut y [b]livrer[/b] aujourd'hui. Dans le Marché commun, la douane baisse chaque année de 1959 à juillet 1968."],
 	["Banques et enchères", "En plus de la ligne de crédit, [b]trois banques[/b] prêtent, chacune à son taux et à ses conditions (Finances). Un terrain qu'un concurrent veut aussi part [b]aux enchères[/b] : il suit jusqu'à un plafond que personne ne connaît."],
 	["Les défis", "À la fondation, « Un défi court » : quatre parties de cinq à huit ans avec un seul but, rappelé dans la colonne de gauche."],
+	["L'histoire à la une", "Suez, Mai 68, le choc pétrolier… Quand un événement compte, [b]L'Écho[/b] sort une édition spéciale : ce qui change dans le pays, ce que cela vous coûte ou vous rapporte ce trimestre, et ce que vivent vos concurrents. S'il y a une décision à prendre, elle est dessous."],
+	["Le Tour et le meeting", "Tous les trois ou quatre ans, le Tour cycliste traverse la ville en juillet, sur un parcours à chaque fois différent : rues fermées, foule, caravane, peloton. En août, d'autres années, un meeting aérien. Un bandeau propose d'aller voir ; vos comptes n'en dépendent pas."],
 	["À votre attention", "À gauche, ce que le trimestre vous demande, du plus grave au plus léger : [b]rouge[/b] ce qui vous coûte de l'argent ou expire, [b]orange[/b] ce qui mérite un regard, [b]vert[/b] une occasion. Le bouton de chaque ligne mène à la décision ; la ligne s'en va quand c'est réglé. « Vu » la met de côté pour un an et demi. [b]Le bureau du directeur[/b] montre tout, avec le calendrier."],
 	["Rien n'est joué", "À partir de 1953, les directions des autres constructeurs passent. Un premier de la classe [b]s'endort[/b] volontiers : il garde ses prix et ses vieux modèles. Un dernier change de patron et [b]ose[/b] : une nouveauté par an, plus de recherche et de publicité. Les nouvelles l'annoncent, et la fenêtre Concurrents le rappelle.\n· Une marque qui vend plus d'une voiture sur trois en ville finit par [b]lasser[/b] : il faut alors aller chercher des clients à l'étranger.\n· En 1960, 1965 et 1971, la commune accorde à chaque constructeur [b]un agrandissement de plus[/b], sauf à qui tient déjà quatre dixièmes du marché."],
 	["Ce que le jeu ne fait pas encore", "· Une seule carte, mais six visages de ville tirés au sort, comme les quartiers et la première voiture de vos concurrents.\n· L'emplacement de la [b]première usine[/b] est imposé ; les suivantes se choisissent.\n· Une seule voiture par carrosserie, cinq au plus ; une seule couleur par marque.\n· À l'étranger, vos concurrents de la ville ne se voient pas : ils comptent parmi les rivaux du pays.\n· Les montants sont en [b]francs[/b], à l'échelle du nouveau franc de 1960 pendant toute la partie : avant 1960, on comptait en anciens francs, cent fois plus (une petite voiture valait alors plus de 400 000 F).\n· Les bruits et la musique sont synthétisés."],
@@ -2906,6 +2908,14 @@ func _evenement_en_ville(quoi: String) -> void:
 	U.vider(bandeau_ville)
 	if quoi != "":
 		var h := U.hbox(14)
+		var ph := Evenements.photo(quoi)
+		if ph != null:
+			var img := TextureRect.new()
+			img.texture = ph
+			img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+			img.custom_minimum_size = Vector2(114, 76)
+			h.add_child(img)
 		h.add_child(U.label({"tour": "Le Tour traverse la ville", "meeting": "Meeting aérien au-dessus de la ville"}[quoi], 18, S.PAPIER_CLAIR, 600))
 		h.add_child(U.bouton_fort({"tour": "Suivre la course", "meeting": "Aller voir"}[quoi], func():
 			aller("ville")
@@ -2966,13 +2976,13 @@ func _une(e: Dictionary, large: float) -> VBoxContainer:
 	var col := U.vbox(8)
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(col)
-	col.add_child(U.texte(String(tx["article"]), 16))
+	col.add_child(U.texte(String(tx["article"]), 17))
 	var cq := Evenements.consequences(Jeu.world, Jeu.joueur, e)
 	var deux: BoxContainer = U.hbox(20)
 	if ph != null:
 		deux = U.vbox(8)
 	col.add_child(deux)
-	for bloc in [["Dans le pays", cq["pays"]], ["Pour %s" % Jeu.joueur.name, cq["vous"]]]:
+	for bloc in [["Dans le pays", cq["pays"]], ["Pour %s" % Jeu.joueur.name, cq["vous"]], ["Chez vos concurrents", cq["eux"]]]:
 		if (bloc[1] as Array).is_empty():
 			continue
 		var b := U.vbox(2)

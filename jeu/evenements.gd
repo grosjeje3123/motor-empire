@@ -160,13 +160,18 @@ static func consequences(w: T.World, c: T.Company, e: Dictionary) -> Dictionary:
 	if int(e["fin"]) >= int(e["t"]) and not pays.is_empty():
 		pays.append(["Durée", "ce trimestre" if int(e["fin"]) == w.t else jusqua(int(e["fin"])), ""])
 	if c != null and not c.active_models().is_empty() and not ef.is_empty():
-		var lire := func(): return E.forecast(w, c)[0]
-		var avec: Dictionary = lire.call()
-		var sans: Dictionary = _sans(w, ef, lire)
+		var lire := func(): return E.forecast(w, c)
+		var pa: Array = lire.call()
+		var ps: Array = _sans(w, ef, lire)
+		var avec: Dictionary = pa[0]
+		var sans: Dictionary = ps[0]
 		var ta := D.psum(avec.values())
 		var ts := D.psum(sans.values())
 		if ts > 0.5 and absf(ta - ts) >= 0.5:
 			vous.append(["Vos clients ce trimestre", "%d au lieu de %d" % [roundi(ta), roundi(ts)], "bien" if ta > ts else "mal"])
+			var dm: float = pa[1] - ps[1]
+			if absf(dm) >= 500.0:
+				vous.append(["Marge sur vos ventes, si l'usine suit", "%s%s" % ["+" if dm > 0.0 else "−", Fmt.money(absf(dm))], "bien" if dm > 0.0 else "mal"])
 			var l := []
 			for m in avec:
 				if float(sans.get(m, 0.0)) > 4.0:
@@ -186,7 +191,18 @@ static func consequences(w: T.World, c: T.Company, e: Dictionary) -> Dictionary:
 			var plus: float = cout.call() - _sans(w, ef, cout)
 			if plus >= 1.0:
 				vous.append(["Chaque %s vous coûte" % _nom(m0), "%s de plus" % Fmt.money(plus), "mal"])
-	return {"pays": pays, "vous": vous}
+	# les concurrents subissent la même chose, chacun selon sa gamme
+	var eux := []
+	if not ef.is_empty():
+		for r in w.active():
+			if r == c or r.active_models().is_empty():
+				continue
+			var total := func(): return D.psum(E.forecast(w, r)[0].values())
+			var ta: float = total.call()
+			var ts: float = _sans(w, ef, total)
+			if ts > 0.5 and roundi(ta) != roundi(ts):
+				eux.append([r.name, "%d clients au lieu de %d" % [roundi(ta), roundi(ts)], ""])
+	return {"pays": pays, "vous": vous, "eux": eux}
 
 
 static func _nom(m) -> String:

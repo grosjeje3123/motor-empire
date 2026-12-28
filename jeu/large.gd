@@ -5,6 +5,7 @@
 extends RefCounted
 
 const Ville = preload("res://ville/ville.gd")
+const Meeting = preload("res://jeu/meeting.gd")
 const HZ := Ville.L * 0.6            # hauteur à l'écran d'une unité du plan
 
 var bateaux: Array = []              # {noeud, u, v, sens, vitesse, genre, phase}
@@ -121,11 +122,11 @@ func avancer(delta: float, zoom: float = 1.0) -> void:
 		_attente = _rng.randf_range(4.0, 9.0) if meeting else _rng.randf_range(40.0, 85.0)
 
 
-## Un vol : d'un bord de la carte à l'autre, en ligne droite, selon l'un des quatre caps « en diagonale à l'écran ».
+## Un vol : d'un bord de la carte à l'autre, en ligne droite, selon l'un des quatre caps des rues.
 func _decoller() -> void:
 	var w: float = Ville.axe_u(_ville.gw)
 	var h: float = Ville.axe_v(_ville.gh)
-	var caps := [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1), Vector2(1, 1).normalized(), Vector2(-1, -1).normalized()]
+	var caps := [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]
 	var d: Vector2 = caps[_rng.randi_range(0, caps.size() - 1)]
 	var centre := Vector2(w * _rng.randf_range(0.25, 0.75), h * _rng.randf_range(0.25, 0.75))
 	if meeting:                                               # la patrouille passe au-dessus de la ville, pas au large
@@ -217,22 +218,14 @@ class _Avion extends Node2D:
 	var cap := Vector2(1, 0)
 	const ALTITUDE := 1.5
 
-	func _forme(z: float, fuselage: Color, ailes: Color, derive: Color, ombre: bool) -> void:
-		var corps := [[-0.3, -0.012, z], [-0.3, 0.012, z], [0.1, 0.04, z], [0.3, 0.03, z], [0.34, 0.0, z], [0.3, -0.03, z], [0.1, -0.04, z]]
-		var aile := [[0.03, -0.4, z], [0.15, -0.4, z], [0.17, 0.0, z], [0.15, 0.4, z], [0.03, 0.4, z], [0.01, 0.0, z]]
-		var plan := [[-0.31, -0.14, z], [-0.23, -0.14, z], [-0.22, 0.14, z], [-0.31, 0.14, z]]
-		draw_colored_polygon(_G.poly(cap, plan), ailes)
-		draw_colored_polygon(_G.poly(cap, aile), ailes)
-		draw_colored_polygon(_G.poly(cap, corps), fuselage)
-		if not ombre:
-			draw_colored_polygon(_G.poly(cap, [[-0.31, 0, z], [-0.2, 0, z], [-0.27, 0, z + 0.1], [-0.32, 0, z + 0.1]]), derive)      # dérive
-			draw_colored_polygon(_G.poly(cap, [[0.1, -0.025, z + 0.012], [0.2, -0.022, z + 0.012], [0.2, 0.022, z + 0.012], [0.1, 0.025, z + 0.012]]), Color("7f97a6"))   # verrière
-			draw_colored_polygon(_G.poly(cap, [[0.03, -0.4, z], [0.15, -0.4, z], [0.15, -0.33, z], [0.03, -0.33, z]]), derive)     # saumons d'aile
-			draw_colored_polygon(_G.poly(cap, [[0.03, 0.33, z], [0.15, 0.33, z], [0.15, 0.4, z], [0.03, 0.4, z]]), derive)
+	var _tex: Texture2D
 
+	## 0.16a3 : l'avion d'école dessiné par GPT, et son ombre au sol.
 	func _draw() -> void:
-		_forme(0.0, Color(0, 0, 0, 0.2), Color(0, 0, 0, 0.2), Color(0, 0, 0, 0.2), true)
-		_forme(ALTITUDE, Color("e6e0d2"), Color("d3ccbb"), Color("a33a2a"), false)
+		if _tex == null:
+			_tex = load(Meeting.AVIONS2["helice"])
+		Meeting.dessiner_avion2(self, _tex, Vector2.ZERO, cap, 0.5, Color(0, 0, 0, 0.18))
+		Meeting.dessiner_avion2(self, _tex, Vector2(0, -ALTITUDE * _G.HAUT), cap, 0.62)
 
 
 ## La mer bouge : des vagues parallèles à la plage avancent vers le sable, blanchissent et meurent sur la rive ; au
