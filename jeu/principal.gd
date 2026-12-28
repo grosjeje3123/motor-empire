@@ -96,6 +96,7 @@ var _cap_panneau: PanelContainer
 const Carriere = preload("res://jeu/carriere.gd")
 const Defis = preload("res://jeu/defis.gd")
 const Attention = preload("res://jeu/attention.gd")
+const Evenements = preload("res://jeu/evenements.gd")
 var stats := {}
 var bouton_suivant: Button
 var boutons_vitesse: Array = []
@@ -575,6 +576,14 @@ func _process(delta: float) -> void:
 		if col != ct.colonne:
 			ct.colonne = col
 			ct.calque.queue_redraw()
+	if etape == "jeu" and Jeu.en_cours() and _evenement_vu != Jeu.world.t and calque_fenetres.get_child_count() == 0 and not contemplation and not Jeu.finie():
+		_evenement_vu = Jeu.world.t        # 0.16a3 : la une du journal, une fois, quand la voie est libre
+		if Jeu.world.chaine and Jeu.joueur.capacity > 0:
+			var ev := Evenements.a_annoncer(Jeu.world, Jeu.vus)
+			if not ev.is_empty():
+				Jeu.vus["evt:" + ev["cle"]] = Jeu.world.t
+				if Cf.du_moment(Jeu.world, Jeu.joueur).get("cle", "") != ev["cle"]:      # sinon la décision porte elle-même la une
+					evenement(ev)
 	if etape == "jeu" and Jeu.en_cours() and _carrefour_vu != Jeu.world.t and calque_fenetres.get_child_count() == 0 and not contemplation and not Jeu.finie() \
 			and not Cf.du_moment(Jeu.world, Jeu.joueur).is_empty():
 		_carrefour_vu = Jeu.world.t        # 0.15a6 : elle s'ouvre une fois, quand la voie est libre ; ensuite, la colonne de gauche la rappelle
@@ -2877,6 +2886,101 @@ func _carte_offre(o: Dictionary, largeur: float = 0.0) -> Control:
 	return v
 
 
+# ----------------------------------------------------------------------------- l'histoire à la une (0.16a3)
+var _evenement_vu := -1
+
+
+## Le haut d'une page de L'Écho : manchette, gros titre, photo légendée, article, et ce que ça change (pays, joueur).
+func _une(e: Dictionary, large: float) -> VBoxContainer:
+	var tx: Dictionary = Evenements.TEXTES[e["cle"]]
+	var noir := Color("1f1a16")
+	var v := U.vbox(6)
+	var tete := U.hbox(10)
+	var nj := U.titre(D.OFFRES["essai"]["journal"].to_upper(), 24, noir)
+	nj.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tete.add_child(nj)
+	tete.add_child(U.label("Édition spéciale · %s" % _date_mois(Jeu.world), 16, S.ENCRE_DOUCE, 600))
+	v.add_child(tete)
+	v.add_child(_filet(3))
+	var gt := U.titre(String(tx["titre"]), 42, noir)
+	gt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	gt.custom_minimum_size.x = large - 80.0
+	v.add_child(gt)
+	v.add_child(U.texte("[i]%s[/i]" % tx["chapeau"], 20))
+	v.add_child(_filet(1))
+	var h := U.hbox(20)
+	v.add_child(h)
+	var ph := Evenements.photo(e["cle"])
+	if ph != null:
+		var colp := U.vbox(4)
+		var cadre := PanelContainer.new()
+		cadre.add_theme_stylebox_override("panel", S.boite(Color("e9e1cd"), Color("3a332c"), 1, 0, 6))
+		var img := TextureRect.new()
+		img.texture = ph
+		img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		img.custom_minimum_size = Vector2(large * 0.40, large * 0.262)
+		img.set_meta("photo", e["cle"])
+		cadre.add_child(img)
+		colp.add_child(cadre)
+		colp.add_child(U.texte("[i]%s[/i]" % tx["legende"], 14, large * 0.40))
+		h.add_child(colp)
+	var col := U.vbox(8)
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(col)
+	col.add_child(U.texte(String(tx["article"]), 16))
+	var cq := Evenements.consequences(Jeu.world, Jeu.joueur, e)
+	var deux: BoxContainer = U.hbox(20)
+	if ph != null:
+		deux = U.vbox(8)
+	col.add_child(deux)
+	for bloc in [["Dans le pays", cq["pays"]], ["Pour %s" % Jeu.joueur.name, cq["vous"]]]:
+		if (bloc[1] as Array).is_empty():
+			continue
+		var b := U.vbox(2)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.add_child(U.titre(bloc[0], 18, S.BORDEAUX))
+		for x in bloc[1]:
+			b.add_child(U.ligne(x[0], x[1], {"bien": S.POSITIF, "mal": S.NEGATIF}.get(x[2], S.ENCRE), 16))
+		deux.add_child(b)
+	return v
+
+
+func _feuille(contenu: Control) -> PanelContainer:
+	var f := PanelContainer.new()
+	f.add_theme_stylebox_override("panel", S.boite(Color("f4eddc"), Color("3a332c"), 2, 2, 22))
+	f.add_child(contenu)
+	return f
+
+
+## Un événement de l'histoire, en une. Chaque conseil a son bouton.
+func evenement(e: Dictionary) -> void:
+	var large := minf(size.x - 60.0, 1180.0)
+	var tout := U.vbox(10)
+	tout.add_child(_defilant(_feuille(_une(e, large)), size.y - 220.0))
+	for cs in Evenements.TEXTES[e["cle"]]["conseils"]:
+		var hc := U.hbox(12)
+		var tc := U.texte(String(cs[0]), 17)
+		tc.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		hc.add_child(tc)
+		var ou: String = cs[1]
+		hc.add_child(U.bouton(String(cs[2]), func():
+			fermer_fenetres()
+			if ou == "usines":
+				_usine_section("usines")
+			else:
+				aller(ou), "", 17))
+		tout.add_child(hc)
+	var bas := U.hbox(12)
+	bas.add_child(U.etire())
+	var f := U.bouton_fort("Continuer", fermer_fenetres, S.VERT, 18)
+	f.custom_minimum_size.x = 220
+	bas.add_child(f)
+	tout.add_child(bas)
+	Sons.jouer("papier", 0.8)
+	fenetre(tout, large)
+
+
 # ----------------------------------------------------------------------------- les grandes décisions (0.15a6)
 var _carrefour_vu := -1
 
@@ -2919,21 +3023,24 @@ func carrefour() -> void:
 	if f.is_empty() or etape != "jeu":
 		return
 	var c := Jeu.joueur
+	var large := minf(size.x - 60.0, 1320.0)
+	var tout := U.vbox(10)
 	var v := U.vbox(12)
-	var haut := U.hbox(10)
-	var t := U.titre(f["titre"], 34, S.BORDEAUX)
-	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tout.add_child(_defilant(v, size.y - 190.0))
+	var ev := Evenements.trouver(Jeu.world, f["cle"])
+	if not ev.is_empty():                       # 0.16a3 : la une d'abord, la décision dessous
+		v.add_child(_feuille(_une(ev, large)))
+	var haut := U.hbox(12)
+	var t := U.titre("Que faites-vous ?", 26, S.BORDEAUX)
 	haut.add_child(t)
-	haut.add_child(U.label(_date_mois(Jeu.world), 18, S.ENCRE_DOUCE, 600))
+	haut.add_child(U.etire())
+	haut.add_child(U.label("%s — %s" % [f["titre"], P.nom(String(f["qui"]))], 17, S.ENCRE_DOUCE, 600))
 	v.add_child(haut)
-	v.add_child(_parole(String(f["qui"]), String(f["chapeau"]), 18, 96))
-	v.add_child(U.separateur())
 	var h := U.hbox(14)
 	v.add_child(h)
 	for o in f["options"]:
 		var pn := U.panneau(S.PAPIER_CLAIR, 14)
 		pn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		pn.custom_minimum_size.x = 340
 		var pv := U.vbox(8)
 		pn.add_child(pv)
 		pv.add_child(U.titre(o["nom"], 21))
@@ -2971,8 +3078,8 @@ func carrefour() -> void:
 	var plus := U.bouton("Y réfléchir", fermer_fenetres, "La colonne de gauche vous le rappellera.", 17)
 	plus.custom_minimum_size = Vector2(180, 58)
 	bas.add_child(plus)
-	v.add_child(bas)
-	fenetre(v, 1180)
+	tout.add_child(bas)
+	fenetre(tout, large)
 
 
 # ----------------------------------------------------------------------------- les enchères (0.15a7)
