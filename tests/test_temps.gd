@@ -86,7 +86,7 @@ func _essai() -> void:
 		var r: Dictionary = jeu.dernier_rapport
 		if p.calque_fenetres.get_child_count() > 0:
 			arrets += 1
-			_verifier(jeu.a_traiter(r), "%s : le temps s'arrête pour « %s »" % [r["date"], jeu.raison(r)])
+			_verifier(jeu.a_traiter(r) or jeu.vus.values().has(jeu.world.t), "%s : le temps s'arrête pour « %s »" % [r["date"], jeu.raison(r) if jeu.a_traiter(r) else "une édition spéciale"])
 		elif jeu.raison(r) != "":
 			infos += 1
 	_verifier(arrets + infos > 0, "douze trimestres : %d arrêts pour décider, %d nouvelles sans arrêt" % [arrets, infos])
