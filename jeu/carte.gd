@@ -656,6 +656,17 @@ func _zoomer(facteur: float, autour: Vector2) -> void:
 	calque.queue_redraw()
 
 
+## Plus rien sous le doigt : ni survol, ni pincement en cours, ni quartier choisi (retour au menu).
+func oublier_doigts() -> void:
+	_doigts.clear()
+	_glisse = false
+	_surligner(survol, false)
+	survol = ""
+	tooltip_text = ""
+	choix = ""
+	lot_choix = ""
+
+
 func _gui_input(ev: InputEvent) -> void:
 	# tablette : deux doigts pincent pour zoomer (un doigt glisse et touche comme la souris)
 	if ev is InputEventScreenTouch:

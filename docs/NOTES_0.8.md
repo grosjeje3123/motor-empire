@@ -19,6 +19,12 @@ partie de onze ans.
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
 
+## En préparation pour la 0.16a3
+
+- **L'accueil** : la ville derrière le menu n'est plus qu'un décor. La toucher n'ouvre plus la fiche d'un quartier, et la barre
+  « Ville, Ventes, Production… » ne reste plus affichée au retour d'une partie. Essai : `tests/test_interface_16a3.gd`.
+- Retour du joueur sur tablette (28 décembre) : le dézoom est bon.
+
 ## Ce que la 0.16a2 apporte : les années 1960 et 1970 en images
 
 Images de GPT, découpées et calées ici. Affaire de dessin seulement : aucune règle ne change.

@@ -125,6 +125,7 @@ var etape := "titre"           # titre, fondation_usine, fondation_quartiers, fo
 
 func _ready() -> void:
 	add_to_group("principal")
+	get_tree().node_added.connect(_laisser_defiler)
 	theme = S.theme()
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	var fond := ColorRect.new()
@@ -1564,6 +1565,7 @@ func _interface_titre() -> void:
 	var montrer := not titre and not contemplation
 	barre.visible = montrer
 	barre_bas.visible = montrer
+	_maj_lectures()                         # 0.16a3 : la barre Ville, Ventes, Production… restait derrière le menu
 	var v = ecrans.get("ville")
 	if v != null:
 		for n in [v.nouvelles, v.legende]:
@@ -1571,6 +1573,12 @@ func _interface_titre() -> void:
 				n.visible = montrer
 		if v.carte != null and v.carte.calque != null:
 			v.carte.calque.visible = not titre            # ni noms de quartiers ni étiquettes d'usines au menu
+			# 0.16a3 : au menu, la ville est un décor ; la toucher n'ouvre rien et n'interrompt pas la promenade
+			v.carte.mouse_filter = Control.MOUSE_FILTER_IGNORE if titre else Control.MOUSE_FILTER_STOP
+			if titre:
+				v.carte.oublier_doigts()
+				v.selection = ""
+				v.fiche.visible = false
 	if not titre:
 		_promenade_pts.clear()
 
@@ -1829,6 +1837,7 @@ func _compteur_fps(delta: float) -> void:
 		compteur_fps.position = Vector2(-430, 70)
 		compteur_fps.size = Vector2(420, 80)
 		compteur_fps.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		compteur_fps.grow_horizontal = Control.GROW_DIRECTION_BEGIN      # 0.16a3 : la ligne longue sortait de l'écran
 		compteur_fps.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		c.add_child(compteur_fps)
 		compteur_fps.visible = false
@@ -2566,6 +2575,24 @@ func _premier_bilan(r: Dictionary, corps: VBoxContainer) -> void:
 
 ## Zone défilante pour le corps d'une fenêtre : elle prend la hauteur de son contenu, au plus hmax, et défile
 ## (molette ou doigt) au-delà ; l'en-tête et les boutons restent en place.
+## 0.16a3 : le doigt fait défiler où qu'il se pose. Dans une zone qui défile, textes, cadres et boutons retenaient le
+## glissement : seuls les vides entre eux répondaient. Ils le laissent maintenant passer ; un bouton touché sans glisser
+## agit comme avant, un bouton sur lequel on glisse ne part pas. Curseurs, champs et listes gardent leur geste.
+func _laisser_defiler(n: Node) -> void:
+	if not n is Control:
+		return
+	if n is ScrollContainer:
+		n.scroll_deadzone = maxi(n.scroll_deadzone, 14)
+	if n.mouse_filter != Control.MOUSE_FILTER_STOP or n is Range or n is LineEdit or n is TextEdit or n is ItemList or n is Tree:
+		return
+	var p := n.get_parent()
+	while p is Control:
+		if p is ScrollContainer:
+			n.mouse_filter = Control.MOUSE_FILTER_PASS
+			return
+		p = p.get_parent()
+
+
 func _defilant(corps: Control, hmax: float) -> ScrollContainer:
 	var sc := ScrollContainer.new()
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
