@@ -572,7 +572,7 @@ func _process(delta: float) -> void:
 	_sonde_fps(delta)
 	_interface_titre()
 	_promenade(delta)
-	bandeau_ville.visible = _en_ville != "" and etape == "jeu" and not contemplation and calque_fenetres.get_child_count() == 0 and fenetre_ouverte == ""
+	bandeau_ville.visible = _en_ville != "" and _en_ville_t == Jeu.world.t and etape == "jeu" and not contemplation and calque_fenetres.get_child_count() == 0 and fenetre_ouverte == ""
 	_temps(delta)
 	if ecrans.has("ville") and ecrans["ville"].carte != null:
 		var ct = ecrans["ville"].carte
@@ -2900,11 +2900,13 @@ func _carte_offre(o: Dictionary, largeur: float = 0.0) -> Control:
 # ----------------------------------------------------------------------------- ce qui se passe en ville (0.16a3)
 var bandeau_ville: PanelContainer
 var _en_ville := ""
+var _en_ville_t := -1             # le trimestre du bandeau : passé celui-ci, il ne s'affiche plus
 
 
 ## Le Tour ou le meeting commence (quoi), ou s'achève (« ») : un bandeau propose d'aller voir.
 func _evenement_en_ville(quoi: String) -> void:
 	_en_ville = quoi
+	_en_ville_t = Jeu.world.t if Jeu.world != null else -1
 	U.vider(bandeau_ville)
 	if quoi != "":
 		var h := U.hbox(14)

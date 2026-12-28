@@ -40,7 +40,11 @@ static func liste(jeu, tout: bool = false) -> Array:
 	if float(c.last.get("profit", 0.0)) < 0.0:
 		var be := E.break_even(w, c)
 		if be[1] > 0 and is_finite(be[2]):
-			l.call(2, "pertes", "[b]Vous perdez de l'argent[/b] : il faudrait environ %d ventes par trimestre, vous en prévoyez %d." % [int(ceil(be[2])), int(round(be[1]))], "Voir les comptes", ["ecran", "finances"])
+			# 0.16a4 : c'est la prévision de ventes (be[3]) ; la phrase donnait la marge moyenne (be[1])
+			if be[3] < be[2]:
+				l.call(2, "pertes", "[b]Vous perdez de l'argent[/b] : il faudrait environ %d ventes par trimestre, vous en prévoyez %d." % [int(ceil(be[2])), int(round(be[3]))], "Voir les comptes", ["ecran", "finances"])
+			else:
+				l.call(1, "pertes", "[b]Perte au dernier trimestre[/b] : avec %d ventes prévues, celui-ci devrait être bénéficiaire." % int(round(be[3])), "Voir les comptes", ["ecran", "finances"])
 	# ------------------------------------------------------------ ce qui mérite un regard
 	if jeu.salon_ouvert():
 		l.call(1, "salon:%d" % (w.t / 4), "[b]Salon de l'automobile[/b] : %s" % ("votre stand vous attend." if jeu.a_un_stand() else "les concurrents exposent, vous n'avez pas de stand."), "Visiter le Salon", ["salon"])
