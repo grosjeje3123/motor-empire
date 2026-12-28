@@ -145,6 +145,60 @@ func _essai() -> void:
 	await _attendre(4)
 	await _toucher(Vector2(960, 600))
 	_verifier(p.lectures.is_visible_in_tree() and v.fiche.visible, "les barres sont revenues, la ville répond de nouveau")
+	print("Le dossier d'un concurrent")
+	jeu.world.t = 13
+	var rivaux: Array = jeu.rivaux()
+	rivaux[1].securite = true
+	var St = load("res://jeu/style.gd")
+	for cas in [[rivaux[0], 1.0], [rivaux[1], 1.0], [rivaux[1], 1.15]]:      # 1.15 : « Grand texte », réglage d'origine sur tablette
+		var r = cas[0]
+		St.echelle_texte = cas[1]
+		p.theme = St.theme()
+		p._dossier(r)
+		await _attendre(8)
+		var sc: ScrollContainer = p.calque_fenetres.find_children("*", "ScrollContainer", true, false)[0]
+		var tenter: Array = p.calque_fenetres.find_children("*", "Button", true, false).filter(func(b): return b.text.begins_with("Tenter"))
+		var barre := sc.get_v_scroll_bar()
+		_verifier(tenter.size() == 3 and not barre.visible and tenter.all(func(b): return sc.get_global_rect().encloses(b.get_global_rect())), "%s : les trois coups bas à l'écran, rien à faire défiler (%d de haut)" % [r.name, sc.size.y])
+		_verifier(absf(tenter[0].global_position.y - tenter[2].global_position.y) < 1.0 and tenter[0].global_position.x < tenter[1].global_position.x, "côte à côte, boutons alignés")
+		await _photo("dossier_%s_%d" % [r.name, int(cas[1] * 100)])
+	St.echelle_texte = 1.0
+	print("Le doigt fait défiler où qu'il se pose")
+	Input.emulate_touch_from_mouse = true           # ici, pas d'écran tactile : on dit au moteur qu'il y en a un
+	p._guide()
+	await _attendre(8)
+	var g: ScrollContainer = p.calque_fenetres.find_children("*", "ScrollContainer", true, false)[0]
+	var ou := g.get_global_rect().get_center()
+	await _glisser(ou, -240)
+	_verifier(g.scroll_vertical > 120, "glisser sur du texte fait défiler le guide (%d)" % g.scroll_vertical)
+	p.fermer_fenetres()
+	p.size.y = 1200
+	var v2 := VBoxContainer.new()
+	v2.add_theme_constant_override("separation", 0)      # pas de vide entre deux boutons
+	var touches := []
+	for i in 30:
+		var b := Button.new()
+		b.text = "Bouton %d" % i
+		b.custom_minimum_size.y = 60
+		b.pressed.connect(func(): touches.append(i))
+		v2.add_child(b)
+	p.fenetre(p._defilant(v2, 600.0), 600)
+	await _attendre(8)
+	g = p.calque_fenetres.find_children("*", "ScrollContainer", true, false)[0]
+	ou = g.get_global_rect().get_center()
+	await _glisser(ou, 0)
+	_verifier(touches.size() == 1, "toucher un bouton l'actionne (%s)" % str(touches))
+	touches.clear()
+	await _glisser(ou, -240)
+	_verifier(g.scroll_vertical > 120 and touches.is_empty(), "glisser sur un bouton fait défiler sans l'actionner (%d, %s)" % [g.scroll_vertical, touches])
+	var avant := -1
+	while avant != g.scroll_vertical:          # l'élan retombe
+		avant = g.scroll_vertical
+		await _attendre(12)
+	await _glisser(ou, 0)
+	_verifier(touches.size() == 1, "le toucher sans glisser l'actionne une fois (%s)" % str(touches))
+	Input.emulate_touch_from_mouse = false
+	p.fermer_fenetres()
 	print("TOUT BON" if echecs == 0 else "%d ÉCHEC(S)" % echecs)
 	quit(1 if echecs else 0)
 
@@ -158,3 +212,32 @@ func _au_menu() -> void:
 	_verifier(v.selection == "" and v.carte.choix == "" and not v.fiche.visible, "cinq touchers et un glissement : rien ne s'ouvre")
 	_verifier(not p.lectures.is_visible_in_tree() and not p.barre.is_visible_in_tree() and not p.barre_bas.is_visible_in_tree(), "aucune barre du jeu derrière le menu")
 	_verifier(p.calque_fenetres.get_child_count() == 1, "le menu est toujours là")
+
+
+## Un doigt posé en `ou`, glissé de `dy` pixels, puis levé.
+func _glisser(ou: Vector2, dy: float) -> void:
+	var t := InputEventMouseButton.new()
+	t.button_index = MOUSE_BUTTON_LEFT
+	t.button_mask = MOUSE_BUTTON_MASK_LEFT
+	t.pressed = true
+	t.position = ou
+	t.global_position = ou
+	Input.parse_input_event(t)
+	await _attendre(2)
+	for i in 8:
+		if dy == 0.0:
+			break
+		var d := InputEventMouseMotion.new()
+		d.button_mask = MOUSE_BUTTON_MASK_LEFT
+		d.position = ou + Vector2(0, dy * (i + 1) / 8.0)
+		d.global_position = d.position
+		d.relative = Vector2(0, dy / 8.0)
+		Input.parse_input_event(d)
+		await _attendre(1)
+	var f := t.duplicate()
+	f.pressed = false
+	f.button_mask = 0
+	f.position = ou + Vector2(0, dy)
+	f.global_position = f.position
+	Input.parse_input_event(f)
+	await _attendre(3)

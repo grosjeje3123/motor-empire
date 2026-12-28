@@ -3084,96 +3084,115 @@ func _fenetre_offre(o: Dictionary) -> void:
 	fenetre(v, 760)
 
 
-## Dossier d'un concurrent (règles 0.9) : ce qu'on sait de lui, ses projets si un espion les a vus, et les trois coups
-## bas qu'on peut tenter, chacun avec son prix, ses chances et ce qu'on risque.
+## Dossier d'un concurrent (règles 0.9) : ce qu'on sait de lui, et les trois coups bas qu'on peut tenter.
+## 0.16a3 : refait pour la tablette. Tout tient sans défiler : une ligne de chiffres, puis trois cartes côte à côte (chance,
+## risque, gain, prix) ; en haut, on passe d'un concurrent à l'autre.
 func _dossier(r: T.Company) -> void:
 	if r == null or not Jeu.world.coups_actifs() or etape != "jeu":
 		return
 	var w := Jeu.world
 	var c := Jeu.joueur
-	var v := U.vbox(10)
+	var large := minf(size.x - 60.0, 1360.0)
+	var v := U.vbox(12)
 	var tete := U.hbox(10)
 	tete.add_child(Jeu.pastille(r, 40))
-	tete.add_child(U.titre("Dossier %s" % r.name, 28, Jeu.encre(r)))
+	var tn := U.titre("Dossier %s" % r.name, 28, Jeu.encre(r))
+	tn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tete.add_child(tn)
+	for autre in Jeu.rivaux():
+		if autre != r and not autre.bankrupt:
+			tete.add_child(U.bouton(autre.name, _dossier.bind(autre), "Passer au dossier %s." % Jeu.de(autre.name), 17))
+	tete.add_child(U.bouton("Fermer  ✕", fermer_fenetres, "", 17))
 	v.add_child(tete)
-	var corps := U.vbox(10)
-	v.add_child(_defilant(corps, size.y - 300))
-	var infos := U.hbox(30)
-	var g := U.vbox(2)
-	g.custom_minimum_size.x = 380
-	g.add_child(U.ligne("Valeur de l'entreprise", Fmt.money(r.value())))
-	g.add_child(U.ligne("Usine", "%d voitures par trimestre" % r.capacity))
-	g.add_child(U.ligne("Notoriété", "%d %%" % int(round(r.awareness * 100))))
-	g.add_child(U.ligne("Réputation", "%d / 100" % int(round(r.reputation))))
-	infos.add_child(g)
-	var d := U.vbox(4)
-	d.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var corps := U.vbox(12)
+	v.add_child(_defilant(corps, size.y - 200))
+	var chiffres := U.hbox(12)
+	for x in [["Valeur", Fmt.money(r.value())], ["Usine", "%d par trimestre" % r.capacity], ["Notoriété", "%d %%" % int(round(r.awareness * 100))],
+			["Réputation", "%d / 100" % int(round(r.reputation))]]:
+		var cc := U.vbox(0)
+		cc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cc.add_child(U.label(x[0], 15, S.ENCRE_DOUCE))
+		cc.add_child(U.label(x[1], 20, S.ENCRE, 600))
+		chiffres.add_child(cc)
+	corps.add_child(chiffres)
 	var noms := []
 	for m in r.active_models():
 		noms.append("%s (%s)" % [m.name, Fmt.money(m.price)])
-	d.add_child(U.texte("[b]Gamme :[/b] " + (", ".join(noms) if not noms.is_empty() else "aucun modèle"), 15))
-	d.add_child(U.texte("[b]Recherche :[/b] " + (D.TECH[r.research].name if r.research != null else "aucun programme en cours") + (". Service de sécurité en place." if r.securite else ""), 15))
+	var su := "[b]Gamme :[/b] " + (", ".join(noms) if not noms.is_empty() else "aucun modèle")
+	su += "\n[b]Recherche :[/b] " + (D.TECH[r.research].name if r.research != null else "aucun programme en cours")
 	if K.voit_projets(w, c, r):
 		var projets := []
 		for m in r.in_dev():
 			projets.append("%s, %s, prix visé %s, dans %d trimestre%s" % [m.name, m.spec.label(), Fmt.money(m.price), m.dev_left, "s" if m.dev_left > 1 else ""])
-		d.add_child(U.texte("[b]Projets (notre informateur, jusqu'au %s) :[/b] %s" % [Jeu.date_t(int(c.espions[r.name])), " ; ".join(projets) if not projets.is_empty() else "aucun modèle à l'étude"], 15))
+		su += "\n[b]Projets (notre informateur, jusqu'au %s) :[/b] %s" % [Jeu.date_t(int(c.espions[r.name])), " ; ".join(projets) if not projets.is_empty() else "aucun modèle à l'étude"]
 	else:
-		d.add_child(U.texte("[color=#6b5d4f][b]Projets :[/b] on n'en sait rien. Un espion nous le dirait.[/color]", 15))
-	infos.add_child(d)
-	corps.add_child(infos)
+		su += "      [color=#6b5d4f][b]Projets :[/b] inconnus, un espion nous les dirait.[/color]"
+	corps.add_child(U.texte(su, 16))
 	corps.add_child(U.separateur())
-	corps.add_child(U.titre("Les coups bas", 21, S.BORDEAUX))
-	corps.add_child(_parole("detective", "« Un seul coup par trimestre, et choisissez bien la cible : je vous dis ce qu'il y a à gagner avant que vous payiez. %s »" % ("Notre sécurité nous protège de leurs coups." if c.securite else "Montclair et Adler ne s'en privent pas : un service de sécurité (fenêtre Concessions) nous en protégerait."), 15, 64))
-	corps.add_child(U.texte("[color=#6b5d4f]L'issue est tirée une fois pour toutes : recharger la partie n'y change rien.[/color]", 14))
+	var ligne := U.hbox(12)
+	ligne.add_child(U.titre("Les coups bas", 22, S.BORDEAUX))
+	var regle := U.texte("Un seul coup par trimestre." + (" [color=#a33a2a]Son service de sécurité veille : moins de chances, plus de risques.[/color]" if r.securite else "")
+			+ (" Le nôtre nous protège des leurs." if c.securite else ""), 16)
+	regle.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	ligne.add_child(regle)
+	corps.add_child(ligne)
+	var cartes := U.hbox(14)
+	cartes.set_meta("coups_bas", true)
 	for type in K.TYPES:
-		var ch := K.chiffres(w, c, type, r)
-		var pc := U.panneau(S.PAPIER_CLAIR, 12)
-		var cv := U.vbox(4)
-		pc.add_child(cv)
-		var ht := U.hbox(10)
-		var tt := U.titre(K.NOMS[type], 19)
-		tt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		ht.add_child(tt)
-		ht.add_child(U.label(Fmt.money(ch.get("cout", 0.0)), 19, S.ENCRE, 700))
-		cv.add_child(ht)
-		var txt := ""
-		match type:
-			"espionnage":
-				txt = "Un homme à nous dans son bureau d'études. Réussi : ses projets de modèles connus pendant un an"
-				txt += (", et [b]%s[/b] de recherche gagnés sur %s." % [Fmt.money(ch["gain"]), D.TECH[ch["tech"]].name.to_lower()]) if ch.get("tech", "") != "" else " ; côté technique, il n'a rien que nous n'ayons déjà."
-			"debauchage":
-				txt = "Une offre à l'un de ses ingénieurs. Réussi : son programme de recherche prend du retard"
-				txt += (" (%s perdus)" % Fmt.money(ch["recul"])) if ch.get("recul", 0.0) > 0 else ""
-				txt += (", le nôtre avance de [b]%s[/b]." % Fmt.money(ch["elan"])) if ch.get("elan", 0.0) > 0 else " ; [color=#a33a2a]nous n'avons aucun programme à lui confier[/color]."
-				txt += " Refusé : il reste %s de frais d'approche. Rien d'illégal." % Fmt.money(ch.get("frais_echec", 0.0))
-			"sabotage":
-				txt = "Une nuit, quelques hommes, du sable dans les machines. Réussi : son usine perd [b]%d %%[/b] de sa capacité ce trimestre et paie la remise en état ([b]%s[/b])." % [int(round(100 * ch.get("part", 0.0))), Fmt.money(ch.get("reparation", 0.0))]
-				if int(ch.get("perte", 0)) > 0:
-					txt += " Elle a tourné à %d %% le trimestre dernier : environ [b]%d voitures[/b] de moins pour lui." % [int(round(100 * ch.get("util", 0.0))), int(ch["perte"])]
-				else:
-					txt += " [color=#a33a2a]Elle n'a tourné qu'à %d %% le trimestre dernier : elle a de la marge, il rattraperait sa production ; il ne lui en coûterait que les réparations.[/color]" % int(round(100 * ch.get("util", 0.0)))
-		cv.add_child(U.texte(txt, 15))
-		var risque := "Chance de réussir : [b]%d %%[/b]." % int(round(100 * ch.get("reussite", 0.0)))
-		if ch.get("decouvert", 0.0) > 0:
-			risque += " Risque d'être découvert : [b]%d %%[/b] — alors %s d'amende et %d points de réputation perdus." % [int(round(100 * ch["decouvert"])), Fmt.money(ch.get("amende", 0.0)), int(ch.get("reputation", 0.0))]
-		if ch.get("garde", false):
-			risque += " [color=#a33a2a]Son service de sécurité veille.[/color]"
-		cv.add_child(U.texte(risque, 15))
-		var hb := U.hbox(10)
-		var b := U.bouton_fort("Tenter — %s" % Fmt.money(ch.get("cout", 0.0)), func(): _tenter(type, r), S.BARRE, 16)
-		b.disabled = not ch.get("possible", false)
-		hb.add_child(b)
-		if not ch.get("possible", false):
-			var lr := U.texte("[color=#a33a2a]%s[/color]" % ch.get("raison", ""), 14)
-			lr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			hb.add_child(lr)
-		cv.add_child(hb)
-		corps.add_child(pc)
-	var bf := U.bouton("Fermer", fermer_fenetres, "", 16)
-	bf.size_flags_horizontal = Control.SIZE_SHRINK_END
-	v.add_child(bf)
-	fenetre(v, 940)
+		cartes.add_child(_carte_coup(type, r))
+	corps.add_child(cartes)
+	corps.add_child(U.texte("[color=#6b5d4f]L'issue est tirée une fois pour toutes : recharger la partie n'y change rien. Pour vous protéger des leurs : Direction, « Engager un service de sécurité ».[/color]", 14))
+	fenetre(v, large)
+
+
+## Un coup bas, en une carte : ce qu'on gagne, la chance et le risque en grand, le prix sur le bouton.
+func _carte_coup(type: String, r: T.Company) -> Control:
+	var ch := K.chiffres(Jeu.world, Jeu.joueur, type, r)
+	var pc := U.panneau(S.PAPIER_CLAIR, 14)
+	pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pc.size_flags_stretch_ratio = 1.0
+	var cv := U.vbox(8)
+	pc.add_child(cv)
+	cv.add_child(U.titre(K.NOMS[type], 21))
+	var gain := ""
+	var rate := ""
+	match type:
+		"espionnage":
+			gain = "Ses projets de modèles, connus pendant un an"
+			gain += (", et [b]%s[/b] de recherche gagnés sur %s." % [Fmt.money(ch["gain"]), D.TECH[ch["tech"]].name.to_lower()]) if ch.get("tech", "") != "" else ". Côté technique, il n'a rien que nous n'ayons déjà."
+		"debauchage":
+			gain = "Un de ses ingénieurs passe chez nous. Sa recherche recule"
+			gain += (" de %s" % Fmt.money(ch["recul"])) if ch.get("recul", 0.0) > 0 else ""
+			gain += (", la nôtre avance de [b]%s[/b]." % Fmt.money(ch["elan"])) if ch.get("elan", 0.0) > 0 else ". [color=#a33a2a]Nous n'avons aucun programme à lui confier.[/color]"
+			rate = "S'il refuse : %s de frais. Rien d'illégal." % Fmt.money(ch.get("frais_echec", 0.0))
+		"sabotage":
+			gain = "Son usine perd [b]%d %%[/b] de sa capacité ce trimestre, et %s de réparations." % [int(round(100 * ch.get("part", 0.0))), Fmt.money(ch.get("reparation", 0.0))]
+			if int(ch.get("perte", 0)) > 0:
+				gain += " Environ [b]%d voitures[/b] de moins pour lui." % int(ch["perte"])
+			else:
+				gain += " [color=#a33a2a]Elle ne tourne qu'à %d %% : il rattrapera sa production.[/color]" % int(round(100 * ch.get("util", 0.0)))
+	if ch.get("decouvert", 0.0) > 0:
+		rate = "Si on nous découvre : %s d'amende et %d points de réputation." % [Fmt.money(ch.get("amende", 0.0)), int(ch.get("reputation", 0.0))]
+	var hc := U.hbox(10)
+	for x in [["Chance", ch.get("reussite", 0.0), S.POSITIF], ["Risque", ch.get("decouvert", 0.0), S.NEGATIF]]:
+		var b := U.vbox(0)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.add_child(U.label(x[0], 15, S.ENCRE_DOUCE))
+		b.add_child(U.label("%d %%" % int(round(100 * float(x[1]))) if float(x[1]) > 0 else "aucun", 28, x[2] if float(x[1]) > 0 else S.ENCRE_DOUCE, 700))
+		hc.add_child(b)
+	cv.add_child(hc)
+	cv.add_child(U.texte(gain, 16))
+	if rate != "":
+		cv.add_child(U.texte("[color=#6b5d4f]%s[/color]" % rate, 15))
+	var vide := Control.new()
+	vide.size_flags_vertical = Control.SIZE_EXPAND_FILL       # les trois boutons sur la même ligne, en bas
+	cv.add_child(vide)
+	if not ch.get("possible", false):
+		cv.add_child(U.texte("[color=#a33a2a]%s[/color]" % ch.get("raison", ""), 15))
+	var bt := U.bouton_fort("Tenter — %s" % Fmt.money(ch.get("cout", 0.0)), func(): _tenter(type, r), S.BARRE, 18)
+	bt.disabled = not ch.get("possible", false)
+	cv.add_child(bt)
+	return pc
 
 
 func _tenter(type: String, r: T.Company) -> void:

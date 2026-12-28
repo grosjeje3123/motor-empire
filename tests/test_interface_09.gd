@@ -93,7 +93,7 @@ func _essai() -> void:
 	var rival = jeu.rivaux()[0]
 	txt = _textes(p.calque_fenetres)
 	_verifier("Dossier " + rival.name in txt and "Espionnage industriel" in txt and "Débauchage d'un ingénieur" in txt and "Sabotage de l'usine" in txt
-			and "Chance de réussir" in txt and "Risque d'être découvert" in txt and "on n'en sait rien" in txt, "le dossier %s : trois coups, chances et risques, projets inconnus" % rival.name)
+			and "Chance" in txt and "Risque" in txt and "inconnus, un espion" in txt, "le dossier %s : trois coups, chances et risques, projets inconnus" % rival.name)
 	var tenter := _boutons(p.calque_fenetres, "Tenter")
 	_verifier(tenter.size() == 3, "trois boutons « Tenter »")
 	var ch := K.chiffres(jeu.world, jeu.joueur, "espionnage", rival)
