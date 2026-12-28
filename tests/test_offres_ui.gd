@@ -67,6 +67,18 @@ func _offre(o: Dictionary) -> Dictionary:
 	return o
 
 
+## 0.16a4 : une seule affaire est développée dans la colonne ; si l'offre est repliée, on touche sa ligne.
+func _etudier() -> Button:
+	var b := _bouton(p.decider, "Étudier l'offre")
+	if b != null:
+		return b
+	for x in p.decider.find_children("*", "Button", true, false):
+		if String(x.get_meta("attention_ligne", "")).begins_with("offre:"):
+			x.pressed.emit()
+			return _bouton(p.decider, "Étudier l'offre")
+	return null
+
+
 func _essai() -> void:
 	p = load("res://jeu/principal.tscn").instantiate()
 	root.add_child(p)
@@ -107,7 +119,7 @@ func _essai() -> void:
 	var o := _offre({"type": "flotte", "qui": "maire", "client": "la commune", "body": "break", "qte": 60, "prix": 5000.0, "delai": 3})
 	p._maj()
 	await _attendre()
-	var etudier := _bouton(p.decider, "Étudier l'offre")
+	var etudier := _etudier()
 	_verifier(etudier != null and "À votre attention" in _textes(p.decider), "le panneau montre l'offre avec « Étudier l'offre »")
 	if etudier != null:
 		etudier.pressed.emit()
@@ -124,7 +136,7 @@ func _essai() -> void:
 	p.fermer_fenetres()
 	p._maj()
 	await _attendre()
-	_verifier(_bouton(p.decider, "Étudier l'offre") == null, "l'offre traitée quitte « À votre attention »")
+	_verifier(_etudier() == null, "l'offre traitée quitte « À votre attention »")
 	p._agenda()
 	await _attendre()
 	_verifier("Flotte pour la commune" in _textes(p.calque_fenetres), "la livraison est au calendrier du bureau")
@@ -155,7 +167,7 @@ func _essai() -> void:
 	o = _offre({"type": "outillage", "qui": "directeur_usine", "gain": 0.04, "cout": 1.0e9})
 	p._maj()
 	await _attendre()
-	etudier = _bouton(p.decider, "Étudier l'offre")
+	etudier = _etudier()
 	if etudier != null:
 		etudier.pressed.emit()
 	await _attendre()
@@ -174,7 +186,7 @@ func _essai() -> void:
 	o = _offre({"type": "revendication", "qui": "delegue", "prime": 30000.0})
 	p._maj()
 	await _attendre()
-	etudier = _bouton(p.decider, "Étudier l'offre")
+	etudier = _etudier()
 	if etudier != null:
 		etudier.pressed.emit()
 	await _attendre()
@@ -284,7 +296,7 @@ func _essai() -> void:
 	await _attendre()
 	_verifier(jeu.offres().size() == 1 and int(jeu.offres()[0]["id"]) == int(o["id"]) and jeu.joueur.prets.size() == 1,
 			"la reprise retrouve l'offre en attente et le prêt")
-	_verifier(_bouton(p.decider, "Étudier l'offre") != null, "et le panneau la montre")
+	_verifier(_etudier() != null, "et le panneau la montre")
 	jeu.repondre(int(o["id"]), false)
 
 	print("Décision ▶|")

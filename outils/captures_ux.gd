@@ -1,5 +1,5 @@
 # Captures d'écran d'un parcours de joueur, au format de la tablette, pour un audit d'ergonomie.
-#   xvfb-run -s "-screen 0 2304x1440x24" godot --path . --resolution 2304x1440 -s res://outils/captures_ux.gd -- DOSSIER
+#   xvfb-run -s "-screen 0 2304x1440x24" godot --path . --resolution 2304x1440 -s res://outils/captures_ux.gd -- DOSSIER [grand]
 extends SceneTree
 
 const D = preload("res://moteur/D.gd")
@@ -38,6 +38,9 @@ func _visite() -> void:
 	D.charger()
 	jeu = root.get_node("Jeu")
 	root.get_node("Sons").guide = false
+	if OS.get_cmdline_user_args().size() > 1 and OS.get_cmdline_user_args()[1] == "grand":       # le réglage « Grand texte »
+		root.get_node("Sons").grand_texte = true
+		load("res://jeu/style.gd").echelle_texte = 1.15
 	p = load("res://jeu/principal.tscn").instantiate()
 	root.add_child(p)
 	await _attendre(40)

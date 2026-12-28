@@ -101,6 +101,10 @@ func _essai() -> void:
 		p.fermer_fenetres()
 		# de temps en temps, l'offre est étudiée depuis le panneau
 		if not jeu.offres().is_empty() and hasard.randf() < 0.5:
+			for x in p.decider.find_children("*", "Button", true, false):       # 0.16a4 : une offre repliée s'ouvre d'abord
+				if String(x.get_meta("attention_ligne", "")).begins_with("offre:"):
+					x.pressed.emit()
+					break
 			var b := _boutons(p.decider, "Étudier l'offre", [])
 			if not b.is_empty():
 				b[0].pressed.emit()

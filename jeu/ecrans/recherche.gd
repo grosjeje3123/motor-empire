@@ -242,9 +242,9 @@ func _carte(t: D.Tech) -> Control:
 	if maitrise:
 		bas.add_child(U.label("Maîtrisée", 17, S.POSITIF, 700))
 	elif not tt[0]:
-		bas.add_child(U.label("Brevet de %s : exclusivité en cours" % tt[2].name, 16, S.NEGATIF, 600))
+		bas.add_child(U.label("Brevet %s : exclusivité en cours" % Fmt.de(tt[2].name), 16, S.NEGATIF, 600))
 	else:
-		var cout := "Coût : %s" % Fmt.money(tt[1]) + (" (licence de %s comprise)" % tt[2].name if tt[2] != null else "")
+		var cout := "Coût : %s" % Fmt.money(tt[1]) + (" (licence %s comprise)" % Fmt.de(tt[2].name) if tt[2] != null else "")
 		if fait > 0:
 			cout += " — déjà %s investis" % Fmt.money(fait)
 		if c.rd_budget > 0 and c.research != t.key:       # 0.16a4 : la durée, au budget d'aujourd'hui

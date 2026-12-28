@@ -138,7 +138,7 @@ const LARGEURS := [190, 82, 208, 178, 78, 176, 196]
 
 
 func _case(contenu: Control, i: int, droite := false) -> Control:
-	contenu.custom_minimum_size.x = LARGEURS[i] * (1.0 if S.echelle_texte < 1.05 else 1.04)
+	contenu.custom_minimum_size.x = LARGEURS[i]
 	contenu.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	if contenu is Label:
 		contenu.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -160,7 +160,7 @@ func _deux(haut: String, bas: String, i: int, couleur: Color = S.ENCRE, droite :
 
 
 func _tableau(c: T.Company, w: T.World) -> void:
-	var tete := U.hbox(24)
+	var tete := U.hbox(18)
 	var noms := ["Concession", "Ventes", "Résultat", "Hall", "Remise", "Atelier" if w.apres_vente_actif() else "", ""]
 	for i in noms.size():
 		tete.add_child(_case(U.label(noms[i], 15, S.ENCRE_DOUCE, 600), i, i in [1, 2]))
@@ -182,7 +182,7 @@ func _tableau(c: T.Company, w: T.World) -> void:
 		var frais := E.dealer_fixed(d, w.t)
 		var p := U.panneau(S.PAPIER, 12)
 		p.set_meta("concession", k)
-		var h := U.hbox(24)
+		var h := U.hbox(18)
 		p.add_child(h)
 		var annexes: Array = c.annexes.filter(func(a): return a["q"] == k)
 		h.add_child(_deux(d.name, V._nom_terrain(id) + ("" if annexes.is_empty() else " ; et %s" % ", ".join(annexes.map(func(a): return V._nom_terrain(a["lot"])))), 0))
