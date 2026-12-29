@@ -1778,9 +1778,10 @@ class _Calque:
 			var p: Vector2 = carte.vers_ecran(carte.ville.centre_quartier(q))
 			var fond := S.PAPIER if q != carte.survol else Color("fbf6ea")
 			# la ville : le nom seul ; le commerce : vos ventes ; la concurrence : les parts de chacun
-			var detail := "" if lecture == "ville" else (_ventes(q) if lecture == "commerce" else _parts(q))
+			var detail := "" if lecture == "ville" else (_ventes(q) if lecture == "commerce" else _parts_bref(q))
+			var barre: Array = _parts_barre(q) if lecture == "concurrence" else []
 			poses.append(_etiquette(p, D.DISTRICT[q].name.to_upper(), detail, f, f2, int(15 * lisible * S.echelle_texte), int(14 * lisible * S.echelle_texte),
-					fond, S.OR if q == carte.choix else S.BORD, poses))
+					fond, S.OR if q == carte.choix else S.BORD, poses, S.ENCRE, S.ENCRE_DOUCE, barre))
 		# 0.15a5 : les terrains industriels à prendre, en lecture « industrie »
 		if lecture == "industrie" and Jeu.world.chaine and Jeu.fondee():
 			for cle in carte.ville.terrains_usine:
@@ -1800,7 +1801,7 @@ class _Calque:
 				var su: Dictionary = Us.site(c, usage.substr(11))
 				nom = "%s · %s" % [c.name.to_upper(), String(Us.p()["sites"][usage.substr(11)]["nom"]).to_upper()]
 				l2 = ("%d voitures par trimestre" % int(su["places"])) if int(su["reste"]) == 0 else "en chantier, encore %d trimestre%s" % [int(su["reste"]), "s" if int(su["reste"]) > 1 else ""]
-				if lecture == "ville":
+				if lecture in ["ville", "concurrence"]:
 					l2 = ""
 				var cs: Color = Jeu.couleur(c)
 				poses.append(_etiquette(p, nom, l2, f, f2, int(15 * lisible * S.echelle_texte), int(14 * lisible * S.echelle_texte),
@@ -1810,6 +1811,9 @@ class _Calque:
 				l2 += " · %d atelier%s" % [c.ateliers.size(), "s" if c.ateliers.size() > 1 else ""]
 			if lecture == "ville" and c.capacity > 0:
 				l2 = ""                                              # 0.12a1 : en lecture « ville », le nom suffit
+			elif lecture == "concurrence" and c.capacity > 0:        # 0.16a5 : ici on lit des parts, pas des capacités
+				var pv := _part_ville(c)
+				l2 = "%d %% des ventes de la ville" % int(round(100.0 * pv)) if pv >= 0.0 else ""
 			elif lecture == "industrie" and c == Jeu.joueur and c.capacity > 0:
 				if c.last.has("util"):
 					l2 += " · utilisée à %d %%" % int(round(100.0 * float(c.last["util"])))
@@ -1865,12 +1869,15 @@ class _Calque:
 
 	## Étiquette centrée sous p ; descend tant qu'elle chevauche une étiquette déjà posée. Renvoie son cadre.
 	func _etiquette(p: Vector2, l1: String, l2: String, f: Font, f2: Font, fs: int, fs2: int, fond: Color, bord: Color,
-			poses: Array = [], encre: Color = S.ENCRE, encre2: Color = S.ENCRE_DOUCE) -> Rect2:
+			poses: Array = [], encre: Color = S.ENCRE, encre2: Color = S.ENCRE_DOUCE, barre: Array = []) -> Rect2:
 		ecrits.append([l1, l2])
 		var w := f.get_string_size(l1, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		var w2 := f2.get_string_size(l2, HORIZONTAL_ALIGNMENT_LEFT, -1, fs2).x if l2 != "" else 0.0
 		var lw := maxf(w, w2) + 20
-		var lh := fs + 10 + (fs2 + 4 if l2 != "" else 0)
+		var hb: float = maxf(6.0, fs * 0.5) if not barre.is_empty() else 0.0
+		if hb > 0.0:
+			lw = maxf(lw, fs * 9.0)
+		var lh := fs + 10 + (fs2 + 4 if l2 != "" else 0) + (hb + 6.0 if hb > 0.0 else 0.0)
 		var col: Rect2 = carte.colonne           # une étiquette qui tomberait sous la colonne de gauche glisse à sa droite
 		if col.size.x > 0.0 and p.y > col.position.y - lh and p.y < col.end.y + lh and p.x - lw / 2 < col.end.x + 6.0 and p.x + lw / 2 > col.position.x:
 			p.x = col.end.x + 8.0 + lw / 2
@@ -1879,14 +1886,22 @@ class _Calque:
 		while not libre:
 			libre = true
 			for autre: Rect2 in poses:
-				if r.grow(2).intersects(autre):
-					r.position.y = autre.end.y + 4
+				if r.grow(5).intersects(autre):          # 0.16a5 : un peu d'air entre deux étiquettes
+					r.position.y = autre.end.y + 8
 					libre = false
 		draw_rect(r, fond)
 		draw_rect(r, bord, false, 1.5)
 		draw_string(f, Vector2(r.get_center().x - w / 2, r.position.y + fs + 2), l1, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, encre)
 		if l2 != "":
 			draw_string(f2, Vector2(r.get_center().x - w2 / 2, r.position.y + fs + 5 + fs2), l2, HORIZONTAL_ALIGNMENT_LEFT, -1, fs2, encre2)
+		if hb > 0.0:                             # 0.16a5 : les parts en une barre, aux couleurs des marques
+			var x := r.position.x + 10.0
+			var y := r.end.y - hb - 6.0
+			for m in barre:
+				var l: float = (r.size.x - 20.0) * float(m[1])
+				draw_rect(Rect2(x, y, l, hb), m[0])
+				x += l
+			draw_rect(Rect2(r.position.x + 10.0, y, r.size.x - 20.0, hb), S.ENCRE_DOUCE, false, 1.0)
 		return r
 
 	## Part du joueur dans les ventes du quartier au dernier trimestre (-1 : aucune vente connue).
@@ -1923,21 +1938,48 @@ class _Calque:
 		var n := int(round(mk.get(Jeu.joueur.name, 0.0)))
 		return "vous : %d vente%s · %d %% du marché%s" % [n, "s" if n > 1 else "", int(round(100.0 * part)), ici]
 
-	func _parts(k: String) -> String:
+	## 0.16a5 : le premier du quartier et vous, le reste est dans la barre.
+	func _parts_bref(k: String) -> String:
 		var mk: Dictionary = Jeu.world.market.get(k, {})
 		if not mk.has("n"):
 			return ""
+		var tete = null
+		for m in _parts_barre(k):
+			if tete == null or m[1] > tete[1]:
+				tete = m
+		if tete == null:
+			return "aucune vente"
+		var moi := maxf(0.0, _part_joueur(k))
+		if tete[2] == Jeu.joueur.name:
+			return "vous menez : %d %%" % int(round(100.0 * tete[1]))
+		return "%s %d %% · vous %d %%" % [tete[2], int(round(100.0 * tete[1])), int(round(100.0 * moi))]
+
+	## [couleur, part, nom] de chacun dans les ventes du quartier au dernier trimestre.
+	func _parts_barre(k: String) -> Array:
+		var mk: Dictionary = Jeu.world.market.get(k, {})
 		var total := 0.0
 		for c in Jeu.world.companies:
 			if c != null:
 				total += mk.get(c.name, 0.0)
-		if total <= 0:
-			return "aucune vente"
-		var morceaux := []
-		for c in Jeu.world.companies:
-			if c != null and mk.get(c.name, 0.0) / total >= 0.005:
-				morceaux.append("%s %d %%" % [c.name, int(round(100.0 * mk.get(c.name, 0.0) / total))])
-		return " · ".join(morceaux)
+		var out := []
+		if total > 0.0:
+			for c in Jeu.world.companies:
+				if c != null and mk.get(c.name, 0.0) > 0.0:
+					out.append([Jeu.couleur(c), mk[c.name] / total, c.name])
+		return out
+
+	## Part d'une marque dans les ventes de toute la ville au dernier trimestre (-1 : aucune vente connue).
+	func _part_ville(c) -> float:
+		var a := 0.0
+		var total := 0.0
+		for k in Jeu.world.market:
+			for x in Jeu.world.companies:
+				if x != null:
+					var n: float = Jeu.world.market[k].get(x.name, 0.0)
+					total += n
+					if x == c:
+						a += n
+		return a / total if total > 0.0 else -1.0
 
 
 # ----------------------------------------------------------------------------- circuit d'essai (0.10a12)

@@ -81,6 +81,7 @@ func _essai() -> void:
 	ville.mode_fondation = false
 	p._fondation_voiture()
 	conc = p.ecrans["conception"]
+	conc.dessiner()                                 # 0.16a5 : les projets d'abord ; on passe au dessin
 	await _attendre(12)
 
 	print("Zone fixe")

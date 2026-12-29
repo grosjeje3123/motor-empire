@@ -59,13 +59,15 @@ func _visite() -> void:
 	ville.carte.surlignes = []
 	p._fondation_voiture()
 	var conc = p.ecrans["conception"]
+	await _photo("04_projets")
+	conc.dessiner()
 	conc.body = "berline"
 	conc.engine = "4s"
 	conc.finish = "eco"
 	conc.nom = "Aronde"
 	conc.prix = 5600
 	conc.rafraichir()
-	await _photo("04_premiere_voiture")
+	await _photo("04b_premiere_voiture")
 	conc._lancer()
 	await _attendre()
 	p.fermer_fenetres()

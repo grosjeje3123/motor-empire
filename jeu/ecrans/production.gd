@@ -24,7 +24,7 @@ func _ready() -> void:
 
 
 ## Quatre grands boutons (0.10) : chacun ouvre sa partie de l'usine, sous la chaîne et les chiffres du trimestre.
-const SECTIONS := [["produire", "Produire", "Ce que fabrique chaque modèle, en automatique ou à la main, et le parc des voitures neuves."],
+const SECTIONS := [["produire", "Production", "Ce que fabrique chaque modèle, en automatique ou à la main, et le parc des voitures neuves."],
 		["chaine", "La chaîne", "Les cinq postes : qui retient les autres, les équipes, les machines, la cadence."],
 		["usines", "Usines", "Agrandir l'usine, ou en bâtir une autre sur un terrain de la ville."],
 		["moderniser", "Moderniser", "L'outillage : coût de revient plus bas, contre un chantier."],

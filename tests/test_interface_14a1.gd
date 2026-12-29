@@ -95,11 +95,7 @@ func _essai() -> void:
 	_verifier(not mots.is_empty() and mots[0].get_meta("mot_projet") == false and mots[0].get_theme_color("font_color") == S.NEGATIF, "le mot du premier projet n'est plus en vert")
 	var alertes: Array = _avec_meta(conc, "alerte_equilibre")
 	_verifier(alertes.size() == 1 and "aucune des voitures étudiées n'atteint l'équilibre" in alertes[0].get_parsed_text(), "une alerte en clair au-dessus des choix")
-	var cartes_hautes := true
-	for b in conc.choix.get_child(1).get_children():
-		if b is Button and b.custom_minimum_size.y + 0.5 < b.get_child(0).get_child(0).get_combined_minimum_size().y + 26.0:
-			cartes_hautes = false
-	_verifier(cartes_hautes, "chaque carte de projet a la hauteur de son contenu")
+	_verifier(conc.etape_projets.get_child(0).get_child(0).size.y <= conc.etape_projets.size.y + 1.0, "les fiches des projets tiennent sans défiler")
 	await _photo("1_aucun_projet_a_l_equilibre")
 
 	print("Changer un terrain avant de lancer")

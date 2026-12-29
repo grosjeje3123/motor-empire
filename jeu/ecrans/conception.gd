@@ -25,6 +25,12 @@ var premiere := false
 var ligne := "a"                 # ligne de carrosserie (Jeu.LIGNES) : habillage, sans effet sur les notes
 var _nom_touche := false
 
+## 0.16a5 : la première voiture se fait en deux temps. D'abord un projet, parmi deux fiches chiffrées ou « autre chose » ;
+## ensuite seulement le dessin, avec toute la place. Le joueur peut revenir aux projets tant que la partie n'a pas commencé.
+var dessine := false              # première voiture : le projet est choisi, on dessine
+var etape_projets: PanelContainer
+var zones: Array = []             # les deux colonnes du dessin
+
 ## 0.10a22 (audit 0.10a20) : deux zones. À gauche, fixes : la voiture, son prix, les conséquences et le lancement.
 ## À droite, un seul panneau défile : les choix (lignes entières à toucher), puis la fiche et l'étude.
 const LARGEUR_FIXE := 940.0
@@ -90,6 +96,11 @@ func _ready() -> void:
 	defile.scroll_deadzone = 14          # un doigt qui tremble touche ; un doigt qui glisse fait défiler
 	vd.add_child(defile)
 	add_child(pd)
+	zones = [pf, pd]
+	etape_projets = _colonne(0, S.PAPIER_CLAIR)
+	etape_projets.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	etape_projets.visible = false
+	add_child(etape_projets)
 	_saisie = Timer.new()                # prix tapé au clavier : les prévisions suivent dès qu'on s'arrête d'écrire
 	_saisie.one_shot = true
 	_saisie.wait_time = 0.5
@@ -157,6 +168,7 @@ func _colonne(largeur: float, fond: Color) -> PanelContainer:
 ## Mode fondation : la première voiture sort tout de suite ; on part de la suggestion de l'étude gratuite.
 func premiere_voiture() -> void:
 	premiere = true
+	dessine = false
 	projets = projets_depart()
 	if not projets.is_empty():
 		_appliquer_etude(projets[0]["ligne"])
@@ -180,49 +192,114 @@ func projets_depart() -> Array:
 	return Projets.projets_depart(Jeu.world, Jeu.joueur, Jeu.etude, ligne)
 
 
-func _carte_projet(pr: Dictionary) -> Button:
+## 0.16a5 : passe au dessin, ou revient aux projets.
+func dessiner(oui: bool = true) -> void:
+	dessine = oui
+	rafraichir()
+	if oui:
+		defile.scroll_vertical = 0
+
+
+## « Berline », puis « Berline II » si une Berline est déjà au catalogue : deux voitures ne portent pas le même nom.
+func _nom_libre(n: String) -> String:
+	if Jeu.joueur == null:
+		return n
+	var pris: Array = Jeu.joueur.models.filter(func(m): return not m.retired).map(func(m): return m.name)
+	if not pris.has(n):
+		return n
+	for x in ["II", "III", "IV", "V", "VI", "VII", "VIII", "IX"]:
+		if not pris.has("%s %s" % [n, x]):
+			return "%s %s" % [n, x]
+	return n
+
+
+## La première étape : les projets de l'étude côte à côte, puis « autre chose ». Un toucher suffit pour choisir.
+func _etape_projets() -> void:
+	U.vider(etape_projets)
+	var v := U.vbox(16)
+	etape_projets.add_child(U.defilant(v))
+	v.add_child(U.titre("Par quelle voiture commencer ?", 30, S.BORDEAUX))
+	v.add_child(P.parole("ingenieur", "« J'ai étudié votre clientèle. %s Choisissez, puis nous la dessinerons ensemble : tout pourra encore changer. »" % (
+			"Voici les deux voitures qu'elle achèterait le mieux." if projets.size() > 1 else "Voici la voiture qu'elle achèterait le mieux."), 17, 72))
+	var h := U.hbox(18)
+	h.set_meta("projets", projets.size())
+	for pr in projets:
+		h.add_child(_carte_projet(pr))
+	h.add_child(_carte_libre())
+	v.add_child(h)
+	if not projets.is_empty():
+		v.add_child(_revoir_terrains(not projets[0].get("equilibre", true), float(projets[0]["plan"]["net_rode"])))
+
+
+func _carte_projet(pr: Dictionary) -> Control:
 	var r: Dictionary = pr["ligne"]
 	var pl: Dictionary = pr["plan"]
-	var actif: bool = body == r["body"] and engine == r["engine"] and finish == r["finish"] and is_equal_approx(prix, float(r["price"]))
-	var b := _touche(Vector2(0, 190 + 190 * (S.echelle_texte - 1.0)), actif, func(): _appliquer_etude(r); _modifie())
-	var m := MarginContainer.new()
-	m.set_anchors_preset(Control.PRESET_FULL_RECT)
-	for k in ["margin_left", "margin_right", "margin_top"]:
-		m.add_theme_constant_override(k, 14)
-	var v := U.vbox(3)
-	m.add_child(v)
-	var h := U.hbox(10)
-	h.add_child(U.image(Jeu.image_catalogue(r["body"]), Vector2(120, 70)))
-	var t := U.vbox(0)
-	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	t.add_child(U.titre(D.BODIES[r["body"]].name, 20))
-	t.add_child(U.label("%s · %s · %s" % [D.ENGINES[r["engine"]].name, D.FINISHES[r["finish"]].name.to_lower(), Fmt.money(r["price"])], 16, S.ENCRE_DOUCE))
-	h.add_child(t)
-	v.add_child(h)
+	var p := U.panneau(S.PAPIER, 18)
+	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var v := U.vbox(8)
+	p.add_child(v)
+	var img := U.image(Jeu.image_catalogue(r["body"]), Vector2(0, 190))
+	v.add_child(img)
+	v.add_child(U.titre(D.BODIES[r["body"]].name, 26))
+	v.add_child(U.label("%s · %s" % [D.ENGINES[r["engine"]].name, D.FINISHES[r["finish"]].name.to_lower()], 17, S.ENCRE_DOUCE))
 	# 0.14a1 : vert seulement si le projet tient l'équilibre une fois rodé
-	var lm := U.label(pr["mot"], 16, S.POSITIF if pr.get("equilibre", true) else S.NEGATIF, 700)
+	var lm := U.label(pr["mot"], 17, S.POSITIF if pr.get("equilibre", true) else S.NEGATIF, 700)
 	lm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lm.custom_minimum_size.y = 54
 	lm.set_meta("mot_projet", pr.get("equilibre", true))
 	v.add_child(lm)
-	var g := U.grille(2)
-	g.add_theme_constant_override("h_separation", 26)
-	for x in [U.ligne("Ventes", "%d / trim." % int(round(pl["rode"])), S.ENCRE, 16), U.ligne("Usine", "%s, %d places" % [pl["nom"], pl["cap"]], S.ENCRE, 16),
-			U.ligne("Résultat rodée", "≈ %s" % Fmt.money(pl["net_rode"]), S.POSITIF if pl["net_rode"] >= 0 else S.NEGATIF, 16),
-			U.ligne("Trésorerie", Fmt.money(pl["caisse"]), S.ENCRE, 16)]:
-		x.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		g.add_child(x)
-	v.add_child(g)
-	b.add_child(m)
-	_transparent(m)
-	# 0.14a1 (audit de la 0.13a1) : la carte prend la hauteur de son contenu (190 unités réservées, 194 demandées
-	# pour une berline dans une colonne étroite, davantage en grand texte) ; un mot sur deux lignes ne déborde plus
-	var ajuster := func():
-		if is_instance_valid(b) and is_instance_valid(v):
-			b.custom_minimum_size.y = maxf(190.0, v.get_combined_minimum_size().y + 26.0)
-	v.minimum_size_changed.connect(ajuster)
-	lm.resized.connect(ajuster)
-	ajuster.call_deferred()
-	return b
+	v.add_child(U.separateur())
+	for x in [["Prix de vente", Fmt.money(r["price"]), S.ENCRE], ["Ventes, une fois rodée", "%d par trimestre" % int(round(pl["rode"])), S.ENCRE],
+			["Résultat, une fois rodée", "≈ %s" % Fmt.money(pl["net_rode"]), S.POSITIF if pl["net_rode"] >= 0 else S.NEGATIF],
+			["Usine conseillée", "%s, %d places" % [pl["nom"], pl["cap"]], S.ENCRE], ["Il vous restera", Fmt.money(pl["caisse"]), S.ENCRE]]:
+		v.add_child(U.ligne(x[0], x[1], x[2], 17))
+	v.add_child(U.etire())
+	var b := U.bouton_fort("Choisir %s" % ARTICLES.get(r["body"], "cette voiture"), func(): _appliquer_etude(r); dessiner(), S.VERT, 19)
+	b.set_meta("choisir_projet", r["body"])
+	v.add_child(b)
+	return p
+
+
+const ARTICLES := {"citadine": "la citadine", "berline": "la berline", "break": "le break", "coupe": "le coupé", "utilitaire": "l'utilitaire"}
+
+
+## Le troisième choix : une autre carrosserie, que l'étude ne conseille pas.
+func _carte_libre() -> Control:
+	var p := U.panneau(S.PAPIER_CLAIR, 18)
+	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	p.size_flags_stretch_ratio = 0.8
+	var v := U.vbox(8)
+	p.add_child(v)
+	v.add_child(U.titre("Autre chose", 26))
+	v.add_child(U.texte("Une idée à vous ? Prenez une autre carrosserie. L'étude ne vous la conseille pas en premier ; les prévisions, elles, vous diront tout.", 17))
+	var etudies: Array = projets.map(func(x): return x["ligne"]["body"])
+	for r in Jeu.etude:
+		if etudies.has(r["body"]):
+			continue
+		var b := _touche(Vector2(0, 84), false, func(): _appliquer_etude(r); dessiner())
+		b.toggle_mode = false
+		b.set_meta("choisir_projet", r["body"])
+		var h := U.hbox(12)
+		h.set_anchors_preset(Control.PRESET_FULL_RECT)
+		h.offset_left = 12
+		h.offset_right = -12
+		h.add_child(U.image(Jeu.image_catalogue(r["body"]), Vector2(110, 64)))
+		var net: float = plans_usine(E.make_spec(r["body"], r["engine"], r["finish"], D.ordered_options(r["options"]), Jeu.joueur.passive_techs(),
+				ligne if Jeu.world.lignes_actives() else ""), float(r["price"]))["conseil"]["net_rode"]
+		var vl := U.vbox(0)
+		vl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		vl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		vl.add_child(U.titre(D.BODIES[r["body"]].name, 19))
+		vl.add_child(U.label("≈ %s par trimestre" % Fmt.money(net), 16, S.POSITIF if net >= 0.0 else S.NEGATIF, 600))
+		h.add_child(vl)
+		var lp := U.label(Fmt.money(r["price"]), 17, S.ENCRE_DOUCE, 600)
+		lp.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		h.add_child(lp)
+		b.add_child(h)
+		_transparent(h)
+		v.add_child(b)
+	v.add_child(U.etire())
+	return p
 
 
 ## 0.14a1 (audit de la 0.13a1) : le joueur choisissait ses deux terrains avant de voir ce qu'ils valaient. Ici, au
@@ -260,7 +337,7 @@ func _appliquer_etude(r: Dictionary) -> void:
 	options = r["options"].duplicate()
 	prix = r["price"]
 	if not _nom_touche:
-		nom = NOMS[body]
+		nom = _nom_libre(NOMS[body])
 
 
 ## 0.10a21 (audit 0.10a20) : un réglage du brouillon met le temps en pause (le joueur reprend quand il veut).
@@ -280,11 +357,19 @@ func rafraichir() -> void:
 		return
 	_saisie.stop()
 	_valider_choix()
+	var choisir: bool = premiere and not dessine
+	etape_projets.visible = choisir
+	for z in zones:
+		z.visible = not choisir
+	if choisir:
+		_etape_projets()
+	if not premiere and not _nom_touche and nom != _nom_libre(NOMS[body]):
+		nom = _nom_libre(NOMS[body])          # une voiture de ce nom roule déjà : le projet prend le suivant
 	var spec := _spec()
 	if champ_nom.text != nom:
 		champ_nom.text = nom
 	champ_prix.text = Fmt.entier(prix)
-	etiquette.text = spec.label()
+	etiquette.text = ("Nouveau projet · " if not premiere else "Votre première voiture · ") + spec.label()
 	_voiture()
 	_consequences(spec)
 	var y := defile.scroll_vertical
@@ -398,20 +483,21 @@ func _choix(spec: T.Spec) -> void:
 	reperes.clear()
 	var w := Jeu.world
 	if premiere:
-		choix.add_child(U.texte("Votre première voiture sort [b]dès ce trimestre[/b], sans délai d'étude. L'étude de marché offerte à la fondation en tire %s : touchez-en un, puis changez ce que vous voulez." % ("deux projets" if projets.size() > 1 else "un projet"), 16))
-		if not projets.is_empty():
-			var hp := U.vbox(8)
-			for pr in projets:
-				hp.add_child(_carte_projet(pr))
-			choix.add_child(hp)
-			choix.add_child(_revoir_terrains(not projets[0].get("equilibre", true), float(projets[0]["plan"]["net_rode"])))
+		var hp := U.hbox(12)
+		var br := U.bouton("‹  Revoir les projets", func(): dessiner(false), "Les projets chiffrés par l'étude, et vos deux terrains. Rien n'est perdu : la partie n'a pas commencé.", 16)
+		br.set_meta("revoir_projets", true)
+		hp.add_child(br)
+		var tp := U.texte("Changez ce que vous voulez : elle sort [b]dès ce trimestre[/b], sans délai d'étude.", 16)
+		tp.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		hp.add_child(tp)
+		choix.add_child(hp)
 	_section("carrosserie", "Carrosserie")
 	var g := U.hbox(6)
 	for k in D.BODIES:
 		var bt := _touche(Vector2(0, 116), k == body, func():
 			body = k
 			if not _nom_touche:
-				nom = NOMS[k]
+				nom = _nom_libre(NOMS[k])
 			_modifie())
 		var v := U.vbox(2)
 		v.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -772,8 +858,11 @@ func _lancer() -> void:
 		var m: T.Model = Jeu.joueur.models[int(r["model"])]
 		Jeu.lignes[m.base_name if m.base_name != "" else m.name] = ligne
 		Jeu.change.emit()
+	if r["ok"]:
+		_nom_touche = false                   # le projet suivant reçoit un nom à lui
 	if r["ok"] and premiere:
 		premiere = false
+		dessine = false
 		get_tree().call_group("principal", "debut_partie")
 
 
