@@ -41,8 +41,8 @@ partie de onze ans.
 
 **Le classement**
 - **Un groupe étranger** entre au capital d'un concurrent historique distancé, à partir de 1960 : argent, méthodes, techniques.
-- **Bellandi et Kessler** ont une filiale d'importateur, avec des agents : frais plus légers. Bellandi perdait de l'argent dans
-  toutes les parties.
+- **Bellandi et Kessler** ont une filiale d'importateur, avec des agents : frais plus légers. Bellandi faisait
+  faillite dans trois parties sur quatre.
 - À partir de 1960, tous les constructeurs ont droit au même nombre de modèles que vous.
 
 Mesuré sur des carrières entières (1950–1975), toutes jouées par le programme, vous compris :
