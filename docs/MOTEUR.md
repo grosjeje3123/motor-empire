@@ -722,3 +722,25 @@ Tout est dans `regles_010.essor` et ne vaut que si `World.chaine`.
 - **Suiveurs** : délai de trois trimestres au lieu de la valeur du bloc `suiveurs`.
 
 Mesure : `tests/diag_carrieres.gd` (une ligne JSON par carrière), lue par `outils/mesures/carrieres.py`.
+
+## 37. Règles 0.10 : la percée, les alliances, les filiales (0.16a5)
+
+Tout ne vaut que si `World.chaine`. Données : `regles_010.essor.percee`, `regles_010.essor.alliance`,
+`importateur.filiale`.
+
+- **Percée** (`IA.percee`) : parmi les trois plus gros marchés où la maison n'est pas, la concession et la meilleure
+  voiture pour elle, chiffrées ensemble. Dépense : terrain, étude et places d'usine manquantes. Gain par trimestre : marge
+  de la gamme avec les deux, moins la marge d'aujourd'hui, les frais de la concession et ceux des places. Retenue si le tout se
+  rembourse en 16 trimestres et laisse la réserve en caisse. La fonction ne change rien à l'entreprise : le joueur la voit
+  (`jeu/attention.gd`, `Principal.percee`), les concurrents l'appliquent (`IA._faire_percee`), une fois par an au plus tôt.
+- **L'usine suit la voiture** : `ai_mem["percee_places"]` garde les places prévues ; elles sont achetées le trimestre avant la
+  sortie, au plus ce que la caisse et la moitié du crédit permettent. Jusque-là, pas d'autre concession. Sans cette règle, la
+  nouvelle voiture prenait les places de la gamme de luxe, et la maison allait à la faillite.
+- **Alliances** (`IA.alliances`, après `IA.directions`) : un concurrent historique qui vaut depuis quatre trimestres moins de
+  55 % du premier reçoit un apport (20 % de la valeur du premier, plafonné), un coût de revient ramené à 0,94 au plus, les
+  techniques déjà connues ailleurs et un agrandissement. Une fois par constructeur, quatre ans au moins entre deux.
+- **Filiales** : `frais_siege` et `frais_concessions` allégés pour les importateurs (`siege`, `agents`).
+- **Gamme** : à partir du trimestre 40, `Company.gamme` des concurrents vaut celle du joueur.
+
+Mesures : `tests/diag_detail.gd` (une carrière, tous les deux ans) et `tests/diag_carrosseries.gd` (valeur de chaque
+carrosserie en première voiture), en plus de `tests/diag_carrieres.gd`.

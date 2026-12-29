@@ -1,6 +1,6 @@
 # Motor Empire 0.8 et 0.9 — notes pour la relecture et la session de test
 
-État au 28 décembre 2026, version 0.16-alpha3. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 36.
+État au 29 décembre 2026, version 0.16-alpha5. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 37.
 
 ## Ce que la 0.8 ajoute
 
@@ -18,6 +18,47 @@ partie de onze ans.
 | Transfert de technologie | ingénieur en chef | à partir de 1952, recherche en cours sans brevet | 150 % de ce qui reste à financer ; acquis tout de suite |
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
+
+## Ce que la 0.16a5 apporte : la première voiture, le coupé, un classement plus disputé
+
+**La première voiture en deux étapes**
+- D'abord **le projet** : les deux que l'étude conseille pour vos quartiers, en image, avec prix, ventes, résultat, usine et
+  argent restant ; à côté, les autres carrosseries. Ensuite seulement **le dessin**, avec tous les réglages. On revient aux
+  projets quand on veut.
+- Un projet ne porte plus le nom d'une voiture en vente : « Nouveau projet · Grand Sport II », et le catalogue garde « Grand Sport ».
+
+**La ville**
+- **Parts de marché** : une barre en couleurs sous le nom du quartier, avec le premier et sa part. Les étiquettes voisines
+  (Bourgeois et Touristique) ne se touchent plus.
+- Dans cette lecture, les usines disent leur part des ventes de la ville.
+
+**Le coupé en première voiture**
+- Le défaut : un quartier populaire ne se rembourse qu'avec une voiture populaire, et l'inverse aussi. Les deux étaient
+  chiffrés séparément : une maison de luxe restait dix ans à deux concessions et 160 places, des millions en caisse.
+- **La percée** : à partir de 1953, avec de l'argent d'avance et moins de cinq concessions, le jeu chiffre ensemble le terrain,
+  la voiture et les places d'usine. Si le tout se rembourse, la directrice commerciale vous le propose dans « À votre
+  attention ». Rien ne se fait sans vous. Les concurrents en font aussi, et la presse le dit.
+
+**Le classement**
+- **Un groupe étranger** entre au capital d'un concurrent historique distancé, à partir de 1960 : argent, méthodes, techniques.
+- **Bellandi et Kessler** ont une filiale d'importateur, avec des agents : frais plus légers. Bellandi perdait de l'argent dans
+  toutes les parties.
+- À partir de 1960, tous les constructeurs ont droit au même nombre de modèles que vous.
+
+Mesuré sur des carrières entières (1950–1975), toutes jouées par le programme, vous compris :
+
+| | 0.16a4 (33 parties) | 0.16a5 (36 parties) | Cible |
+|---|---|---|---|
+| Premier en 1955 et encore en 1975 | 61 % | 58 % | 40 à 60 % |
+| Dernier en 1955, premier en 1975 | 18 % | 8 % | 10 à 20 % |
+| Changements durables de premier | 1,6 | 2,1 | 2 à 5 |
+| Constructeurs en vie en 1975 | 3,4 | 3,7 | 3 à 5 |
+| Avance du premier sur le deuxième | × 2,55 | × 1,83 | |
+| Coupé en première voiture : parties gagnées | 0 sur 6 | 3 sur 6 | |
+| Coupé en première voiture : rang moyen | 2,8 | 1,5 | |
+| Faillites de Bellandi | 25 sur 33 | 8 sur 36 | |
+
+Un point reste sous sa cible : le dernier de 1955 ne gagne plus qu'une fois sur douze.
 
 ## Ce que la 0.16a4 apporte : l'audit d'ergonomie de GPT
 
