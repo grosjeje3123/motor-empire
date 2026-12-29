@@ -251,7 +251,7 @@ func _carte_projet(pr: Dictionary) -> Control:
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var v := U.vbox(8)
 	p.add_child(v)
-	var img := U.image(Jeu.image_catalogue(r["body"]), Vector2(0, 190))
+	var img := U.image(Jeu.image_catalogue(r["body"]), Vector2(0, 190 if get_viewport_rect().size.y > 1150.0 * S.echelle_texte else 120))        # écran 16/9 : tout tient sans défiler
 	v.add_child(img)
 	v.add_child(U.titre(D.BODIES[r["body"]].name, 26))
 	v.add_child(U.label("%s · %s" % [D.ENGINES[r["engine"]].name, D.FINISHES[r["finish"]].name.to_lower()], 17, S.ENCRE_DOUCE))

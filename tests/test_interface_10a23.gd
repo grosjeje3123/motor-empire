@@ -90,6 +90,9 @@ func _essai() -> void:
 	var conc = p.ecrans["conception"]
 	await _attendre(10)
 	_verifier(conc.body == "coupe", "ouvrier et bourgeois : l'étude propose un coupé")
+	_verifier("Atelier, 100 places" in _textes(conc), "la fiche du projet annonce déjà l'Atelier")
+	conc.dessiner()                                 # 0.16a5 : les projets d'abord ; on passe au dessin
+	await _attendre(10)
 	var tx := _textes(conc)
 	_verifier("Usine conseillée" in tx and "Atelier · 100 places" in tx, "le bureau d'études annonce l'usine conseillée (Atelier)")
 	_verifier(_boutons(conc, "Continuer : dimensionner l'usine").size() == 1, "le bouton mène à l'usine")

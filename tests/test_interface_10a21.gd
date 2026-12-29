@@ -89,7 +89,7 @@ func _essai() -> void:
 
 	print("Bureau d'études : le premier résultat de l'entreprise")
 	var conc = p.ecrans["conception"]
-	conc.rafraichir()
+	conc.dessiner()                                 # 0.16a5 : les projets d'abord ; on passe au dessin
 	await _attendre()
 	var tx: Array = _textes(conc, [])
 	_verifier(tx.has("Résultat de l'entreprise au 1er trimestre") and tx.has("Trésorerie après lancement") and tx.has("Frais fixes de l'entreprise"),

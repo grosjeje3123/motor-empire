@@ -95,7 +95,7 @@ func _essai() -> void:
 	_verifier(not mots.is_empty() and mots[0].get_meta("mot_projet") == false and mots[0].get_theme_color("font_color") == S.NEGATIF, "le mot du premier projet n'est plus en vert")
 	var alertes: Array = _avec_meta(conc, "alerte_equilibre")
 	_verifier(alertes.size() == 1 and "aucune des voitures étudiées n'atteint l'équilibre" in alertes[0].get_parsed_text(), "une alerte en clair au-dessus des choix")
-	_verifier(conc.etape_projets.get_child(0).get_child(0).size.y <= conc.etape_projets.size.y + 1.0, "les fiches des projets tiennent sans défiler")
+	_verifier(conc.etape_projets.get_child(0).get_child(0).size.y <= conc.etape_projets.size.y + 1.0, "les fiches des projets tiennent sans défiler (%d pour %d)" % [conc.etape_projets.get_child(0).get_child(0).size.y, conc.etape_projets.size.y])
 	await _photo("1_aucun_projet_a_l_equilibre")
 
 	print("Changer un terrain avant de lancer")

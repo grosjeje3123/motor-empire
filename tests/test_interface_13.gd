@@ -110,6 +110,8 @@ func _essai() -> void:
 	_verifier(p.fenetre_ouverte == "etudes" and p.courant == "conception" and p.cadre.visible and not p.retour_ville.visible,
 			"la première voiture se dessine dans la fenêtre du bureau d'études, sans sortie possible")
 	var conc = p.ecrans["conception"]
+	conc.dessiner()                                 # 0.16a5 : les projets d'abord ; on passe au dessin
+	await _attendre()
 	txt = _textes(conc)
 	_verifier("Ligne Moderne" in txt and "Ligne Élégance" in txt, "deux lignes de carrosserie proposées")
 	conc.body = "break"
