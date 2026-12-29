@@ -1596,7 +1596,7 @@ func _ecran_titre() -> void:
 	v.add_child(U.bouton("Toutes les sauvegardes…", _sauvegardes, "Vos trois emplacements, et pour chaque partie ses derniers trimestres et le début de chaque décennie.", 18))
 	v.add_child(U.bouton("Musée automobile", musee, "Toutes vos marques, partie après partie : leurs voitures, leurs records, leurs unes.", 18))
 	v.add_child(U.bouton("Options : son, saisons sur la ville", _options, "", 19))
-	v.add_child(U.bouton("Guide du joueur : ce qu'on peut faire, et ce que la démonstration ne fait pas", _guide, "", 18))
+	v.add_child(U.bouton("Guide du joueur", _guide, "", 18))
 	v.add_child(U.bouton("Quitter", func(): get_tree().quit(), "", 19))
 	# 0.10a13 : sur grand écran, le menu à gauche, la ville qui vit à droite
 	fenetre(v, 620, false, Vector2(0.27, 0.5) if size.x >= 1500.0 else Vector2(0.5, 0.42))
@@ -1964,7 +1964,7 @@ const GUIDE := [
 	["L'histoire à la une", "Suez, Mai 68, le choc pétrolier… Quand un événement compte, [b]L'Écho[/b] sort une édition spéciale : ce qui change dans le pays, ce que cela vous coûte ou vous rapporte ce trimestre, et ce que vivent vos concurrents. S'il y a une décision à prendre, elle est dessous."],
 	["Le Tour et le meeting", "Tous les trois ou quatre ans, le Tour cycliste traverse la ville en juillet, sur un parcours à chaque fois différent : rues fermées, foule, caravane, peloton. En août, d'autres années, un meeting aérien. Un bandeau propose d'aller voir ; vos comptes n'en dépendent pas."],
 	["À votre attention", "À gauche, ce que le trimestre vous demande, du plus grave au plus léger : [b]rouge[/b] ce qui vous coûte de l'argent ou expire, [b]orange[/b] ce qui mérite un regard, [b]vert[/b] une occasion. La plus pressée est ouverte ; touchez une autre ligne pour l'ouvrir. Son bouton mène à la décision, et la ligne s'en va quand c'est réglé. « Vu » la met de côté pour un an et demi. [b]Tout le courrier[/b] montre le reste, avec le calendrier."],
-	["Rien n'est joué", "À partir de 1953, les directions des autres constructeurs passent. Un premier de la classe [b]s'endort[/b] volontiers : il garde ses prix et ses vieux modèles. Un dernier change de patron et [b]ose[/b] : une nouveauté par an, plus de recherche et de publicité. Les nouvelles l'annoncent, et la fenêtre Concurrents le rappelle.\n· Une marque qui vend plus d'une voiture sur trois en ville finit par [b]lasser[/b] : il faut alors aller chercher des clients à l'étranger.\n· En 1960, 1965 et 1971, la commune accorde à chaque constructeur [b]un agrandissement de plus[/b], sauf à qui tient déjà quatre dixièmes du marché."],
+	["Rien n'est joué", "À partir de 1953, les directions des autres constructeurs passent. Un premier de la classe [b]s'endort[/b] volontiers : il garde ses prix et ses vieux modèles. Un dernier change de patron et [b]ose[/b] : une nouveauté par an, plus de recherche et de publicité. Les nouvelles l'annoncent, et la fenêtre Concurrents le rappelle.\n· Une marque qui vend plus d'une voiture sur trois en ville finit par [b]lasser[/b] : il faut alors aller chercher des clients à l'étranger.\n· Une maison qui ne sert que deux ou trois quartiers et dont [b]la caisse dort[/b] tente une [b]percée[/b] : un quartier de plus et la voiture qu'il demande, ensemble, parce que l'un sans l'autre ne paie pas. Vos concurrents le font ; quand l'occasion existe pour vous, elle est dans « À votre attention ».\n· À partir de 1960, un [b]groupe étranger[/b] peut entrer au capital d'un concurrent que le premier a distancé : argent, méthodes, techniques. L'avance d'hier ne suffit plus.\n· En 1960, 1965 et 1971, la commune accorde à chaque constructeur [b]un agrandissement de plus[/b], sauf à qui tient déjà quatre dixièmes du marché."],
 	["Ce que le jeu ne fait pas encore", "· Une seule carte, mais six visages de ville tirés au sort, comme les quartiers et la première voiture de vos concurrents.\n· L'emplacement de la [b]première usine[/b] est imposé ; les suivantes se choisissent.\n· Une seule voiture par carrosserie, cinq au plus ; une seule couleur par marque.\n· À l'étranger, vos concurrents de la ville ne se voient pas : ils comptent parmi les rivaux du pays.\n· Les montants sont en [b]francs[/b], à l'échelle du nouveau franc de 1960 pendant toute la partie : avant 1960, on comptait en anciens francs, cent fois plus (une petite voiture valait alors plus de 400 000 F).\n· Les bruits et la musique sont synthétisés."],
 ]
 
@@ -2837,6 +2837,7 @@ func _faire(f: Array) -> void:
 		"salon": salon()
 		"offre": _fenetre_offre(O.trouver(Jeu.world, Jeu.joueur, int(f[1])))
 		"enchere": enchere(f[1])
+		"percee": percee()
 		"usine": _usine_section(f[1])
 		"ecran": _vers(f[1])
 		"commande":
@@ -3291,6 +3292,59 @@ var _mise := 0.0                 # la dernière mise du joueur, et celle du conc
 var _contre := 0.0
 
 ## Un terrain que deux constructeurs veulent : le concurrent suit, ou se retire. Rien n'est payé avant l'adjudication.
+## 0.16a5 : la percée, chiffres en main : le quartier, la voiture qu'il demande, ce que les deux rapportent ensemble. Le
+## joueur achète le terrain et dessine la voiture lui-même ; la fenêtre ouvre l'un et prépare l'autre.
+func percee() -> void:
+	var x: Dictionary = Attention.percee(Jeu.world, Jeu.joueur)
+	if x.is_empty():
+		return
+	var spec: T.Spec = x["spec"]
+	var ou: String = D.DISTRICT[x["q"]].name
+	var rv := En.rival(Jeu.world, Jeu.joueur, x["lot"])        # un concurrent veut aussi ce terrain : il part aux enchères
+	var v := U.vbox(12)
+	v.add_child(U.titre("Une percée : %s" % ou, 28, S.BORDEAUX))
+	v.add_child(_parole("directrice", "« Une concession %s ne se paierait pas avec nos voitures d'aujourd'hui, et %s ne se vendrait pas sans elle. Ensemble, si. %s ; la voiture suivra en trois trimestres. »" % [
+			O.dans(x["q"]), String(D.REGLES_010["suiveurs"]["noms"].get(spec.body, "une voiture")),
+			"Le terrain d'abord, avant qu'un autre le prenne" if rv.is_empty() else "%s veut aussi ce terrain : il faudra enchérir" % rv["qui"].name], 16, 84, 700))
+	var h := U.hbox(12)
+	var img := U.image(Jeu.image_catalogue(spec.body), Vector2(230, 140))
+	h.add_child(img)
+	var g := U.vbox(4)
+	g.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	g.add_child(U.ligne("La voiture", "%s, %s" % [D.BODIES[spec.body].name, D.ENGINES[spec.engine].name]))
+	g.add_child(U.ligne("Son prix de vente", Fmt.money(x["prix"])))
+	g.add_child(U.ligne("Le terrain", "%s, %s" % [Fmt.money(x["terrain"]), Jeu.adresse(x["lot"])]))
+	g.add_child(U.ligne("L'étude", Fmt.money(x["dev"])))
+	if int(x["places"]) > 0:
+		g.add_child(U.ligne("L'usine", "%d places de plus, %s" % [int(x["places"]), Fmt.money(x["usine"])]))
+	h.add_child(g)
+	v.add_child(h)
+	var t := U.hbox(8)
+	t.add_child(U.case_chiffre("En tout", Fmt.money(float(x["terrain"]) + float(x["dev"]) + float(x["usine"])), "terrain, étude et usine" if int(x["places"]) > 0 else "terrain et étude", S.ENCRE, 21))
+	t.add_child(U.case_chiffre("Et cela rapporte", Fmt.money(roundf(float(x["gain"]) / 1000.0) * 1000.0), "par trimestre, frais payés", S.POSITIF, 21))
+	t.add_child(U.case_chiffre("Remboursé en", "%d trimestres" % int(x["retour"]), "après la sortie de la voiture", S.ENCRE, 21))
+	v.add_child(t)
+	v.add_child(U.texte("[color=#6b5d4f]Prévision d'une voiture rodée, face aux gammes d'aujourd'hui. L'usine s'agrandit depuis sa fenêtre, quand la voiture approche.[/color]", 15))
+	var bas := U.hbox(10)
+	for b in [U.bouton("Voir le terrain", func(): fermer_fenetres(); montrer_en_ville("lot:" + String(x["lot"])), "", 17),
+			U.bouton("Préparer la voiture", func(): fermer_fenetres(); aller("conception"); ecrans["conception"].preparer(spec, float(x["prix"])), "Le bureau d'études ouvre ce projet ; vous le changez comme vous voulez.", 17)]:
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bas.add_child(b)
+	var ok := U.bouton_fort("Acheter le terrain et préparer la voiture" if rv.is_empty() else "Participer aux enchères", func():
+		fermer_fenetres()
+		if not rv.is_empty():
+			enchere(x["lot"])
+		elif Jeu.ouvrir_sur(x["lot"], x["q"]).get("ok", false):
+			aller("conception")
+			ecrans["conception"].preparer(spec, float(x["prix"])), S.VERT, 17)
+	ok.set_meta("percee", x["q"])
+	ok.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bas.add_child(ok)
+	v.add_child(bas)
+	v.add_child(U.bouton("Plus tard", fermer_fenetres, "L'idée reste dans votre courrier.", 16))
+	fenetre(v, 860)
+
+
 func enchere(lot: String) -> void:
 	_mise = 0.0
 	_contre = E.prix_terrain(Jeu.world, Jeu.joueur, lot)
@@ -3430,6 +3484,8 @@ func _dossier(r: T.Company) -> void:
 		noms.append("%s (%s)" % [m.name, Fmt.money(m.price)])
 	var su := "[b]Gamme :[/b] " + (", ".join(noms) if not noms.is_empty() else "aucun modèle")
 	su += "\n[b]Recherche :[/b] " + (D.TECH[r.research].name if r.research != null else "aucun programme en cours")
+	if r.ai_mem.has("alliance_t"):                 # 0.16a5
+		su += "\n[b]Allié[/b] à %s depuis %d : ses méthodes abaissent son coût de revient de 6 %%." % [r.ai_mem.get("alliance", "un groupe étranger"), D.START_YEAR + int(r.ai_mem["alliance_t"]) / 4]
 	if K.voit_projets(w, c, r):
 		var projets := []
 		for m in r.in_dev():

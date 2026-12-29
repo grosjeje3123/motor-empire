@@ -1,4 +1,4 @@
-# Motor Empire — démonstration 1950-1960 (Godot 4.4), version 0.9-alpha8
+# Motor Empire — 1950-1960 (démonstration) et 1950-1975 (jeu complet), Godot 4.4, version 0.16-alpha5
 
 Jeu de gestion de constructeur automobile, successeur spirituel de *Car Tycoon*.
 Wild Minerva Studio, nom de travail.
@@ -28,12 +28,13 @@ Pour publier sur Google Play, la cible Android 16 (API 36) demandera l'export Gr
 
 ## Jouer
 
-- **La ville d'abord** (0.8a13) : la ville reste en plein écran. En bas, la **barre des bâtiments** : Usine (avec
-  sa chaîne animée), Bureau d'études (dessiner une voiture ; recherche en trois sous-catégories), Concessions
-  (marque, publicité, réseau), Catalogue, Banque, Équipe. Chaque bâtiment s'ouvre en fenêtre par-dessus la ville.
-- **Fondation** : nom de la marque, **couleur** (huit teintes d'époque) et **emblème**, taille de l'usine, **difficulté**, puis **deux terrains précis** pour les
+- **La ville d'abord** : la ville reste en plein écran. En bas, huit entrées : Ville, Direction (cap, équipe, concurrents),
+  Études (dessiner une voiture, recherche), Usine, Commerce (concessions, publicité, étranger), Catalogue (prix, restylages),
+  Finances, Journal. À gauche, « À votre attention » : la décision la plus pressée, développée, et les autres en une ligne.
+- **Fondation** : nom de la marque, **couleur** (huit teintes d'époque) et **emblème**, **difficulté** et durée, puis **deux terrains précis** pour les
   concessions, dans deux quartiers différents (un toucher sur un quartier s'en approche et liste ses terrains ;
-  un toucher sur un terrain encadré le choisit), puis la première voiture, préréglée par l'étude de marché offerte.
+  un toucher sur un terrain encadré le choisit), puis la première voiture en deux étapes (un projet chiffré, puis le dessin),
+  et l'usine à sa mesure.
 - **Difficulté** : votre usine neuve produit 12 % (facile), 7 % (normal) ou 0 % (difficile) moins cher que
   celles des concurrents. C'est le seul effet du niveau.
 - **Trois constructeurs** : vous, **Montclair** (populaire, déjà installé, volumes et prix serrés) et
@@ -79,7 +80,7 @@ Pour publier sur Google Play, la cible Android 16 (API 36) demandera l'export Gr
 - **Sons** : quatre ambiances se mêlent selon ce que montre la carte (ville, bord de mer, usines, campagne), et
   l'interface a ses bruits (machine à écrire et caisse du trimestre, téléphone d'une offre, tampon, chantier,
   klaxon d'une nouvelle voiture). Volume et coupure dans le **Menu**. Tous les sons sont synthétisés
-  (`outils/sons/generer_sons.py`) ; pas encore de musique.
+  (`outils/sons/generer_sons.py`), la musique aussi.
 - **Monnaie** : le jeu compte en **francs** (« F »), à l'échelle du nouveau franc de 1960 pendant toute la partie
   (avant 1960, les prix réels étaient en anciens francs, cent fois plus grands). Le moteur seul, pour les tests et
   les scénarios de référence, écrit toujours « € » (`Fmt.symbole`).

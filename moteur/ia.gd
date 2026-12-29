@@ -235,6 +235,11 @@ static func essor(world: T.World) -> Dictionary:
 ## 0.16a1 : les directions des concurrents passent. Un numéro un s'endort plus volontiers, un dernier ose davantage ; la
 ## presse l'annonce, c'est au joueur d'en profiter. Appelé au début de chaque trimestre ; tiré de la graine de la partie.
 static func directions(world: T.World) -> void:
+	var pg: Dictionary = essor(world).get("percee", {})
+	if not pg.is_empty() and world.t >= int(pg["gamme_t"]):        # 0.16a5 : la même gamme pour tous
+		for c in world.companies:
+			if c.is_ai and c.gamme == 0:
+				c.gamme = int(D.REGLES_010.get("gamme", 0))
 	var p: Dictionary = essor(world).get("formes", {})
 	if p.is_empty() or world.t < int(p["des_t"]):
 		return
@@ -460,6 +465,9 @@ static func ai_decide(world: T.World, c: T.Company) -> void:
 		_choisir_industrie(world, c, need)
 		if forme != "endormi":
 			_batir_ailleurs(world, c, need)
+
+	if not en_repli and earning and forme != "endormi":
+		_faire_percee(world, c, mem)
 
 	# Nouveau modèle
 	var active := c.active_models()
@@ -779,7 +787,7 @@ const LOT_PAYBACK := 20.0
 
 
 static func _open_on_lot(world: T.World, c: T.Company, mem: Dictionary) -> void:
-	if c.active_models().is_empty() or world.t - int(mem.get("dealer_t", -8)) < 4:
+	if c.active_models().is_empty() or world.t - int(mem.get("dealer_t", -8)) < 4 or mem.has("percee_places"):      # 0.16a5 : l'argent de l'usine n'est pas à prendre
 		return
 	var base: float = E.forecast(world, c)[1]
 	var best = null
@@ -801,6 +809,144 @@ static func _open_on_lot(world: T.World, c: T.Company, mem: Dictionary) -> void:
 		E.open_dealer(c, best[1], best[2], best[3])
 		E.noter_terrain(world, c, best[2], best[3])
 		mem["dealer_t"] = world.t
+
+
+## 0.16a5 : un groupe étranger entre au capital du concurrent distancé (regles_010.essor.alliance). Appelé chaque trimestre.
+static func alliances(world: T.World) -> void:
+	var p: Dictionary = essor(world).get("alliance", {})
+	if p.is_empty() or world.t < int(p["des_t"]) or world.t + 8 > world.end_t:
+		return
+	var rang: Array = world.active()
+	rang.sort_custom(func(x, y): return x.value() > y.value())
+	if rang.size() < 2:
+		return
+	var tete: float = rang[0].value()
+	var faites := 0
+	var derniere := -99
+	for c in world.companies:
+		if c.ai_mem.has("alliance_t"):
+			faites += 1
+			derniere = maxi(derniere, int(c.ai_mem["alliance_t"]))
+	var choisi: T.Company = null
+	for c in rang.slice(1):
+		if not c.is_ai or (world.has_meta("joueur_auto") and c == world.companies[0]) or c.ai_mem.get("importateur", false):
+			continue
+		if c.value() >= float(p["ecart"]) * tete:
+			c.ai_mem.erase("distance")
+			continue
+		c.ai_mem["distance"] = int(c.ai_mem.get("distance", 0)) + 1
+		if choisi == null and int(c.ai_mem["distance"]) >= int(p["patience"]) and not c.ai_mem.has("alliance_t"):
+			choisi = c
+	if choisi == null or world.t - derniere < int(p["delai"]):
+		return
+	var groupe: String = p["groupes"][(absi(hash(world.seed)) + faites) % p["groupes"].size()]
+	var apport: float = roundf(minf(float(p["apport"]) * tete, float(p["apport_maxi"]) * E.wage(world.t) / E.wage(0)) / 100000.0) * 100000.0
+	choisi.ai_mem["alliance_t"] = world.t
+	choisi.ai_mem["alliance"] = groupe
+	choisi.cash += apport
+	var rendu: float = minf(choisi.debt, choisi.cash)
+	choisi.debt -= rendu
+	choisi.cash -= rendu
+	choisi.over_limit = 0
+	choisi.cost_mult = minf(choisi.cost_mult, float(p["cout"]))
+	choisi.agrandissements = maxi(0, choisi.agrandissements - 1)
+	for t in D.TECHS:
+		if not choisi.techs.has(t.key) and world.companies.any(func(c): return c != null and c != choisi and c.techs.has(t.key)) and E.tech_terms(world, choisi, t.key)[0]:
+			choisi.techs.append(t.key)
+			if choisi.research == t.key:
+				choisi.research = null
+	choisi.ai_mem["forme"] = "audace"
+	choisi.ai_mem["forme_fin"] = world.t + 20
+	world.news.append("%s%s entre au capital %s : il apporte %s, ses méthodes et ses techniques. La course est relancée." % [groupe.left(1).to_upper(), groupe.substr(1), Fmt.de(choisi.name), Fmt.money(apport)])
+
+
+## 0.16a5 : une concession et la voiture qu'elle demande, chiffrées ensemble (regles_010.essor.percee). Renvoie {q, lot,
+## terrain, spec, prix, dev, places et usine (ce qu'il faut ajouter à l'usine pour servir tout le monde, et son prix), gain
+## (marge en plus par trimestre, frais de la concession et de ces places déduits), retour (trimestres)}, ou
+## {} si rien ne se rembourse. Ne change rien à l'entreprise.
+static func percee(world: T.World, c: T.Company) -> Dictionary:
+	var p: Dictionary = essor(world).get("percee", {})
+	if p.is_empty() or world.t < int(p["des_t"]) or c.dealers.is_empty() or c.dealers.size() >= int(p["concessions"]) or not c.in_dev().is_empty() \
+			or c.cash < float(p["caisse"]) * E.wage(world.t) / E.wage(0) or world.end_t - world.t < int(p["retour"]) + D.DEV_QUARTERS:
+		return {}
+	var corps: Array = D.BODIES.keys().filter(func(b): return E.replaced_by(c, b) == null)
+	if corps.is_empty():
+		return {}
+	var ou := []
+	for d in D.DISTRICTS:
+		if not c.dealers.has(d.key):
+			var libres := E.free_lots(world, d.key)
+			if not libres.is_empty():
+				ou.append([world.acheteurs(d) * world.budget_de(d), d, libres[0]])
+	ou.sort_custom(func(x, y): return x[0] > y[0])
+	var base: float = E.forecast(world, c)[1]
+	var best := {}
+	for x in ou.slice(0, int(p["quartiers"])):
+		var d: D.District = x[1]
+		c.lots[d.key] = x[2]
+		var dl: Array = c.dealers + [d.key]
+		var f = best_design(world, c, dl, corps)
+		var avec: float = E.forecast(world, c, null, dl)[1]
+		c.lots.erase(d.key)
+		if f == null:
+			continue
+		c.lots[d.key] = x[2]
+		var unites: float = D.psum(E.forecast(world, c, null, dl, [[f[1], f[2]]])[0].values())
+		c.lots.erase(d.key)
+		# sans les places pour la fabriquer, la voiture ne rapporte rien : elles sont dans la dépense
+		var places: int = int(ceil(maxf(0.0, 1.1 * unites - c.capacity - c.pending_capacity) / 10.0)) * 10
+		if places > 0 and c.industrie == "" and E.importateur(world, c).is_empty() and E.agrandissements_restants(world, c) == 0:
+			continue
+		places = mini(maxi(places, 50) if places > 0 else 0, E.pas_maxi_usine(world))
+		var usine: float = places * (float(E.importateur(world, c).get("cout_place", D.CAPEX_UNIT)))
+		var part_usine: float = float(E.importateur(world, c).get("part_usine", 1.0))
+		var gain: float = avec - base + float(f[0]) - E.dealer_fixed(d, world.t) - places * D.FACTORY_FIXED * E.wage(world.t) * part_usine
+		var terrain: float = E.dealer_cost(world, x[2])
+		var dev: float = E.cout_dev(world, c, f[1])
+		var tout: float = terrain + dev + usine
+		if gain <= 0.0 or gain * float(p["retour"]) < tout or c.cash < tout + float(p["reserve"]) * E.wage(world.t) / E.wage(0):
+			continue
+		if best.is_empty() or gain > float(best["gain"]):
+			best = {"q": d.key, "lot": x[2], "terrain": terrain, "spec": f[1], "prix": f[2], "dev": dev, "places": places, "usine": usine, "gain": gain, "retour": int(ceil(tout / gain))}
+	return best
+
+
+## Un concurrent fait sa percée : la concession ouvre, la voiture est mise à l'étude, et la presse le dit.
+static func _faire_percee(world: T.World, c: T.Company, mem: Dictionary) -> void:
+	var p: Dictionary = essor(world).get("percee", {})
+	# l'usine grandit pour l'arrivée de la voiture : sinon elle prend les places de celles qui font vivre la maison
+	var pl := int(mem.get("percee_places", 0))
+	if pl > 0 and c.in_dev().all(func(m): return m.dev_left <= 1):
+		mem.erase("percee_places")
+		if E.importateur(world, c).is_empty():
+			var moyens: float = c.cash + 0.5 * maxf(0.0, c.credit_line() - c.debt) - 100000.0
+			pl = mini(pl, int(moyens / D.CAPEX_UNIT / 10.0) * 10)
+			if c.pending_capacity == 0 and E.agrandissements_restants(world, c) != 0 and pl >= 50:
+				E.buy_capacity(c, pl)
+				c.agrandissements += 1
+		elif c.pending_capacity == 0:
+			var im: Dictionary = E.importateur(world, c)
+			var plus: int = mini(pl, int(im["contingent"]) - c.capacity)
+			var prix: float = plus * float(im["cout_place"])
+			if plus > 0 and c.cash > prix:
+				c.cash -= prix
+				c.factory_book += prix
+				c.pending_capacity += plus
+				E.book(c, "capex", prix)
+	if p.is_empty() or world.t % 4 != absi(hash(c.name)) % 4 or world.t - maxi(int(mem.get("model_t", -99)), int(mem.get("dealer_t", -99))) < int(p["delai"]):
+		return
+	var x := percee(world, c)
+	if x.is_empty():
+		return
+	E.open_dealer(c, x["q"], x["lot"], x["terrain"])
+	E.noter_terrain(world, c, x["lot"], x["terrain"])
+	mem["dealer_t"] = world.t
+	E.order_model(world, c, ai_name(c, x["spec"]), x["spec"], x["prix"])
+	mem["model_t"] = world.t
+	mem["percees"] = int(mem.get("percees", 0)) + 1
+	mem["percee_places"] = int(x["places"])
+	world.news.append("%s sort de ses quartiers : une concession %s, et %s à l'étude pour ses habitants." % [c.name, O.dans(x["q"]),
+			String(D.REGLES_010["suiveurs"]["noms"].get(x["spec"].body, "une voiture"))])
 
 
 ## Règles 0.7 : un terrain pour chaque concession de départ, le meilleur pour la première voiture une

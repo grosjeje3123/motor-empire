@@ -13,6 +13,7 @@ const Ex = preload("res://moteur/export.gd")
 const Bq = preload("res://moteur/banques.gd")
 const En = preload("res://moteur/encheres.gd")
 const Cf = preload("res://moteur/carrefours.gd")
+const IA = preload("res://moteur/ia.gd")
 const Fmt = preload("res://moteur/fmt.gd")
 
 const RAPPEL := 6                    # une ligne vue revient au bout de tant de trimestres si rien n'a changé
@@ -71,7 +72,11 @@ static func liste(jeu, tout: bool = false) -> Array:
 	var neufs: Array = jeu.nouveaux_programmes()
 	if not neufs.is_empty() and c.research != null:
 		l.call(0, "neufs:%d" % w.t, "Le bureau d'études peut maintenant travailler sur [b]%s[/b]." % ", ".join(neufs.map(func(x): return x.name)), "Voir la recherche", ["ecran", "recherche"])
-	if c.active_models().size() == 1 and c.in_dev().is_empty() and w.t >= 4:
+	var pc := percee(w, c)
+	if not pc.is_empty():
+		l.call(0, "percee:" + String(pc["q"]), "Votre caisse dort. Une concession %s et %s, ensemble, rapporteraient environ [b]%s[/b] par trimestre." % [O.dans(pc["q"]),
+				String(D.REGLES_010["suiveurs"]["noms"].get(pc["spec"].body, "une voiture")), Fmt.money(roundf(float(pc["gain"]) / 1000.0) * 1000.0)], "Étudier cette percée", ["percee"])
+	if pc.is_empty() and c.active_models().size() == 1 and c.in_dev().is_empty() and w.t >= 4:
 		l.call(0, "une_seule", "Une seule voiture au catalogue : une deuxième carrosserie toucherait d'autres clients.", "Dessiner une voiture", ["ecran", "conception"])
 	if w.chaine:
 		for x in Ex.pays():
@@ -99,6 +104,19 @@ static func liste(jeu, tout: bool = false) -> Array:
 	return out
 
 
+## 0.16a5 : la percée que l'argent qui dort permettrait (IA.percee, la même que pour les concurrents), cherchée une fois
+## par trimestre et par état de la maison.
+static var _percee := {}
+
+
+static func percee(w: T.World, c: T.Company) -> Dictionary:
+	var cle := [w.get_instance_id(), w.t, c.dealers.size(), c.active_models().size(), c.in_dev().size()]
+	if _percee.get("cle", []) != cle:
+		_percee = {"cle": cle, "x": IA.percee(w, c)}
+	var x: Dictionary = _percee["x"]
+	return x if not x.is_empty() and E.lot_owner(w, x["lot"]) == null and c.cash >= float(x["terrain"]) + float(x["dev"]) else {}
+
+
 ## 0.16a4 : la même chose en trois mots, pour les lignes repliées de la colonne.
 static func _court(jeu, x: Dictionary) -> String:
 	var w: T.World = jeu.world
@@ -123,6 +141,7 @@ static func _court(jeu, x: Dictionary) -> String:
 		"recherche": return "Recherche à l'arrêt"
 		"neufs": return "Un nouveau programme"
 		"une_seule": return "Une deuxième voiture ?"
+		"percee": return "Une percée · %s" % D.DISTRICT[p[1]].name
 		"pays": return "Un marché s'ouvre"
 		"banque": return "Un financement possible"
 		"endormi": return "%s s'endort" % p[1]

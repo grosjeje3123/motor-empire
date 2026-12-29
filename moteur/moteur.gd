@@ -525,6 +525,8 @@ static func nb_concessions(comp: T.Company) -> int:
 static func frais_concessions(world: T.World, comp: T.Company) -> Array:
 	var df := []
 	var f := 1.0 - (float(D.POT_DE_VIN.get("remise_frais", 0.0)) if en_faveur(world, comp) else 0.0)
+	if world.chaine:
+		f *= float(importateur(world, comp).get("filiale", {}).get("agents", 1.0))
 	for k in dealer_keys(comp):
 		df.append(dealer_fixed(D.DISTRICT[k], world.t) * f)
 	for a in comp.annexes:
@@ -937,6 +939,12 @@ static func cout_labos(world: T.World, comp: T.Company) -> float:
 	return s
 
 
+## Les bureaux de la maison. 0.16a5 : un importateur n'a en France qu'une filiale commerciale (« filiale_siege »).
+static func frais_siege(world: T.World, comp: T.Company) -> float:
+	var f: float = D.OVERHEAD * wage(world.t)
+	return f * float(importateur(world, comp).get("filiale", {}).get("siege", 1.0)) if world.chaine else f
+
+
 ## Charges fixes d'un trimestre : ce que la marge des ventes doit couvrir.
 static func fixed_charges(world: T.World, comp: T.Company) -> float:
 	var am := []
@@ -945,7 +953,7 @@ static func fixed_charges(world: T.World, comp: T.Company) -> float:
 	var amort := D.DEPREC_RATE * (comp.factory_book + comp.dealer_book) + D.psum(am)
 	var rd := minf(comp.rd_budget, rd_remaining(world, comp)) + cout_labos(world, comp)
 	var df := frais_concessions(world, comp)
-	return (frais_usine(world, comp) + D.OVERHEAD * wage(world.t)
+	return (frais_usine(world, comp) + frais_siege(world, comp)
 			+ D.psum(df) + rd + comp.ad_budget + cout_campagnes(comp) + Ex.frais(world, comp) + amort + comp.debt * D.INTEREST)
 
 
@@ -1673,7 +1681,7 @@ static func run_quarter(world: T.World) -> void:
 		# --- Compte de résultat
 		var factory: float = frais_usine(world, c)
 		var dealers: float = D.psum(frais_concessions(world, c))
-		var overhead: float = D.OVERHEAD * wage(world.t)
+		var overhead: float = frais_siege(world, c)
 		var sales: float = D.SALES_RATE * revenue + float(c.cf.get("geste", 0.0)) * revenue      # 0.15a6 : le geste fait aux clients
 		# règles 0.8 : ventes aux flottes (sans commission de concession), pénalités, prêts
 		var retail: float = revenue

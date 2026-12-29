@@ -192,6 +192,19 @@ func projets_depart() -> Array:
 	return Projets.projets_depart(Jeu.world, Jeu.joueur, Jeu.etude, ligne)
 
 
+## 0.16a5 : ouvre le bureau d'études sur un projet déjà chiffré (la percée).
+func preparer(spec: T.Spec, au_prix: float) -> void:
+	body = spec.body
+	engine = spec.engine
+	finish = spec.finish
+	options = spec.options.duplicate()
+	ligne = spec.ligne if spec.ligne != "" else ligne
+	prix = au_prix
+	_nom_touche = false
+	nom = _nom_libre(NOMS[body])
+	_modifie()
+
+
 ## 0.16a5 : passe au dessin, ou revient aux projets.
 func dessiner(oui: bool = true) -> void:
 	dessine = oui

@@ -174,6 +174,7 @@ static func advance(world: T.World) -> void:
 		IA.nouveaux_venus(world)          # règles 0.10 : Bellandi s'installe en 1958
 		if world.chaine:                  # 0.16a1 : le classement peut bouger
 			IA.directions(world)
+			IA.alliances(world)               # 0.16a5 : un groupe étranger relance celui que le premier a distancé
 			if (D.REGLES_010.get("essor", {}).get("permis", []) as Array).any(func(t): return int(t) == world.t) and world.t < world.end_t - 4:
 				world.news.append("La commune agrandit la zone industrielle : chaque constructeur peut demander un agrandissement de plus.")
 	for c in world.active():

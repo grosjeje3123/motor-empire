@@ -371,7 +371,7 @@ static func world_from_dict(doc) -> Array:
 		for i in c.models.size():
 			var r = cd["models"][i]["replaces"]
 			c.models[i].replaces = c.models[int(r)] if r != null else null
-		for k in ["tight", "slack", "model_t", "dealer_t", "pipeline_i"]:
+		for k in ["tight", "slack", "model_t", "dealer_t", "pipeline_i", "alliance_t", "distance", "percees", "percee_places"]:
 			if c.ai_mem.has(k):
 				c.ai_mem[k] = int(c.ai_mem[k])
 		world.companies.append(c)

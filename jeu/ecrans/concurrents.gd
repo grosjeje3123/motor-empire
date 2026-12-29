@@ -70,6 +70,8 @@ func _concurrents() -> void:
 		var forme: String = r.ai_mem.get("forme", "") if Jeu.world.chaine and Jeu.world.t < int(r.ai_mem.get("forme_fin", 0)) else ""
 		if forme != "":                # 0.16a1 : une direction endormie laisse une ouverture ; un nouveau patron presse le pas
 			v.add_child(U.ligne("Direction", "se repose sur ses lauriers" if forme == "endormi" else "nouveau patron, pressé", S.POSITIF if forme == "endormi" else S.NEGATIF))
+		if r.ai_mem.has("alliance_t"):
+			v.add_child(U.ligne("Allié", "à %s, depuis %d" % [r.ai_mem.get("alliance", "un groupe étranger"), D.START_YEAR + int(r.ai_mem["alliance_t"]) / 4], S.NEGATIF))
 		v.add_child(U.ligne("Notoriété", "%d %%" % int(round(r.awareness * 100))))
 		v.add_child(U.texte("[b]Concessions :[/b] " + ", ".join(E.dealer_keys(r).map(func(k): return D.DISTRICT[k].name)), 15))
 		var gamme := HFlowContainer.new()          # 0.16a4 : ses voitures, pas leur liste
