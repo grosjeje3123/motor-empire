@@ -860,6 +860,9 @@ func raison(r: Dictionary) -> String:
 	var histoire := []
 	for h in D.HISTORY:
 		histoire.append(h[3])
+	if world.suite_active():
+		for h in D.CHRONIQUE_SUITE:
+			histoire.append(h[3])
 	for n in r["nouvelles"]:
 		if n.begins_with("Offre à étudier"):
 			return "offre"

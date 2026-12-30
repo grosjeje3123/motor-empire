@@ -192,8 +192,8 @@ static func scores(spec: T.Spec, comp: T.Company, world: T.World, q_on_sale: int
 	return {
 		"eco": D.clampx(100 * (15 - spec.conso * world.fuel) / 10.5 + float(comp.cf.get("eco", 0.0))),
 		"fiab": effective_fiab(spec, comp, q_on_sale),
-		"confort": spec.confort,
-		"perf": spec.perf,
+		"confort": spec.confort if not comp.cf.has("confort") else D.clampx(spec.confort + float(comp.cf["confort"])),      # 0.17a1
+		"perf": spec.perf if not comp.cf.has("perf") else D.clampx(spec.perf + float(comp.cf["perf"])),
 		"prestige": D.clampx(spec.prestige + D.clampx(40 * (comp.image - 1), -20, 20)
 				+ (atelier_note(comp, "prestige") if not comp.ateliers.is_empty() else 0.0) + (Us.cadence(comp, "prestige", 0.0) if comp.cadence != "" else 0.0) + float(comp.cf.get("prestige", 0.0))),
 		"utilite": spec.utilite,
@@ -259,6 +259,11 @@ static func utility_base(spec: T.Spec, comp: T.Company, d: D.District, world: T.
 	var w: Array = world.poids_de(d)          # 0.14a1 : les goûts de la ville (visage), sinon les poids du quartier
 	var u: float = (w[0] * world.eco_mult * s["eco"] + w[1] * chronique(world, "fiab") * s["fiab"] + w[2] * s["confort"]
 			+ w[3] * s["perf"] + w[4] * s["prestige"] + w[5] * s["utilite"]) / 100
+	if world.suite_active():                         # 0.17a1 : ce que l'époque met en avant ou en retrait
+		for k in ["confort", "perf", "prestige", "utilite"]:
+			var g := chronique(world, k)
+			if g != 1.0:
+				u += (g - 1.0) * w[D.ATTRS.find(k)] * s[k] / 100
 	for pair in [["confort", 2], ["perf", 3]]:       # exigences qui montent avec les années
 		var k: String = pair[0]
 		u -= D.EXPECT_WEIGHT * (0.5 + w[pair[1]]) * maxf(0.0, expected(k, world.t) - s[k]) / 100
@@ -954,7 +959,7 @@ static func fixed_charges(world: T.World, comp: T.Company) -> float:
 	var rd := minf(comp.rd_budget, rd_remaining(world, comp)) + cout_labos(world, comp)
 	var df := frais_concessions(world, comp)
 	return (frais_usine(world, comp) + frais_siege(world, comp)
-			+ D.psum(df) + rd + comp.ad_budget + cout_campagnes(comp) + Ex.frais(world, comp) + amort + comp.debt * D.INTEREST)
+			+ D.psum(df) + rd + comp.ad_budget + cout_campagnes(comp) + Ex.frais(world, comp) + amort + comp.debt * D.INTEREST * chronique(world, "taux"))
 
 
 ## [charges fixes, marge moyenne par voiture, ventes nécessaires, ventes prévues] pour un trimestre.
@@ -1724,7 +1729,7 @@ static func run_quarter(world: T.World) -> void:
 		c.dealer_book *= 1 - D.DEPREC_RATE
 		for l in c.livre_lots:
 			c.livre_lots[l] *= 1 - D.DEPREC_RATE
-		var interest: float = c.debt * D.INTEREST + maxf(0.0, c.debt - c.credit_line()) * D.INTEREST_PENALTY + loan[0]
+		var interest: float = c.debt * D.INTEREST * chronique(world, "taux") + maxf(0.0, c.debt - c.credit_line()) * D.INTEREST_PENALTY + loan[0]
 		var operating: float = (revenue - cogs - sales - warranty - factory - dealers - overhead - rd - ads - holding
 				- deprec - amort + c.last["disposal"] - c.last["study"] + c.last["licence"]) - penalty - prime
 		if av_rec != 0.0 or av_cout != 0.0:
@@ -1850,6 +1855,11 @@ static func run_quarter(world: T.World) -> void:
 	world.t += 1
 
 
+## Les événements de cette partie : 1950–1960, et dans le jeu complet leur suite jusqu'en 1975 (0.17a1).
+static func chroniques(world: T.World) -> Array:
+	return D.CHRONIQUE + D.CHRONIQUE_SUITE if world.suite_active() else D.CHRONIQUE
+
+
 ## Règles 0.9e. Effet de la chronique sur le trimestre en cours, pour ceux qui n'ont pas d'indice à eux : "steel"
 ## (prix des matières), "fiab" (poids de la fiabilité chez l'acheteur), "rallye" (0 : épreuves suspendues).
 ## Recalculé quand le trimestre change, jamais sauvé ; vaut `defaut` hors chronique.
@@ -1858,7 +1868,7 @@ static func chronique(world: T.World, cle: String, defaut: float = 1.0) -> float
 		world.chron_t = world.t
 		world.chron = {}
 		if world.chronique_active():
-			for h in D.CHRONIQUE:
+			for h in chroniques(world):
 				if h[0] <= world.t and world.t <= h[1]:
 					for k in h[2]:
 						world.chron[k] = float(world.chron.get(k, 1.0)) * float(h[2][k])
@@ -1869,7 +1879,7 @@ static func chronique(world: T.World, cle: String, defaut: float = 1.0) -> float
 static func decors(world: T.World) -> Array:
 	var r: Array = []
 	if world != null and world.chronique_active():
-		for h in D.CHRONIQUE:
+		for h in chroniques(world):
 			if h[5] != "" and h[0] <= world.t and world.t <= h[6]:
 				r.append(h[5])
 	return r
@@ -1880,8 +1890,8 @@ static func evenement_de_l_annee(world: T.World) -> Dictionary:
 	if world == null or not world.chronique_active():
 		return {}
 	var an := world.t / 4
-	for h in D.CHRONIQUE:
-		if h[0] / 4 == an:
+	for h in chroniques(world):
+		if h[0] / 4 == an and h[7] != "":
 			return {"cle": h[4], "titre": h[7], "message": h[3], "debut": h[0], "fin": h[1], "en_cours": h[0] <= world.t and world.t <= h[1]}
 	return {}
 
@@ -1902,14 +1912,14 @@ static func update_events(world: T.World) -> void:
 			if world.t == h[0]:
 				world.news.append(h[3])
 	if world.chronique_active():         # règles 0.9e : un événement par année ; mêmes indices, mêmes annonces
-		for h in D.CHRONIQUE:
+		for h in chroniques(world):
 			if h[0] <= world.t and world.t <= h[1]:
 				var eff: Dictionary = h[2]
 				world.fuel *= eff.get("fuel", 1.0)
 				world.demand *= eff.get("demand", 1.0)
 				world.eco_mult *= eff.get("eco", 1.0)
 				world.strike *= eff.get("strike", 1.0)
-				if world.t == h[0]:
+				if world.t == h[0] and h[3] != "":
 					world.news.append(h[3])
 	if world.t > world.steel_until:
 		world.steel = 1.0

@@ -590,7 +590,7 @@ static func banque(world: T.World, comp: T.Company, cle, montant) -> Dictionary:
 		return no("%s prête %s au plus." % [b["nom"], Fmt.money(Bq.plafond(comp, b))])
 	comp.cash += float(montant)
 	E.book(comp, "pret", float(montant))
-	comp.prets.append({"id": -2, "banque": b["cle"], "capital": float(montant), "restant": float(montant), "taux": float(b["taux"]),
+	comp.prets.append({"id": -2, "banque": b["cle"], "capital": float(montant), "restant": float(montant), "taux": Bq.taux(world, b),
 			"echeances": int(b["echeances"]), "reste": int(b["echeances"])})
 	return ok("%s vous prête %s sur %d trimestres." % [b["nom"], Fmt.money(montant), int(b["echeances"])])
 
@@ -652,6 +652,10 @@ static func campaign_start(world: T.World, comp: T.Company, type, duree, cible =
 	var p: Dictionary = D.CAMPAGNES[type]
 	if world.year() < int(p.get("annee", 0)):
 		return no("%s : pas avant %d." % [p["nom"], int(p["annee"])])
+	if p.get("complet", false) and not world.suite_active():
+		return no("Campagne inconnue.")
+	if world.t < int(p.get("des_t", 0)):             # 0.17a1 : la réclame de marques entre à la télévision le 1er octobre 1968
+		return no("%s : pas avant octobre %d." % [p["nom"], D.START_YEAR + int(p["des_t"]) / 4])
 	if not number(duree, 1, int(p.get("duree_max", 4))):
 		return no("Durée invalide : de 1 à %d trimestres." % int(p.get("duree_max", 4)))
 	var c_ok := ""

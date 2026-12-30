@@ -138,6 +138,8 @@ func _campagnes(c: T.Company) -> void:
 	centre.add_child(grille)
 	for type in D.CAMPAGNES:
 		var p: Dictionary = D.CAMPAGNES[type]
+		if p.get("complet", false) and not w.suite_active():
+			continue
 		var boite := U.panneau(S.PAPIER, 10)
 		boite.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var v := U.vbox(4)
@@ -152,6 +154,10 @@ func _campagnes(c: T.Company) -> void:
 		v.add_child(U.texte("[color=#6b5d4f]%s[/color]" % p["texte"], 13))
 		if w.year() < int(p.get("annee", 0)):
 			v.add_child(U.label("Pas avant %d." % int(p["annee"]), 14, S.ENCRE_DOUCE))
+			grille.add_child(boite)
+			continue
+		if w.t < int(p.get("des_t", 0)):
+			v.add_child(U.label("Pas avant octobre %d." % (D.START_YEAR + int(p["des_t"]) / 4), 14, S.ENCRE_DOUCE))
 			grille.add_child(boite)
 			continue
 		var h := U.hbox(6)

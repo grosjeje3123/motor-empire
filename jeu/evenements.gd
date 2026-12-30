@@ -8,6 +8,7 @@ const D = preload("res://moteur/D.gd")
 const E = preload("res://moteur/moteur.gd")
 const T = preload("res://moteur/types.gd")
 const Fmt = preload("res://moteur/fmt.gd")
+const Ex = preload("res://moteur/export.gd")
 
 ## clé -> titre, chapeau, article, légende de la photo, conseils [texte, écran ouvert par le bouton, libellé].
 const TEXTES := {
@@ -64,9 +65,62 @@ const TEXTES := {
 		"article": "Les prix se sont calmés sans redescendre. Le client a changé : il compare les litres aux cent, calcule le coût d'une année et regarde la puissance en dernier.",
 		"legende": "Le plein, désormais, se surveille.",
 		"conseils": [["Un moteur plus sobre vaut mieux qu'un rabais.", "recherche", "Voir la recherche"]]},
+	# 0.17a1 : la suite de la chronique, de 1961 à 1975 (jeu complet)
+	"autoroute": {"titre": "La mer à deux heures", "chapeau": "Un nouveau tronçon d'autoroute s'ouvre : deux fois deux voies, et pas un carrefour.",
+		"article": "Le ruban a été coupé samedi. Dès l'après-midi, des centaines de familles venaient l'essayer, pour voir. On y roule à cent, à cent dix, sans lever le pied. Au retour, plus d'un radiateur fumait sur le bas-côté : toutes les voitures ne sont pas faites pour ça.",
+		"legende": "Premier dimanche sur la grande route.", "conseils": []},
+	"foraine": {"titre": "La grande roue tourne", "chapeau": "Manèges, tirs et barbes à papa : la fête s'installe au bord de la mer jusqu'à l'été.",
+		"article": "Les camions sont arrivés de nuit. En trois jours, la grande roue était debout, et l'on voit de là-haut toute la ville : les usines d'un côté, la mer de l'autre. Le maire a fait un tour, et n'a pas voulu en faire deux.",
+		"legende": "Du haut de la roue, dimanche après-midi.",
+		"conseils": [["Du monde sur le front de mer : le bon moment pour des affiches.", "publicite", "Voir la publicité"]]},
+	"grand_hiver": {"titre": "L'hiver du siècle", "chapeau": "La mer gèle au bord des plages. Les anciens ne se souviennent pas d'un froid aussi long.",
+		"article": "Depuis Noël, la neige ne fond plus. Les péniches sont prises dans la glace, les tuyaux éclatent, les écoles chauffent une classe sur deux. Dans les concessions, on vend des chaînes et des batteries, et bien peu de voitures.",
+		"legende": "Le port, pris par les glaces.",
+		"conseils": [["Produire moins ce trimestre évite de remplir le parc.", "production", "Voir la production"]]},
+	"semaine4": {"titre": "Une semaine de plus", "chapeau": "Usine après usine, la quatrième semaine de congés entre dans les accords.",
+		"article": "On partait trois semaines, on partira quatre. Les campings affichent complet, les routes aussi. Les concessionnaires l'ont compris : en juin, on ne demande plus la puissance, on demande la date de livraison.",
+		"legende": "Le grand départ, à six heures du matin.",
+		"conseils": [["La demande monte : assurez-vous que l'usine suit.", "production", "Voir la production"]]},
+	"campagne": {"titre": "Une ferme pour le dimanche", "chapeau": "Les citadins achètent des maisons de campagne, et les remplissent en voiture.",
+		"article": "Une armoire sur le toit, trois sacs de ciment à l'arrière, le chien entre les deux. Tous les vendredis soir, la ville se vide vers les villages. Le vendeur ouvre le coffre avant le capot : c'est là que la vente se fait.",
+		"legende": "Vendredi soir, on charge.",
+		"conseils": [["Un break ou un utilitaire se vendra mieux cette année.", "conception", "Dessiner une voiture"]]},
+	"rallye": {"titre": "Quarante voitures dans la nuit", "chapeau": "Le rallye d'hiver fait étape en ville, entre deux nuits de montagne.",
+		"article": "Phares jaunes, boue jusqu'aux vitres, un numéro sur chaque portière. Elles sont passées sur le front de mer devant dix mille personnes. Ce matin, dans les cafés, tout le monde parle de moteurs, même ceux qui vont au travail à bicyclette.",
+		"legende": "Le numéro 14 au contrôle de l'aube.", "conseils": []},
+	"flamme": {"titre": "La flamme passe chez nous", "chapeau": "En route vers Grenoble, le flambeau traverse la ville, de main en main.",
+		"article": "Les écoles avaient congé et la mairie avait sorti les drapeaux. Le dernier relayeur avait seize ans et courait trop vite : les motards ont dû accélérer. Les Jeux d'hiver ouvriront en février.",
+		"legende": "Le relais sur la place, vers midi.", "conseils": []},
+	"lune": {"titre": "Ils marchent sur la Lune", "chapeau": "Dans la nuit du 20 au 21 juillet, la ville entière a veillé devant les postes.",
+		"article": "Ceux qui n'ont pas la télévision s'étaient serrés devant les vitrines des marchands de postes. À quatre heures moins quatre, plus personne ne parlait. Puis quelqu'un a levé les yeux, et tout le trottoir l'a imité.",
+		"legende": "Devant la vitrine, à quatre heures du matin.",
+		"conseils": [["Un poste dans chaque foyer, ou presque : la réclame y a sa place.", "publicite", "Voir la publicité"]]},
+	"devaluation": {"titre": "Le franc perd onze pour cent", "chapeau": "Décidée en plein mois d'août, la dévaluation a surpris tout le monde.",
+		"article": "Le voyageur qui part à l'étranger fait la grimace : tout y est plus cher. L'exportateur se frotte les mains, car là-bas nos produits sont devenus bon marché du jour au lendemain. Reste à avoir quelque chose à livrer.",
+		"legende": "Au guichet de change, en rentrant de vacances.",
+		"conseils": [["Vos voitures n'ont jamais été aussi bon marché dehors.", "etranger", "Voir l'étranger"]]},
+	"os": {"titre": "« On n'est pas des machines »", "chapeau": "Les ouvriers spécialisés, ceux des chaînes, arrêtent le travail les uns après les autres.",
+		"article": "Le même geste, toutes les cinquante secondes, huit heures par jour. Ils ne demandent pas seulement une prime : ils demandent un autre travail. Dans les bureaux, on découvre qu'une chaîne s'arrête quand un seul maillon s'assied.",
+		"legende": "À la sortie de l'équipe du matin.", "conseils": []},
+	"pietonne": {"titre": "Une rue sans voitures", "chapeau": "La mairie essaie ce que Rouen a osé : rendre une rue du centre à ceux qui marchent.",
+		"article": "Les commerçants avaient prédit la ruine. Le premier samedi, on ne pouvait plus avancer tant il y avait de monde. Des bancs, des jardinières, des enfants au milieu de la chaussée : les automobilistes, eux, cherchent encore par où passer.",
+		"legende": "Premier samedi, plus un moteur.", "conseils": []},
+	"vitesse": {"titre": "Cent à l'heure, pas plus", "chapeau": "Depuis le 1er juillet, la vitesse est limitée sur les routes et la ceinture obligatoire à l'avant, hors des villes.",
+		"article": "Seize mille morts l'an dernier : l'État a tranché. Les amateurs de vitesse parlent de brimade, les médecins de bon sens. Dans les concessions, le compteur gradué jusqu'à deux cents ne fait plus rêver ; on tire sur la ceinture pour voir si elle tient.",
+		"legende": "Un panneau neuf, à la sortie de la ville.",
+		"conseils": [["Une voiture rapide se vendra moins bien qu'une voiture solide.", "catalogue", "Voir la gamme"]]},
+	"credit": {"titre": "L'argent devient cher", "chapeau": "Pour freiner la hausse des prix, l'État serre le crédit. Les banques comptent leurs prêts.",
+		"article": "Les prix ont pris près de quinze pour cent en un an, et l'on veut éteindre l'incendie. Emprunter coûte plus cher à tout le monde : au constructeur qui agrandit, au client qui achète. Celui qui a de la caisse devant lui dort mieux que les autres.",
+		"legende": "Au guichet, on reviendra le mois prochain.",
+		"conseils": [["Un découvert coûte plus cher qu'hier.", "finances", "Voir les finances"]]},
+	"jubile": {"titre": "Vingt-cinq ans qui roulent", "chapeau": "La ville fête un quart de siècle d'automobile. Toutes les voitures d'ici défilent, des plus vieilles aux plus neuves.",
+		"article": "On en a retrouvé dans des granges, sous des bâches, chez un médecin à la retraite. Les plus anciennes ouvrent la marche, au pas, et le public reconnaît la sienne : « On avait la même, en vert. » Vingt-cinq ans tiennent sur le front de mer.",
+		"legende": "En tête du défilé, une ancienne de 1950.", "conseils": []},
 }
 ## Les entrées d'« histoire » n'ont pas de clé : on les reconnaît à leur premier trimestre.
 const HISTOIRE := {27: "suez", 32: "ralentissement", 52: "croissance", 73: "mai68", 95: "petrole", 100: "essence"}
+const POIDS := {"perf": "Poids des performances dans le choix", "confort": "Poids du confort dans le choix", "prestige": "Poids du prestige dans le choix",
+		"utilite": "Poids du côté pratique dans le choix"}
 const TARD := 2                       # trimestres pendant lesquels un événement pas encore lu peut encore s'ouvrir
 
 
@@ -77,11 +131,11 @@ static func tous(w: T.World) -> Array:
 		if HISTOIRE.has(int(h[0])):
 			out.append({"cle": HISTOIRE[int(h[0])], "t": int(h[0]), "fin": int(h[1]), "effets": h[2]})
 	if w.chronique_active():
-		for h in D.CHRONIQUE:
+		for h in E.chroniques(w):
 			if TEXTES.has(h[4]):
 				out.append({"cle": h[4], "t": int(h[0]), "fin": int(h[1]), "effets": h[2]})
 	out.append({"cle": "securite", "t": 80, "fin": 80, "effets": {}})
-	out.sort_custom(func(a, b): return a["t"] < b["t"])
+	out.sort_custom(func(a, b): return a["t"] < b["t"] if a["t"] != b["t"] else a["fin"] > b["fin"])      # à égalité, le plus bref se lit d'abord
 	return out
 
 
@@ -149,6 +203,13 @@ static func consequences(w: T.World, c: T.Company, e: Dictionary) -> Dictionary:
 		pays.append(["Poids de la consommation dans le choix", _pct(ef["eco"]), ""])
 	if ef.has("fiab"):
 		pays.append(["Poids de la fiabilité dans le choix", _pct(ef["fiab"]), ""])
+	for k in POIDS:                             # 0.17a1
+		if ef.has(k):
+			pays.append([POIDS[k], _pct(ef[k]), ""])
+	if ef.has("taux"):
+		pays.append(["Coût du crédit", _pct(ef["taux"]), "mal"])
+	if ef.has("change"):
+		pays.append(["Prix de nos voitures à l'étranger", _pct(ef["change"]), "bien"])
 	if ef.has("steel"):
 		pays.append(["Prix de l'acier", _pct(ef["steel"]), "mal"])
 	if ef.has("strike"):
@@ -185,6 +246,14 @@ static func consequences(w: T.World, c: T.Company, e: Dictionary) -> Dictionary:
 			var n := roundi(c.capacity * (1.0 - float(ef["strike"])) * float(c.cf.get("greve", 1.0)))
 			if n > 0:
 				vous.append(["Voitures que l'usine ne fera pas", "jusqu'à %d" % n, "mal"])
+		if ef.has("change") and not c.export.is_empty():
+			var dehors := func(): return D.psum(Ex.attendues(w, c).values())
+			var da: float = dehors.call()
+			var ds: float = _sans(w, ef, dehors)
+			if roundi(da) != roundi(ds):
+				vous.append(["Vos commandes de l'étranger", "%d au lieu de %d" % [roundi(da), roundi(ds)], "bien"])
+		if ef.has("taux"):
+			vous.append(["Votre découvert", ("%s, soit %s d'intérêts de plus par trimestre" % [Fmt.money(c.debt), Fmt.money(c.debt * D.INTEREST * (float(ef["taux"]) - 1.0))]) if c.debt > 0.0 else "aucun : rien ne change", "mal" if c.debt > 0.0 else "bien"])
 		if ef.has("steel"):
 			var m0 = c.active_models()[0]
 			var cout := func(): return E.unit_cost(m0.spec, c, w, m0.cum_prod)

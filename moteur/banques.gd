@@ -2,6 +2,7 @@
 # à son taux, sur sa durée, à ses conditions. Un seul prêt en cours par banque. Actif quand World.chaine est vrai.
 extends RefCounted
 
+const E = preload("res://moteur/moteur.gd")
 const D = preload("res://moteur/D.gd")
 const T = preload("res://moteur/types.gd")
 
@@ -48,11 +49,16 @@ static func refus(comp: T.Company, b: Dictionary) -> String:
 	return ""
 
 
+## 0.17a1 : le taux du jour ; il monte quand l'État serre le crédit (1974). Un prêt signé garde le sien.
+static func taux(world: T.World, b: Dictionary) -> float:
+	return float(b["taux"]) * E.chronique(world, "taux")
+
+
 ## Intérêts versés en tout pour une somme empruntée (le capital se rembourse à parts égales).
-static func interets(b: Dictionary, montant: float) -> float:
+static func interets(b: Dictionary, montant: float, cherte: float = 1.0) -> float:
 	var n := int(b["echeances"])
-	return montant * float(b["taux"]) * (n + 1) / 2.0
+	return montant * float(b["taux"]) * cherte * (n + 1) / 2.0
 
 
-static func echeance(b: Dictionary, montant: float) -> float:
-	return montant / int(b["echeances"]) + montant * float(b["taux"])
+static func echeance(b: Dictionary, montant: float, cherte: float = 1.0) -> float:
+	return montant / int(b["echeances"]) + montant * float(b["taux"]) * cherte

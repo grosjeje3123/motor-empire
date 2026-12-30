@@ -79,7 +79,7 @@ static func _une(r: Dictionary, jeu, nouvelles: Array, tete: String, precedent: 
 			var gagnant := _entreprise_citee(w, s.get_slice(" : ", 1))
 			cands.append([55, {"genre": "match", "titre": "NOTRE MATCH DU TRIMESTRE", "chapeau": s.get_slice(" : ", 1), "source": n, "joueur": s.contains(nous), "photo": _photo(w, gagnant)}])
 		else:
-			for h in D.HISTORY:
+			for h in D.HISTORY + D.CHRONIQUE_SUITE.filter(func(e): return e[3] != ""):
 				if s.begins_with(String(h[3]).left(24)):
 					cands.append([62, {"genre": "histoire", "titre": s.get_slice(" : ", 0).to_upper() if " : " in s else "L'ACTUALITÉ DU TRIMESTRE",
 							"chapeau": s.get_slice(" : ", 1) if " : " in s else s, "source": n, "photo": _photo(w, tete)}])

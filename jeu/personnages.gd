@@ -139,7 +139,7 @@ static func paroles(r: Dictionary, jeu) -> Array:
 	var memoire: Dictionary = jeu.voix
 	var cands := []          # [priorité, id, texte, clé, valeur, routine]
 	var histoire := {}
-	for h in D.HISTORY:
+	for h in D.HISTORY + (D.CHRONIQUE_SUITE if w.suite_active() else []):
 		histoire[h[3]] = h
 	for n in r["nouvelles"]:
 		if histoire.has(n):
@@ -148,7 +148,13 @@ static func paroles(r: Dictionary, jeu) -> Array:
 				cands.append([90, "delegue", "Les ateliers suivent le mouvement national. On tournera au ralenti ce trimestre : ce n'est pas contre la maison, mais les gars veulent être entendus.", "hist:" + n, 0.0, false])
 			elif effets.has("fuel"):
 				cands.append([85, "directrice", "%s Les clients regardent la consommation avant tout : c'est le moment de mettre en avant nos modèles sobres." % n, "hist:" + n, 0.0, false])
-			else:
+			elif float(effets.get("demand", 1.0)) > 1.0:          # 0.17a1 : la croissance n'appelle pas à la prudence
+				cands.append([85, "directrice", "%s Les clients n'attendront pas : il faut pouvoir livrer." % n, "hist:" + n, 0.0, false])
+			elif effets.has("taux"):
+				cands.append([85, "banquier", "%s Le découvert vous coûtera plus cher : mieux vaut le réduire tout de suite." % n, "hist:" + n, 0.0, false])
+			elif effets.has("change"):
+				cands.append([85, "directrice", "%s Si l'usine a de la marge, c'est l'année pour vendre dehors." % n, "hist:" + n, 0.0, false])
+			elif effets.has("demand"):
 				cands.append([85, "banquier", "%s Prudence sur la trésorerie tant que le marché n'est pas reparti." % n, "hist:" + n, 0.0, false])
 		elif n.begins_with("FAILLITE") and n.contains(c.name):
 			cands.append([100, "banquier", "Je suis désolé : votre dette dépasse votre ligne de crédit depuis un an. La banque ne peut plus vous suivre, vos comptes sont fermés.", "faillite", 0.0, false])

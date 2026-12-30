@@ -390,6 +390,10 @@ class World:
 		return annexes_actives() and regles != "0.9g"
 
 	## 0.15a3 : le jeu complet (règles 0.10, une partie plus longue que la démonstration).
+	## 0.17a1 : la chronique de 1961 à 1975, la télévision (jeu complet, parties neuves du joueur).
+	func suite_active() -> bool:
+		return chaine and complet()
+
 	func complet() -> bool:
 		return end_t > int(D.REGLES_010.get("bourse", {}).get("demo_t", 44)) and regles_010()
 

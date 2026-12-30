@@ -92,7 +92,7 @@ static func commandes_pays(world: T.World, comp: T.Company, x: Dictionary, noto:
 	if noto < 0.0:
 		noto = float(comp.export[x["cle"]]["noto"]) if comp.export.has(x["cle"]) else float(p()["notoriete"])
 	var d := quartier(x)
-	var maj := majoration(x, world.t)
+	var maj := majoration(x, world.t) * E.chronique(world, "change")          # 0.17a1 : la dévaluation de 1969
 	var items := []
 	for m in comp.active_models():
 		items.append([m, m.spec.body, exp(E.utility_base(m.spec, comp, d, world, m.q_mature, m.q_style) - float(comp.cf.get("banal", 0.0)) - d.beta * m.price * maj / d.budget(world.t))])

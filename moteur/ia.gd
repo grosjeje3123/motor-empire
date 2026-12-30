@@ -384,6 +384,8 @@ static func ai_decide(world: T.World, c: T.Company) -> void:
 				best_p = p
 				best_g = gross
 		m.price = best_p
+	if world.suite_active() and forme != "endormi":
+		_tele(world, c, mem)
 
 	# Capacité
 	var units: Dictionary = E.forecast(world, c)[0]
@@ -912,6 +914,22 @@ static func percee(world: T.World, c: T.Company) -> Dictionary:
 
 
 ## Un concurrent fait sa percée : la concession ouvre, la voiture est mise à l'étude, et la presse le dit.
+## 0.17a1 : la réclame à la télévision (à partir d'octobre 1968). Un concurrent la prend pour un an quand elle se paie
+## tout de suite, avec de l'argent devant lui : même calcul que la fenêtre du joueur.
+static func _tele(world: T.World, c: T.Company, mem: Dictionary) -> void:
+	var p: Dictionary = D.CAMPAGNES.get("television", {})
+	if p.is_empty() or world.t < int(p["des_t"]) or c.active_models().is_empty() or c.cash < 6.0 * float(p["cout"]) \
+			or c.campagnes.any(func(x): return x["type"] == "television"):
+		return
+	var avant: float = E.forecast(world, c)[1]
+	c.campagnes.append({"type": "television", "cible": "", "reste": 4})
+	if E.forecast(world, c)[1] - avant < 1.1 * float(p["cout"]):
+		c.campagnes.pop_back()
+	elif int(mem.get("tele", 0)) == 0:
+		mem["tele"] = 1
+		world.news.append("%s passe à la télévision : trente secondes avant le journal de vingt heures." % c.name)
+
+
 static func _faire_percee(world: T.World, c: T.Company, mem: Dictionary) -> void:
 	var p: Dictionary = essor(world).get("percee", {})
 	# l'usine grandit pour l'arrivée de la voiture : sinon elle prend les places de celles qui font vivre la maison

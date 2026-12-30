@@ -88,6 +88,7 @@ static var DISTRICT: Dictionary = {}
 static var EXPECT_1975: Dictionary = {}
 static var SEGMENT_EXPECT: Dictionary = {}   # carrosserie -> {attribut: [début, fin]}
 static var HISTORY: Array = []         # [début, fin, effets, message]
+static var CHRONIQUE_SUITE: Array = []       # 0.17a1 : 1961–1975, même format ; World.suite_active
 static var CAMPAGNES: Dictionary = {}  # règles 0.9g : campagnes de publicité
 static var POT_DE_VIN: Dictionary = {}  # règles 0.9g : enveloppe au maire
 static var REGLES_010: Dictionary = {}  # règles 0.10 : séries anniversaire, abandon de prototype, prêt de sauvetage
@@ -326,14 +327,8 @@ static func charger() -> void:
 	for k in ["a", "b"]:
 		if RAW.get("lignes", {}).has(k):
 			LIGNES[k] = RAW["lignes"][k].duplicate()
-	CHRONIQUE = []
-	for h in RAW.get("chronique", []):
-		var fin := qidx(int(h["fin"][0]), int(h["fin"][1]))
-		var fin_decor := fin
-		if h.has("decor_fin"):
-			fin_decor = qidx(int(h["decor_fin"][0]), int(h["decor_fin"][1]))
-		CHRONIQUE.append([qidx(int(h["debut"][0]), int(h["debut"][1])), fin, h["effets"].duplicate(), h["message"],
-				h["cle"], h.get("decor", ""), fin_decor, h.get("titre", "")])
+	CHRONIQUE = _chroniques(RAW.get("chronique", []))
+	CHRONIQUE_SUITE = _chroniques(REGLES_010.get("chronique_suite", {}).get("liste", []))
 	PRAISE = RAW["presse"]["eloges"].duplicate()
 	BLAME = RAW["presse"]["reproches"].duplicate()
 	PRICE_GRID = RAW["ia"]["grille_prix"].duplicate()
@@ -529,3 +524,16 @@ static func _charger_complet(bloc: Dictionary) -> void:
 ## 0.15a3 : cette carrosserie accepte-t-elle cette option ? (Le hayon ne se pose pas sur un coupé.)
 static func option_convient(corps: String, option: String) -> bool:
 	return not TECH.has(option) or TECH[option].corps.is_empty() or TECH[option].corps.has(corps)
+
+
+## La chronique telle que le moteur la lit : [premier trimestre, dernier, effets, message, clé, décor, dernier du décor, titre].
+static func _chroniques(l: Array) -> Array:
+	var out := []
+	for h in l:
+		var fin := qidx(int(h["fin"][0]), int(h["fin"][1]))
+		var fin_decor := fin
+		if h.has("decor_fin"):
+			fin_decor = qidx(int(h["decor_fin"][0]), int(h["decor_fin"][1]))
+		out.append([qidx(int(h["debut"][0]), int(h["debut"][1])), fin, h["effets"].duplicate(), h["message"],
+				h["cle"], h.get("decor", ""), fin_decor, h.get("titre", "")])
+	return out

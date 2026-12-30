@@ -35,7 +35,7 @@ static func du_moment(world: T.World, comp: T.Company) -> Dictionary:
 	if world == null or comp == null or not world.chaine or comp.bankrupt or comp.capacity <= 0:
 		return {}
 	for x in liste():
-		if int(x["t"]) == world.t and not comp.carrefours.has(x["cle"]):
+		if int(x["t"]) == world.t and not comp.carrefours.has(x["cle"]) and not (x.get("historiques", false) and not E.importateur(world, comp).is_empty()):
 			return x
 	return {}
 

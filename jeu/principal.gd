@@ -3204,12 +3204,14 @@ func _effet_carrefour(e: Dictionary) -> String:
 		quand += ", pour toujours"
 	match String(e["quoi"]):
 		"salaire": return "Salaires +%d %%%s" % [int(round(100 * (v - 1.0))), quand]
-		"greve": return "Un tiers seulement de la grève générale"
+		"greve": return "Un tiers seulement de la grève"
 		"capacite": return "Usine à %d %%%s" % [int(round(100 * v)), quand]
 		"fixe": return "Frais fixes de l'usine −%d %%%s" % [int(round(100 * (1.0 - v))), quand]
 		"eco": return "Économie +%d sur toute la gamme%s" % [int(v), quand]
 		"fiab": return "Fiabilité +%d%s" % [int(v), quand]
 		"prestige": return "Prestige +%d%s" % [int(v), quand]
+		"perf": return "Performances +%d sur toute la gamme%s" % [int(v), quand]
+		"confort": return "Confort +%d sur toute la gamme%s" % [int(v), quand]
 		"voiture": return "Chaque voiture coûte %s de plus" % Fmt.money(v * E.wage(Jeu.world.t))
 		"geste": return "%s %% du prix laissés au client%s" % [Fmt.fr(100 * v, 1), quand]
 		"attrait":
@@ -3257,7 +3259,7 @@ func carrefour() -> void:
 			var rp := int(o["reputation"])
 			pv.add_child(U.texte("· Réputation %s%d" % ["+" if rp > 0 else "−", absi(rp)], 15))
 		if Jeu.world.strike < 1.0 and not (o["effets"] as Array).any(func(e): return e["quoi"] == "greve"):
-			pv.add_child(U.texte("· La grève générale arrête %d %% de l'usine ce trimestre" % int(round(100 * (1.0 - Jeu.world.strike))), 15))
+			pv.add_child(U.texte("· La grève arrête %d %% de l'usine ce trimestre" % int(round(100 * (1.0 - Jeu.world.strike))), 15))
 		for e in o["effets"]:
 			pv.add_child(U.texte("· " + _effet_carrefour(e), 15))
 		if (o["effets"] as Array).is_empty():
