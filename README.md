@@ -1,4 +1,4 @@
-# Motor Empire — 1950-1960 (démonstration) et 1950-1975 (jeu complet), Godot 4.4, version 0.17-alpha1
+# Motor Empire — 1950-1960 (démonstration) et 1950-1975 (jeu complet), Godot 4.4, version 0.18-alpha1
 
 Jeu de gestion de constructeur automobile, successeur spirituel de *Car Tycoon*.
 Wild Minerva Studio, nom de travail.
@@ -154,7 +154,7 @@ Pour publier sur Google Play, la cible Android 16 (API 36) demandera l'export Gr
 |---|---|
 | `moteur/` | Le moteur économique : `donnees.json` (règles et paramètres), `D.gd` (données, terrains lus sur la carte), `types.gd` (fiche, modèle, entreprise, monde), `moteur.gd` (physique, marché, terrains, flottes et prêts, comptabilité, trimestre), `offres.gd` (offres ponctuelles, décisions permanentes), `coups.gd` (coups bas, règles 0.9), `reseau.gd` (concessions une par une, règles 0.9b ; ateliers, règles 0.9c), `ia.gd` (Montclair, Adler, stratégies types), `commandes.gd` (ordres du joueur), `sauvegarde.gd`, `scenarios.gd`. Aucun affichage. |
 | `jeu/` | L'interface : `jeu.gd` (état partagé, seul point d'accès au moteur), `principal.gd` (barre du haut, ville et fenêtres des bâtiments, fondation, rapports, offres, échéances, équipe, bilan), `personnages.gd` (paroles des huit personnages), `carte.gd` (la ville), `ecrans/` (la ville et le contenu des fenêtres), `chaine.gd` (la chaîne de montage animée), `peinture.gdshader` (voitures repeintes à la couleur de la marque), `style.gd` et `ui.gd`, `graphique.gd`, `capture.gd` (partie automatique photographiée). |
-| `ville/` | Rendu de la ville et carte officielle `ville/cartes/officielle.json` (voir `docs/CARTE_OFFICIELLE.md`). |
+| `ville/` | Rendu de la ville ; `ville/cartes/` : la ville d'origine (`officielle.json`, voir `docs/CARTE_OFFICIELLE.md`), la réserve de villes tirées au sort et leur fiche commune `index.json` (voir `docs/VILLES.md`). |
 | `assets/` | Bâtiments, voitures (2D et planches 3D), piétons, portraits, polices libres (licences OFL jointes). |
 | `reference/` | Les vingt-sept scénarios de référence et leurs résultats attendus (voir plus bas). |
 | `tests/` | Vérifications automatiques ; `lancer_tests.sh` les exécute toutes. |

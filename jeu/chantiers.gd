@@ -12,6 +12,7 @@ const T = preload("res://moteur/types.gd")
 var croissance                       # jeu/croissance.gd : textures et pose des accessoires
 var concessions := {}                # id du terrain -> {"t", "sp", "decor", "cle"}
 var usines := {}                     # usage -> {"decor", "modules", "cle"}
+var demolitions := {}                # 0.18a1 : id de l'îlot qu'on rase -> [accessoires]
 var _connues := {}                   # terrains déjà vus occupés (au chargement : pas de chantier)
 var _pret := false
 var _monde = null                    # la partie suivie : une autre partie repart sans chantier
@@ -26,6 +27,8 @@ func _init(ville: Ville, cr) -> void:
 func remettre() -> void:
 	for id in concessions.keys():
 		_finir_concession(id)
+	for id in demolitions.keys():
+		_finir_demolition(id)
 	for u in usines.keys():
 		_finir_usine(u)
 	_connues.clear()
@@ -40,6 +43,17 @@ func noter_concessions(posees: Dictionary) -> void:
 	if w != _monde:
 		remettre()
 		_monde = w
+	var a_raser := {}
+	for c in w.companies:
+		if c != null and not c.bankrupt:
+			for x in c.rachats:
+				a_raser[x["lot"]] = true
+	for id in a_raser:
+		if not demolitions.has(id) and not _ville.parcelle(id).is_empty():
+			demolitions[id] = _decor_demolition(id)
+	for id in demolitions.keys():
+		if not a_raser.has(id):
+			_finir_demolition(id)
 	for u in usines.values():
 		u["cle"] = -1                                    # la carte vient de régler les usines : on reprend la main
 	for id in posees:
@@ -73,6 +87,28 @@ func _decor_concession(id: String) -> Array:
 	return d
 
 
+## 0.18a1 : l'îlot racheté, le trimestre où on le rase : terre retournée, palissade, gravats, baraque et ouvriers.
+func _decor_demolition(id: String) -> Array:
+	var a: Dictionary = _ville.parcelle(id)
+	var c := Vector2(a["i"], a["j"])
+	var r := RandomNumberGenerator.new()
+	r.seed = hash([id, "demolition"])
+	var d := []
+	for x in [["baraque", Vector2(0.24, 0.24)], ["briques", Vector2(0.62, 0.34)], ["briques", Vector2(0.40, 0.56)], ["poutrelles", Vector2(0.72, 0.62)],
+			["briques", Vector2(0.28, 0.80)], ["brouette", Vector2(0.55, 0.78)], ["ouvriers", Vector2(0.80, 0.86)]]:
+		var acc: Array = croissance.ACCESSOIRES[x[0]]
+		d.append(croissance._poser(croissance._texture(acc[0]), c + x[1] + Vector2(r.randf_range(-0.04, 0.04), r.randf_range(-0.03, 0.03)), acc[1], r.randf() < 0.5))
+	return d
+
+
+func _finir_demolition(id: String) -> void:
+	for d in demolitions[id]:
+		if is_instance_valid(d):
+			d.queue_free()
+	demolitions.erase(id)
+	croissance.sol.queue_redraw()
+
+
 func _finir_concession(id: String) -> void:
 	var ch: Dictionary = concessions[id]
 	for d in ch["decor"]:
@@ -90,7 +126,7 @@ func _finir_concession(id: String) -> void:
 ## Terrains en travaux, pour le sol (jeu/croissance.gd les peint en terre, palissade autour).
 func terrains() -> Array:
 	var out := []
-	for id in concessions:
+	for id in concessions.keys() + demolitions.keys():
 		var a: Dictionary = _ville.parcelle(id)
 		out.append(Vector2i(a["i"], a["j"]))
 	return out

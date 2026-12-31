@@ -6,16 +6,19 @@ possible.
 
 ## Périmètre commercial envisagé
 
+*Revu le 31 décembre 2026 avec Jérôme : le jeu de base s'arrête en 1975 et compte trois paysages ; deux extensions couvrent la suite.*
+
 | Produit | Contenu | Prix envisagé |
 |---|---|---:|
-| Démo | 1950–1960, Côte d'Opale | gratuit |
-| Accès anticipé | 1950–1975, une ou plusieurs cartes, scénarios | 9,99 € |
-| Jeu de base | 1950–1989 : 4 chapitres, 5 cartes, 15 à 20 scénarios, mode libre (départs 1950, 1960, 1970, 1980), musée | 14,99 € |
-| Extension « Globalisation » | 1990–2009 : plusieurs marques, rachats, plateformes, délocalisation, normes, crash-tests | 6,99 € |
-| Extension « Electric Revolution » | 2010–2029 : batteries, recharge, reconversion des usines, logiciel, vente en ligne | 6,99 € |
-| Édition complète | tout | 24,99 € |
+| Démo | 1950–1960 | gratuit |
+| Jeu de base | 1950–1975 ; villes tirées au sort sur trois paysages : côte (0.18a1), rivière et intérieur (0.18a2) | à revoir |
+| Extension « Mondialisation » | 1976–1999 : usines à l'étranger, plateformes communes, rachat de concurrents, normes ; une usine qui ferme change son quartier | 6,99 € |
+| Extension « Électrification » | 2000–2030 : batteries dont le prix baisse, bornes, aides publiques, nouveaux rivaux sans passé, usine de moteurs à reconvertir ; la loi change en cours de route | 6,99 € |
 
-L'essentiel de l'effort va à 1950–1989 : c'est l'esprit de Car Tycoon et de l'esthétique de maquette miniature.
+Chaque extension se commence à sa propre date, sans rejouer depuis 1950. Pas d'extension le jour de la sortie. Les autres pays
+(tous les dessins à refaire) sont écartés.
+
+L'essentiel de l'effort va à la période du jeu de base : c'est l'esprit de Car Tycoon et de l'esthétique de maquette miniature.
 Prix : positionnement à revoir au moment de la sortie.
 
 ## Trois modes

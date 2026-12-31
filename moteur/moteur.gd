@@ -518,7 +518,51 @@ static func lot_owner(world: T.World, id: String):
 		for a in c.annexes:
 			if a["lot"] == id:
 				return c
+		for a in c.rachats:                          # 0.18a1 : l'îlot qu'il a racheté et qu'on démolit
+			if a["lot"] == id:
+				return c
 	return null
+
+
+# ----------------------------------------------------------------------------- racheter un îlot bâti (0.18a1)
+## regles_010.ilots : dans les parties neuves du joueur, une concession peut aussi s'installer à la place d'un îlot de
+## maisons. On rachète, on rase (le trimestre en cours), la concession ouvre au trimestre suivant. L'îlot reste ensuite un
+## terrain de concession, à vendre si on ferme.
+static func rachats_actifs(world: T.World) -> bool:
+	return world.chaine and D.REGLES_010.has("ilots") and not D.BATIS_IN.is_empty()
+
+
+## Ce terrain est-il encore bâti (il faudra le raser) ?
+static func a_raser(world: T.World, id: String) -> bool:
+	return D.LOTS.has(id) and D.LOTS[id].bati and not world.rases.has(id)
+
+
+## Les îlots qu'on peut racheter dans un quartier, le mieux placé d'abord.
+static func rachetables(world: T.World, key: String) -> Array:
+	if not rachats_actifs(world) or world.t < int(D.REGLES_010["ilots"]["des_t"]):
+		return []
+	return D.BATIS_IN.get(key, []).filter(func(id): return not world.rases.has(id))
+
+
+## Rachète et rase l'îlot : tout est payé tout de suite, la concession ouvre au trimestre suivant (_ouvrir_rachats).
+static func racheter(world: T.World, comp: T.Company, id: String, prix: float) -> void:
+	var q: String = D.LOTS[id].district
+	comp.rachats.append({"q": q, "lot": id})
+	world.rases.append(id)
+	comp.cash -= prix
+	comp.dealer_book += prix
+	book(comp, "capex", prix)
+	noter_terrain(world, comp, id, prix)
+
+
+static func _ouvrir_rachats(world: T.World, comp: T.Company) -> void:
+	for x in comp.rachats.duplicate():
+		if comp.dealers.has(x["q"]):
+			open_annex(comp, x["q"], x["lot"], 0.0)
+		else:
+			open_dealer(comp, x["q"], x["lot"], 0.0)
+		world.news.append("%s ouvre sa concession du quartier %s, là où se dressaient des maisons." % [comp.name, D.DISTRICT[x["q"]].name])
+	comp.rachats.clear()
 
 
 ## Règles 0.9g : nombre de concessions (principales et annexes).
@@ -589,6 +633,11 @@ static func free_lots(world: T.World, key: String) -> Array:
 	for id in D.LOTS_IN.get(key, []):
 		if lot_owner(world, id) == null:
 			out.append(id)
+	if not world.rases.is_empty():                   # 0.18a1 : un îlot rasé puis abandonné est un terrain comme les autres
+		for id in world.rases:
+			if D.LOTS.has(id) and D.LOTS[id].district == key and lot_owner(world, id) == null:
+				out.append(id)
+		out.sort_custom(func(a, b): return D.LOTS[a].valeur > D.LOTS[b].valeur or (D.LOTS[a].valeur == D.LOTS[b].valeur and a < b))
 	return out
 
 
@@ -727,6 +776,9 @@ static func notoriete_campagnes(c: T.Company) -> float:
 static func dealer_cost(world: T.World, id: String = "") -> float:
 	if world.regles == "0.6" or id == "" or not D.LOTS.has(id):
 		return D.DEALER_OPEN
+	if a_raser(world, id):                           # 0.18a1 : le terrain, les maisons et leur démolition
+		var ra: Dictionary = D.REGLES_010.get("ilots", {})
+		return roundf((D.LOTS[id].cost_foncier * alea_terrain(world, id) * (1.0 + float(ra.get("maisons", 0.5))) + float(ra.get("demolition", 0.0))) / 1000.0) * 1000.0
 	if world.annexes_actives():
 		return roundf(D.LOTS[id].cost_foncier * alea_terrain(world, id) / 1000.0) * 1000.0
 	if world.foncier_actif():
@@ -1803,6 +1855,8 @@ static func run_quarter(world: T.World) -> void:
 					finish_modernization(world, c, m)
 		c.capacity += c.pending_capacity
 		c.pending_capacity = 0
+		if not c.rachats.is_empty():                 # 0.18a1 : les maisons sont tombées, la concession ouvre
+			_ouvrir_rachats(world, c)
 		for s in c.sites:                            # 0.15a5 : les usines en chantier
 			if s["reste"] > 0:
 				s["reste"] -= 1

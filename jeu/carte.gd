@@ -109,6 +109,8 @@ const METEOS := {"automne": "pluie", "hiver": "neige"}
 var _essai_3d := OS.get_cmdline_user_args().has("--berlines")
 var fondation := false             # fondation : tous les terrains libres sont montrés
 var lots_fondation: Array = []     # terrains choisis à la fondation
+var _batie_pour := ""               # 0.18a1 : la ville que montre cette carte
+var rachat := ""                    # 0.18a1 : le quartier où l'on cherche un îlot de maisons à racheter ("" : aucun)
 var _liseres: Node2D               # liseré à la couleur de la marque autour des concessions et des usines
 var _drapeaux: Node2D              # drapeaux des usines
 var _cle_marques := ""
@@ -125,9 +127,10 @@ func _ready() -> void:
 	ville = Ville.new()
 	ville.demo = false
 	monde.add_child(ville)
-	var pb: Array = ville.charger(Jeu.CARTE)
+	_batie_pour = Jeu.world.ville if Jeu.en_cours() else ""
+	var pb: Array = ville.charger(D.fichier_ville(Jeu.world.ville if Jeu.en_cours() else ""), Jeu.terrains_des_usines())
 	if not pb.is_empty():
-		push_error("Carte officielle illisible : %s" % ", ".join(pb))
+		push_error("Carte illisible : %s" % ", ".join(pb))
 	_preparer()
 	_circulation = preload("res://jeu/circulation.gd").new(_voies_par_noeud, _rues)
 	_sorties()
@@ -372,8 +375,13 @@ static func usine_moderne(c: T.Company, usage: String, t: int) -> bool:
 
 func rafraichir() -> void:
 	_points.queue_redraw()
-	if not Jeu.en_cours():
+	if not Jeu.en_cours() or Jeu.world.ville != _batie_pour:      # 0.18a1 : une partie d'une autre ville commence ; cette carte-ci s'en va
 		return
+	for id in ville.rases.keys():                        # 0.18a1 : les îlots rachetés et rasés
+		if not Jeu.world.rases.has(id):
+			ville.relever(id)
+	for id in Jeu.world.rases:
+		ville.raser(id)
 	# concessions : une par entreprise et par quartier, sur le terrain qu'elle occupe
 	var voulues := {}
 	for c in Jeu.world.companies:
@@ -528,6 +536,8 @@ func _garer() -> void:
 	var av_g := avancement_film()
 	var flottes := {}
 	for s in ville.stationnements:
+		if not ville.rases.is_empty() and ville.rases.has(ville.parcelle_au_sol(Ville.ecran(s["p"].x, s["p"].y)).get("id", "")):
+			continue
 		var q: String = s["q"]
 		if not flottes.has(q):
 			var fl := _flotte(q)
@@ -798,6 +808,9 @@ func _touche(p: Vector2) -> String:
 		return usage if Jeu.en_cours() and Jeu.world.chaine and Jeu.fondee() else parcelle["quartier"]
 	if usage == "concession" and Jeu.en_cours():
 		return "lot:" + parcelle["id"]       # terrain à vendre ou concession : dans les deux cas, sa fiche
+	# 0.18a1 : un îlot rasé est un terrain ; un îlot bâti se choisit quand on cherche où en racheter un
+	if usage == "" and Jeu.en_cours() and (Jeu.world.rases.has(parcelle["id"]) or (rachat == parcelle["quartier"] and Moteur.rachetables(Jeu.world, rachat).has(parcelle["id"]))):
+		return "lot:" + parcelle["id"]
 	return parcelle["quartier"]
 
 
@@ -828,6 +841,8 @@ func cliquer(p: Vector2) -> void:
 			return
 	var s := _touche(p)
 	lot_choix = ""
+	if not s.begins_with("lot:") and s != rachat:
+		rachat = ""
 	if s.begins_with("perso:"):
 		interlocuteur_choisi.emit(s.substr(6))
 	elif s.begins_with("usine_"):
@@ -1892,6 +1907,10 @@ class _Calque:
 				var a: Dictionary = carte.ville.parcelle(t["id"])
 				_cadre_terrain(a, S.OR if t["id"] == carte.lot_choix else Color(1, 1, 1, 0.85), 3.0 if t["id"] == carte.lot_choix else 2.0)
 				_etiquette(carte.vers_ecran(carte.ville.centre_parcelle(a)) - Vector2(0, 8), "À vendre", "", f2, f2, int(13 * lisible), 0, Color("fbf6ea"), S.OR)
+		# 0.18a1 : les îlots de maisons qu'on peut racheter, quand on en cherche un
+		if carte.rachat != "":
+			for id in Moteur.rachetables(Jeu.world, carte.rachat):
+				_cadre_terrain(carte.ville.parcelle(id), S.OR if id == carte.lot_choix else Color("f0a860"), 3.5 if id == carte.lot_choix else 2.0)
 		# lecture « commerce » : tous les terrains à vendre sont encadrés, pas seulement ceux du quartier choisi
 		if lecture == "commerce":
 			for q in Ville.QUARTIERS:

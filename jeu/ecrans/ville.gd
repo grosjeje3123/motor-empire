@@ -222,6 +222,8 @@ func rafraichir() -> void:
 	_legende()
 	U.vider(panneau)
 	fiche.visible = selection != "" or mode_fondation
+	if carte.rachat != "" and selection != carte.rachat and not selection.begins_with("lot:"):
+		carte.rachat = ""
 	if selection.begins_with("usine_"):
 		_usine(selection)
 	elif selection.begins_with("lot:"):
@@ -290,6 +292,14 @@ func _detail_quartier(k: String) -> void:
 	var d: D.District = D.DISTRICT[k]
 	var w := Jeu.world
 	var c := Jeu.joueur
+	if carte.rachat == k and not mode_fondation:         # 0.18a1 : on cherche un îlot à racheter ; la fiche ne dit que ça
+		var ids: Array = E.rachetables(w, k)
+		var prix: Array = ids.map(func(id): return E.prix_terrain(w, c, id))
+		panneau.add_child(U.titre("Choisir un îlot", 26))
+		panneau.add_child(U.texte("[b]Touchez un îlot encadré d'orange[/b] sur la carte : sa fiche dit ce qu'il coûte et ce qu'il rapporterait.", 18))
+		panneau.add_child(U.texte("%d îlots du quartier %s peuvent laisser la place à une concession, de %s à %s. On rase les maisons ce trimestre, la concession ouvre au suivant." % [ids.size(), d.name.to_lower(), Fmt.money(prix.min()), Fmt.money(prix.max())], 16))
+		panneau.add_child(U.bouton("Ne plus chercher", func(): carte.rachat = ""; rafraichir()))
+		return
 	panneau.add_child(U.titre("Quartier " + d.name.to_lower(), 26))
 	panneau.add_child(U.texte("[i]%s[/i]" % PORTRAITS.get(k, ""), 16))
 	panneau.add_child(U.ligne("Acheteurs de voiture neuve", "%s par trimestre" % Fmt.entier(w.acheteurs(d) * w.demand)))
@@ -363,18 +373,20 @@ func _liste_terrains(k: String) -> void:
 	panneau.add_child(U.titre("Terrains à vendre", 18))
 	if libres.is_empty():
 		panneau.add_child(U.texte("[b]Plus aucun terrain libre dans ce quartier.[/b] Un terrain se libère quand un concurrent ferme sa concession ou fait faillite.", 16))
+		_rachat(k)
 		return
 	panneau.add_child(U.texte("[color=#6b5d4f]Touchez un terrain sur la carte ou dans cette liste. Chaque adresse a sa portée et son prix.[/color]", 14))
 	var c := Jeu.joueur
 	for t in libres:
 		var id: String = t["id"]
 		var a: Dictionary = carte.ville.parcelle(id)
+		var fi: Dictionary = D.LOTS[id].fiche if D.LOTS.has(id) else a
 		var boite := U.panneau(S.PAPIER_CLAIR if lots_choisis.get(k, "") != id else Color("f3e3a6"), 10)
 		var v := U.vbox(4)
 		boite.add_child(v)
 		var atouts := []
 		for cle in ATOUTS:
-			if a.get(cle, false):
+			if fi.get(cle, false):
 				atouts.append(ATOUTS[cle])
 		if atouts.is_empty():
 			atouts.append("Dans une rue du quartier")
@@ -423,6 +435,39 @@ func _liste_terrains(k: String) -> void:
 		h.add_child(U.bouton("Voir", func(): carte.viser(carte.ville.centre_parcelle(a), maxf(carte.zoom, 0.3)); selection = "lot:" + id if not mode_fondation else selection; rafraichir()))
 		v.add_child(h)
 		panneau.add_child(boite)
+	if not mode_fondation:
+		_rachat(k)
+
+
+## 0.18a1 : s'installer ailleurs que sur les terrains à vendre. Les îlots de maisons du quartier se rachètent, plus cher,
+## avec un trimestre de démolition ; on les choisit sur la carte.
+func _rachat(k: String) -> void:
+	var ids: Array = E.rachetables(Jeu.world, k)
+	if ids.is_empty() or not Jeu.fondee():
+		return
+	panneau.add_child(U.separateur())
+	panneau.add_child(U.titre("Ou racheter un îlot de maisons", 18))
+	var en_cours: Array = Jeu.joueur.rachats
+	if not en_cours.is_empty():
+		panneau.add_child(U.texte("Vous démolissez déjà un îlot %s : un seul à la fois." % Jeu.O.dans(en_cours[0]["q"]), 16))
+		return
+	var prix: Array = ids.map(func(id): return E.prix_terrain(Jeu.world, Jeu.joueur, id))
+	panneau.add_child(U.texte("[b]%d îlots[/b] de ce quartier peuvent laisser la place à une concession, de %s à %s. On rase les maisons ce trimestre, la concession ouvre au suivant." % [ids.size(), Fmt.money(prix.min()), Fmt.money(prix.max())], 16))
+	var b := U.bouton_fort("Choisir un îlot sur la carte", chercher_ilot.bind(k), S.VERT, 17)
+	b.set_meta("rachat", k)
+	panneau.add_child(b)
+
+
+## Montre les îlots à racheter du quartier, la carte cadrée dessus.
+func chercher_ilot(k: String) -> void:
+	selection = k
+	carte.choix = k
+	carte.lot_choix = ""
+	carte.rachat = k
+	carte.viser_quartier(k, clampf(carte.zoom, 0.24, 0.4))
+	carte.calque.queue_redraw()
+	rafraichir()
+
 
 
 # ----------------------------------------------------------------------------- un terrain industriel (0.15a5)
@@ -616,23 +661,31 @@ func _terrain(id: String) -> void:
 	var d: D.District = D.DISTRICT[k]
 	var c := Jeu.joueur
 	var occ := Jeu.occupant(id)
-	panneau.add_child(U.titre("Terrain à vendre" if occ == null else "Concession " + occ.name, 26, S.ENCRE if occ == null else Jeu.encre(occ)))
+	var fi: Dictionary = D.LOTS[id].fiche if D.LOTS.has(id) else a
+	var maisons: bool = E.a_raser(Jeu.world, id)
+	var demolit: bool = occ != null and occ.rachats.any(func(x): return x["lot"] == id)
+	panneau.add_child(U.titre(("Îlot de maisons" if maisons else "Terrain à vendre") if occ == null else ("Démolition — " if demolit else "Concession ") + occ.name, 26, S.ENCRE if occ == null else Jeu.encre(occ)))
 	panneau.add_child(U.ligne("Quartier", d.name))
 	var atouts := []
 	for cle in ATOUTS:
-		if a.get(cle, false):
+		if fi.get(cle, false):
 			atouts.append(ATOUTS[cle])
-	atouts.append("À %s de la mairie" % ("%d îlots" % int(round(a.get("distance_centre", 0.0))) if a.get("distance_centre", 0.0) >= 1.5 else "deux pas"))
+	atouts.append("À %s de la mairie" % ("%d îlots" % int(round(fi.get("distance_centre", 0.0))) if fi.get("distance_centre", 0.0) >= 1.5 else "deux pas"))
 	panneau.add_child(U.texte("[b]Emplacement :[/b]\n· " + "\n· ".join(atouts), 16))
 	if D.LOTS.has(id):
 		var l = D.LOTS[id]
-		panneau.add_child(U.ligne("Prix du terrain et de la concession", Fmt.money(E.dealer_cost(Jeu.world, id))))
+		if not demolit:
+			panneau.add_child(U.ligne("Terrain, maisons, démolition et concession" if maisons else "Prix du terrain et de la concession", Fmt.money(E.dealer_cost(Jeu.world, id))))
 		panneau.add_child(U.titre("Clients à portée", 18))
 		panneau.add_child(U.texte("[color=#6b5d4f]Part des acheteurs de chaque quartier qui peuvent venir jusqu'à cette concession (s'ils connaissent la marque). Un bon emplacement attire aussi les quartiers voisins ; le centre-ville attire un peu tout le monde.[/color]", 14))
 		panneau.add_child(_portee(id))
 		if l.vitrine:
 			panneau.add_child(U.texte("[b]Vitrine :[/b] une concession %s fait connaître la marque dans toute la ville (notoriété +%d points visés)." % [_nom_terrain(id), int(round(100 * D.LOT_VITRINE))], 15))
 	panneau.add_child(U.separateur())
+	if demolit:
+		panneau.add_child(U.texte("[b]On rase les maisons ce trimestre.[/b] La concession ouvre au trimestre prochain.", 17))
+		panneau.add_child(U.bouton("Voir la fiche du quartier", func(): selection = k; rafraichir()))
+		return
 	if occ != null:
 		_concession(id, k, occ)
 		return
@@ -653,14 +706,17 @@ func _terrain(id: String) -> void:
 	var rv := En.rival(Jeu.world, c, id)
 	if not rv.is_empty():
 		panneau.add_child(U.texte("[color=#8c2f2f][b]%s veut aussi ce terrain[/b] : il part aux enchères.[/color]" % rv["qui"].name, 16))
-	var b := U.bouton_fort(("Enchérir à partir de " if not rv.is_empty() else ("Ouvrir une deuxième concession ici — " if deuxieme else "Ouvrir une concession ici — ")) + Fmt.money(pv["prix"]), func():
+	if maisons and not c.rachats.is_empty():
+		panneau.add_child(U.texte("[color=#a33a2a]Vous démolissez déjà un îlot : un seul à la fois.[/color]", 16))
+	var b := U.bouton_fort("Racheter et raser — " + Fmt.money(pv["prix"]) if maisons else ("Enchérir à partir de " if not rv.is_empty() else ("Ouvrir une deuxième concession ici — " if deuxieme else "Ouvrir une concession ici — ")) + Fmt.money(pv["prix"]), func():
 			if not rv.is_empty():
 				get_tree().call_group("principal", "enchere", id)
 				return
 			var r := Jeu.ouvrir_sur(id, k)
 			if r.get("ok", false):
-				selection = k
+				carte.rachat = ""
+				selection = k if not maisons else "lot:" + id
 				rafraichir(), S.VERT)
-	b.disabled = c.cash < pv["prix"]
+	b.disabled = c.cash < pv["prix"] or (maisons and not c.rachats.is_empty())
 	panneau.add_child(b)
 	panneau.add_child(U.bouton("Voir la fiche du quartier", func(): selection = k; rafraichir()))

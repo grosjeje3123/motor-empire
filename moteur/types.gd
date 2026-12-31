@@ -146,6 +146,7 @@ class Company:
 	var halls: Dictionary = {}       # quartier -> {places, auto, vitrine: [noms d'origine des modèles exposés], remise}
 	var annexes: Array = []          # règles 0.9g : concessions en plus dans un quartier déjà servi, [{"q": quartier, "lot": id}]
 	var livre_lots: Dictionary = {}  # règles 0.9g : valeur au bilan de chaque terrain de concession, amortie chaque trimestre
+	var rachats: Array = []          # 0.18a1 : îlots rachetés qu'on démolit, [{"q": quartier, "lot": id}] ; la concession ouvre au trimestre suivant
 	var campagnes: Array = []        # règles 0.9g : campagnes de publicité en cours, [{"type", "cible", "reste"}]
 	var labos: Array = []            # règles 0.9g : équipes d'ingénieurs en plus, [{"tech": clé ou "", "budget"}]
 	var faveur_t := -1               # règles 0.9g : dernier trimestre de la faveur du maire (-1 : aucune)
@@ -284,6 +285,10 @@ class World:
 	## [multiplicateur du nombre d'acheteurs, multiplicateur du prix jugé normal]. Fixé à la création (IA.new_world).
 	var visage: String = ""
 	var clienteles: Dictionary = {}
+	## 0.18a1 : la ville où l'on joue (clé de ville/cartes/index.json) ; "" : la ville d'origine. Et les îlots rasés pour y
+	## bâtir une concession : ce sont ensuite des terrains comme les autres.
+	var ville: String = ""
+	var rases: Array = []
 	## 0.14a1 : les goûts de la ville. Vide : chaque quartier juge une voiture avec les poids de donnees.json (toutes
 	## les parties jusqu'à la 0.13, et les scénarios de référence). Sinon, pour les quartiers que le visage retouche,
 	## leurs six poids (dans l'ordre de D.ATTRS). Fixé à la création d'une partie (IA.donner_visage, « gouts »).

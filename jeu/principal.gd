@@ -1587,7 +1587,7 @@ func _ecran_titre() -> void:
 			"ouvrez vos concessions quartier par quartier et faites mieux que [b]Montclair[/b], le constructeur populaire déjà installé, " +
 			"et [b]Adler[/b], la marque de prestige.", 18))
 	v.add_child(U.espace(6))
-	var b1 := U.bouton_fort("Nouvelle partie", _fondation_usine, S.BORDEAUX, 22)
+	var b1 := U.bouton_fort("Nouvelle partie", _fonder, S.BORDEAUX, 22)
 	b1.custom_minimum_size.y = 82
 	v.add_child(b1)
 	if etape_avant == "jeu":
@@ -1944,7 +1944,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 const GUIDE := [
 	["Le principe", "Vous dirigez un constructeur automobile de 1950 à 1960 dans la démonstration, à 1975 dans le jeu complet, dans une ville de six quartiers, face à [b]Montclair[/b] (bleu, populaire) et [b]Adler[/b] (prune, prestige). Le jeu avance [b]trimestre par trimestre[/b] : vous réglez ce que vous voulez, puis « Trimestre suivant ». « Un an » joue quatre trimestres ; « Décision » avance jusqu'à ce que quelque chose demande votre attention. À la fin de la partie, on compare la [b]valeur des entreprises[/b], et un [b]palmarès[/b] de six titres est décerné (le plus de voitures vendues, de technologies, de concessions, la meilleure réputation, le plus de trimestres en bénéfice) : la vitrine du bureau dit à tout moment qui les tient. Une trésorerie à sec ne suffit pas à vous couler : le découvert devient une dette ; c'est [b]plusieurs trimestres de suite au-delà de votre ligne de crédit[/b] qui mènent à la faillite : quatre en normal, huit en facile, deux en difficile."],
 	["La ville et la barre des bâtiments", "La ville reste toujours à l'écran. En bas, la [b]barre[/b] : Ville, Direction, Études, Usine, Commerce, Catalogue, Finances, Journal. En haut de la ville, quatre [b]lectures de la carte[/b] : Vue normale, Ventes, Production, Parts de marché. Chaque bâtiment s'ouvre en fenêtre par-dessus la ville ; « Retour à la ville », ou toucher la ville autour de la fenêtre, la referme. À gauche, vos affaires [b]à décider[/b] ; la flèche de l'en-tête range cette colonne dans un bouton qui les compte. En haut, « Journal » ouvre [b]L'Écho de l'Automobile[/b] (une une par trimestre, anciens numéros compris) et « Contempler » masque toute l'interface pour regarder la ville vivre."],
-	["Dans la ville", "· Toucher un [b]quartier[/b] : ses acheteurs, ce qu'ils attendent d'une voiture, qui leur en vend.\n· Toucher un [b]terrain à vendre[/b] : son adresse, sa portée (les quartiers d'où l'on vient jusqu'à lui), son prix, la prévision de ventes ; vous y ouvrez une concession. Une seule concession par quartier et par marque.\n· Toucher une [b]concession[/b] (la vôtre ou celle d'un concurrent) : ce qu'elle expose, ce qu'elle a vendu au dernier trimestre, ce qu'elle coûte ; vous pouvez fermer la vôtre. Une concession qui vient d'ouvrir donne son premier bilan au trimestre suivant.\n· Toucher votre [b]usine[/b] : on y entre, ou on monte au bureau d'études.\n· Les voitures qui roulent sont celles qui ont été vendues, à la couleur de leur marque : la rue montre qui gagne le quartier.\n· [b]La ville change de visage d'une partie à l'autre[/b] : ville ouvrière, ville de notables, station balnéaire… La carte reste la même, mais les quartiers n'ont pas le même nombre d'acheteurs ni tout à fait les mêmes moyens. La fenêtre de la fondation le dit, et la fiche de chaque quartier donne ses chiffres : la voiture et les adresses qui gagnaient la dernière fois ne sont pas forcément les bonnes."],
+	["Dans la ville", "· Toucher un [b]quartier[/b] : ses acheteurs, ce qu'ils attendent d'une voiture, qui leur en vend.\n· Toucher un [b]terrain à vendre[/b] : son adresse, sa portée (les quartiers d'où l'on vient jusqu'à lui), son prix, la prévision de ventes ; vous y ouvrez une concession. \n· [b]Racheter un îlot de maisons[/b] : dans la fiche d'un quartier, « Choisir un îlot sur la carte » montre ceux qui peuvent laisser la place à une concession. C'est plus cher, et on démolit pendant un trimestre.\n· Toucher une [b]concession[/b] (la vôtre ou celle d'un concurrent) : ce qu'elle expose, ce qu'elle a vendu au dernier trimestre, ce qu'elle coûte ; vous pouvez fermer la vôtre. Une concession qui vient d'ouvrir donne son premier bilan au trimestre suivant.\n· Toucher votre [b]usine[/b] : on y entre, ou on monte au bureau d'études.\n· Les voitures qui roulent sont celles qui ont été vendues, à la couleur de leur marque : la rue montre qui gagne le quartier.\n· [b]La ville change de visage d'une partie à l'autre[/b] : ville ouvrière, ville de notables, station balnéaire… La carte reste la même, mais les quartiers n'ont pas le même nombre d'acheteurs ni tout à fait les mêmes moyens. La fenêtre de la fondation le dit, et la fiche de chaque quartier donne ses chiffres : la voiture et les adresses qui gagnaient la dernière fois ne sont pas forcément les bonnes."],
 	["Votre marque", "À la fondation, vous choisissez un [b]nom[/b], une [b]couleur[/b] parmi huit teintes d'époque et un [b]emblème[/b]. La couleur est celle de vos voitures, de vos concessions et des drapeaux de votre usine ; elle ne change plus en cours de partie."],
 	["L'usine", "En haut, [b]la chaîne[/b] : vos modèles y avancent de poste en poste, au rythme de la production. Par modèle : production [b]automatique[/b] (elle suit les ventes) ou [b]objectif[/b] fixé à la main ; le stock. Pour l'usine : [b]agrandir ou réduire[/b] la capacité (l'agrandissement arrive au trimestre suivant ; [b]trois agrandissements au plus[/b], de 100 à 300 places, pour vous comme pour les concurrents : ensuite le terrain est plein). Une usine pleine laisse partir des clients ; une usine à moitié vide coûte ses frais fixes."],
 	["Le bureau d'études", "Deux onglets.\n· [b]Dessiner une voiture[/b] : type de carrosserie (berline, break, coupé, citadine, utilitaire), [b]ligne[/b] (Moderne ou Élégance : chacune sa silhouette ; selon les règles de la partie, elle change aussi les notes), moteur, finition, options, prix. Le développement prend plusieurs trimestres et coûte cher. Les notes (confort, fiabilité, économie, prestige, performances, utilité) sont celles que comparent les acheteurs de chaque quartier.\n· [b]Recherche[/b] : un budget par trimestre et un programme à la fois, rangés en trois sous-catégories — [b]Conception[/b] (vos prochaines voitures), [b]Fabrication[/b] (l'usine, toute la gamme), [b]Équipements[/b] (des options). Le premier à aboutir dépose un [b]brevet[/b] : six trimestres d'exclusivité, puis les suivants paient une licence."],
@@ -1967,7 +1967,7 @@ const GUIDE := [
 	["La ville en fête", "Tous les trois ou quatre ans, le Tour cycliste traverse la ville en juillet, sur un parcours à chaque fois différent. En août, d'autres années, un meeting aérien. Dans le jeu complet, d'autres rendez-vous : la [b]fête foraine[/b] sur la digue en 1962, le [b]rallye d'hiver[/b] en 1966, la [b]flamme olympique[/b] en 1968, la [b]nuit de la Lune[/b] en juillet 1969, une [b]rue piétonne[/b] en 1972, et en 1975 le [b]défilé[/b] de toutes les voitures sorties de vos usines. Un bandeau propose d'aller voir ; vos comptes n'en dépendent pas."],
 	["À votre attention", "À gauche, ce que le trimestre vous demande, du plus grave au plus léger : [b]rouge[/b] ce qui vous coûte de l'argent ou expire, [b]orange[/b] ce qui mérite un regard, [b]vert[/b] une occasion. La plus pressée est ouverte ; touchez une autre ligne pour l'ouvrir. Son bouton mène à la décision, et la ligne s'en va quand c'est réglé. « Vu » la met de côté pour un an et demi. [b]Tout le courrier[/b] montre le reste, avec le calendrier."],
 	["Rien n'est joué", "À partir de 1953, les directions des autres constructeurs passent. Un premier de la classe [b]s'endort[/b] volontiers : il garde ses prix et ses vieux modèles. Un dernier change de patron et [b]ose[/b] : une nouveauté par an, plus de recherche et de publicité. Les nouvelles l'annoncent, et la fenêtre Concurrents le rappelle.\n· Une marque qui vend plus d'une voiture sur trois en ville finit par [b]lasser[/b] : il faut alors aller chercher des clients à l'étranger.\n· Une maison qui ne sert que deux ou trois quartiers et dont [b]la caisse dort[/b] tente une [b]percée[/b] : un quartier de plus et la voiture qu'il demande, ensemble, parce que l'un sans l'autre ne paie pas. Vos concurrents le font ; quand l'occasion existe pour vous, elle est dans « À votre attention ».\n· À partir de 1960, un [b]groupe étranger[/b] peut entrer au capital d'un concurrent que le premier a distancé : argent, méthodes, techniques. L'avance d'hier ne suffit plus.\n· En 1960, 1965 et 1971, la commune accorde à chaque constructeur [b]un agrandissement de plus[/b], sauf à qui tient déjà quatre dixièmes du marché."],
-	["Bon à savoir", "· Une seule carte, mais six visages de ville tirés au sort, comme les quartiers et la première voiture de vos concurrents.\n· L'emplacement de la [b]première usine[/b] est imposé ; les suivantes se choisissent.\n· Une seule voiture par carrosserie, cinq au plus ; une seule couleur par marque.\n· À l'étranger, vos concurrents de la ville ne se voient pas : ils comptent parmi les rivaux du pays.\n· Les montants sont en [b]francs[/b], à l'échelle du nouveau franc de 1960 pendant toute la partie : avant 1960, on comptait en anciens francs, cent fois plus (une petite voiture valait alors plus de 400 000 F).\n· Les bruits et la musique sont synthétisés."],
+	["Bon à savoir", "· Chaque partie neuve se joue dans une [b]ville tirée au sort[/b] : ses quartiers n'ont ni la même place ni la même taille, et les usines, toujours en périphérie, changent de main. À la fondation, on peut en tirer une autre ou reprendre la ville d'origine. Son visage (ce qu'aiment ses habitants) et les débuts de vos concurrents sont aussi tirés au sort.\n· L'emplacement de votre [b]première usine[/b] vient avec la ville ; les suivantes se choisissent.\n· Une seule voiture par carrosserie, cinq au plus ; une seule couleur par marque.\n· À l'étranger, vos concurrents de la ville ne se voient pas : ils comptent parmi les rivaux du pays.\n· Les montants sont en [b]francs[/b], à l'échelle du nouveau franc de 1960 pendant toute la partie : avant 1960, on comptait en anciens francs, cent fois plus (une petite voiture valait alors plus de 400 000 F).\n· Les bruits et la musique sont synthétisés."],
 ]
 
 
@@ -1990,8 +1990,67 @@ var _nom_marque := "Minerva"
 var _capacite := 200
 
 
-func _fondation_usine() -> void:
-	Jeu.nouvelle_partie(_nom_marque)
+## 0.18a1 : une partie neuve se joue dans une ville tirée au sort parmi celles de la réserve ; on peut en changer.
+var _ville_choisie := ""
+var _ville_section: VBoxContainer
+
+
+func _fonder() -> void:
+	_fondation_usine(Jeu.tirer_ville(Jeu.world.ville if Jeu.world != null else ""))
+
+
+## La ville de la partie : son plan, son nom, ce qui la distingue. Elle est bâtie à « Continuer » si on en a changé.
+func _montrer_ville() -> void:
+	var v := _ville_section
+	if v == null or not is_instance_valid(v):
+		return
+	U.vider(v)
+	var defi: bool = Jeu.defi != ""
+	var cle := "" if defi else _ville_choisie
+	var h := U.hbox(18)
+	v.add_child(h)
+	var plan = preload("res://jeu/plan_ville.gd").new()
+	plan.custom_minimum_size = Vector2(270, 152)
+	plan.ville = cle
+	plan.set_meta("plan_ville", cle)
+	h.add_child(plan)
+	var d := U.vbox(6)
+	d.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(d)
+	d.add_child(U.titre(Jeu.nom_ville(cle), 22, S.BORDEAUX))
+	d.add_child(U.texte(Jeu.phrase_ville(cle) + ("" if not defi else " Les défis s'y jouent toujours."), 16))
+	d.add_child(U.texte("[color=#6b5d4f]Usines en noir, terrains de concession en blanc. Les usines sont toujours en périphérie.[/color]", 14))
+	var hb := U.hbox(8)
+	d.add_child(hb)
+	var b := U.bouton("Tirer une autre ville", func():
+		_ville_choisie = Jeu.tirer_ville(_ville_choisie)
+		_montrer_ville())
+	b.disabled = defi
+	b.set_meta("autre_ville", true)
+	hb.add_child(b)
+	var b0 := U.bouton("La ville d'origine", func():
+		_ville_choisie = ""
+		_montrer_ville())
+	b0.disabled = defi or _ville_choisie == ""
+	b0.set_meta("ville_origine", true)
+	hb.add_child(b0)
+
+
+## « Continuer » : si l'on a changé de ville (ou pris un défi), la partie est refondée dans la bonne.
+func _s_installer() -> void:
+	var cle := "" if Jeu.defi != "" else _ville_choisie
+	if Jeu.world.ville == cle:
+		return
+	var defi := Jeu.defi
+	Jeu.nouvelle_partie(_nom_marque, -1, "", cle)
+	if defi != "":
+		Jeu.regler_defi(defi)
+	_reconstruire_ecrans()
+
+
+func _fondation_usine(ville: String = "") -> void:
+	_ville_choisie = ville
+	Jeu.nouvelle_partie(_nom_marque, -1, "", ville)
 	_reconstruire_ecrans()
 	etape = "fondation_usine"
 	aller("ville")
@@ -2086,6 +2145,10 @@ func _fondation_usine() -> void:
 	choix.add_child(he)
 	choix.add_child(U.texte("[color=#6b5d4f]Vos voitures, vos concessions et votre usine porteront cette couleur dans la ville. Montclair roule en bleu, Adler en prune.[/color]", 15))
 	montrer.call()
+	v.add_child(U.titre("La ville", 22))
+	_ville_section = U.vbox(6)
+	v.add_child(_ville_section)
+	_montrer_ville()
 	v.add_child(U.titre("Difficulté", 22))
 	var hd := U.hbox(10)
 	var gd := ButtonGroup.new()
@@ -2132,6 +2195,7 @@ func _fondation_usine() -> void:
 		bf.pressed.connect(func():
 			Jeu.regler_defi("")
 			Jeu.regler_duree(an)
+			_montrer_ville()
 			liste_defis.visible = false
 			aide_f.text = textes_f[an]
 			_maj())
@@ -2155,6 +2219,7 @@ func _fondation_usine() -> void:
 		bx.set_meta("defi", d[0])
 		bx.pressed.connect(func():
 			Jeu.regler_defi(d[0])
+			_montrer_ville()
 			aide_f.text = texte_defi.call(d)
 			_maj())
 		liste_defis.add_child(bx)
@@ -2183,6 +2248,7 @@ func _fondation_usine() -> void:
 		if _nom_marque == "" or _nom_marque.to_lower() in ["montclair", "adler"]:
 			_message("Choisissez un autre nom de marque.", false)
 			return
+		_s_installer()
 		_fondation_quartiers(), S.VERT, 19)
 	fen.add_child(_defilant(v, size.y - 250.0))
 	fen.add_child(suite)
@@ -2212,7 +2278,7 @@ func _fondation_quartiers() -> void:
 	v.add_child(info)
 	var pv: String = Jeu.phrase_visage()   # 0.11a3 : la ville n'a pas le même visage d'une partie à l'autre
 	if pv != "":
-		var tv := U.texte("Cette fois-ci — " + pv, 16, 560)
+		var tv := U.texte((Jeu.nom_ville() + " — " if Jeu.world.ville != "" else "Cette fois-ci — ") + pv, 16, 560)
 		tv.set_meta("visage", Jeu.world.visage)
 		v.add_child(tv)
 	var h := U.hbox(10)
@@ -2279,7 +2345,7 @@ func revoir_terrains(garder: String) -> void:
 	var graine: int = Jeu.world.seed
 	var visage: String = Jeu.world.visage
 	var lot: String = Jeu.lot_de(Jeu.joueur, garder)
-	Jeu.nouvelle_partie(_nom_marque, graine, visage)
+	Jeu.nouvelle_partie(_nom_marque, graine, visage, Jeu.world.ville)
 	_reconstruire_ecrans()
 	_fondation_quartiers()
 	if lot != "":
@@ -4697,7 +4763,7 @@ func _faillite() -> void:
 				"Le début de la partie : la première sauvegarde automatique de la décennie.", 17))
 	h.add_child(U.bouton("Voir la ville", fermer_fenetres, "", 17))
 	h.add_child(U.bouton("La ville au fil des ans", film_ville, "Les îlots sortent de terre dans l'ordre où ils ont été bâtis.", 17))
-	h.add_child(U.bouton_fort("Nouvelle partie", _fondation_usine, S.VERT, 17))
+	h.add_child(U.bouton_fort("Nouvelle partie", _fonder, S.VERT, 17))
 	v.add_child(h)
 	fenetre(v, 980)
 
@@ -4984,7 +5050,7 @@ func _fin() -> void:
 	var h := U.hbox(10)
 	h.add_child(U.bouton("Voir la partie", fermer_fenetres))
 	h.add_child(U.bouton("La ville au fil des ans", film_ville, "Les îlots sortent de terre dans l'ordre où ils ont été bâtis.", 17))
-	h.add_child(U.bouton_fort("Nouvelle partie", _fondation_usine, S.BORDEAUX))
+	h.add_child(U.bouton_fort("Nouvelle partie", _fonder, S.BORDEAUX))
 	v.add_child(h)
 	fenetre(v, 980)
 

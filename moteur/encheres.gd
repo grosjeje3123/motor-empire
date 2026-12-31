@@ -14,7 +14,8 @@ static func p() -> Dictionary:
 
 ## Le concurrent qui veut aussi ce terrain : {"qui": Company, "plafond": F}, ou {}.
 static func rival(world: T.World, comp: T.Company, lot: String) -> Dictionary:
-	if not world.chaine or p().is_empty() or comp.is_ai or world.t < int(p()["des_t"]) or not D.LOTS.has(lot) or E.lot_owner(world, lot) != null:
+	if not world.chaine or p().is_empty() or comp.is_ai or world.t < int(p()["des_t"]) or not D.LOTS.has(lot) or E.lot_owner(world, lot) != null \
+			or E.a_raser(world, lot):
 		return {}
 	var r := RandomNumberGenerator.new()
 	r.seed = hash([world.seed, "enchere", lot, world.t / 2])

@@ -51,6 +51,7 @@ lancer test_usine          300 "$GODOT" --headless --path . --script res://tests
 lancer test_carrefours     300 "$GODOT" --headless --path . --script res://tests/test_carrefours.gd
 lancer test_exterieur      300 "$GODOT" --headless --path . --script res://tests/test_exterieur.gd
 lancer test_suite          300 "$GODOT" --headless --path . --script res://tests/test_suite.gd
+lancer test_villes         300 "$GODOT" --headless --path . --script res://tests/test_villes.gd
 lancer test_chronique      300 "$GODOT" --headless --path . --script res://tests/test_chronique.gd
 lancer test_foncier        300 "$GODOT" --headless --path . --script res://tests/test_foncier.gd
 lancer test_annexes        300 "$GODOT" --headless --path . --script res://tests/test_annexes.gd
@@ -70,7 +71,7 @@ else
 	AVANT=""
 	MODE="--headless"
 fi
-for essai in "test_evenements 400" "test_tour 580" "test_interface_17a1 580" "test_interface_16a5 500" "test_interface_16a4 400" "test_interface_16a3 400" "test_interface_16a2 400" "test_interface_16a1 400" "test_interface_15a7 400" "test_interface_15a6 400" "test_interface_15a5 400" "test_interface_15a4 400" "test_interface_15a3 400" "test_pincer 300" "test_offres_ui 300" "test_ville_ui 300" "test_interface_13 400" "test_interface_15 400" "test_interface_09 400" "test_interface_092 400" "test_interface_093 400" "test_interface_094 400" "test_temps 400" "test_partie_ui 900" "test_partie_1975 1800"; do
+for essai in "test_evenements 400" "test_tour 580" "test_interface_18a1 900" "test_interface_17a1 580" "test_interface_16a5 500" "test_interface_16a4 400" "test_interface_16a3 400" "test_interface_16a2 400" "test_interface_16a1 400" "test_interface_15a7 400" "test_interface_15a6 400" "test_interface_15a5 400" "test_interface_15a4 400" "test_interface_15a3 400" "test_pincer 300" "test_offres_ui 300" "test_ville_ui 300" "test_interface_13 400" "test_interface_15 400" "test_interface_09 400" "test_interface_092 400" "test_interface_093 400" "test_interface_094 400" "test_temps 400" "test_partie_ui 900" "test_partie_1975 1800"; do
 	set -- $essai
 	eval lancer "$1" "$2" $AVANT '"$GODOT"' --path . $MODE --resolution 1920x1080 --script "res://tests/$1.gd"
 done

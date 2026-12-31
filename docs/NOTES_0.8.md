@@ -19,6 +19,30 @@ partie de onze ans.
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
 
+## Ce que la 0.18a1 apporte : une autre ville à chaque partie, et des concessions où l'on veut
+
+**Vingt villes côtières en plus de la ville d'origine.** « Nouvelle partie » en tire une au sort. À la fondation, un plan, un
+nom et une phrase disent ce qui la distingue ; on peut en tirer une autre, ou reprendre la ville d'origine.
+- **Disposition** : chaque ville a ses rues, ses quartiers, sa gare et ses champs. Une sur deux est retournée (le sud au nord).
+- **Quantité** : chaque quartier a de 20 % d'îlots en moins à 20 % en plus que dans la ville d'origine. Ses acheteurs suivent ;
+  le total de la ville, lui, ne change pas.
+- **Usines** : toujours en périphérie. Les trois terrains changent de main d'une partie à l'autre.
+- **Terrains de concession** : 17 à 20 par ville, deux au moins par quartier.
+- Les défis se jouent toujours dans la ville d'origine. La sauvegarde retient la ville.
+
+**Racheter un îlot de maisons.** Dans la fiche d'un quartier, « Choisir un îlot sur la carte » encadre d'orange ceux qui peuvent
+laisser la place à une concession : 54 à 76 par ville, en plus des terrains à vendre.
+- Prix : celui d'un terrain au même endroit, plus la moitié pour les maisons, plus 30 000 F de démolition.
+- On rase pendant le trimestre, la concession ouvre au suivant. Un seul chantier de ce genre à la fois.
+- L'îlot reste ensuite un terrain : on le retrouve à vendre si la concession ferme.
+- Vos concurrents le font aussi, quand un quartier n'a plus de terrain libre.
+- Église, mairie, école, banque, cinéma, commerces et bâtiments de vos interlocuteurs ne se rachètent pas.
+
+@@EQUILIBRE@@
+
+Fichiers : `outils/villes/` (tirage, contrôle, choix), `ville/cartes/`, `jeu/plan_ville.gd`, `moteur/D.gd` (`charger_ville`),
+`moteur/moteur.gd` (`racheter`), `ville/ville.gd` (`raser`). Essais : `tests/test_villes.gd`, `tests/test_interface_18a1.gd`.
+
 ## Ce que la 0.17a1 apporte : les années 1961 à 1975 ont enfin leurs événements
 
 Dans le jeu complet, chaque année a maintenant son événement, comme de 1950 à 1960. La mention « en chantier » disparaît.

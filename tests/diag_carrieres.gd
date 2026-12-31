@@ -1,6 +1,7 @@
 # 0.16a1 : une carrière se joue-t-elle à la première voiture ? Beaucoup de carrières courtes à lire : une ligne par carrière,
 # la valeur de chacun au T4 de chaque année. Le joueur automatique ouvre tour à tour avec chaque carrosserie, dans chaque ville.
-#   godot --headless --path . --script res://tests/diag_carrieres.gd -- <première graine> <nombre> [année de fin]
+#   godot --headless --path . --script res://tests/diag_carrieres.gd -- <première graine> <nombre> [année de fin] [villes]
+# villes (0.18a1) : « toutes » (la réserve, tour à tour), « cote », « riviere », « interieur », ou une clé ; sans, la ville d'origine
 # Dépouillement : outils/mesures/carrieres.py
 extends SceneTree
 const IA = preload("res://moteur/ia.gd")
@@ -19,11 +20,14 @@ func _init() -> void:
 	for v in D.REGLES_010["visages"]["liste"]:
 		if v["cle"] != "":
 			villes.append(v["cle"])
+	var cartes := [""]
+	if a.size() > 3:
+		cartes = D.VILLES.keys().filter(func(k): return k != "officielle" and (a[3] == "toutes" or D.VILLES[k]["paysage"] == a[3] or k == a[3]))
 	for g in range(int(a[0]), int(a[0]) + int(a[1])):
 		var corps: String = CORPS[g % CORPS.size()]
 		var ville: String = villes[g % villes.size()]
 		var t0 := Time.get_ticks_msec()
-		var w = IA.new_world(g, false, null, false, fin, true, "0.10", 1.0, 0.93, ville)
+		var w = IA.new_world(g, false, null, false, fin, true, "0.10", 1.0, 0.93, ville, cartes[(g * 7) % cartes.size()])
 		w.chaine = true
 		var bot := T.Company.new("Minerva", true)
 		bot.cost_mult = 0.93

@@ -4,7 +4,9 @@
 extends RefCounted
 
 const FICHIER := "res://moteur/donnees.json"
-const CARTE := "res://ville/cartes/officielle.json"   # terrains de concession (règles 0.7)
+const CARTES := "res://ville/cartes/"                    # 0.18a1 : la réserve de villes (index.json), dont la ville d'origine
+static var VILLES: Dictionary = {}     # clé -> {nom, paysage, fichier, parts, rachetables}
+static var VILLE := ""                 # celle de la partie en cours ("" : la ville d'origine, celle des scénarios de référence)
 
 static var RAW: Dictionary = {}
 static var charge := false
@@ -110,6 +112,7 @@ static var APRES_VENTE: Dictionary = {}  # ateliers et après-vente (règles 0.9
 const TARIFS_ATELIER := ["modere", "normal", "eleve"]
 static var LOTS: Dictionary = {}       # id -> Lot (terrains de concession de la carte officielle)
 static var LOTS_IN: Dictionary = {}    # quartier -> [id], meilleure valeur d'abord
+static var BATIS_IN: Dictionary = {}   # 0.18a1 : quartier -> [id] des îlots bâtis qu'on peut racheter (LOTS les connaît aussi)
 static var ARCHETYPES: Dictionary = {}
 
 
@@ -172,6 +175,8 @@ class Lot:
 	var cost: float         # prix d'ouverture
 	var cost_foncier: float # règles 0.9f : prix selon le quartier et la proximité de la mairie
 	var distance: float     # îlots jusqu'à la mairie
+	var bati := false       # 0.18a1 : un îlot bâti ; l'acheter, c'est le raser (moteur/moteur.gd, racheter)
+	var fiche: Dictionary = {}    # l'adresse : face_mairie, face_mer, sur_route, angle
 	var reach: Dictionary = {}
 
 
@@ -447,7 +452,11 @@ static func ordered_options(options: Array) -> Array:
 static func _charger_lots() -> void:
 	LOTS = {}
 	LOTS_IN = {}
-	var carte: Variant = JSON.parse_string(FileAccess.get_file_as_string(CARTE))
+	BATIS_IN = {}
+	if VILLES.is_empty():
+		var idx: Variant = JSON.parse_string(FileAccess.get_file_as_string(CARTES + "index.json"))
+		VILLES = idx["villes"] if idx is Dictionary else {}
+	var carte: Variant = JSON.parse_string(FileAccess.get_file_as_string(fichier_ville(VILLE)))
 	if not carte is Dictionary:
 		return
 	var cases := {}            # quartier -> [Vector2]
@@ -462,38 +471,73 @@ static func _charger_lots() -> void:
 	for t in carte["terrains"]:
 		if t.get("usage", "") != "concession" or not DISTRICT.has(t["quartier"]):
 			continue
-		var lot := Lot.new()
-		lot.id = t["id"]
-		lot.district = t["quartier"]
-		lot.valeur = float(t["valeur"])
-		lot.vitrine = bool(t.get("face_mairie", false)) or bool(t.get("face_mer", false))
-		lot.angle = bool(t.get("angle", false))
-		lot.cost = roundf(DEALER_OPEN * lot.valeur / LOT_COST_REF / 1000.0) * 1000.0
-		lot.distance = float(t.get("distance_centre", 0.0))
-		var fo: Dictionary = RAW.get("foncier", {})
-		var coef: float = float(fo.get("quartiers", {}).get(lot.district, 1.0))
-		var proche: float = float(fo.get("proche_mairie", 0.0)) * maxf(0.0, 1.0 - lot.distance / float(fo.get("portee_mairie", 8.0)))
-		lot.cost_foncier = roundf(DEALER_OPEN * coef * sqrt(lot.valeur / LOT_COST_REF) * (1.0 + proche) / 1000.0) * 1000.0
-		var c := Vector2(int(t["i"]) + 0.5 * int(t["l"]), int(t["j"]) + 0.5 * int(t["h"]))
-		for d in DISTRICTS:
-			if d.key == lot.district:
-				lot.reach[d.key] = LOT_OWN_MIN + (1.0 - LOT_OWN_MIN) * clampf((lot.valeur - 1.2) / 1.2, 0.0, 1.0)
-				continue
-			var dist := INF
-			for p in cases.get(d.key, []):
-				dist = minf(dist, c.distance_to(p))
-			var r := LOT_SPILL * lot.valeur / 2.0 * maxf(0.0, 1.0 - (dist - 1.0) / LOT_SPILL_RANGE)
-			if lot.district == "centre":
-				r = maxf(r, LOT_CENTRE_SPILL * lot.valeur / 2.0)
-			lot.reach[d.key] = snappedf(minf(r, LOT_SPILL_MAX), 0.001)
-		lot.reach[lot.district] = snappedf(lot.reach[lot.district], 0.001)
-		LOTS[lot.id] = lot
-		var ids: Array = LOTS_IN.get(lot.district, [])
-		ids.append(lot.id)
-		LOTS_IN[lot.district] = ids
-	for k in LOTS_IN:
-		LOTS_IN[k].sort_custom(func(a, b): return LOTS[a].valeur > LOTS[b].valeur or (LOTS[a].valeur == LOTS[b].valeur and a < b))
+		_ajouter_lot(t, cases, LOTS_IN)
+	var batis: Dictionary = VILLES.get(VILLE if VILLE != "" else "officielle", {}).get("rachetables", {})
+	for id in batis:
+		var b: Array = batis[id]     # [i, j, quartier, valeur, face à la mairie, face à la mer, angle, sur une route, distance]
+		var lot := _ajouter_lot({"id": id, "i": b[0], "j": b[1], "l": 1, "h": 1, "quartier": b[2], "valeur": b[3], "face_mairie": b[4] != 0,
+				"face_mer": b[5] != 0, "angle": b[6] != 0, "sur_route": b[7] != 0, "distance_centre": b[8]}, cases, BATIS_IN)
+		lot.bati = true
+	for liste in [LOTS_IN, BATIS_IN]:
+		for k in liste:
+			liste[k].sort_custom(func(a, b): return LOTS[a].valeur > LOTS[b].valeur or (LOTS[a].valeur == LOTS[b].valeur and a < b))
 
+
+static func _ajouter_lot(t: Dictionary, cases: Dictionary, dans: Dictionary) -> Lot:
+	var lot := Lot.new()
+	lot.id = t["id"]
+	lot.district = t["quartier"]
+	lot.valeur = float(t["valeur"])
+	lot.vitrine = bool(t.get("face_mairie", false)) or bool(t.get("face_mer", false))
+	lot.angle = bool(t.get("angle", false))
+	lot.fiche = t
+	lot.cost = roundf(DEALER_OPEN * lot.valeur / LOT_COST_REF / 1000.0) * 1000.0
+	lot.distance = float(t.get("distance_centre", 0.0))
+	var fo: Dictionary = RAW.get("foncier", {})
+	var coef: float = float(fo.get("quartiers", {}).get(lot.district, 1.0))
+	var proche: float = float(fo.get("proche_mairie", 0.0)) * maxf(0.0, 1.0 - lot.distance / float(fo.get("portee_mairie", 8.0)))
+	lot.cost_foncier = roundf(DEALER_OPEN * coef * sqrt(lot.valeur / LOT_COST_REF) * (1.0 + proche) / 1000.0) * 1000.0
+	var c := Vector2(int(t["i"]) + 0.5 * int(t["l"]), int(t["j"]) + 0.5 * int(t["h"]))
+	for d in DISTRICTS:
+		if d.key == lot.district:
+			lot.reach[d.key] = LOT_OWN_MIN + (1.0 - LOT_OWN_MIN) * clampf((lot.valeur - 1.2) / 1.2, 0.0, 1.0)
+			continue
+		var dist := INF
+		for p in cases.get(d.key, []):
+			dist = minf(dist, c.distance_to(p))
+		var r := LOT_SPILL * lot.valeur / 2.0 * maxf(0.0, 1.0 - (dist - 1.0) / LOT_SPILL_RANGE)
+		if lot.district == "centre":
+			r = maxf(r, LOT_CENTRE_SPILL * lot.valeur / 2.0)
+		lot.reach[d.key] = snappedf(minf(r, LOT_SPILL_MAX), 0.001)
+	lot.reach[lot.district] = snappedf(lot.reach[lot.district], 0.001)
+	LOTS[lot.id] = lot
+	var ids: Array = dans.get(lot.district, [])
+	ids.append(lot.id)
+	dans[lot.district] = ids
+	return lot
+
+
+## 0.18a1 : la ville où se joue la partie. Une seule à la fois : les terrains, ce qu'ils atteignent et leurs prix sont les
+## siens. Faux si cette ville n'existe pas (rien ne change alors).
+static func charger_ville(cle: String) -> bool:
+	charger()
+	if cle == "officielle":
+		cle = ""
+	if cle != "" and not VILLES.has(cle):
+		return false
+	if cle != VILLE:
+		VILLE = cle
+		_charger_lots()
+	return true
+
+
+static func fichier_ville(cle: String) -> String:
+	return CARTES + String(VILLES.get(cle if cle != "" else "officielle", {}).get("fichier", "officielle.json"))
+
+
+## Part d'îlots d'un quartier par rapport à la ville d'origine (0,8 à 1,2) : ses acheteurs suivent (IA.donner_visage).
+static func part_ville(cle: String, quartier: String) -> float:
+	return float(VILLES.get(cle, {}).get("parts", {}).get(quartier, 1.0)) if cle != "" else 1.0
 
 ## 0.15a3 : ajoute à la suite les moteurs et les technologies du jeu complet (regles_010.complet). Ils portent
 ## « complet » : T.World.an_moteur et an_tech les tiennent hors de portée de toutes les autres parties.

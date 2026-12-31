@@ -516,6 +516,8 @@ static func dealer_open(world: T.World, comp: T.Company, district, lot = null, m
 	var err := _lot_error(world, district, lot)
 	if err != "":
 		return no(err)
+	if E.a_raser(world, lot):
+		return _racheter(world, comp, district, lot)
 	var cost: float = E.prix_terrain(world, comp, lot)
 	var enchere := _enchere(world, comp, lot, mise)
 	if enchere != "":
@@ -527,6 +529,19 @@ static func dealer_open(world: T.World, comp: T.Company, district, lot = null, m
 	E.open_dealer(comp, district, lot, cost)
 	E.noter_terrain(world, comp, lot, cost)
 	return ok("Concession ouverte : %s, pour %s." % [D.DISTRICT[district].name, Fmt.money(cost)], {"lot": lot, "cost": cost})
+
+
+## 0.18a1 : une concession à la place d'un îlot de maisons. Un seul chantier de ce genre à la fois.
+static func _racheter(world: T.World, comp: T.Company, district: String, lot: String) -> Dictionary:
+	if not E.rachetables(world, district).has(lot):
+		return no("Cet îlot n'est pas à vendre.")
+	if not comp.rachats.is_empty():
+		return no("Vous démolissez déjà un îlot : un seul à la fois.")
+	var cost: float = E.prix_terrain(world, comp, lot)
+	if comp.cash < cost:
+		return no("Trésorerie insuffisante : racheter et raser cet îlot coûte %s." % Fmt.money(cost))
+	E.racheter(world, comp, lot, cost)
+	return ok("Îlot racheté pour %s : on démolit ce trimestre, la concession ouvre au suivant." % Fmt.money(cost), {"lot": lot, "cost": cost, "rachat": true})
 
 
 ## 0.15a7 : ce terrain a-t-il un autre preneur, que cette mise ne décourage pas ? "" : il est à nous à ce prix.
@@ -629,6 +644,8 @@ static func _annexe(world: T.World, comp: T.Company, district, lot, mise = 0.0) 
 		return no("Ce terrain n'est pas dans le quartier %s." % D.DISTRICT[district].name)
 	if E.lot_owner(world, lot) != null:
 		return no("Ce terrain est déjà occupé.")
+	if E.a_raser(world, lot):
+		return _racheter(world, comp, district, lot)
 	var cost: float = E.prix_terrain(world, comp, lot)
 	var enchere := _enchere(world, comp, lot, mise)
 	if enchere != "":

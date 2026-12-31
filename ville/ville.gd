@@ -501,12 +501,15 @@ static func verifier(d: Variant) -> Array:
 	return pb
 
 
-func charger(chemin: String) -> Array:
+## `usages` (0.18a1) : à qui va chaque terrain d'usine de la carte, d'une partie à l'autre (usage de la carte -> usage).
+func charger(chemin: String, usages := {}) -> Array:
 	var texte := FileAccess.get_file_as_string(chemin)
 	var d: Variant = JSON.parse_string(texte)
 	var pb := verifier(d)
 	if not pb.is_empty():
 		return pb
+	for t in d["terrains"]:
+		t["usage"] = usages.get(t["usage"], t["usage"])
 	carte = d
 	gw = int(d["grille"][0])
 	gh = int(d["grille"][1])
@@ -595,6 +598,8 @@ func _construire() -> void:
 	stationnements.clear()
 	digues.clear()
 	obstacles.clear()
+	rases.clear()
+	_dalles = null
 	for n in get_children():
 		remove_child(n)
 		n.queue_free()
@@ -1157,6 +1162,62 @@ func _ombre_ronde(pied: Vector2, rayon: float) -> void:
 
 func parcelle(id: String) -> Dictionary:
 	return _par_id.get(id, {})
+
+
+# ----------------------------------------------------------------------------- îlots rasés (0.18a1)
+## Un îlot racheté pour y bâtir une concession : ses maisons et ses arbres disparaissent (cachés, pas détruits : d'autres
+## scripts les connaissent), son sol devient celui d'un terrain de concession.
+var rases := {}                    # id -> [dessins cachés]
+var _dalles: Node2D
+
+
+class _Dalles extends Node2D:
+	const Sol = preload("res://ville/sol.gd")
+	var ville
+
+	func _draw() -> void:
+		for id in ville.rases:
+			var r: Rect2 = ville.sol._terrain(ville.parcelle(id))
+			var cote: float = Sol.MAILLE_RUE[Sol.PAVES]
+			var pts := PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
+			var base := (pts[0] / cote / 64.0).floor() * 64.0
+			var uv := PackedVector2Array()
+			for p in pts:
+				uv.append(p / cote - base + Vector2(0.0, 300.0 * Sol.PAVES))
+			draw_polygon(pts, PackedColorArray([Sol.PAVE, Sol.PAVE, Sol.PAVE, Sol.PAVE]), uv)
+
+
+func raser(id: String) -> bool:
+	var a := parcelle(id)
+	if rases.has(id) or a.is_empty() or a.has("usage"):
+		return false
+	var caches := []
+	for n in objets.get_children():
+		if n is CanvasItem and String(n.get_meta("parcelle", "")) == id and n.visible:
+			n.visible = false
+			caches.append(n)
+	rases[id] = caches
+	if _dalles == null:
+		_dalles = _Dalles.new()
+		_dalles.ville = self
+		_dalles.transform = sol.transform
+		_dalles.material = sol.material
+		add_child(_dalles)
+		move_child(_dalles, ombres.get_index() + 1)       # sur les ombres de contact des maisons parties
+	_dalles.queue_redraw()
+	demander_ombres()
+	return true
+
+
+## Une autre partie (ou une dépense annulée) : les maisons sont toujours là.
+func relever(id: String) -> void:
+	for n in rases.get(id, []):
+		if is_instance_valid(n):
+			n.visible = true
+	rases.erase(id)
+	if _dalles != null:
+		_dalles.queue_redraw()
+	demander_ombres()
 
 
 ## Repère du plan (unités d'îlot) depuis un point du monde, et inversement via ecran().

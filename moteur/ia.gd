@@ -797,7 +797,10 @@ static func _open_on_lot(world: T.World, c: T.Company, mem: Dictionary) -> void:
 		if c.dealers.has(d.key):
 			continue
 		var fixed: float = E.dealer_fixed(d, world.t)
-		for id in E.free_lots(world, d.key):
+		var ou: Array = E.free_lots(world, d.key)
+		if ou.is_empty() and c.rachats.is_empty():       # 0.18a1 : plus rien à vendre dans ce quartier ; un îlot de maisons, alors
+			ou = E.rachetables(world, d.key).slice(0, 2)
+		for id in ou:
 			var cost: float = E.dealer_cost(world, id)
 			if c.cash < cost + 400000:
 				continue
@@ -807,7 +810,11 @@ static func _open_on_lot(world: T.World, c: T.Company, mem: Dictionary) -> void:
 			var gain: float = (gross - base) * c.bias.get(d.key, 1.0) - fixed - cost / LOT_PAYBACK
 			if gain > 0.5 * fixed and (best == null or gain > best[0]):
 				best = [gain, d.key, id, cost]
-	if best != null:
+	if best != null and E.a_raser(world, best[2]):
+		E.racheter(world, c, best[2], best[3])
+		mem["dealer_t"] = world.t
+		world.news.append("%s rachète un îlot de maisons %s et le fait raser : une concession y ouvrira." % [c.name, O.dans(best[1])])
+	elif best != null:
 		E.open_dealer(c, best[1], best[2], best[3])
 		E.noter_terrain(world, c, best[2], best[3])
 		mem["dealer_t"] = world.t
@@ -1130,10 +1137,13 @@ static func setup_archetype(world: T.World, c: T.Company, plan: Dictionary) -> v
 ## joueur, qui s'installe après eux ; le joueur automatique s'appelle alors Minerva. Règles "0.8" : offres.
 static func new_world(seed: int = 0, player_ai: bool = false, archetype = null, deterministic: bool = false,
 		end_year: int = 0, rival: bool = true, regles: String = "0.8", cout_rivaux: float = 1.0,
-		cout_joueur: float = 1.0, visage: String = "") -> T.World:
+		cout_joueur: float = 1.0, visage: String = "", ville: String = "") -> T.World:
 	D.charger()
 	var world := T.World.new(seed, deterministic, end_year)
 	world.regles = regles
+	world.ville = ville if D.charger_ville(ville) and ville != "officielle" else ""     # 0.18a1
+	if world.ville == "":
+		D.charger_ville("")
 	if visage != "" and world.regles_010():
 		donner_visage(world, visage)       # avant l'installation des concurrents : ils s'installent dans cette ville-là
 	var des: RandomNumberGenerator = null
@@ -1196,7 +1206,7 @@ static func donner_visage(world: T.World, cle: String) -> void:
 	var somme := 0.0
 	var m := {}
 	for d in D.DISTRICTS:
-		var a: float = float(v.get("acheteurs", {}).get(d.key, 1.0)) * (1.0 + rng.randf_range(-bruit, bruit))
+		var a: float = float(v.get("acheteurs", {}).get(d.key, 1.0)) * (1.0 + rng.randf_range(-bruit, bruit)) * D.part_ville(world.ville, d.key)
 		var b: float = float(v.get("budget", {}).get(d.key, 1.0)) * (1.0 + rng.randf_range(-bruit, bruit) * 0.5)
 		m[d.key] = [a, b]
 		base += d.buyers0

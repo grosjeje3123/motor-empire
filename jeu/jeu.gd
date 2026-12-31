@@ -33,7 +33,6 @@ var defi_fait := ""                # la date où il a été réussi
 var defi_acquis := 0               # voitures vendues à l'étranger par des agences fermées depuis
 var fin_voulue := FIN              # la durée de la prochaine partie ; celle de la partie en cours est dans world.end_t
 const REGLES := "0.10"            # règles des parties neuves et reprises : offres, coups bas, concessions une par une, 0.10
-const CARTE := "res://ville/cartes/officielle.json"   # ville gelée (docs/CARTE_OFFICIELLE.md)
 
 signal change                     # l'état a changé : les écrans se redessinent
 signal message(texte: String, ok: bool)
@@ -55,7 +54,6 @@ var records := {}                # … et les records de la maison : clé -> [va
 var bilans := {}                  # entreprise -> bilan des concessions arrêté à la clôture du dernier trimestre
 var rapports_importants := false  # n'ouvrir le rapport que pour les trimestres qui comptent
 ## Depuis la 0.7, le moteur connaît le terrain de chaque concession (Company.lots) : il fixe sa portée et son prix.
-var _terrains := {}               # quartier -> terrains de concession de la carte, meilleure valeur d'abord
 
 
 func _ready() -> void:
@@ -110,12 +108,12 @@ var voix := {}                    # ce que les personnages ont déjà dit (voir 
 
 ## `visage` (0.11a3) : le visage de la ville (clé de regles_010.visages, ou « hasard »). Par défaut, une partie à la
 ## graine tirée au sort reçoit un visage au hasard ; une graine imposée (tests, outils) garde la ville de référence.
-func nouvelle_partie(nom: String, graine: int = -1, visage: String = "") -> void:
+func nouvelle_partie(nom: String, graine: int = -1, visage: String = "", ville: String = "") -> void:
 	if graine < 0:
 		graine = randi() % 1000000
 		if visage == "":
 			visage = "hasard"
-	world = IA.new_world(graine, false, null, false, fin_voulue, true, REGLES, 1.0, 1.0, visage)
+	world = IA.new_world(graine, false, null, false, fin_voulue, true, REGLES, 1.0, 1.0, visage, ville)
 	world.chaine = world.regles_010()          # 0.15a5 : la chaîne, le parc et les autres usines (moteur/usine.gd)
 	joueur = T.Company.new(nom, false)
 	regler_difficulte(difficulte)
@@ -1421,34 +1419,91 @@ func acheteurs_quartier(dkey: String) -> float:
 
 
 # ----------------------------------------------------------------------------- terrains de concession
-## Terrains de concession d'un quartier dans la carte officielle, meilleure valeur d'abord.
+## Terrains de concession d'un quartier, meilleure valeur d'abord ; 0.18a1 : ceux de la ville où l'on joue, et les îlots
+## rachetés puis rasés.
 func terrains_concession(q: String) -> Array:
-	if _terrains.is_empty():
-		var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(CARTE))
-		if d is Dictionary:
-			for t in d.get("terrains", []):
-				if t.get("usage", "") == "concession":
-					var liste: Array = _terrains.get(t["quartier"], [])
-					liste.append(t)
-					_terrains[t["quartier"]] = liste
-			for k in _terrains:
-				_terrains[k].sort_custom(func(a, b): return a["valeur"] > b["valeur"] or (a["valeur"] == b["valeur"] and a["id"] < b["id"]))
-	return _terrains.get(q, [])
+	var ids: Array = D.LOTS_IN.get(q, []).duplicate()
+	if world != null:
+		for id in world.rases:
+			if D.LOTS.has(id) and D.LOTS[id].district == q:
+				ids.append(id)
+	return ids.map(func(id): return D.LOTS[id].fiche)
 
 
 ## 0.16a4 : l'adresse d'une concession en trois mots. Le tableau disait « valeur 1,37 », un coefficient du moteur.
 func adresse(id: String) -> String:
-	for q in D.DISTRICT:
-		for t in terrains_concession(q):
-			if t["id"] == id:
-				if t.get("face_mairie", false):
-					return "face à la mairie"
-				if t.get("face_mer", false):
-					return "face à la mer"
-				if t.get("sur_route", false):
-					return "sur une route principale"
-				return "à un carrefour" if t.get("angle", false) else "dans une rue du quartier"
-	return ""
+	if not D.LOTS.has(id):
+		return ""
+	var t: Dictionary = D.LOTS[id].fiche
+	if t.get("face_mairie", false):
+		return "face à la mairie"
+	if t.get("face_mer", false):
+		return "face à la mer"
+	if t.get("sur_route", false):
+		return "sur une route principale"
+	return "à un carrefour" if t.get("angle", false) else "dans une rue du quartier"
+
+
+## 0.18a1 : la ville où l'on joue, par son nom.
+func nom_ville(cle: String = "?") -> String:
+	var k: String = world.ville if cle == "?" and world != null else cle.trim_prefix("?")
+	return String(D.VILLES.get(k if k != "" else "officielle", {}).get("nom", "La ville"))
+
+
+## 0.18a1 : ce qui distingue une ville de la réserve : les quartiers qui ont nettement plus, ou moins, d'îlots que dans la ville
+## d'origine. Leurs acheteurs suivent.
+const HABITATS := {"ouvrier": "cités ouvrières", "residentiel": "pavillons", "bourgeois": "villas bourgeoises", "centre": "immeubles du centre",
+		"industriel": "ateliers et entrepôts", "touristique": "villas de villégiature"}
+
+func phrase_ville(cle: String) -> String:
+	if cle == "" or cle == "officielle":
+		return "Celle de toutes les parties jusqu'ici, et celle des défis."
+	var parts: Dictionary = D.VILLES.get(cle, {}).get("parts", {})
+	var plus := []
+	var moins := []
+	for q in parts:
+		var x := float(parts[q]) - 1.0
+		if x >= 0.05:
+			plus.append([x, "%s (+%d %%)" % [HABITATS[q], int(round(100.0 * x))]])
+		elif x <= -0.05:
+			moins.append([-x, "%s (−%d %%)" % [HABITATS[q], int(round(-100.0 * x))]])
+	for l in [plus, moins]:
+		l.sort_custom(func(a, b): return a[0] > b[0])
+	var out := ""
+	if not plus.is_empty():
+		out = "Plus " + " et ".join(plus.slice(0, 2).map(func(x): return _de(x[1])))
+	if not moins.is_empty():
+		out += (" ; moins " if out != "" else "Moins ") + " et ".join(moins.slice(0, 2).map(func(x): return _de(x[1])))
+	return (out if out != "" else "Autant de maisons de chaque sorte que dans la ville d'origine, mais ailleurs") + "."
+
+
+static func _de(x: String) -> String:
+	return ("d'" if x.left(1) in "aeiouéi" else "de ") + x
+
+
+## 0.18a1 : une ville de la réserve au hasard, jamais celle qu'on vient d'avoir.
+func tirer_ville(sauf: String = "", paysage: String = "") -> String:
+	var l: Array = villes(paysage).filter(func(k): return k != sauf)
+	return l[randi() % l.size()] if not l.is_empty() else ""
+
+
+## 0.18a1 : les villes de la réserve d'un paysage, hors la ville d'origine.
+func villes(paysage: String = "") -> Array:
+	return D.VILLES.keys().filter(func(k): return k != "officielle" and (paysage == "" or D.VILLES[k]["paysage"] == paysage))
+
+
+## 0.18a1 : hors de la ville d'origine, les trois terrains d'usine changent de main d'une partie à l'autre.
+func terrains_des_usines() -> Dictionary:
+	if world == null or world.ville == "":
+		return {}
+	var u := ["usine_joueur", "usine_rival", "usine_rival_2"]
+	var r := RandomNumberGenerator.new()
+	r.seed = hash("usines:%d" % world.seed)
+	var reste := u.duplicate()
+	var out := {}
+	for k in u:
+		out[k] = reste.pop_at(r.randi() % reste.size())
+	return out
 
 
 ## Qui occupe un terrain : l'entreprise, ou null s'il est à vendre.

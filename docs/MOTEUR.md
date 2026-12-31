@@ -759,3 +759,18 @@ carrosserie en première voiture), en plus de `tests/diag_carrieres.gd`.
   « historiques » : un importateur n'est pas concerné.
 - **Télévision** : `campagnes.television`, `des_t` 75, `complet`. `IA._tele` la prend pour quatre trimestres si elle rapporte tout
   de suite 1,1 fois son prix et si la caisse en vaut six fois le prix.
+
+## 39. La ville de la partie et le rachat d'îlots (0.18a1)
+
+- **`World.ville`** : clé de `ville/cartes/index.json` ; `""` pour la ville d'origine (toutes les parties d'avant, les scénarios de
+  référence, les défis). Donnée à `IA.new_world(…, visage, ville)`. Dans la sauvegarde seulement si elle n'est pas vide.
+- **`D.charger_ville(cle)`** remplace `D.LOTS`, `D.LOTS_IN` et `D.BATIS_IN` : une seule ville à la fois. `IA.new_world` et
+  `Sauvegarde.world_from_dict` l'appellent ; une ville inconnue refuse la partie proprement.
+- **Acheteurs** : la part d'îlots de chaque quartier (`parts`) multiplie ses acheteurs dans `IA.donner_visage`, avant que le total
+  soit ramené à celui de la ville de référence.
+- **`D.BATIS_IN`** : les îlots de maisons d'une case, avec leur valeur calculée par les fonctions du générateur V5. `D.LOTS` les connaît
+  aussi (`bati = true`), `LOTS_IN` non : `free_lots` ne les propose pas.
+- **`E.racheter`** (`regles_010.ilots`, `World.chaine`) : l'ordre `dealer_open` sur un îlot bâti paie tout de suite, inscrit l'îlot dans
+  `World.rases` et `Company.rachats` ; `_ouvrir_rachats` ouvre la concession (ou l'annexe) à la fin du trimestre.
+  Prix : foncier × aléa × (1 + `maisons`) + `demolition`.
+- **Concurrents** (`IA._open_on_lot`) : les deux meilleurs îlots d'un quartier sans terrain libre entrent dans leur comparaison.

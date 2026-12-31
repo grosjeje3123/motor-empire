@@ -54,6 +54,8 @@ static func world_to_dict(world: T.World, extra: Dictionary = {}) -> Dictionary:
 		d["lots"] = c.lots.duplicate()
 		if not c.annexes.is_empty():
 			d["annexes"] = c.annexes.duplicate(true)
+		if not c.rachats.is_empty():
+			d["rachats"] = c.rachats.duplicate(true)
 		if not c.livre_lots.is_empty():
 			d["livre_lots"] = c.livre_lots.duplicate()
 		if not c.campagnes.is_empty():
@@ -127,6 +129,10 @@ static func world_to_dict(world: T.World, extra: Dictionary = {}) -> Dictionary:
 	state["offre_seq"] = world.offre_seq
 	if world.chaine:
 		state["chaine"] = true
+	if world.ville != "":
+		state["ville"] = world.ville
+	if not world.rases.is_empty():
+		state["rases"] = world.rases.duplicate()
 	if world.visage != "":
 		state["visage"] = world.visage
 		state["clienteles"] = world.clienteles.duplicate(true)
@@ -247,6 +253,12 @@ static func world_from_dict(doc) -> Array:
 	world.offres = state.get("offres", []).duplicate(true)
 	world.offre_seq = int(state.get("offre_seq", 0))
 	world.visage = String(state.get("visage", ""))
+	world.ville = String(state.get("ville", ""))
+	if not D.charger_ville(world.ville):             # 0.18a1 : les terrains de cette ville-là, avant de lire qui les occupe
+		return [null, "Cette partie se joue dans une ville que cette version du jeu ne connaît pas."]
+	for id in (state.get("rases", []) as Array):
+		if D.LOTS.has(str(id)) and not world.rases.has(str(id)):
+			world.rases.append(str(id))
 	world.chaine = bool(state.get("chaine", false)) and world.regles_010()
 	world.clienteles = (state.get("clienteles", {}) as Dictionary).duplicate(true)
 	world.poids = {}
@@ -264,6 +276,11 @@ static func world_from_dict(doc) -> Array:
 			for a in cd.get("annexes", []):
 				if a is Dictionary and D.LOTS.has(str(a.get("lot", ""))) and D.DISTRICT.has(str(a.get("q", ""))):
 					c.annexes.append({"q": str(a["q"]), "lot": str(a["lot"])})
+		c.rachats = []
+		if cd.get("rachats", []) is Array:
+			for a in cd.get("rachats", []):
+				if a is Dictionary and D.LOTS.has(str(a.get("lot", ""))) and D.LOTS[str(a["lot"])].district == str(a.get("q", "")):
+					c.rachats.append({"q": str(a["q"]), "lot": str(a["lot"])})
 		c.livre_lots = {}
 		var ll = cd.get("livre_lots", {})
 		if ll is Dictionary:
