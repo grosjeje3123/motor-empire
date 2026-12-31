@@ -3,6 +3,8 @@
 # prend place sur les trottoirs, puis passent la voiture du directeur de course (une voiture du joueur), les motos,
 # l'échappée, le peloton et la voiture-balai. Pur habillage : les comptes n'en savent rien. Le passage va à son terme même
 # si le mois change ; on peut le suivre (principal.gd, bandeau « Suivre la course »).
+# 0.17a1 : trois autres cortèges empruntent la même mécanique : le rallye d'hiver (1966), la flamme olympique (1968) et le
+# défilé des vingt-cinq ans (1975).
 extends RefCounted
 
 const Ville = preload("res://ville/ville.gd")
@@ -19,6 +21,11 @@ const CARAVANE := {"podium": [0.54, "Le camion-podium du Tour : musique et récl
 		"moto": [0.29, "La moto de reportage : le Tour passera aux actualités"], "suiveuse": [0.41, "Une voiture suiveuse, vélos de rechange sur le toit"],
 		"balai": [0.42, "La voiture-balai : elle ramasse ceux qui n'en peuvent plus"]}
 
+## Ce qui distingue les cortèges : [côtés d'îlot par seconde, secondes entre les barrières et le premier passage, où regarder
+## derrière la tête].
+const GENRES := {"tour": [VITESSE, FERMETURE, 3.0], "rallye": [0.62, 9.0, 2.2], "flamme": [0.17, 9.0, 1.0], "defile": [0.20, 11.0, 1.6]}
+
+var genre := "tour"
 var phase := ""                      # "", "barrage", "passage", "fin"
 var annee := 0                       # le dernier passage montré
 var route: Array = []                # nœuds traversés
@@ -106,6 +113,28 @@ func parcours(graine: int) -> Array:
 	return meilleur
 
 
+## 0.17a1 : la promenade d'un bout à l'autre, où rien ne cache le cortège ; dans un sens ou dans l'autre. À défaut de mer, un
+## parcours en ville.
+func front_de_mer(graine: int) -> Array:
+	var l := []
+	var suite := []
+	for j in range(0, 60):
+		var n := Vector2i(_ville.ligne_cote, j)
+		if _circulation.a_voie(n, n + Vector2i(0, 1)):
+			if suite.is_empty():
+				suite.append(n)
+			suite.append(n + Vector2i(0, 1))
+			if suite.size() > l.size():
+				l = suite.duplicate()
+		else:
+			suite = []
+	if l.size() < 6:
+		return parcours(graine)
+	if absi(graine) % 2 == 0:
+		l.reverse()
+	return l
+
+
 ## Milieu de la chaussée à un carrefour : les deux rues peuvent être décalées (promenade).
 static func _axe(n: Vector2i) -> Vector2:
 	return Ville.noeud(n) + Vector2(float(Ville.voie(false, n.x)["decalage"]), float(Ville.voie(true, n.y)["decalage"]))
@@ -156,22 +185,28 @@ func actif() -> bool:
 
 ## Où regarder pour suivre la course : l'échappée, ou le départ tant qu'elle n'est pas là.
 func a_suivre() -> Vector2:
-	var p: Vector2 = lieu(maxf(0.0, tete - 3.0) if phase == "passage" else 0.0)[0]
+	var p: Vector2 = lieu(clampf(tete - float(GENRES[genre][2]), 0.0, longueur()) if phase == "passage" else 0.0)[0]
 	return Ville.ecran(p.x, p.y)
 
 
 ## voitures : fabrique d'images données par la carte (« directeur », « moto », « balai ») -> Sprite2D ou null.
-func lancer(graine: int, an: int, voitures: Callable) -> bool:
+func lancer(graine: int, an: int, voitures: Callable, quoi := "tour") -> bool:
 	if actif():
 		return false
-	annee = an
-	route = parcours(hash([graine, an]))
+	genre = quoi
+	if quoi == "tour":
+		annee = an
+	route = parcours(hash([graine, an])) if quoi == "tour" else front_de_mer(hash([graine, an, quoi]))
 	if route.size() < 6:
 		return false
 	_tracer()
 	_circulation.fermer(route)
 	_poser_foule(hash([graine, an, "foule"]))
-	_poser_coureurs(voitures)
+	match genre:
+		"rallye": _poser_rallye(voitures)
+		"flamme": _poser_flamme(voitures)
+		"defile": _poser_defile(voitures)
+		_: _poser_coureurs(voitures)
 	phase = "barrage"
 	_t = 0.0
 	_fondu = 0.0
@@ -207,12 +242,12 @@ func avancer(delta: float, zoom: float) -> void:
 			n.modulate.a = _fondu
 	match phase:
 		"barrage":
-			if _t >= FERMETURE:
+			if _t >= float(GENRES[genre][1]):
 				degagees = _circulation.degager(sur_la_course)
 				phase = "passage"
 				tete = 0.0
 		"passage":
-			tete += VITESSE * delta
+			tete += float(GENRES[genre][0]) * delta
 			_degage += delta
 			if _degage > 0.5:                      # une voiture engagée trop tard se range devant la course
 				_degage = 0.0
@@ -252,6 +287,11 @@ func _placer(voir: bool, delta: float) -> void:
 		sp.modulate.a = clampf(minf(s, fin - s) / 0.35, 0.0, 1.0)
 		if c["genre"] == "voiture":
 			sp.frame = posmod(int(round(atan2(d.y, d.x) / (TAU / 16.0))), 16)
+		elif c["genre"] == "pied":                     # 0.17a1 : un marcheur ou un coureur, huit directions, huit images
+			sp.frame = posmod(int(round(atan2(d.y, d.x) / (PI / 4.0))), 8) * 8 + posmod(int(float(c["phase"]) * float(c.get("allure", 9.0))), 8)
+			for n in sp.get_children():
+				if n is _Calicot:
+					n.regler(d)
 		else:
 			sp.frame = int(c["base"]) + (0 if d.x + d.y > 0.0 else 1)
 			sp.flip_h = absf(d.x) > absf(d.y)
@@ -298,6 +338,89 @@ func _poser_coureurs(voitures: Callable) -> void:
 		ajouter.call(coureur.call(m), 5.75 + 0.16 * k, r.randf_range(-0.03, 0.03), "velo", 2 * m)
 	ajouter.call(_caravane("suiveuse"), 5.15, 0.0, "velo", 0)
 	ajouter.call(_caravane("balai"), 6.6, 0.0, "velo", 0)
+
+
+func _ajouter(sp: Sprite2D, retard: float, ecart: float, genre_c: String, plus := {}) -> void:
+	if sp == null:
+		return
+	sp.visible = false
+	_ville.objets.add_child(sp)
+	var c := {"sp": sp, "retard": retard, "ecart": ecart, "genre": genre_c, "base": 0, "phase": randf() * TAU}
+	c.merge(plus, true)
+	_coureurs.append(c)
+	_longueur = maxf(_longueur, retard)
+
+
+func _marcheur(nom: String, teinte := Color.WHITE) -> Sprite2D:
+	var sp := Sprite2D.new()
+	sp.texture = _textures[nom]
+	sp.hframes = 8
+	sp.vframes = 8
+	sp.centered = false
+	sp.offset = -Pietons.PIED
+	sp.scale = Vector2.ONE * Pietons.ECHELLE
+	sp.self_modulate = teinte
+	sp.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	return sp
+
+
+## 0.17a1 : le rallye d'hiver. Des voitures de toutes les marques, un numéro sur la portière, par groupes serrés puis seules.
+func _poser_rallye(voitures: Callable) -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = hash([route.size(), "rallye"])
+	_longueur = 0.0
+	_ajouter(voitures.call("moto"), 0.0, 0.0, "moto")
+	var s := 0.9
+	for k in 16:
+		var sp: Sprite2D = voitures.call("rallye:%d" % k)
+		if sp != null:
+			var n := _Numero.new()
+			n.numero = 3 + (k * 37) % 88
+			n.position = Vector2(0, -9.0)
+			n.scale = Vector2.ONE / sp.scale
+			sp.add_child(n)
+		_ajouter(sp, s, r.randf_range(-0.02, 0.02), "voiture")
+		s += r.randf_range(0.42, 0.62) if k % 4 != 3 else r.randf_range(1.0, 1.7)
+	_ajouter(_caravane("moto"), s, 0.0, "velo")
+
+
+## 0.17a1 : la flamme olympique. Deux motards, le porteur du flambeau, six coureurs en blanc, une voiture suiveuse.
+func _poser_flamme(voitures: Callable) -> void:
+	_longueur = 0.0
+	_ajouter(voitures.call("moto"), 0.0, -0.028, "moto")
+	_ajouter(voitures.call("moto"), 0.05, 0.028, "moto")
+	var porteur := _marcheur("homme_brun", Color(1.5, 1.5, 1.55))
+	var f := _Flambeau.new()
+	f.scale = Vector2.ONE / porteur.scale
+	porteur.add_child(f)
+	_ajouter(porteur, 0.62, 0.0, "pied", {"allure": 15.0})
+	for k in 6:
+		_ajouter(_marcheur(["homme_gris", "femme_beige", "homme_brun"][k % 3], Color(1.45, 1.45, 1.5)), 0.80 + 0.11 * (k / 2), 0.022 * (1 if k % 2 == 0 else -1), "pied", {"allure": 14.0})
+	_ajouter(_caravane("suiveuse"), 1.55, 0.0, "velo")
+	_ajouter(_caravane("moto"), 1.9, 0.0, "velo")
+
+
+## 0.17a1 : les vingt-cinq ans de l'automobile en ville. Une banderole, une fanfare, puis les voitures sorties des usines de
+## la ville depuis 1950, de la plus ancienne à la plus récente.
+func _poser_defile(voitures: Callable) -> void:
+	_longueur = 0.0
+	_ajouter(voitures.call("moto"), 0.0, 0.0, "moto")
+	var chef := _marcheur("homme_brun", Color(0.75, 0.85, 1.35))
+	var b := _Calicot.new()
+	b.texte = "1950 – 1975"
+	b.scale = Vector2.ONE / chef.scale
+	chef.add_child(b)
+	_ajouter(chef, 0.50, 0.0, "pied")
+	for k in 12:
+		_ajouter(_marcheur(["homme_brun", "homme_gris", "homme_brun"][k % 3], Color(0.72, 0.82, 1.4)), 0.74 + 0.07 * (k / 3), 0.026 * (k % 3 - 1), "pied")
+	var s := 1.4
+	for k in 26:
+		var sp: Sprite2D = voitures.call("defile:%d" % k)
+		if sp == null:
+			continue
+		_ajouter(sp, s, 0.0, "voiture")
+		s += 0.40
+	_ajouter(voitures.call("moto"), s + 0.1, 0.0, "moto")
 
 
 static func _caravane(nom: String) -> Sprite2D:
@@ -407,3 +530,68 @@ class _Barriere extends "res://ville/dessin_fige.gd":
 			_d_line(p, p + h, Color("5a5148"), 3.0)
 		for k in 8:
 			_d_line(a.lerp(b, k / 8.0) + h, a.lerp(b, (k + 1) / 8.0) + h, Color("c23a2c") if k % 2 == 0 else Color("efe8da"), 7.0)
+
+
+## 0.17a1 : le numéro d'une voiture de rallye, sur un disque clair.
+class _Numero extends Node2D:
+	var numero := 1
+
+	func _draw() -> void:
+		draw_circle(Vector2.ZERO, 7.6, Color(0.1, 0.1, 0.1, 0.5))
+		draw_circle(Vector2.ZERO, 6.8, Color("f6f1e4"))
+		var t := str(numero)
+		var police := ThemeDB.fallback_font
+		var l := police.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x
+		draw_string(police, Vector2(-l / 2.0, 3.2), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("1d1a18"))
+
+
+## 0.17a1 : le flambeau à bout de bras, et sa flamme qui bat.
+class _Flambeau extends Node2D:
+	func _process(_d: float) -> void:
+		if is_visible_in_tree():
+			queue_redraw()
+
+	func _draw() -> void:
+		var t := Time.get_ticks_msec() / 1000.0
+		var p := Vector2(9, -60)
+		draw_line(Vector2(5, -42), p, Color("8c8f94"), 3.0)
+		var v := Vector2(sin(t * 7.0) * 2.4, sin(t * 11.0) * 1.8)
+		draw_circle(p + Vector2(0, -10), 30.0, Color(1.0, 0.72, 0.25, 0.13))
+		draw_circle(p + Vector2(0, -10), 18.0, Color(1.0, 0.72, 0.25, 0.18))
+		for f in [[10.5, Color("f08a24")], [7.0, Color("ffc23d")], [3.6, Color("fff3c4")]]:
+			var r: float = f[0]
+			draw_colored_polygon(PackedVector2Array([p + Vector2(-r * 0.62, -2), p + Vector2(-r * 0.75, -r) + v * 0.3, p + Vector2(0, -r * 2.6) + v, p + Vector2(r * 0.75, -r) + v * 0.3, p + Vector2(r * 0.62, -2)]), f[1])
+
+
+## 0.17a1 : la banderole du défilé, portée en travers de la rue, lisible de gauche à droite dans tous les sens de marche.
+class _Calicot extends Node2D:
+	const LARGE := 0.095                 # demi-largeur, en côtés d'îlot
+	var texte := ""
+	var _e := Vector2.RIGHT
+
+	func regler(d: Vector2) -> void:
+		var e := Ville.ecran(-d.y, d.x)
+		if e.x < 0.0:
+			e = -e
+		if e.distance_to(_e) > 0.5:
+			_e = e
+			queue_redraw()
+
+	func _draw() -> void:
+		var g := -_e * LARGE
+		var d := _e * LARGE
+		for p in [g, d]:
+			draw_line(p, p + Vector2(0, -74), Color("5a4632"), 3.0)
+		var haut := Vector2(0, -74)
+		var bas := Vector2(0, -42)
+		draw_colored_polygon(PackedVector2Array([g + haut, d + haut, d + bas, g + bas]), Color("f4ecd8"))
+		draw_polyline(PackedVector2Array([g + haut, d + haut, d + bas, g + bas, g + haut]), Color("8c2f2c"), 2.0)
+		var police := ThemeDB.fallback_font
+		var x := (d - g).normalized()
+		var lon := g.distance_to(d)
+		var taille := 13
+		var l := police.get_string_size(texte, HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x
+		var k := minf(1.9, (lon - 8.0) / l)
+		draw_set_transform_matrix(Transform2D(x * k, Vector2(0, 1.35), (g + d) / 2.0 + Vector2(0, -50) - x * l * k / 2.0))
+		draw_string(police, Vector2.ZERO, texte, HORIZONTAL_ALIGNMENT_LEFT, -1, taille, Color("8c2f2c"))
+		draw_set_transform_matrix(Transform2D.IDENTITY)

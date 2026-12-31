@@ -128,6 +128,8 @@ func _campagnes(c: T.Company) -> void:
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		h.add_child(l)
+		if x["type"] == "television":
+			h.add_child(U.bouton("Voir le spot", func(): get_tree().call_group("principal", "spot_tele"), "", 14))
 		h.add_child(U.bouton("Arrêter", func(): Jeu.commande({"cmd": "campaign_stop", "index": i}); rafraichir(), "", 14))
 		centre.add_child(h)
 	centre.add_child(U.titre("Lancer une campagne", 19))
@@ -186,7 +188,9 @@ func _campagnes(c: T.Company) -> void:
 			if cible.item_count > 0:
 				o["cible"] = cible.get_item_metadata(cible.selected)
 			if Jeu.commande(o)["ok"]:
-				rafraichir(), "", 15)
+				rafraichir()
+				if type == "television":
+					get_tree().call_group("principal", "spot_tele"), "", 15)
 		b.disabled = String(p["cible"]) != "aucune" and cible.item_count == 0
 		h.add_child(b)
 		v.add_child(h)

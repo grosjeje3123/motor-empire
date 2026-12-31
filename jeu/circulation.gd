@@ -29,6 +29,7 @@ var entrees := 0                    # voitures arrivées par une route
 var passants := {}                  # passants sur la chaussée, par case (jeu/pietons.gd les tient à jour)
 var passage = null                  # jeu/passage_niveau.gd : barrières baissées, on s'arrête
 var fermes := {}                    # 0.16a3 : carrefours fermés au passage du Tour (jeu/tour.gd) : nœud -> true
+var interdites := {}                # 0.17a1 : rues rendues aux piétons (jeu/fetes.gd) : clé de voie -> true
 var ombre := Callable()             # 0.14a2 : (point du plan) -> 0 à 1, l'ombre portée à cet endroit (ville/ville.gd)
 var arrets := 0                     # pas où une voiture a cédé à un passant, pour les contrôles
 var autos: Array = []               # toutes les voitures, tous quartiers confondus
@@ -50,7 +51,7 @@ static func _cle(a: Vector2i, b: Vector2i) -> String:
 
 
 func a_voie(a: Vector2i, b: Vector2i) -> bool:
-	if not en_ville.has(_cle(a, b)):
+	if not en_ville.has(_cle(a, b)) or interdites.has(_cle(a, b)):
 		return false
 	if not fermes.is_empty() and (fermes.has(a) or fermes.has(b)):
 		return false                     # la rue est barrée : on n'y entre pas, on n'en traverse pas le carrefour
@@ -179,6 +180,8 @@ func prolonger(a: Dictionary) -> bool:
 
 ## Lance une voiture sur un trajet tiré depuis la rue v. Rend false si la place de départ est prise.
 func lancer(v: Dictionary, sp: Sprite2D, q: String, omni := false, vu := Rect2()) -> bool:
+	if not interdites.is_empty() and interdites.has(_cle(v["a"], v["b"])):
+		return false
 	if not fermes.is_empty() and (fermes.has(v["a"]) or fermes.has(v["b"])):
 		return false
 	var tr := trajet(v, omni)
@@ -589,6 +592,13 @@ func fermer(noeuds: Array) -> void:
 		fermes[n] = true
 	for a in autos:
 		a.erase("dedans")
+
+
+## 0.17a1 : une rue rendue aux piétons (ses deux carrefours), ou [] : tout est rouvert. Celles qui y roulent finissent.
+func interdire(rue: Array) -> void:
+	interdites.clear()
+	if rue.size() == 2:
+		interdites[_cle(rue[0], rue[1])] = true
 
 
 ## Les voitures encore sur la course quand elle arrive se rangent. sur : (point du plan) -> bool. Rend leur nombre.

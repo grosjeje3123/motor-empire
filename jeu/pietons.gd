@@ -143,6 +143,26 @@ static func coupe(a: Vector2, b: Vector2, r: Rect2) -> bool:
 	return true
 
 
+var _evites: Array = []              # 0.17a1 : la place prise en ce moment par la fête foraine
+
+
+## Les flâneurs contournent ces rectangles (vide : la place est rendue).
+func eviter(rects: Array) -> void:
+	for g in gens:
+		if not g.has("zone"):
+			continue
+		var z: Rect2 = g["zone"]
+		var obs: Array = (g["obs"] as Array).filter(func(o): return not _evites.has(o))
+		for o: Rect2 in rects:
+			if o.intersects(z):
+				obs.append(o)
+		g["obs"] = obs
+		if obs.any(func(o: Rect2): return o.has_point(g["p"])):
+			g["p"] = _point(z, obs)
+		g["cible"] = _point(z, obs, g["p"])
+	_evites = rects.duplicate()
+
+
 func _creer_flaneur(r: Rect2, obs: Array = []) -> void:
 	var p := _point(r, obs)
 	gens.append({"sp": _sprite(), "zone": r, "obs": obs, "p": p, "cible": _point(r, obs, p), "vitesse": VITESSE * rng.randf_range(0.6, 1.0),

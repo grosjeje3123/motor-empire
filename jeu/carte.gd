@@ -152,6 +152,8 @@ func _ready() -> void:
 	_large = preload("res://jeu/large.gd").new(ville)
 	_plage = preload("res://jeu/plage.gd").new(ville)
 	_chronique = preload("res://jeu/chronique.gd").new(ville, _rues, _pietons.textures)
+	_chronique.pietons = _pietons                 # 0.17a1
+	_chronique.circulation = _circulation
 	_publicite = preload("res://jeu/publicite.gd").new(ville, _rues)
 	_tracteurs = preload("res://jeu/tracteurs.gd").new(ville)
 	_croissance = preload("res://jeu/croissance.gd").new(ville)
@@ -1002,7 +1004,7 @@ func _process(delta: float) -> void:
 		_vieillir = preload("res://jeu/vieillir.gd").new(ville)
 	_vieillir.regler(an_v)
 	_chantiers.avancer(delta)
-	if Jeu.en_cours() and Jeu.fondee() and Sons.saisons:
+	if Jeu.en_cours() and Jeu.fondee() and Sons.saisons and _nuit_t < 0.0:
 		_calendrier.regler(Jeu.mois_annee(), self)
 	else:
 		_calendrier.regler(-1, self)
@@ -1378,6 +1380,8 @@ func _le_tour(delta: float, delta_reel: float) -> void:
 		meeting.avancer(delta)
 		if not meeting.actif():
 			evenement_en_ville.emit("")
+	_la_lune(delta)
+	_les_corteges()
 	if not tour.actif():
 		return
 	tour.avancer(delta, zoom)
@@ -1388,6 +1392,107 @@ func _le_tour(delta: float, delta_reel: float) -> void:
 		var ecart: Vector2 = size / 2.0 - (monde.position + tour.a_suivre() * zoom)
 		if ecart.length() > 1.0:
 			glisser(ecart * minf(1.0, delta_reel * 3.0))
+
+
+## 0.17a1 : les cortèges de la chronique (E.decors) : décor -> mois où il passe (0 : janvier).
+const CORTEGES := {"rallye": 1, "flamme": 0, "defile": 4}
+var _corteges_vus := {}
+
+
+## Le décor s'installe-t-il ce trimestre (et non une année plus tard, partie rechargée) ?
+func _debute(g: String) -> bool:
+	return Moteur.chroniques(Jeu.world).any(func(h): return h[5] == g and h[0] == Jeu.world.t)
+
+
+## 0.17a1 : aller voir la fête foraine, la rue piétonne ou la nuit de la Lune.
+func voir_la_fete(quoi: String) -> void:
+	var f = _chronique.fetes
+	match quoi:
+		"foraine": viser(Ville.ecran(f.lieu_foraine.x, f.lieu_foraine.y) - Vector2(0, 150), 0.62)
+		"pietonne": viser(Ville.ecran(f.lieu_pietonne.x, f.lieu_pietonne.y), 0.85)
+		_:
+			var c: Vector2 = Ville.plan(ville.centre_quartier("centre"))
+			viser(Ville.ecran(c.x, c.y), 0.42)
+
+
+## Un décor qui s'installe se signale une fois par le même bandeau que le Tour.
+const ANNONCES := {"foraine": 3, "pietonne": 3}      # décor -> mois
+
+
+## 0.17a1 : la nuit du 20 au 21 juillet 1969. La ville s'assombrit, les rues se vident, les postes luisent aux fenêtres.
+const NUIT_DUREE := 26.0
+var _nuit := 0.0                     # 0 : le jour, 1 : la nuit
+var _nuit_t := -1.0                  # temps passé dans la nuit ; -1 : elle n'a pas lieu
+var _lueurs: Node2D
+
+
+func _la_lune(delta: float) -> void:
+	if _nuit_t < 0.0:
+		if decors.has("lune") and Jeu.fondee() and _croissance.tau_force < 0.0 and Jeu.mois_annee() == 6 and int(_corteges_vus.get("lune", 0)) != Jeu.world.year():
+			_corteges_vus["lune"] = Jeu.world.year()
+			_nuit_t = 0.0
+			_lueurs = _chronique.fetes.lueurs(_antennes.toits, _chronique.fetes.NUIT)
+			_lueurs.self_modulate.a = 0.0
+			ville.add_child(_lueurs)
+			_mobilier.allumer(true)
+			var clair: Color = _chronique.fetes.NUIT
+			for h in _mobilier.halos:                  # la nuit teinte la ville, pas ses lanternes
+				var fort: float = 0.9 if h.modulate.a > 0.9 else 0.42
+				h.modulate = Color(fort / clair.r, fort / clair.g, fort / clair.b, h.modulate.a)
+			evenement_en_ville.emit("lune")
+		return
+	_nuit_t += delta
+	var fini: bool = _nuit_t > NUIT_DUREE or not decors.has("lune") or not Jeu.fondee() or _croissance.tau_force >= 0.0
+	_nuit = move_toward(_nuit, 0.0 if fini else 1.0, delta / 4.0)
+	monde.modulate = LUMIERES[saison].lerp(_chronique.fetes.NUIT, smoothstep(0.0, 1.0, _nuit))
+	_lueurs.self_modulate.a = smoothstep(0.35, 1.0, _nuit)
+	if fini and _nuit <= 0.0:
+		_nuit_t = -1.0
+		_lueurs.queue_free()
+		_lueurs = null
+		for h in _mobilier.halos:
+			h.modulate = Color(1, 1, 1, h.modulate.a)
+		_mobilier.allumer(saison == "automne" or saison == "hiver")
+		evenement_en_ville.emit("")
+
+
+func _les_corteges() -> void:
+	if Jeu.fondee() and _croissance.tau_force < 0.0:
+		for g in ANNONCES:
+			if decors.has(g) and Jeu.mois_annee() == ANNONCES[g] and not _corteges_vus.has(g) and _debute(g):
+				_corteges_vus[g] = Jeu.world.year()
+				evenement_en_ville.emit(g)
+	if tour.actif() or meeting.actif() or not Jeu.fondee() or _croissance.tau_force >= 0.0:
+		return
+	for g in CORTEGES:
+		if decors.has(g) and Jeu.mois_annee() == CORTEGES[g] and int(_corteges_vus.get(g, 0)) != Jeu.world.year():
+			_corteges_vus[g] = Jeu.world.year()
+			_file_defile = []
+			if tour.lancer(Jeu.world.seed, Jeu.world.year(), _vehicule_du_tour, g):
+				evenement_en_ville.emit(g)
+				return
+
+
+## Les voitures du défilé : ce que les usines de la ville ont sorti depuis 1950, dans l'ordre, vingt-six au plus. Une partie
+## qui a peu produit complète avec les modèles que ses constructeurs dessinaient ces années-là.
+var _file_defile: Array = []
+
+
+func _voitures_du_defile() -> Array:
+	var l := []
+	for c in Jeu.world.companies:
+		if not Moteur.importateur(Jeu.world, c).is_empty():
+			continue
+		for m in c.models:
+			if m.launch_t <= Jeu.world.t and m.dev_left <= 0:
+				l.append([m.launch_t, c, m, m.spec.body])
+	l.sort_custom(func(a, b): return a[0] < b[0])
+	if l.size() > 26:
+		var choix := []
+		for k in 26:
+			choix.append(l[k * (l.size() - 1) / 25])
+		l = choix
+	return l
 
 
 func voir_le_meeting() -> void:
@@ -1404,10 +1509,12 @@ func accompagner_le_tour() -> void:
 ## Les véhicules du Tour : la voiture du directeur de course est la dernière-née du joueur, à sa couleur.
 func _vehicule_du_tour(quoi: String) -> Sprite2D:
 	var sp: Sprite2D
+	if ":" in quoi:                          # 0.17a1 : « rallye:3 », « defile:12 »
+		return _voiture_du_cortege(quoi.get_slice(":", 0), int(quoi.get_slice(":", 1)))
 	match quoi:
 		"moto":
 			sp = _sprite_deux_roues("moto" if annee_montree() >= 1963.0 else "velomoteur")
-			sp.set_meta("fiche", "Un motard du Tour ouvre la route")
+			sp.set_meta("fiche", "Un motard du Tour ouvre la route" if tour.genre == "tour" else "Un motard ouvre la route")
 		_:
 			var c := Jeu.joueur
 			var l: Array = c.active_models()
@@ -1416,6 +1523,39 @@ func _vehicule_du_tour(quoi: String) -> Sprite2D:
 			sp = _sprite_vehicule(chemin)
 			_peindre(sp, chemin, Jeu.couleur(c))
 			sp.set_meta("fiche", "La voiture du directeur de course : une %s" % c.name)
+	if sp.hframes == 1:
+		sp.queue_free()
+		return null
+	return sp
+
+
+## 0.17a1 : la k-ième voiture du rallye ou du défilé, à la couleur de sa marque ; null s'il n'y en a pas.
+func _voiture_du_cortege(quoi: String, k: int) -> Sprite2D:
+	var c: T.Company
+	var m: T.Model
+	if quoi == "defile":
+		if _file_defile.is_empty():
+			_file_defile = _voitures_du_defile()
+		if k >= _file_defile.size():
+			return null
+		c = _file_defile[k][1]
+		m = _file_defile[k][2]
+	else:
+		var l := []                              # les plus rapides de chaque marque, à tour de rôle
+		for x in Jeu.world.active():
+			var ms: Array = x.active_models().filter(func(a): return a.spec.body != "utilitaire")
+			ms.sort_custom(func(a, b): return a.spec.perf > b.spec.perf)
+			for i in mini(3, ms.size()):
+				l.append([i, x, ms[i]])
+		if l.is_empty():
+			return null
+		l.sort_custom(func(a, b): return a[0] < b[0])
+		c = l[k % l.size()][1]
+		m = l[k % l.size()][2]
+	var chemin := Jeu.sprite_voiture(c, m.spec.body, m)
+	var sp := _sprite_vehicule(chemin)
+	_peindre(sp, chemin, Jeu.couleur(c))
+	sp.set_meta("fiche", ("%s, sortie en %d" % [m.name, D.START_YEAR + m.launch_t / 4]) if quoi == "defile" else "Au rallye d'hiver : %s" % m.name)
 	if sp.hframes == 1:
 		sp.queue_free()
 		return null

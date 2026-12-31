@@ -24,6 +24,9 @@ var _rues: Dictionary
 var _textures: Dictionary
 var _fondus := {}
 var _usines := {}                    # usage -> groupe du piquet
+var fetes                            # jeu/fetes.gd (0.17a1) : la fête foraine, la rue piétonne
+var pietons                          # donnés par la carte
+var circulation
 var usines_en_greve: Array = []      # usages d'usine en service (donnés par la carte)
 
 
@@ -31,17 +34,30 @@ func _init(ville: Ville, rues: Dictionary, textures: Dictionary) -> void:
 	_ville = ville
 	_rues = rues
 	_textures = textures
+	fetes = load("res://jeu/fetes.gd").new(ville, rues, textures)
+
+
+func _poser_foraine() -> void:
+	groupes["foraine"] = fetes.foraine(_groupe)
+
+
+func _poser_pietonne() -> void:
+	groupes["pietonne"] = fetes.pietonne(_groupe, circulation) if circulation != null else []
 
 
 ## Montre les décors demandés, retire les autres, en fondu.
 func regler(decors: Array, hote: Node) -> void:
-	for d in ["pavoise", "greve", "course"]:
-		var oui: bool = decors.has(d)
+	for d in ["pavoise", "greve", "course", "foraine", "pietonne"]:
+		var oui: bool = decors.has(d) or (d == "pavoise" and (decors.has("flamme") or decors.has("defile")))      # 0.17a1
 		if oui == actifs.get(d, false):
 			continue
 		actifs[d] = oui
 		if oui and not groupes.has(d):
 			call("_poser_" + d)
+		if d == "foraine" and pietons != null:
+			pietons.eviter(fetes.obstacles if oui else [])          # les flâneurs contournent les baraques
+		if d == "pietonne" and circulation != null and not fetes.rue_pietonne.is_empty():
+			circulation.interdire(fetes.rue_pietonne if oui else [])
 		if d == "greve":
 			for usage in _usines:
 				_usines[usage].set_meta("en_service", usines_en_greve.has(usage))
@@ -72,6 +88,8 @@ func avancer(delta: float, zoom: float) -> void:
 				n.regler_vue(voir)             # 0.11a4 : guirlandes comprises
 	if peloton != null and peloton.visible:
 		peloton.avancer(delta, voir)
+	if fetes != null:
+		fetes.avancer(delta, voir)
 
 
 # ----------------------------------------------------------------------------- pose

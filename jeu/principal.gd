@@ -3053,6 +3053,11 @@ func _chiffres_offre(o: Dictionary, ch: Dictionary) -> Control:
 
 
 # ----------------------------------------------------------------------------- ce qui se passe en ville (0.16a3)
+## Ce qu'annonce le bandeau, et son bouton.
+const EN_VILLE := {"tour": ["Le Tour traverse la ville", "Suivre la course"], "meeting": ["Meeting aérien au-dessus de la ville", "Aller voir"],
+		"rallye": ["Le rallye d'hiver traverse la ville", "Suivre la course"], "flamme": ["La flamme olympique traverse la ville", "L'accompagner"],
+		"defile": ["Vingt-cinq ans d'automobile défilent en ville", "Suivre le défilé"], "foraine": ["La fête foraine est ouverte sur la digue", "Aller voir"],
+		"lune": ["Cette nuit, des hommes marchent sur la Lune", "Voir la ville"], "pietonne": ["Une rue du centre est rendue aux piétons", "Aller voir"]}
 var bandeau_ville: PanelContainer
 var _en_ville := ""
 var _en_ville_t := -1             # le trimestre du bandeau : passé celui-ci, il ne s'affiche plus
@@ -3073,22 +3078,47 @@ func _evenement_en_ville(quoi: String) -> void:
 			img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 			img.custom_minimum_size = Vector2(114, 76)
 			h.add_child(img)
-		h.add_child(U.label({"tour": "Le Tour traverse la ville", "meeting": "Meeting aérien au-dessus de la ville"}[quoi], 18, S.PAPIER_CLAIR, 600))
-		h.add_child(U.bouton_fort({"tour": "Suivre la course", "meeting": "Aller voir"}[quoi], func():
+		h.add_child(U.label(EN_VILLE[quoi][0], 18, S.PAPIER_CLAIR, 600))
+		h.add_child(U.bouton_fort(EN_VILLE[quoi][1], func():
 			aller("ville")
 			ecrans["ville"].selection = ""            # la fiche du quartier cacherait le spectacle
 			ecrans["ville"].rafraichir()
 			var carte = ecrans["ville"].carte
 			bandeau_ville.visible = false
-			if _en_ville == "tour":
-				carte.accompagner_le_tour()
-			elif _en_ville == "meeting":
+			if _en_ville == "meeting":
 				carte.voir_le_meeting()
+			elif _en_ville in ["foraine", "lune", "pietonne"]:
+				carte.voir_la_fete(_en_ville)
+			else:
+				carte.accompagner_le_tour()
 			_en_ville = "", S.VERT, 17))
 		h.add_child(U.bouton("✕", func(): bandeau_ville.visible = false; _en_ville = "", "Ne plus afficher ce bandeau.", 17))
 		bandeau_ville.add_child(h)
 		Sons.jouer("papier", 0.5)
 	bandeau_ville.reset_size()
+
+
+# ----------------------------------------------------------------------------- la réclame à la télévision (0.17a1)
+## Le poste et le spot du joueur, avec la voiture qu'il vend le mieux.
+func spot_tele() -> void:
+	var l: Array = Jeu.joueur.active_models()
+	if l.is_empty():
+		return
+	l.sort_custom(func(a, b): return int(a.last.get("sold", 0)) > int(b.last.get("sold", 0)))
+	var v := U.vbox(10)
+	v.add_child(U.titre("Trente secondes, avant le journal", 26, S.BORDEAUX))
+	var h := U.hbox(0)
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.add_child(preload("res://jeu/spot_tele.gd").new(l[0]))
+	v.add_child(h)
+	v.add_child(_parole("publicitaire", "« Une route, une voiture, votre nom. À cette heure-là, tout le pays est à table et regarde. »", 16, 60, 760))
+	var bas := U.hbox(12)
+	bas.add_child(U.etire())
+	var f := U.bouton_fort("Fermer", fermer_fenetres, S.VERT, 18)
+	f.custom_minimum_size.x = 200
+	bas.add_child(f)
+	v.add_child(bas)
+	fenetre(v, 820)
 
 
 # ----------------------------------------------------------------------------- l'histoire à la une (0.16a3)
