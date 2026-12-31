@@ -744,3 +744,18 @@ Tout ne vaut que si `World.chaine`. Données : `regles_010.essor.percee`, `regle
 
 Mesures : `tests/diag_detail.gd` (une carrière, tous les deux ans) et `tests/diag_carrosseries.gd` (valeur de chaque
 carrosserie en première voiture), en plus de `tests/diag_carrieres.gd`.
+
+## 38. La suite de la chronique, 1961–1975 (0.17a1)
+
+`World.suite_active()` : `chaine` et `complet()`. Données : `regles_010.chronique_suite.liste`, même format que `chronique` ;
+`E.chroniques(world)` rend l'une, ou les deux à la suite. Une entrée sans titre ni message ne fait que montrer un décor.
+
+- **Poids des notes** : `perf`, `confort`, `prestige`, `utilite` s'ajoutent à `fiab`. Dans `utility_base`, une note gagne
+  `(valeur − 1) × poids du quartier × note / 100`. Hors de la suite, le calcul est inchangé au bit près.
+- **`taux`** : multiplie l'intérêt du découvert et celui des nouveaux prêts des trois banques (`Bq.taux`). Un prêt signé garde
+  le sien ; la pénalité au-delà de la ligne de crédit ne change pas.
+- **`change`** : multiplie le prix de nos voitures vu de l'étranger, douane et transport compris (`Ex.commandes_pays`).
+- **Décisions** : cinq de plus dans `carrefours.liste`. `Company.cf` accepte `perf` et `confort` (points, `E.scores`).
+  « historiques » : un importateur n'est pas concerné.
+- **Télévision** : `campagnes.television`, `des_t` 75, `complet`. `IA._tele` la prend pour quatre trimestres si elle rapporte tout
+  de suite 1,1 fois son prix et si la caisse en vaut six fois le prix.

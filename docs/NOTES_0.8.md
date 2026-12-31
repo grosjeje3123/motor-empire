@@ -1,6 +1,6 @@
 # Motor Empire 0.8 et 0.9 — notes pour la relecture et la session de test
 
-État au 29 décembre 2026, version 0.16-alpha5. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 37.
+État au 31 décembre 2026, version 0.17-alpha1. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 38.
 
 ## Ce que la 0.8 ajoute
 
@@ -18,6 +18,66 @@ partie de onze ans.
 | Transfert de technologie | ingénieur en chef | à partir de 1952, recherche en cours sans brevet | 150 % de ce qui reste à financer ; acquis tout de suite |
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
+
+## Ce que la 0.17a1 apporte : les années 1961 à 1975 ont enfin leurs événements
+
+Dans le jeu complet, chaque année a maintenant son événement, comme de 1950 à 1960. La mention « en chantier » disparaît.
+Tout vaut dans les parties jusqu'en 1975 commencées depuis la 0.15a5 ; la démonstration 1950–1960 ne change pas.
+
+**Quinze événements, avec leur page de L'Écho**
+
+| Année | Événement | Ce que ça change |
+|---|---|---|
+| 1961 | L'autoroute arrive | performances + 15 % pendant un an ; **décision** |
+| 1962 | La fête foraine | en ville |
+| 1963 | L'hiver du siècle | − 7 % d'acheteurs ce trimestre ; ville sous la neige |
+| 1964 | La quatrième semaine de congés | + 3 % d'acheteurs ; plage bondée tous les étés |
+| 1965 | La ruée vers la campagne | côté pratique + 15 % pendant un an |
+| 1966 | Le rallye d'hiver | performances et prestige + 10 % ; en ville ; **décision** |
+| 1967 | La télévision en couleur | prestige + 10 % pendant un an |
+| 1968 | La flamme olympique (puis Mai 68) | en ville |
+| 1969 | La Lune, puis le franc dévalué | en ville ; nos voitures − 11 % à l'étranger jusqu'à fin 1970 |
+| 1970 | La sécurité à la une (déjà là) | **décision** |
+| 1971 | La colère des chaînes | usines à 85 % ; piquets ; **décision** |
+| 1972 | Une rue rendue aux piétons | en ville, pour toujours |
+| 1973 | Vitesse limitée, ceinture obligatoire (puis le choc pétrolier) | performances − 20 %, fiabilité + 10 % ; rues vides l'hiver |
+| 1974 | L'argent cher | découvert et nouveaux prêts + 40 % pendant un an ; **décision** |
+| 1975 | Les vingt-cinq ans | en ville ; **décision** |
+
+« Performances + 15 % » : leur poids dans le choix des acheteurs. La page chiffre l'effet pour vous et vos concurrents.
+
+**Ce qui se voit en ville**
+- **La fête foraine** sur la digue : grande roue qui tourne, manège, chaises volantes, autos tamponneuses, baraques, ballons.
+- **Le rallye**, **la flamme** et **le défilé** passent sur le front de mer : rues barrées, foule, bandeau « Suivre ». Le défilé
+  montre les voitures que les usines de la ville ont vraiment sorties depuis 1950, de la plus ancienne à la plus récente.
+- **La nuit de la Lune** : la ville s'assombrit, les réverbères s'allument, chaque fenêtre luit du bleu d'un téléviseur.
+- **La rue piétonne** : dalles, jardinières, terrasses ; les voitures n'y passent plus.
+
+**Neuf grandes décisions** au lieu de quatre : l'autoroute, le rallye, la colère des chaînes, l'argent cher et les vingt-cinq ans
+s'ajoutent à Suez, Mai 68, la sécurité et le choc pétrolier.
+
+**La réclame à la télévision**, à partir d'octobre 1968 : 110 000 F par trimestre, notoriété + 14 points visés. Chère : il faut
+vendre beaucoup pour la payer, et la fenêtre le chiffre. Le spot se regarde, avec votre voiture. Les concurrents y vont aussi
+quand elle se paie.
+
+**Équilibre** (36 carrières automatiques, 1950–1975)
+
+| | 0.16a5 | 0.17a1 | Cible |
+|---|---|---|---|
+| Premier en 1955 et encore en 1975 | 58 % | 53 % | 40 à 60 % |
+| Dernier en 1955, premier en 1975 | 8 % | 8 % | 10 à 20 % |
+| Changements durables de premier | 2,1 | 2,1 | 2 à 5 |
+| Constructeurs en vie en 1975 | 3,7 | 3,6 | 3 à 5 |
+| Avance du premier sur le deuxième | × 1,83 | × 1,76 | |
+
+Aussi : le banquier n'appelle plus à la prudence quand la demande s'emballe (1963).
+
+Les photos des unes sont pour l'instant des vues d'avion prises dans la ville du jeu ; huit pages n'en ont pas. Prompts prêts :
+`docs/PROMPTS_PRESSE_0.17.md`.
+
+Fichiers : `moteur/donnees.json` (`regles_010.chronique_suite`, `carrefours`, `campagnes.television`), `jeu/fetes.gd`,
+`jeu/spot_tele.gd`, `jeu/tour.gd`, `jeu/evenements.gd`, `outils/foraine/`, `outils/presse/ville.py`, `tests/test_suite.gd`,
+`tests/test_interface_17a1.gd`, `tests/test_partie_1975.gd`.
 
 ## Ce que la 0.16a5 apporte : la première voiture, le coupé, un classement plus disputé
 
