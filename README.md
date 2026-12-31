@@ -30,7 +30,7 @@ Pour publier sur Google Play, la cible Android 16 (API 36) demandera l'export Gr
 
 - **La ville d'abord** : la ville reste en plein écran. En bas, huit entrées : Ville, Direction (cap, équipe, concurrents),
   Études (dessiner une voiture, recherche), Usine, Commerce (concessions, publicité, étranger), Catalogue (prix, restylages),
-  Finances, Journal. À gauche, « À votre attention » : la décision la plus pressée, développée, et les autres en une ligne.
+  Finances (comptes, banque, étude de marché), Journal. À gauche, « À votre attention » : la décision la plus pressée, développée, et les autres en une ligne.
 - **Fondation** : nom de la marque, **couleur** (huit teintes d'époque) et **emblème**, **difficulté** et durée, puis **deux terrains précis** pour les
   concessions, dans deux quartiers différents (un toucher sur un quartier s'en approche et liste ses terrains ;
   un toucher sur un terrain encadré le choisit), puis la première voiture en deux étapes (un projet chiffré, puis le dessin),
@@ -147,8 +147,6 @@ Pour publier sur Google Play, la cible Android 16 (API 36) demandera l'export Gr
   la recette, elle est indiquée à part avec son propre gain.
 - **Fin** : fin 1960 (démonstration) ou fin 1975 (jeu complet), ou faillite (dette au-delà de la ligne de crédit quatre trimestres de
   suite) ; bilan et comparaison avec Montclair et Adler. Plus aucun ordre n'est accepté ensuite.
-
-Les six espaces : Ville, Conception, Catalogue et musée, Production, Recherche, Finances et études.
 
 ## Organisation du projet
 

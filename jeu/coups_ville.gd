@@ -114,9 +114,9 @@ func fiches() -> Array:
 
 func _draw() -> void:
 	for f in _feux:
-		var sp: Sprite2D = f["sp"]
-		if not is_instance_valid(sp):
+		if not is_instance_valid(f["sp"]):
 			continue
+		var sp: Sprite2D = f["sp"]
 		var r := sp.get_rect()
 		var toit := sp.position + (r.position + r.size * Vector2(0.45, 0.32)) * sp.scale
 		var e: float = sp.scale.x * 1.6

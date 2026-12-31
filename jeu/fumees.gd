@@ -57,9 +57,11 @@ func avancer(delta: float, zoom: float) -> void:
 func _draw() -> void:
 	var economie: bool = Sons.economie
 	for s in _sources:
+		if not is_instance_valid(s["sp"]):
+			continue
 		var sp: Sprite2D = s["sp"]
 		var f: float = s["force"]
-		if not is_instance_valid(sp) or not sp.visible or sp.modulate.a < 0.5 or f <= 0.02:
+		if not sp.visible or sp.modulate.a < 0.5 or f <= 0.02:
 			continue
 		# haut du fût : l'ancre du dessin (117, 458) est le coin avant au sol ; le fût finit en (55, 4) dans l'image
 		var haut := sp.position + sp.scale * Vector2(62.0 if sp.flip_h else -62.0, -452.0)

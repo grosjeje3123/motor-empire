@@ -51,8 +51,10 @@ func regler(p: float) -> void:
 	part = p
 	_regles = toits.size()
 	for t in toits:
+		if not is_instance_valid(t["sp"]):     # 0.17a1 : une maison repartie avec son îlot (« La ville au fil des ans »)
+			continue
 		var sp: Sprite2D = t["sp"]
-		if not is_instance_valid(sp) or sp.texture == null:
+		if sp.texture == null:
 			continue
 		var veut: bool = t["seuil"] < p
 		if veut == t["pose"]:

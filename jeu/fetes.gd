@@ -380,8 +380,10 @@ static func lueurs(toits: Array, nuit: Color) -> Node2D:
 	r.seed = 1969
 	var images := {}
 	for t in toits:
+		if not is_instance_valid(t["sp"]):
+			continue
 		var sp: Sprite2D = t["sp"]
-		if not is_instance_valid(sp) or not sp.visible or sp.texture == null:
+		if not sp.visible or sp.texture == null:
 			continue
 		var tex := sp.texture
 		if not images.has(tex):

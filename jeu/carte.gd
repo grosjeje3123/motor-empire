@@ -808,8 +808,10 @@ func cliquer(p: Vector2) -> void:
 		var proche = null
 		var dmin := Ville.L * 0.05
 		for a in _circulation.autos:
+			if not is_instance_valid(a["sp"]):
+				continue
 			var sp: Sprite2D = a["sp"]
-			if is_instance_valid(sp) and sp.has_meta("fiche") and String(sp.get_meta("fiche")) != "":
+			if sp.has_meta("fiche") and String(sp.get_meta("fiche")) != "":
 				var d := (sp.position + Vector2(0, -Ville.L * 0.02)).distance_to(m)
 				if d < dmin:
 					dmin = d
@@ -2177,9 +2179,9 @@ func _rouler_essais(delta: float) -> void:
 	var centre: Vector2 = Rect2(ville.circuit["rect"]).get_center()
 	var w: float = Ville.PISTE_LARGEUR
 	for a in _essais:
-		var sp: Sprite2D = a["sp"]
-		if not is_instance_valid(sp):
+		if not is_instance_valid(a["sp"]):
 			continue
+		var sp: Sprite2D = a["sp"]
 		var t: PackedVector2Array = a["trace"]
 		var cu: PackedFloat32Array = a["cumul"]
 		var n := t.size()
