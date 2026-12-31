@@ -222,7 +222,13 @@ static func apres_choix(world: T.World, comp: T.Company, choix: String) -> void:
 		c.ai_mem["forme"] = "audace"
 		c.ai_mem["forme_fin"] = world.t + int(p(world)["vice"]["elan"])
 		c.ai_mem.erase("successeur")
-		world.news.append("%s flaire l'occasion : la commune lui accorde un agrandissement, et ses vendeurs font le tour des clients %s." % [c.name, Fmt.de(comp.name)])
+		var q: Dictionary = p(world)["vice"]
+		var apport: float = roundf(minf(float(q["apport"]) * comp.value(), float(q["apport_maxi"]) * E.wage(world.t)) / 100000.0) * 100000.0
+		c.cash += apport
+		var rendu: float = minf(c.debt, c.cash)
+		c.debt -= rendu
+		c.cash -= rendu
+		world.news.append("%s flaire l'occasion : ses actionnaires remettent %s, la commune lui accorde un agrandissement, et ses vendeurs font le tour des clients %s." % [c.name, Fmt.money(apport), Fmt.de(comp.name)])
 	else:
 		world.news.append("Les clients %s cherchent une autre marque : la commune vous accorde un agrandissement de plus pour les servir." % Fmt.de(comp.name))
 
