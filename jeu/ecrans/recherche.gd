@@ -9,6 +9,7 @@ const U = preload("res://jeu/ui.gd")
 const Fmt = preload("res://moteur/fmt.gd")
 const O = preload("res://moteur/offres.gd")
 const P = preload("res://jeu/personnages.gd")
+const Cr = preload("res://moteur/crises.gd")
 
 const GENRES := {"passif": "Appliquée aux nouveaux modèles", "usine": "Profite à toute la gamme", "option": "Option au choix sur vos modèles"}
 
@@ -28,6 +29,50 @@ func _ready() -> void:
 	liste = U.vbox(12)
 	add_child(U.defilant(liste))
 	Jeu.change.connect(func(): if visible: rafraichir())
+
+
+## 0.18a3 : les essais d'endurance, et ce qu'on risque à économiser sur la recherche (moteur/crises.gd).
+func _endurance(w: T.World, c: T.Company) -> void:
+	var q := Cr.p(w)
+	if q.is_empty():
+		return
+	var pn := U.panneau(S.PAPIER_CLAIR, 12)
+	pn.set_meta("endurance", true)
+	liste.add_child(pn)
+	var h := U.hbox(24)
+	pn.add_child(h)
+	var g := U.vbox(6)
+	g.custom_minimum_size.x = 560
+	h.add_child(g)
+	g.add_child(U.titre("Essais d'endurance", 19))
+	var hb := U.hbox(6)
+	g.add_child(hb)
+	for k in 3:
+		var n: int = k
+		var b := U.bouton("%s\n%s" % [["Aucun", "Courants", "Poussés"][k], Fmt.money_short(Cr.cout_endurance(w, c, k)) + " / trim." if k > 0 else "rien à payer"], func(): Jeu.commande({"cmd": "set_endurance", "niveau": n}, false), "", 16)
+		b.toggle_mode = true
+		b.set_pressed_no_signal(c.endurance == k)
+		b.custom_minimum_size = Vector2(176, 62)
+		b.set_meta("essais", k)
+		hb.add_child(b)
+	g.add_child(U.texte(["Rien n'est vérifié avant la vente.", "Quelques voitures roulent jusqu'à l'usure.", "Chaque modèle roule des mois : +%d de fiabilité sur toute la gamme." % int(q["endurance"]["pousses"]["fiab"])][c.endurance], 15))
+	var d := U.vbox(4)
+	d.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(d)
+	var r: Array = Cr.risque(w, c)
+	if r[0] == "":
+		d.add_child(U.texte("[i]La grande panne de ces années-là est passée. Les essais comptent toujours pour la fiabilité.[/i]", 15))
+		return
+	var hr := U.hbox(10)
+	hr.add_child(U.titre("Risque d'un vice de série", 19))
+	var mot := U.titre(r[0], 21, {"faible": S.POSITIF, "moyen": S.OR, "élevé": S.NEGATIF}[r[0]])
+	mot.set_meta("risque", r[0])
+	hr.add_child(mot)
+	d.add_child(hr)
+	var ef := Cr.effort(w, c)
+	d.add_child(U.ligne("Recherche et essais, sur trois ans", "%d %% de vos moyens" % int(round(100.0 * float(ef["part"]))), S.ENCRE, 16))
+	d.add_child(U.ligne("À l'abri à partir de", "%d %%" % int(round(100.0 * float(q["vice"]["effort_sur"]))), S.ENCRE_DOUCE, 16))
+	d.add_child(U.texte("[i]Un constructeur sera frappé entre %d et %d, le plus souvent un gros vendeur qui économise. Vos moyens : la recherche, les bénéfices et l'argent qui dort en caisse.[/i]" % [D.START_YEAR + int(Cr.fenetre(w)[0]) / 4, D.START_YEAR + int(Cr.fenetre(w)[1]) / 4], 14))
 
 
 func rafraichir() -> void:
@@ -73,6 +118,7 @@ func rafraichir() -> void:
 	else:
 		cours.add_child(U.texte("Aucun programme. Choisissez une technologie ci-dessous.", 16))
 	h.add_child(cours)
+	_endurance(w, c)
 	liste.add_child(U.separateur())
 
 	# sous-catégories : on choisit à gauche, les programmes de la catégorie s'affichent à droite

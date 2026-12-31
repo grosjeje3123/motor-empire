@@ -9,9 +9,31 @@ const E = preload("res://moteur/moteur.gd")
 const T = preload("res://moteur/types.gd")
 const Fmt = preload("res://moteur/fmt.gd")
 const Ex = preload("res://moteur/export.gd")
+const Cr = preload("res://moteur/crises.gd")
 
 ## clé -> titre, chapeau, article, légende de la photo, conseils [texte, écran ouvert par le bouton, libellé].
 const TEXTES := {
+	# 0.18a3 : les crises ; {marque}, {de_marque} et {modele} sont remplis par « page »
+	"vice": {"titre": "{marque} : la {modele} en panne", "chapeau": "Des centaines de voitures immobilisées en quinze jours. Les garages manquent de pièces.",
+		"article": "C'est toujours le même joint qui lâche, vers dix mille kilomètres. D'anciens ingénieurs {de_marque} parlent d'essais écourtés et d'un budget d'études « ramené à peu de chose ». La direction n'a pas encore répondu à nos questions.",
+		"legende": "Dans la cour d'une concession, lundi matin.",
+		"conseils": [["Ses clients cherchent une autre voiture : c'est le moment de se montrer.", "publicite", "Ouvrir la réclame"], ["Et chez vous ? Les essais d'endurance se règlent à la recherche.", "recherche", "Voir la recherche"]]},
+	"vice_moi": {"titre": "La {modele} en panne", "chapeau": "Des centaines de voitures immobilisées en quinze jours. À la concession, la file fait le tour de l'îlot.",
+		"article": "C'est toujours le même joint qui lâche, vers dix mille kilomètres. Les clients attendent de savoir ce que {marque} compte faire, et les concurrents aussi : leurs vendeurs ont déjà ressorti les catalogues.",
+		"legende": "Dans la cour d'une concession, lundi matin.",
+		"conseils": [["Des essais plus longs auraient montré le défaut.", "recherche", "Voir la recherche"]]},
+	"vice_su": {"titre": "{marque} savait", "chapeau": "Une note interne demandait de réparer la {modele} « sans en parler ».",
+		"article": "Le document date du premier jour des pannes. Les clients qui ont payé leur réparation se regroupent, et un agent de la marque a déjà décroché son enseigne.",
+		"legende": "Dans la cour d'une concession, lundi matin.",
+		"conseils": [["Des clients à prendre, encore.", "publicite", "Ouvrir la réclame"]]},
+	"vice_su_moi": {"titre": "{marque} savait", "chapeau": "Votre note interne est dans le journal : réparer la {modele} « sans en parler ».",
+		"article": "Le document date du premier jour des pannes. Les clients qui ont payé leur réparation se regroupent, et l'un de vos agents a décroché son enseigne.",
+		"legende": "Dans la cour d'une concession, lundi matin.",
+		"conseils": [["Regagner la confiance prendra du temps : fiabilité, réclame, prix.", "publicite", "Ouvrir la réclame"]]},
+	"scandale": {"titre": "Le patron {de_marque} s'en va", "chapeau": "Photographié samedi au casino, au bras d'une danseuse. La note était au nom de la maison.",
+		"article": "Trois nuits, une suite, du champagne : les actionnaires ont reconnu l'écriture du chef comptable. Le patron a remis sa démission lundi matin, « pour raisons de santé ». On lui cherche un successeur, et l'on dit que les candidats ne manquent pas d'idées.",
+		"legende": "Le casino, samedi soir.",
+		"conseils": [["Une maison sans patron réagit moins vite : profitez-en.", "concurrents", "Voir les concurrents"]]},
 	"acier": {"titre": "L'acier manque", "chapeau": "La guerre de Corée fait flamber les matières premières.",
 		"article": "Les forges servent d'abord les commandes militaires. Les constructeurs attendent leurs tôles, et les paient plus cher. Les maîtres de forges parlent d'un retour à la normale avant l'été.",
 		"legende": "Dans le Nord, des quais déserts et des wagons à moitié vides.",
@@ -139,6 +161,11 @@ static func tous(w: T.World) -> Array:
 			if TEXTES.has(h[4]):
 				out.append({"cle": h[4], "t": int(h[0]), "fin": int(h[1]), "effets": h[2]})
 	out.append({"cle": "securite", "t": 80, "fin": 80, "effets": {}})
+	for c in w.companies:                    # 0.18a3 : les crises
+		for x in c.crises:
+			out.append({"cle": x["type"], "t": int(x["t"]), "fin": int(x["t"]) + 6, "effets": {}, "qui": c, "modele": x.get("modele", "")})
+			if x.has("su"):
+				out.append({"cle": "vice_su", "t": int(x["su"]), "fin": int(x["su"]) + 6, "effets": {}, "qui": c, "modele": x.get("modele", ""), "agent": x.get("agent", ""), "vers": x.get("vers", "")})
 	out.sort_custom(func(a, b): return a["t"] < b["t"] if a["t"] != b["t"] else a["fin"] > b["fin"])      # à égalité, le plus bref se lit d'abord
 	return out
 
@@ -165,6 +192,18 @@ static func texte(cle: String) -> Dictionary:
 	return _local(TEXTES[cle])
 
 
+## 0.18a3 : la page d'un événement : celle de sa clé, au nom de la maison et de la voiture en cause.
+static func page(e: Dictionary, moi: T.Company) -> Dictionary:
+	if not e.has("qui"):
+		return texte(e["cle"])
+	var tx := texte(e["cle"] + ("_moi" if e["qui"] == moi and TEXTES.has(e["cle"] + "_moi") else ""))
+	if e["cle"] == "vice" and String(e["modele"]).begins_with(e["qui"].name):      # « Montclair : la Montclair Break 1… » le dirait deux fois
+		tx["titre"] = "La {modele} en panne"
+	for k in ["titre", "chapeau", "article"]:
+		tx[k] = String(tx[k]).format({"marque": e["qui"].name, "de_marque": Fmt.de(e["qui"].name), "modele": e["modele"]})
+	return tx
+
+
 static func _local(x):
 	if x is String:
 		return D.local(x)
@@ -179,6 +218,8 @@ static func _local(x):
 
 
 static func photo(cle: String) -> Texture2D:
+	if cle.begins_with("vice"):
+		cle = "vice"
 	for ch in ["res://assets/presse/%s_%s.jpg" % [cle, D.paysage()], "res://assets/presse/%s.jpg" % cle, "res://assets/presse/%s_avion.jpg" % cle]:      # 0.17a1 : à défaut, la ville vue d'avion
 		if ResourceLoader.exists(ch):
 			return load(ch)
@@ -232,6 +273,8 @@ static func consequences(w: T.World, c: T.Company, e: Dictionary) -> Dictionary:
 	var ef: Dictionary = e["effets"]
 	var pays := []
 	var vous := []
+	if e.has("qui"):                         # 0.18a3
+		return _suites_d_une_crise(w, c, e)
 	if ef.has("fuel"):
 		pays.append(["Prix de l'essence", _pct(ef["fuel"]), "mal"])
 	if ef.has("demand"):
@@ -309,6 +352,42 @@ static func consequences(w: T.World, c: T.Company, e: Dictionary) -> Dictionary:
 			if ts > 0.5 and roundi(ta) != roundi(ts):
 				eux.append([r.name, "%d clients au lieu de %d" % [roundi(ta), roundi(ts)], ""])
 	return {"pays": pays, "vous": vous, "eux": eux}
+
+
+## Une crise : ce que la maison touchée y perd, ce que les autres y gagnent (la demande de ce trimestre, avec et sans).
+static func _suites_d_une_crise(w: T.World, c: T.Company, e: Dictionary) -> Dictionary:
+	var q: T.Company = e["qui"]
+	var pays := []
+	var vous := []
+	if e["cle"] == "vice":
+		var n := 0
+		for m in q.models:
+			if m.name == e["modele"]:
+				n += int(m.cum_prod)
+		if n > 0:
+			pays.append(["%s sur les routes" % e["modele"], "%d" % n, ""])
+	if e["cle"] == "vice_su" and e.get("agent", "") != "":
+		pays.append(["L'agent %s" % D.DISTRICT[e["agent"]].name.to_lower(), "passe chez %s" % e["vers"] if e.get("vers", "") != "" else "ferme boutique", "mal" if q == c else ""])
+	if q == c:
+		if e["cle"] == "vice":
+			var ef := Cr.effort(w, c)
+			vous.append(["Votre recherche, sur trois ans", "%d %% de vos moyens" % int(round(100.0 * float(ef["part"]))), "mal"])
+			vous.append(["Vos essais", String(Cr.p(w)["endurance"][Cr.NIVEAUX[c.endurance]]["nom"]).to_lower(), ""])
+	elif c != null and not c.active_models().is_empty():
+		var gain := 0.0
+		if q.carrefours.has("vice") and e["cle"] != "scandale":
+			gain = float(Cr.p(w)["vice"]["conquete"][q.carrefours["vice"]]["val"])
+		if gain > 0.0:
+			var avec := D.psum(E.forecast(w, c)[0].values())
+			var cf0: Dictionary = c.cf.duplicate()
+			c.cf["attrait"] = float(c.cf.get("attrait", 0.0)) - gain
+			var sans := D.psum(E.forecast(w, c)[0].values())
+			c.cf = cf0
+			if roundi(avec) > roundi(sans):
+				vous.append(["Vos clients ce trimestre", "%d au lieu de %d" % [roundi(avec), roundi(sans)], "bien"])
+		else:
+			vous.append(["Ses clients", "à prendre dès maintenant", "bien"])
+	return {"pays": pays, "vous": vous, "eux": []}
 
 
 static func _nom(m) -> String:

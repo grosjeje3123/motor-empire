@@ -15,6 +15,7 @@ const En = preload("res://moteur/encheres.gd")
 const Cf = preload("res://moteur/carrefours.gd")
 const IA = preload("res://moteur/ia.gd")
 const Fmt = preload("res://moteur/fmt.gd")
+const Cr = preload("res://moteur/crises.gd")
 
 const RAPPEL := 6                    # une ligne vue revient au bout de tant de trimestres si rien n'a changé
 static var _terrain := {}            # le terrain convoité du trimestre (le calcul essaie chaque quartier)
@@ -68,6 +69,8 @@ static func liste(jeu, tout: bool = false) -> Array:
 				break
 	if c.research == null and w.t >= 2 and D.TECHS.any(func(x): return not c.techs.has(x.key) and w.an_tech(x.key) <= w.year() + 1 and E.tech_terms(w, c, x.key)[0]):
 		l.call(1, "recherche", "Aucune recherche en cours : vos concurrents déposeront les brevets avant vous.", "Choisir un programme", ["ecran", "recherche"])
+	if not Cr.p(w).is_empty() and w.t >= int(Cr.fenetre(w)[0]) - 8 and Cr.risque(w, c)[0] == "élevé":      # 0.18a3
+		l.call(1, "vice", "Vos voitures partent sans avoir assez roulé : le [b]risque d'une panne en série[/b] est élevé. La recherche et les essais ne suivent pas vos ventes.", "Voir la recherche", ["ecran", "recherche"])
 	# ------------------------------------------------------------ les occasions
 	var neufs: Array = jeu.nouveaux_programmes()
 	if not neufs.is_empty() and c.research != null:
@@ -139,6 +142,7 @@ static func _court(jeu, x: Dictionary) -> String:
 		"parc": return "Voitures hors du parc"
 		"stock": return "Trop de stock"
 		"recherche": return "Recherche à l'arrêt"
+		"vice": return "Pannes à craindre"
 		"neufs": return "Un nouveau programme"
 		"une_seule": return "Une deuxième voiture ?"
 		"percee": return "Une percée · %s" % D.DISTRICT[p[1]].name

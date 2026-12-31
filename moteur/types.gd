@@ -146,6 +146,9 @@ class Company:
 	var halls: Dictionary = {}       # quartier -> {places, auto, vitrine: [noms d'origine des modèles exposés], remise}
 	var annexes: Array = []          # règles 0.9g : concessions en plus dans un quartier déjà servi, [{"q": quartier, "lot": id}]
 	var livre_lots: Dictionary = {}  # règles 0.9g : valeur au bilan de chaque terrain de concession, amortie chaque trimestre
+	var crises: Array = []           # 0.18a3 : les crises traversées, [{"type": "vice" ou "scandale", "t", "modele", "corps", "su", "agent", "vers"}] (moteur/crises.gd)
+	var recherche_hist: Array = []   # 0.18a3 : dépense de recherche des douze derniers trimestres
+	var endurance := 1               # 0.18a3 : essais d'endurance, 0 sans, 1 courants, 2 poussés
 	var rachats: Array = []          # 0.18a1 : îlots rachetés qu'on démolit, [{"q": quartier, "lot": id}] ; la concession ouvre au trimestre suivant
 	var campagnes: Array = []        # règles 0.9g : campagnes de publicité en cours, [{"type", "cible", "reste"}]
 	var labos: Array = []            # règles 0.9g : équipes d'ingénieurs en plus, [{"tech": clé ou "", "budget"}]

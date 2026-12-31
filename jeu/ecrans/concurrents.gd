@@ -70,6 +70,13 @@ func _concurrents() -> void:
 		var forme: String = r.ai_mem.get("forme", "") if Jeu.world.chaine and Jeu.world.t < int(r.ai_mem.get("forme_fin", 0)) else ""
 		if forme != "":                # 0.16a1 : une direction endormie laisse une ouverture ; un nouveau patron presse le pas
 			v.add_child(U.ligne("Direction", "se repose sur ses lauriers" if forme == "endormi" else "nouveau patron, pressé", S.POSITIF if forme == "endormi" else S.NEGATIF))
+		for x in r.crises:                # 0.18a3
+			var an: int = D.START_YEAR + int(x["t"]) / 4
+			if x["type"] == "vice":
+				var mot: String = {"rappel": "tout rappelé", "silence": "réparé en silence", "nier": "nié"}.get(r.carrefours.get("vice", ""), "pas encore de réponse")
+				v.add_child(U.ligne("Vice de série", "%s, %d : %s" % [x["modele"], an, "réparé en silence, et L'Écho l'a su" if x.has("su") else mot], S.POSITIF))
+			elif Jeu.world.t < int(x["t"]) + 8:
+				v.add_child(U.ligne("Scandale", "le patron a démissionné en %d" % an, S.POSITIF))
 		if r.ai_mem.has("alliance_t"):
 			v.add_child(U.ligne("Allié", "à %s, depuis %d" % [r.ai_mem.get("alliance", "un groupe étranger"), D.START_YEAR + int(r.ai_mem["alliance_t"]) / 4], S.NEGATIF))
 		v.add_child(U.ligne("Notoriété", "%d %%" % int(round(r.awareness * 100))))

@@ -7,6 +7,7 @@ extends RefCounted
 const D = preload("res://moteur/D.gd")
 const T = preload("res://moteur/types.gd")
 const E = preload("res://moteur/moteur.gd")
+const Cr = preload("res://moteur/crises.gd")
 
 ## Les effets qui se multiplient ; les autres s'ajoutent.
 const FACTEURS := ["salaire", "capacite", "fixe", "greve"]
@@ -20,7 +21,7 @@ static func fiche(cle: String) -> Dictionary:
 	for x in liste():
 		if x["cle"] == cle:
 			return x
-	return {}
+	return D.REGLES_010.get("crises", {}).get("vice", {}).get("fiche", {}) if cle == "vice" else {}        # 0.18a3
 
 
 static func option(cle: String, choix: String) -> Dictionary:
@@ -37,12 +38,15 @@ static func du_moment(world: T.World, comp: T.Company) -> Dictionary:
 	for x in liste():
 		if int(x["t"]) == world.t and not comp.carrefours.has(x["cle"]) and not (x.get("historiques", false) and not E.importateur(world, comp).is_empty()):
 			return x
+	if int(Cr.de_type(comp, "vice").get("t", -1)) == world.t and not comp.carrefours.has("vice"):      # 0.18a3 : le vice de série
+		return fiche("vice")
 	return {}
 
 
 static func cout(world: T.World, comp: T.Company, o: Dictionary) -> float:
 	var k: float = pow(1 + D.BUDGET_GROWTH, world.t / 4.0)
-	return round((float(o.get("cout", 0.0)) + float(o.get("cout_place", 0.0)) * comp.capacity) * k / 1000.0) * 1000.0
+	return round((float(o.get("cout", 0.0)) + float(o.get("cout_place", 0.0)) * comp.capacity) * k / 1000.0) * 1000.0 \
+			+ (roundf(float(o["cout_ca"]) * D.psum_last(comp.revenue_hist, 8) / 10000.0) * 10000.0 if o.has("cout_ca") else 0.0)
 
 
 ## Applique un choix : la dépense, la réputation, puis les effets qui durent. (Qui paie est vérifié par la commande.)
@@ -53,6 +57,8 @@ static func choisir(world: T.World, comp: T.Company, cle: String, choix: String)
 	if o.has("reputation"):
 		comp.reputation = D.clampx(comp.reputation + float(o["reputation"]))
 	recalculer(world, comp)
+	if cle == "vice":
+		Cr.apres_choix(world, comp, choix)
 	return c
 
 
@@ -64,7 +70,7 @@ static func recalculer(world: T.World, comp: T.Company) -> void:
 		if f.is_empty():
 			continue
 		for e in option(cle, comp.carrefours[cle]).get("effets", []):
-			var age: int = world.t - int(f["t"]) - int(e.get("de", 0))
+			var age: int = world.t - int(f["t"] if f.has("t") else Cr.de_type(comp, cle).get("t", 999)) - int(e.get("de", 0))
 			if age < 0 or age >= int(e.get("duree", 999)):
 				continue
 			var q: String = e["quoi"]
@@ -78,6 +84,7 @@ static func recalculer(world: T.World, comp: T.Company) -> void:
 		var trop: float = E.part_ville(world, comp) - float(b["seuil"])
 		if trop > 0.0:
 			comp.cf["banal"] = -minf(float(b["maxi"]), float(b["force"]) * trop)
+	Cr.peser(world, comp)                # 0.18a3
 
 
 ## Au moment de jouer le trimestre : les concurrents tranchent, et le joueur qui n'a rien dit laisse faire.
@@ -90,6 +97,8 @@ static func trancher(world: T.World) -> void:
 			var choix: String = f["defaut"]
 			if c.is_ai:
 				choix = String(f.get("ia", {}).get(c.name, choix))
+				if f["cle"] == "vice" and c.ai_mem.get("forme", "") == "endormi":
+					choix = "nier"
 				if cout(world, c, option(f["cle"], choix)) > c.cash * 0.4:
 					choix = f["defaut"]
 				c.cash -= choisir(world, c, f["cle"], choix)

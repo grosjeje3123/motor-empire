@@ -777,3 +777,21 @@ carrosserie en première voiture), en plus de `tests/diag_carrieres.gd`.
 - **Paysages (0.18a2)** : `D.paysage()` rend « cote », « riviere » ou « interieur ». `D.local(texte)` remplace dans un texte écrit pour la
   côte ce qui parle de la mer (`regles_010.locaux`) ; `charger_ville` l'applique sur place aux annonces de la chronique, aux terrains
   d'usine et aux visages, et rend les textes d'origine au retour sur la côte. Aucune règle ne change d'un paysage à l'autre.
+
+## 40. Règles 0.10 : les crises (0.18a3)
+
+Module `moteur/crises.gd`, données `regles_010.crises`, parties neuves (`World.chaine`).
+
+- **Dates** : tirées de la graine (`date_vice`, `date_scandale`), rien à sauver avant qu'elles n'arrivent. Jamais le trimestre d'une
+  autre grande décision (`_libre`).
+- **Effort** (`effort`) : recherche des douze derniers trimestres (`Company.recherche_hist`, essais compris) / (recherche + bénéfices +
+  un quart de la caisse au-delà d'un million). Essayé d'abord en part du chiffre d'affaires : le tirage tombait toujours sur le
+  constructeur en difficulté, qui n'a plus de quoi chercher.
+- **Poids** (`poids`) : ventes de trois ans × (0,03 + (1 − effort / 0,5)²) × essais (1,4, 1 ou 0,35). `risques` donne les parts ; leur somme
+  peut rester sous 1 (« reference »).
+- **La décision** passe par `moteur/carrefours.gd`, clé « vice » : même fenêtre, mêmes effets datés, comptés depuis la crise.
+  `Company.carrefours["vice"]` garde le choix, `Company.crises` le reste (date, modèle, fuite, agent, profiteur).
+- **Les autres** (`apres_choix`, `peser`) : tous gagnent un peu d'attrait ; le mieux placé reçoit un agrandissement et devient
+  audacieux seize trimestres. Sans places d'usine en plus, il ne pouvait pas servir ces clients, et le premier revenait en deux ans.
+- **Méfiance** : pendant seize trimestres, la réputation du constructeur touché remonte trois fois moins vite.
+- **Exigence** (`fiab_attendue`) : jeu complet seulement ; pèse comme les attentes de confort et de performances.

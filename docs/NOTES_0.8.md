@@ -1,6 +1,6 @@
 # Motor Empire 0.8 et 0.9 — notes pour la relecture et la session de test
 
-État au 31 décembre 2026, version 0.18-alpha2. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 39.
+État au 31 décembre 2026, version 0.18-alpha3. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 40.
 
 ## Ce que la 0.8 ajoute
 
@@ -18,6 +18,32 @@ partie de onze ans.
 | Transfert de technologie | ingénieur en chef | à partir de 1952, recherche en cours sans brevet | 150 % de ce qui reste à financer ; acquis tout de suite |
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
+
+## Ce que la 0.18a3 apporte : des crises qui font basculer le classement
+
+**Le vice de série, une fois par partie.** Entre 1961 et 1969 (1955 à 1958 dans la partie courte), une voiture vendue par milliers
+tombe en panne partout.
+- **Qui** : surtout celui qui vend beaucoup et met peu en recherche au regard de ce qu'il pourrait y mettre (bénéfices et argent qui
+  dort en caisse compris). Une maison au bord de la faillite est épargnée. Si tout le monde fait ce qu'il faut, personne n'est frappé
+  cette année-là, et le tirage se refait un an plus tard.
+- **Le voir venir** : la fenêtre Recherche affiche le risque (faible, moyen, élevé), et « À votre attention » prévient quand il est élevé.
+- **Essais d'endurance** (Recherche) : aucun, courants ou poussés. Poussés, ils coûtent 1,8 % des ventes, divisent le risque par trois
+  environ et donnent 2 points de fiabilité à toute la gamme.
+- **Si c'est vous** : rappeler toutes les voitures, réparer en silence (une chance sur deux que L'Écho l'apprenne) ou nier.
+- **Si c'est un autre** : ses clients cherchent une autre marque. Le mieux placé de ses rivaux, vous compris, reçoit un agrandissement
+  d'usine de plus. Un de ses agents peut changer d'enseigne, et on le voit en ville.
+- **En ville** : les voitures en panne font la queue, capot fumant, dans la cour de ses concessions pendant un an.
+
+**Le scandale du patron**, chez un concurrent, dans deux parties sur trois. Une photo au casino, une démission, trois trimestres sans
+tête, puis un successeur pressé de faire ses preuves. Adler, qui vit de son image, y perd plus que les autres.
+
+**La fiabilité compte davantage avec les années.** À partir de 1961, les acheteurs jugent normale une fiabilité de 80, puis de 93 en
+1975. En dessous, la demande baisse.
+
+@@EQUILIBRE3@@
+
+Fichiers : `moteur/crises.gd`, `regles_010.crises`, `jeu/pannes.gd`, `jeu/evenements.gd`, `jeu/ecrans/recherche.gd`. Essais :
+`tests/test_crises.gd`, `tests/test_interface_18a3.gd`.
 
 ## Ce que la 0.18a2 apporte : la rivière et l'intérieur
 

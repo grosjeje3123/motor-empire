@@ -85,6 +85,7 @@ var _croissance                     # jeu/croissance.gd : la ville s'étend sur 
 var _antennes                       # jeu/antennes.gd : les antennes de télévision gagnent les toits (0.13a1)
 var _an_film := -1                  # l'année que montre le film de la ville (-1 : pas de film)
 var _usines_ville                   # jeu/usines_ville.gd : les autres usines et les voitures neuves dans les cours (0.15a5)
+var _pannes                         # jeu/pannes.gd : la queue des voitures en panne (0.18a3)
 var _chantiers                      # jeu/chantiers.gd : concessions qui ouvrent, usines qui s'agrandissent
 var tour                             # jeu/tour.gd : le Tour traverse la ville
 var meeting                          # jeu/meeting.gd : le meeting aérien de la fin de l'été
@@ -163,6 +164,7 @@ func _ready() -> void:
 	_croissance.tracteurs = _tracteurs
 	_chantiers = preload("res://jeu/chantiers.gd").new(ville, _croissance)
 	_croissance.chantiers = _chantiers
+	_pannes = preload("res://jeu/pannes.gd").new()
 	_antennes = preload("res://jeu/antennes.gd").new(ville)
 	_calendrier = preload("res://jeu/calendrier.gd").new(ville, _rues, _pietons.textures)
 	tour = preload("res://jeu/tour.gd").new(ville, _circulation, _pietons.textures)
@@ -595,6 +597,8 @@ func _garer() -> void:
 		sp.position = Ville.ecran(s["p"].x, s["p"].y)
 		ville.objets.add_child(sp)
 		_garees.append(sp)
+	if _pannes != null and Jeu.world != null and not film:
+		_garees.append_array(_pannes.poser(self, Jeu.world))         # 0.18a3
 	_ombrer_garees()
 
 
@@ -1022,6 +1026,9 @@ func _process(delta: float) -> void:
 		_vieillir = preload("res://jeu/vieillir.gd").new(ville)
 	_vieillir.regler(an_v)
 	_chantiers.avancer(delta)
+	if _incidents == null and not _pannes.fumantes.is_empty():
+		_incidents = preload("res://jeu/incidents_circuit.gd").new(ville)
+	_pannes.avancer(delta, _incidents)
 	if Jeu.en_cours() and Jeu.fondee() and Sons.saisons and _nuit_t < 0.0:
 		_calendrier.regler(Jeu.mois_annee(), self)
 	else:

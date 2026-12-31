@@ -10,6 +10,7 @@ const O = preload("res://moteur/offres.gd")
 const R = preload("res://moteur/reseau.gd")
 const Fmt = preload("res://moteur/fmt.gd")
 const Us = preload("res://moteur/usine.gd")
+const Cr = preload("res://moteur/crises.gd")
 
 
 ## Pré-calcul du marché sans le modèle `removed` : un contexte par quartier et par
@@ -260,6 +261,9 @@ static func directions(world: T.World) -> void:
 			o = maxf(o, float(p["audace_mene"]))
 		var x := des.randf()
 		var forme := "endormi" if x < e else ("audace" if x < e + o else "")
+		if c.ai_mem.get("successeur", false):      # 0.18a3 : après le scandale, un patron qui veut faire ses preuves
+			forme = "audace"
+			c.ai_mem.erase("successeur")
 		if forme == "endormi" and avant == "endormi":
 			forme = "audace"                 # après l'assoupissement, les actionnaires changent les têtes
 		c.ai_mem["forme"] = forme
@@ -371,6 +375,8 @@ static func ai_decide(world: T.World, c: T.Company) -> void:
 	if forme != "":
 		c.rd_budget *= float(pf["recherche_" + forme])
 		c.ad_budget *= float(pf["pub_" + forme])
+	if world.chaine:
+		c.endurance = Cr.endurance_ia(c, healthy and earning)
 
 	# Prix : petite optimisation locale, modèle par modèle
 	for m in (c.active_models() if forme != "endormi" else []):

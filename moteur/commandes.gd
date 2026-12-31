@@ -15,6 +15,7 @@ const K = preload("res://moteur/coups.gd")
 const R = preload("res://moteur/reseau.gd")
 const Fmt = preload("res://moteur/fmt.gd")
 const Us = preload("res://moteur/usine.gd")
+const Cr = preload("res://moteur/crises.gd")
 const Cf = preload("res://moteur/carrefours.gd")
 const Ex = preload("res://moteur/export.gd")
 const Bq = preload("res://moteur/banques.gd")
@@ -61,6 +62,7 @@ const SIGNATURES := {
 	"carrefour": [["choix"], []],            # 0.15a6 : la grande décision du trimestre
 	"set_rd_budget": [["amount"], []],
 	"set_ad_budget": [["amount"], []],
+	"set_endurance": [["niveau"], []],
 	"borrow": [["amount"], []],
 	"market_study": [[], ["free"]],
 	"offer_accept": [["offer"], []],
@@ -161,6 +163,7 @@ static func _execute(world: T.World, comp: T.Company, order: Dictionary) -> Dict
 		"carrefour": return carrefour(world, comp, a["choix"])
 		"resize_foundation": return resize_foundation(world, comp, a["capacity"])
 		"set_rd_budget": return set_rd_budget(world, comp, a["amount"])
+		"set_endurance": return set_endurance(world, comp, a["niveau"])
 		"set_ad_budget": return set_ad_budget(world, comp, a["amount"])
 		"borrow": return borrow(world, comp, a["amount"])
 		"market_study": return market_study(world, comp, a.get("free", false))
@@ -188,6 +191,7 @@ static func advance(world: T.World) -> void:
 	E.update_events(world)
 	O.fin_de_trimestre(world)
 	E.close_books(world)
+	Cr.fin_de_trimestre(world)           # 0.18a3 : vice de série, scandale
 	Cf.actualiser(world)                 # 0.15a6 : ce que pèsent les décisions au trimestre qui s'ouvre
 
 
@@ -969,6 +973,15 @@ static func carrefour(world: T.World, comp: T.Company, choix) -> Dictionary:
 
 
 # ----------------------------------------------------------------------------- recherche, publicité, banque
+## 0.18a3 : les essais d'endurance, 0 sans, 1 courants, 2 poussés (moteur/crises.gd).
+static func set_endurance(world: T.World, comp: T.Company, niveau) -> Dictionary:
+	if Cr.p(world).is_empty() or not is_int(niveau) or int(niveau) < 0 or int(niveau) > 2:
+		return no("Ces essais n'existent pas dans cette partie.")
+	comp.endurance = int(niveau)
+	Cf.recalculer(world, comp)
+	return ok("%s : %s par trimestre." % [Cr.p(world)["endurance"][Cr.NIVEAUX[int(niveau)]]["nom"], Fmt.money(Cr.cout_endurance(world, comp))])
+
+
 static func set_research(world: T.World, comp: T.Company, tech) -> Dictionary:
 	if tech == null:
 		comp.research = null

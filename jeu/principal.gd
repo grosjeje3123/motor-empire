@@ -1967,6 +1967,7 @@ const GUIDE := [
 	["La ville en fête", "Tous les trois ou quatre ans, le Tour cycliste traverse la ville en juillet, sur un parcours à chaque fois différent. En août, d'autres années, un meeting aérien. Dans le jeu complet, d'autres rendez-vous : la [b]fête foraine[/b] en 1962, sur la digue ou au champ de foire, le [b]rallye d'hiver[/b] en 1966, la [b]flamme olympique[/b] en 1968, la [b]nuit de la Lune[/b] en juillet 1969, une [b]rue piétonne[/b] en 1972, et en 1975 le [b]défilé[/b] de toutes les voitures sorties de vos usines. Un bandeau propose d'aller voir ; vos comptes n'en dépendent pas."],
 	["À votre attention", "À gauche, ce que le trimestre vous demande, du plus grave au plus léger : [b]rouge[/b] ce qui vous coûte de l'argent ou expire, [b]orange[/b] ce qui mérite un regard, [b]vert[/b] une occasion. La plus pressée est ouverte ; touchez une autre ligne pour l'ouvrir. Son bouton mène à la décision, et la ligne s'en va quand c'est réglé. « Vu » la met de côté pour un an et demi. [b]Tout le courrier[/b] montre le reste, avec le calendrier."],
 	["Rien n'est joué", "À partir de 1953, les directions des autres constructeurs passent. Un premier de la classe [b]s'endort[/b] volontiers : il garde ses prix et ses vieux modèles. Un dernier change de patron et [b]ose[/b] : une nouveauté par an, plus de recherche et de publicité. Les nouvelles l'annoncent, et la fenêtre Concurrents le rappelle.\n· Une marque qui vend plus d'une voiture sur trois en ville finit par [b]lasser[/b] : il faut alors aller chercher des clients à l'étranger.\n· Une maison qui ne sert que deux ou trois quartiers et dont [b]la caisse dort[/b] tente une [b]percée[/b] : un quartier de plus et la voiture qu'il demande, ensemble, parce que l'un sans l'autre ne paie pas. Vos concurrents le font ; quand l'occasion existe pour vous, elle est dans « À votre attention ».\n· À partir de 1960, un [b]groupe étranger[/b] peut entrer au capital d'un concurrent que le premier a distancé : argent, méthodes, techniques. L'avance d'hier ne suffit plus.\n· En 1960, 1965 et 1971, la commune accorde à chaque constructeur [b]un agrandissement de plus[/b], sauf à qui tient déjà quatre dixièmes du marché."],
+	["La grande panne", "Une fois par partie, une voiture vendue par milliers tombe en panne partout : c'est le [b]vice de série[/b]. Il frappe surtout celui qui vend beaucoup et met peu dans la recherche [b]au regard de ce qu'il pourrait y mettre[/b] ; une petite maison sans argent n'y est pour rien. La fenêtre Recherche montre votre risque, et les [b]essais d'endurance[/b] le font baisser.\n· Si cela vous arrive : [b]rappeler[/b] coûte cher et passe vite, [b]réparer en silence[/b] coûte moins mais finit parfois dans le journal, [b]nier[/b] ne coûte rien sur le moment.\n· Si cela arrive à un autre, ses clients et parfois un de ses agents changent de marque : c'est le moment de se montrer.\n· Avec les années, les acheteurs exigent des voitures plus [b]fiables[/b] : une gamme qui n'avance pas recule.\n· Il arrive aussi qu'un [b]patron[/b] concurrent se retrouve à la une pour de mauvaises raisons."],
 	["Bon à savoir", "· Chaque partie neuve se joue dans une [b]ville tirée au sort[/b] : ses quartiers n'ont ni la même place ni la même taille, et les usines, toujours en périphérie, changent de main. À la fondation, on choisit son paysage (la côte, une rivière ou l'intérieur), on peut en tirer une autre ou reprendre la ville d'origine. Son visage (ce qu'aiment ses habitants) et les débuts de vos concurrents sont aussi tirés au sort.\n· L'emplacement de votre [b]première usine[/b] vient avec la ville ; les suivantes se choisissent.\n· Une seule voiture par carrosserie, cinq au plus ; une seule couleur par marque.\n· À l'étranger, vos concurrents de la ville ne se voient pas : ils comptent parmi les rivaux du pays.\n· Les montants sont en [b]francs[/b], à l'échelle du nouveau franc de 1960 pendant toute la partie : avant 1960, on comptait en anciens francs, cent fois plus (une petite voiture valait alors plus de 400 000 F).\n· Les bruits et la musique sont synthétisés."],
 ]
 
@@ -3213,7 +3214,7 @@ var _evenement_vu := -1
 
 ## Le haut d'une page de L'Écho : manchette, gros titre, photo légendée, article, et ce que ça change (pays, joueur).
 func _une(e: Dictionary, large: float) -> VBoxContainer:
-	var tx: Dictionary = Evenements.texte(e["cle"])
+	var tx: Dictionary = Evenements.page(e, Jeu.joueur)
 	var noir := Color("1f1a16")
 	var v := U.vbox(6)
 	var tete := U.hbox(10)
@@ -3279,7 +3280,7 @@ func evenement(e: Dictionary) -> void:
 	var large := minf(size.x - 60.0, 1180.0)
 	var tout := U.vbox(10)
 	tout.add_child(_defilant(_feuille(_une(e, large)), size.y - 220.0))
-	for cs in Evenements.texte(e["cle"])["conseils"]:
+	for cs in Evenements.page(e, Jeu.joueur)["conseils"]:
 		var hc := U.hbox(12)
 		var tc := U.texte(String(cs[0]), 17)
 		tc.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -3376,8 +3377,19 @@ func carrefour() -> void:
 			pv.add_child(U.texte("· Réputation %s%d" % ["+" if rp > 0 else "−", absi(rp)], 15))
 		if Jeu.world.strike < 1.0 and not (o["effets"] as Array).any(func(e): return e["quoi"] == "greve"):
 			pv.add_child(U.texte("· La grève arrête %d %% de l'usine ce trimestre" % int(round(100 * (1.0 - Jeu.world.strike))), 15))
+		var demande := []                         # 0.18a3 : une demande qui remonte par paliers se lit sur une ligne
 		for e in o["effets"]:
-			pv.add_child(U.texte("· " + _effet_carrefour(e), 15))
+			if e["quoi"] == "attrait" and f["cle"] == "vice":
+				demande.append([_effet_carrefour({"quoi": "attrait", "val": e["val"]}).trim_prefix("Demande ").get_slice(",", 0), int(e["duree"])])
+			else:
+				pv.add_child(U.texte("· " + _effet_carrefour(e), 15))
+		if not demande.is_empty():
+			var mots := []
+			for x in demande:
+				mots.append("%s pendant %s" % [x[0], "%d trimestres" % x[1] if x[1] < 8 else ("%d ans" % roundi(x[1] / 4.0))])
+			pv.add_child(U.texte("· Demande " + ", puis ".join(mots), 15))
+		for n in o.get("notes", []):              # 0.18a3
+			pv.add_child(U.texte("· " + String(n), 15))
 		if (o["effets"] as Array).is_empty():
 			pv.add_child(U.texte("· Rien ne change", 15))
 		pv.add_child(U.etire())
@@ -3395,7 +3407,7 @@ func carrefour() -> void:
 		h.add_child(pn)
 	var bas := U.hbox(12)
 	var defaut: Dictionary = Cf.option(f["cle"], f["defaut"])
-	var info := U.texte("[color=#6b5d4f]Vos concurrents choisissent aussi. Sans réponse avant la fin du trimestre : « %s ».[/color]" % defaut["nom"], 15)
+	var info := U.texte("[color=#6b5d4f]%sSans réponse avant la fin du trimestre : « %s ».[/color]" % ["" if f["cle"] == "vice" else "Vos concurrents choisissent aussi. ", defaut["nom"]], 15)
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bas.add_child(info)
 	var plus := U.bouton("Y réfléchir", fermer_fenetres, "La colonne de gauche vous le rappellera.", 17)

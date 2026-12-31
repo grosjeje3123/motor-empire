@@ -9,6 +9,7 @@ const T = preload("res://moteur/types.gd")
 const Fmt = preload("res://moteur/fmt.gd")
 const Us = preload("res://moteur/usine.gd")
 const Ex = preload("res://moteur/export.gd")
+const Cr = preload("res://moteur/crises.gd")
 
 static var _spec_cache: Dictionary = {}
 
@@ -267,6 +268,10 @@ static func utility_base(spec: T.Spec, comp: T.Company, d: D.District, world: T.
 	for pair in [["confort", 2], ["perf", 3]]:       # exigences qui montent avec les années
 		var k: String = pair[0]
 		u -= D.EXPECT_WEIGHT * (0.5 + w[pair[1]]) * maxf(0.0, expected(k, world.t) - s[k]) / 100
+	if world.chaine:                                 # 0.18a3 : la fiabilité qu'on juge normale monte aussi
+		var attendue := Cr.fiab_attendue(world)
+		if attendue > s["fiab"]:
+			u -= D.EXPECT_WEIGHT * (0.5 + w[1]) * (attendue - s["fiab"]) / 100
 	u += D.REP_WEIGHT * comp.reputation / 100
 	var age := (q_mature if q_style < 0 else q_style) / 4.0
 	u -= minf(D.AGE_PENALTY_MAX, D.AGE_PENALTY * maxf(0.0, age - D.AGE_FREE_YEARS))
@@ -1008,7 +1013,7 @@ static func fixed_charges(world: T.World, comp: T.Company) -> float:
 	for m in comp.active_models():
 		am.append(minf(m.book, m.dev_cost / D.DEV_AMORT_Q))
 	var amort := D.DEPREC_RATE * (comp.factory_book + comp.dealer_book) + D.psum(am)
-	var rd := minf(comp.rd_budget, rd_remaining(world, comp)) + cout_labos(world, comp)
+	var rd := minf(comp.rd_budget, rd_remaining(world, comp)) + cout_labos(world, comp) + (Cr.cout_endurance(world, comp) if world.chaine else 0.0)
 	var df := frais_concessions(world, comp)
 	return (frais_usine(world, comp) + frais_siege(world, comp)
 			+ D.psum(df) + rd + comp.ad_budget + cout_campagnes(comp) + Ex.frais(world, comp) + amort + comp.debt * D.INTEREST * chronique(world, "taux"))
@@ -1634,6 +1639,8 @@ static func run_quarter(world: T.World) -> void:
 				c.rd_progress[l["tech"]] = c.rd_progress.get(l["tech"], 0.0) + part
 			if l["tech"] != "" and not en_cours.has(l["tech"]):
 				en_cours.append(l["tech"])
+		if world.chaine:                         # 0.18a3 : les essais d'endurance
+			c.last["rd"] += minf(Cr.cout_endurance(world, c), maxf(0.0, c.cash - c.last["rd"]))
 		for key in en_cours:
 			var tt := tech_terms(world, c, key)
 			if tt[0] and c.rd_progress.get(key, 0.0) >= tt[1] - 0.5 and world.year() >= world.an_tech(key):
@@ -1820,7 +1827,7 @@ static func run_quarter(world: T.World) -> void:
 		# --- Marque
 		if units:
 			var target: float = D.clampx(2.5 * (fiab_sum / units - 55))
-			c.reputation += 0.10 * (target - c.reputation)
+			c.reputation += (0.10 if not c.cf.has("mefiance") or target < c.reputation else 0.035) * (target - c.reputation)      # 0.18a3 : après une panne en série, la confiance revient trois fois moins vite
 			c.image += 0.10 * (retail / units / refp - c.image)
 		var aw: float = 0.40 + AW_PAR_CONCESSION * c.dealers.size() + 0.35 * (1 - exp(-ads / (25 * buyers)))
 		for k in c.lots:

@@ -46,6 +46,10 @@ func _init() -> void:
 				for c in w.companies:
 					l[c.name] = -1 if c.bankrupt else int(c.value() / 1000.0)
 				ans.append(l)
-		print("CARR ", JSON.stringify({"graine": g, "ville": w.visage, "corps": corps, "seul": seul, "ans": ans, "suivis": w.get_meta("suivis", []), "ms": Time.get_ticks_msec() - t0}))
+		var crises := {}                  # 0.18a3
+		for c in w.companies:
+			for x in c.crises:
+				crises[c.name + " " + x["type"]] = x.merged({"choix": c.carrefours.get("vice", "")})
+		print("CARR ", JSON.stringify({"graine": g, "ville": w.visage, "corps": corps, "seul": seul, "ans": ans, "crises": crises, "suivis": w.get_meta("suivis", []), "ms": Time.get_ticks_msec() - t0}))
 	print("FINI")
 	quit()

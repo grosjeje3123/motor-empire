@@ -8,7 +8,8 @@ from PIL import Image, ImageFilter
 S = Path(__file__).resolve().parents[2] / "assets/presse"
 # clé -> centre du cadre et largeur, en fractions de la capture ; clarté
 CADRES = {"foraine": (.52, .52, .82, 1.0), "grand_hiver": (.40, .42, .72, .84), "rallye": (.42, .52, .74, .84), "flamme": (.50, .42, .72, .84),
-          "lune": (.52, .52, .86, 1.9), "pietonne": (.52, .46, .62, 1.05), "jubile": (.55, .42, .74, 1.0)}
+          "lune": (.52, .52, .86, 1.9), "pietonne": (.52, .46, .62, 1.05), "jubile": (.55, .42, .74, 1.0),
+          "vice": (.52, .47, .44, 1.05), "scandale": (.49, .45, .40, .80)}          # 0.18a3 : captures d'outils/vues_crises.gd
 PAYSAGE = sys.argv[2] if len(sys.argv) > 2 else "avion"         # 0.18a2 : « riviere » ou « interieur » -> <clé>_<paysage>.jpg
 for cle, (x, y, l, clair) in CADRES.items():
     if not (Path(sys.argv[1]) / f"photo_{cle}.png").exists():

@@ -101,6 +101,10 @@ static func world_to_dict(world: T.World, extra: Dictionary = {}) -> Dictionary:
 				d["export"] = c.export.duplicate(true)
 			if not c.carrefours.is_empty():
 				d["carrefours"] = c.carrefours.duplicate()
+			d["endurance"] = c.endurance             # 0.18a3
+			d["recherche_hist"] = c.recherche_hist.duplicate()
+			if not c.crises.is_empty():
+				d["crises"] = c.crises.duplicate(true)
 		d["espions"] = c.espions.duplicate(true)
 		d["halls"] = c.halls.duplicate(true)
 		d["parc"] = c.parc.duplicate()
@@ -330,6 +334,25 @@ static func world_from_dict(doc) -> Array:
 				var ag = cd["export"][k]
 				if not Ex.un_pays(String(k)).is_empty() and ag is Dictionary:
 					c.export[String(k)] = {"t": int(ag.get("t", 0)), "noto": clampf(float(ag.get("noto", 0.2)), 0.0, 1.0), "vendues": int(ag.get("vendues", 0)), "marge": float(ag.get("marge", 0.0))}
+		c.crises = []                                # 0.18a3
+		c.endurance = clampi(int(cd["endurance"]), 0, 2) if typeof(cd.get("endurance")) in [TYPE_INT, TYPE_FLOAT] else 1
+		c.recherche_hist = []
+		if world.chaine:
+			for x in cd["recherche_hist"] if cd.get("recherche_hist") is Array else []:
+				if typeof(x) in [TYPE_INT, TYPE_FLOAT] and c.recherche_hist.size() < 12:
+					c.recherche_hist.append(float(x))
+			for x in cd["crises"] if cd.get("crises") is Array else []:
+				if x is Dictionary and x.get("type") in ["vice", "scandale"] and typeof(x.get("t")) in [TYPE_INT, TYPE_FLOAT]:
+					var cr := {"type": String(x["type"]), "t": int(x["t"])}
+					if x["type"] == "vice":
+						cr["modele"] = str(x.get("modele", ""))
+						cr["corps"] = str(x.get("corps", "berline"))
+					if typeof(x.get("su")) in [TYPE_INT, TYPE_FLOAT]:
+						cr["su"] = int(x["su"])
+					for k in ["agent", "vers", "profite"]:
+						if x.has(k):
+							cr[k] = str(x[k])
+					c.crises.append(cr)
 		c.carrefours = {}
 		if world.chaine and cd.get("carrefours") is Dictionary:
 			for k in cd["carrefours"]:
