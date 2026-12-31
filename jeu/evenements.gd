@@ -161,8 +161,23 @@ static func a_annoncer(w: T.World, vus: Dictionary) -> Dictionary:
 
 
 static func photo(cle: String) -> Texture2D:
-	var ch := "res://assets/presse/%s.jpg" % cle
-	return load(ch) if ResourceLoader.exists(ch) else null
+	for ch in ["res://assets/presse/%s.jpg" % cle, "res://assets/presse/%s_avion.jpg" % cle]:      # 0.17a1 : à défaut, la ville vue d'avion
+		if ResourceLoader.exists(ch):
+			return load(ch)
+	return null
+
+
+## La légende de la photo : celle du reporter, ou celle de la vue d'avion.
+const AVION := {"foraine": "La fête, vue d'avion, dimanche après-midi.", "grand_hiver": "Le front de mer, vu d'avion : la neige va jusqu'à l'eau.",
+		"rallye": "Vues d'avion : les premières voitures sur le front de mer.", "flamme": "Le flambeau sur le front de mer, vu d'avion.",
+		"lune": "La ville à quatre heures du matin : une fenêtre sur deux éclairée.", "pietonne": "La rue rendue aux passants, vue d'avion.",
+		"jubile": "Vu d'avion : la tête du défilé sur le front de mer."}
+
+
+static func legende(cle: String) -> String:
+	if AVION.has(cle) and not ResourceLoader.exists("res://assets/presse/%s.jpg" % cle):
+		return AVION[cle]
+	return String(TEXTES[cle]["legende"])
 
 
 ## f appelée comme si l'événement n'avait pas lieu, toutes choses égales d'ailleurs.

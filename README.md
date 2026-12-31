@@ -1,4 +1,4 @@
-# Motor Empire — 1950-1960 (démonstration) et 1950-1975 (jeu complet), Godot 4.4, version 0.16-alpha5
+# Motor Empire — 1950-1960 (démonstration) et 1950-1975 (jeu complet), Godot 4.4, version 0.17-alpha1
 
 Jeu de gestion de constructeur automobile, successeur spirituel de *Car Tycoon*.
 Wild Minerva Studio, nom de travail.
@@ -52,6 +52,10 @@ Pour publier sur Google Play, la cible Android 16 (API 36) demandera l'export Gr
 - **Lignes, campagnes, équipes, enveloppe** (0.9a8) : deux lignes de carrosserie qui comptent, campagnes de publicité au choix, équipes de recherche en parallèle, enveloppe au maire ; tracteurs dans les champs.
 - **Plusieurs concessions par quartier** (0.9a8) : tout terrain à vendre peut recevoir une concession ; la deuxième agrandit le hall et porte vers les voisins.
 - **Prix des terrains** (0.9a7) : ils suivent le quartier (bourgeois et centre chers, ouvrier et industriel bon marché) et la proximité de la mairie.
+- **La suite de la chronique** (0.17a1, jeu complet) : un événement par année de 1961 à 1975 — l'autoroute, la fête foraine, l'hiver du siècle, la
+  quatrième semaine, la ruée vers la campagne, le rallye d'hiver, la télévision en couleur, la flamme, la Lune, la dévaluation, la colère des
+  chaînes, une rue piétonne, la vitesse limitée, l'argent cher, le défilé des vingt-cinq ans. Cinq portent une décision. Réclame à la télévision
+  à partir d'octobre 1968.
 - **La chronique** (0.9a6) : un événement par année de 1950 à 1960, qui se voit en ville (rues pavoisées, meeting aérien, piquets de grève, hiver
   terrible, plage bondée, rues vidées par le rationnement, course cycliste) ou pèse sur les comptes (acier, grèves, demande, fiabilité).
 - **Saisons** (0.9a5) : un trimestre, une saison — lumière d'été, pluie d'automne (flaques, parapluies), neige d'hiver qui tient au sol et sur les toits,
@@ -141,7 +145,7 @@ Pour publier sur Google Play, la cible Android 16 (API 36) demandera l'export Gr
 - **Étude de marché** : pour chaque carrosserie, la conception que le marché récompenserait le mieux
   **avec vos concessions actuelles**, et son gain ; quand un réseau couvrant tous les quartiers changerait
   la recette, elle est indiquée à part avec son propre gain.
-- **Fin** : fin 1960, ou faillite (dette au-delà de la ligne de crédit quatre trimestres de
+- **Fin** : fin 1960 (démonstration) ou fin 1975 (jeu complet), ou faillite (dette au-delà de la ligne de crédit quatre trimestres de
   suite) ; bilan et comparaison avec Montclair et Adler. Plus aucun ordre n'est accepté ensuite.
 
 Les six espaces : Ville, Conception, Catalogue et musée, Production, Recherche, Finances et études.

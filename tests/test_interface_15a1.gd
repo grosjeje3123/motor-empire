@@ -83,7 +83,7 @@ func _essai() -> void:
 		boutons[1].button_pressed = true
 		boutons[1].pressed.emit()
 	await _attendre(4)
-	_verifier(jeu.world.end_t == 104 and jeu.annee_fin() == 1975 and p.stats["sous"].text == "1950 – 1975" and "En chantier" in _textes(p.calque_fenetres),
+	_verifier(jeu.world.end_t == 104 and jeu.annee_fin() == 1975 and p.stats["sous"].text == "1950 – 1975" and "Vingt-six années" in _textes(p.calque_fenetres),
 			"« %s » : 104 trimestres, l'en-tête suit, et la fenêtre dit que c'est en chantier" % (boutons[1].text if boutons.size() == 3 else "?"))
 	jeu.regler_duree(1960)
 	_verifier(jeu.world.end_t == 44, "on peut revenir à la démonstration avant de commencer")
