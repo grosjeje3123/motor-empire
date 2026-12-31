@@ -31,7 +31,7 @@ tombe en panne partout.
   environ et donnent 2 points de fiabilité à toute la gamme.
 - **Si c'est vous** : rappeler toutes les voitures, réparer en silence (une chance sur deux que L'Écho l'apprenne) ou nier.
 - **Si c'est un autre** : ses clients cherchent une autre marque. Le mieux placé de ses rivaux, vous compris, reçoit un agrandissement
-  d'usine de plus. Un de ses agents peut changer d'enseigne, et on le voit en ville.
+  d'usine de plus ; si c'est un concurrent, ses actionnaires lui remettent aussi de l'argent. Un de ses agents peut changer d'enseigne, et on le voit en ville.
 - **En ville** : les voitures en panne font la queue, capot fumant, dans la cour de ses concessions pendant un an.
 
 **Le scandale du patron**, chez un concurrent, dans deux parties sur trois. Une photo au casino, une démission, trois trimestres sans
