@@ -1394,8 +1394,9 @@ func _le_tour(delta: float, delta_reel: float) -> void:
 			glisser(ecart * minf(1.0, delta_reel * 3.0))
 
 
-## 0.17a1 : les cortèges de la chronique (E.decors) : décor -> mois où il passe (0 : janvier).
-const CORTEGES := {"rallye": 1, "flamme": 0, "defile": 4}
+## 0.17a1 : les cortèges de la chronique (E.decors) : décor -> mois où il part (0 : janvier). Un trimestre ne dure que vingt-quatre
+## secondes à la vitesse normale : il part au début, et un cortège d'avant encore en route lui laisse la place.
+const CORTEGES := {"rallye": 0, "flamme": 0, "defile": 3}
 var _corteges_vus := {}
 
 
@@ -1420,7 +1421,7 @@ const ANNONCES := {"foraine": 3, "pietonne": 3}      # décor -> mois
 
 
 ## 0.17a1 : la nuit du 20 au 21 juillet 1969. La ville s'assombrit, les rues se vident, les postes luisent aux fenêtres.
-const NUIT_DUREE := 26.0
+const NUIT_DUREE := 18.0
 var _nuit := 0.0                     # 0 : le jour, 1 : la nuit
 var _nuit_t := -1.0                  # temps passé dans la nuit ; -1 : elle n'a pas lieu
 var _lueurs: Node2D
@@ -1465,14 +1466,17 @@ func _la_lune(delta: float) -> void:
 func _les_corteges() -> void:
 	if Jeu.fondee() and _croissance.tau_force < 0.0:
 		for g in ANNONCES:
-			if decors.has(g) and Jeu.mois_annee() == ANNONCES[g] and not _corteges_vus.has(g) and _debute(g):
+			if decors.has(g) and Jeu.mois_annee() >= ANNONCES[g] and not _corteges_vus.has(g) and _debute(g):
 				_corteges_vus[g] = Jeu.world.year()
 				evenement_en_ville.emit(g)
-	if tour.actif() or meeting.actif() or not Jeu.fondee() or _croissance.tau_force >= 0.0:
+	if not Jeu.fondee() or _croissance.tau_force >= 0.0:
 		return
 	for g in CORTEGES:
-		if decors.has(g) and Jeu.mois_annee() == CORTEGES[g] and int(_corteges_vus.get(g, 0)) != Jeu.world.year():
+		if decors.has(g) and Jeu.mois_annee() >= CORTEGES[g] and int(_corteges_vus.get(g, 0)) != Jeu.world.year():
 			_corteges_vus[g] = Jeu.world.year()
+			tour.arreter()
+			meeting.arreter()
+			suivre = false
 			_file_defile = []
 			if tour.lancer(Jeu.world.seed, Jeu.world.year(), _vehicule_du_tour, g):
 				evenement_en_ville.emit(g)

@@ -1,4 +1,6 @@
-# Espace 6 — Finances et études de marché : comptes, banque, courbes, étude de marché, journal.
+# Espace 6 — Finances. 0.17a1 : trois onglets, un par question, au lieu d'une longue page — « Les comptes » (combien je gagne,
+# et pourquoi), « La banque » (combien je dois, combien je peux emprunter : banque.gd), « Étude de marché » (quoi vendre, et
+# les nouvelles : etude.gd). Les deux autres écrans héritent de celui-ci et ne changent que « partie ».
 extends PanelContainer
 
 const D = preload("res://moteur/D.gd")
@@ -11,6 +13,7 @@ const Fmt = preload("res://moteur/fmt.gd")
 const G = preload("res://jeu/graphique.gd")
 const P = preload("res://jeu/personnages.gd")
 
+var partie := "comptes"            # « comptes », « banque » ou « etude »
 var synthese: PanelContainer       # 0.16a4 : le diagnostic, avant les comptes
 var cols: HBoxContainer
 var gauche: VBoxContainer
@@ -27,10 +30,13 @@ func _ready() -> void:
 	cols.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	pile.add_child(cols)
 	gauche = U.vbox(6)
-	gauche.custom_minimum_size.x = 500
 	cols.add_child(U.defilant(_marge(gauche)))
-	cols.get_child(0).custom_minimum_size.x = 540
-	cols.get_child(0).size_flags_horizontal = Control.SIZE_FILL
+	if partie == "etude":                                  # le tableau de l'étude veut toute la place
+		cols.get_child(0).size_flags_stretch_ratio = 2.2
+	else:
+		gauche.custom_minimum_size.x = 500
+		cols.get_child(0).custom_minimum_size.x = 540
+		cols.get_child(0).size_flags_horizontal = Control.SIZE_FILL
 	droite = U.vbox(12)
 	cols.add_child(U.defilant(_marge(droite)))
 	Jeu.change.connect(func(): if visible: rafraichir())
@@ -54,9 +60,18 @@ func _cellule(l: Label, largeur: float) -> Label:
 func rafraichir() -> void:
 	if not Jeu.en_cours() or not is_inside_tree():
 		return
-	_synthese()
-	_gauche()
-	_droite()
+	match partie:
+		"banque":
+			_synthese_banque()
+			_banque()
+		"etude":
+			synthese.visible = false
+			_etude()
+			_nouvelles()
+		_:
+			_synthese()
+			_gauche()
+			_droite()
 
 
 ## 0.16a4 (audit d'ergonomie) : où en est l'entreprise et sur quoi agir, en une bande. Quatre chiffres, le banquier qui
@@ -161,40 +176,50 @@ func _gauche() -> void:
 		if be[1] > 0 and is_finite(be[2]):
 			gauche.add_child(U.texte("Point mort : environ [b]%d voitures[/b] par trimestre (charges fixes %s, marge moyenne %s par voiture)." % [int(ceil(be[2])), Fmt.money(be[0]), Fmt.money(be[1])], 15))
 	_depuis_le_trimestre_dernier()
-	gauche.add_child(U.espace(6))
-	gauche.add_child(U.titre("Bilan", 22, S.BORDEAUX))
+
+
+## Ce que l'entreprise possède et ce qu'elle vaut.
+func _bilan() -> void:
+	var c := Jeu.joueur
+	droite.add_child(U.titre("Bilan", 22, S.BORDEAUX))
 	var livres := 0.0
 	var stocks := 0.0
 	for m in c.models:
 		if not m.retired:
 			livres += m.book
 			stocks += m.stock_value
-	gauche.add_child(U.ligne("Trésorerie", Fmt.money(c.cash), S.ENCRE, 16))
-	gauche.add_child(U.ligne("Usine", Fmt.money(c.factory_book), S.ENCRE, 16))
-	gauche.add_child(U.ligne("Concessions", Fmt.money(c.dealer_book), S.ENCRE, 16))
-	gauche.add_child(U.ligne("Études des modèles (non amorties)", Fmt.money(livres), S.ENCRE, 16))
-	gauche.add_child(U.ligne("Stocks", Fmt.money(stocks), S.ENCRE, 16))
-	gauche.add_child(U.ligne("Dette", Fmt.money(-c.debt), Color("7a4a3a"), 16))
+	droite.add_child(U.ligne("Trésorerie", Fmt.money(c.cash), S.ENCRE, 16))
+	droite.add_child(U.ligne("Usine", Fmt.money(c.factory_book), S.ENCRE, 16))
+	droite.add_child(U.ligne("Concessions", Fmt.money(c.dealer_book), S.ENCRE, 16))
+	droite.add_child(U.ligne("Études des modèles (non amorties)", Fmt.money(livres), S.ENCRE, 16))
+	droite.add_child(U.ligne("Stocks", Fmt.money(stocks), S.ENCRE, 16))
+	droite.add_child(U.ligne("Dette", Fmt.money(-c.debt), Color("7a4a3a"), 16))
 	var prets := 0.0
 	for pr in c.prets:
 		prets += pr["restant"]
 	if prets > 0.5:
-		gauche.add_child(U.ligne("Prêts à rembourser", Fmt.money(-prets), Color("7a4a3a"), 16))
-	gauche.add_child(U.separateur())
+		droite.add_child(U.ligne("Prêts à rembourser", Fmt.money(-prets), Color("7a4a3a"), 16))
+	droite.add_child(U.separateur())
 	if c.cote:                # 0.15a2, jeu complet : la valeur boursière, et ce que les actionnaires ont reçu
 		var sv: float = c.survaleur()
-		gauche.add_child(U.ligne("Actif net", Fmt.money(c.value() - sv), S.ENCRE, 16))
+		droite.add_child(U.ligne("Actif net", Fmt.money(c.value() - sv), S.ENCRE, 16))
 		var lsv := U.ligne("Survaleur : %d années de bénéfice moyen" % int(c.cote_multiple), Fmt.money(sv), S.ENCRE, 16)
 		lsv.set_meta("survaleur", true)
-		gauche.add_child(lsv)
-		gauche.add_child(U.ligne("Valeur boursière", Fmt.money(c.value()), S.ENCRE, 19))
+		droite.add_child(lsv)
+		droite.add_child(U.ligne("Valeur boursière", Fmt.money(c.value()), S.ENCRE, 19))
 		if c.dividendes > 0.0:
-			gauche.add_child(U.ligne("Versé aux actionnaires depuis 1961", Fmt.money(c.dividendes), S.ENCRE_DOUCE, 15))
-		gauche.add_child(U.texte("[color=#6b5d4f]La Bourse vous classe : ce que vous possédez, plus %d années du bénéfice moyen des trois dernières années, lissé sur un an. Chaque fin d'année, la moitié de la caisse qui dépasse votre réserve va aux actionnaires.[/color]" % int(c.cote_multiple), 13))
+			droite.add_child(U.ligne("Versé aux actionnaires depuis 1961", Fmt.money(c.dividendes), S.ENCRE_DOUCE, 15))
+		droite.add_child(U.texte("[color=#6b5d4f]La Bourse vous classe : ce que vous possédez, plus %d années du bénéfice moyen des trois dernières années, lissé sur un an. Chaque fin d'année, la moitié de la caisse qui dépasse votre réserve va aux actionnaires.[/color]" % int(c.cote_multiple), 13))
 	else:
-		gauche.add_child(U.ligne("Valeur de l'entreprise", Fmt.money(c.value()), S.ENCRE, 19))
-	gauche.add_child(U.espace(6))
-	gauche.add_child(U.titre("Banque", 22, S.BORDEAUX))
+		droite.add_child(U.ligne("Valeur de l'entreprise", Fmt.money(c.value()), S.ENCRE, 19))
+
+
+## La banque : le découvert à gauche, les prêts des trois maisons à droite.
+func _banque() -> void:
+	U.vider(gauche)
+	U.vider(droite)
+	var c := Jeu.joueur
+	gauche.add_child(U.titre("Le découvert", 24, S.BORDEAUX))
 	var ligne := c.credit_line()
 	gauche.add_child(U.ligne("Ligne de crédit", Fmt.money(ligne), S.ENCRE, 16))
 	gauche.add_child(U.ligne("Encore disponible", Fmt.money(maxf(0, ligne - c.debt)), S.ENCRE, 16))
@@ -215,11 +240,10 @@ func _gauche() -> void:
 
 ## 0.15a7 : les trois banques, leur taux, leur durée, leurs conditions (moteur/banques.gd).
 func _banques(c: T.Company) -> void:
-	gauche.add_child(U.espace(4))
-	gauche.add_child(U.titre("Trois banques", 22, S.BORDEAUX))
+	droite.add_child(U.titre("Trois banques", 24, S.BORDEAUX))
 	var cher: float = E.chronique(Jeu.world, "taux")
 	if cher > 1.0:
-		gauche.add_child(U.texte("[color=#a33a2a]L'argent est cher : les nouveaux prêts et le découvert coûtent %d %% de plus en ce moment. Un prêt déjà signé garde son taux.[/color]" % int(round(100 * (cher - 1.0))), 15))
+		droite.add_child(U.texte("[color=#a33a2a]L'argent est cher : les nouveaux prêts et le découvert coûtent %d %% de plus en ce moment. Un prêt déjà signé garde son taux.[/color]" % int(round(100 * (cher - 1.0))), 15))
 	for b in Bq.liste():
 		var pn := U.panneau(S.PAPIER_CLAIR, 12)
 		var v := U.vbox(6)
@@ -250,7 +274,7 @@ func _banques(c: T.Company) -> void:
 					bt.custom_minimum_size.y = 62
 					h.add_child(bt)
 				v.add_child(h)
-		gauche.add_child(pn)
+		droite.add_child(pn)
 
 
 ## 0.14a4 : ce qui a monté et ce qui a baissé depuis le trimestre dernier, poste par poste (la somme des lignes est
@@ -306,16 +330,21 @@ func _droite() -> void:
 	g2.series = [[c.name, c.profit_hist, Jeu.couleur(c)]]
 	droite.add_child(g2)
 	droite.add_child(gr)             # 0.16a4 : son propre résultat d'abord, la course ensuite
+	_bilan()
 
-	droite.add_child(U.titre("Étude de marché", 24, S.BORDEAUX))
-	droite.add_child(U.texte("Pour chaque carrosserie, la voiture que le marché récompenserait le mieux aujourd'hui, face aux gammes de vos concurrents. Elle coûte %s." % Fmt.money(D.STUDY_COST), 16))
+
+func _etude() -> void:
+	U.vider(gauche)
+	var c := Jeu.joueur
+	gauche.add_child(U.titre("Étude de marché", 24, S.BORDEAUX))
+	gauche.add_child(U.texte("Pour chaque carrosserie, la voiture que le marché récompenserait le mieux aujourd'hui, face aux gammes de vos concurrents. Elle coûte %s." % Fmt.money(D.STUDY_COST), 16))
 	var b := U.bouton_fort("Commander une étude — %s" % Fmt.money(D.STUDY_COST), func(): Jeu.commande({"cmd": "market_study"}), S.VERT, 17)
 	b.disabled = c.cash < D.STUDY_COST
-	droite.add_child(b)
+	gauche.add_child(b)
 	if not Jeu.etude.is_empty():
-		droite.add_child(U.label("Étude du %s" % Jeu.etude_date, 16, S.ENCRE_DOUCE, 600))
+		gauche.add_child(U.label("Étude du %s" % Jeu.etude_date, 16, S.ENCRE_DOUCE, 600))
 		if Jeu.etude[0].has("concessions") and Jeu.etude[0]["concessions"] != E.dealer_keys(c):
-			droite.add_child(U.texte("[color=#a33a2a]Vos concessions ont changé depuis cette étude : ses recettes et ses gains supposent l'ancien réseau.[/color]", 14))
+			gauche.add_child(U.texte("[color=#a33a2a]Vos concessions ont changé depuis cette étude : ses recettes et ses gains supposent l'ancien réseau.[/color]", 14))
 		# largeurs fixées : le tableau tient dans la colonne quelle que soit la longueur des noms
 		const LARGEURS := [96, 270, 76, 118, 120, 200]
 		var t := U.grille(6)
@@ -348,12 +377,47 @@ func _droite() -> void:
 			if face.is_empty() and row["rival"] != null:
 				face = [{"company": "", "name": row["rival"]["name"], "price": row["rival"]["price"]}]
 			t.add_child(_cellule(U.label("\n".join(face.map(func(x): return "%s, %s" % [x["name"], Fmt.money(x["price"])])) if not face.is_empty() else "rien", 15), LARGEURS[5]))
-		droite.add_child(t)
-		droite.add_child(U.texte("[i]« Gain » : marge supplémentaire par trimestre de la conception conseillée, une fois la voiture rodée, avec vos concessions actuelles et après déduction de ce qu'elle prendrait à vos autres modèles. Quand un réseau couvrant tous les quartiers changerait la recette, elle est indiquée en dessous avec son propre gain. Le bouton « Appliquer ce réglage » de l'écran Conception reprend la conception conseillée pour vos concessions.[/i]", 14))
+		gauche.add_child(t)
+		gauche.add_child(U.texte("[i]« Gain » : marge supplémentaire par trimestre de la conception conseillée, une fois la voiture rodée, avec vos concessions actuelles et après déduction de ce qu'elle prendrait à vos autres modèles. Quand un réseau couvrant tous les quartiers changerait la recette, elle est indiquée en dessous avec son propre gain. Le bouton « Appliquer ce réglage » de l'écran Conception reprend la conception conseillée pour vos concessions.[/i]", 14))
 
-	droite.add_child(U.titre("Journal", 22, S.BORDEAUX))
+
+## Les nouvelles des derniers trimestres.
+func _nouvelles() -> void:
+	U.vider(droite)
+	droite.add_child(U.titre("Les dernières nouvelles", 24, S.BORDEAUX))
 	var j: Array = Jeu.world.journal
 	var lignes := []
 	for i in range(j.size() - 1, maxi(-1, j.size() - 40), -1):
 		lignes.append("[color=#8c6a2a]%s[/color]  %s" % [j[i][0], j[i][1]])
 	droite.add_child(U.texte("\n".join(lignes) if not lignes.is_empty() else "[i]Rien encore.[/i]", 15))
+
+
+## La banque en quatre chiffres, et ce que le banquier en dit.
+func _synthese_banque() -> void:
+	U.vider(synthese)
+	var c := Jeu.joueur
+	synthese.visible = c.capacity > 0
+	if not synthese.visible:
+		return
+	var g := U.vbox(10)
+	synthese.add_child(g)
+	var du := 0.0
+	for x in c.prets:
+		du += float(x["restant"])
+	var libre: float = maxf(0.0, c.credit_line() - c.debt)
+	var t := U.hbox(10)
+	g.add_child(t)
+	t.add_child(U.case_chiffre("Trésorerie", Fmt.money(c.cash), "en caisse", S.ENCRE if c.cash >= 0.0 else S.NEGATIF))
+	t.add_child(U.case_chiffre("Découvert", Fmt.money(c.debt), "sur %s autorisés" % Fmt.money(c.credit_line()), S.ENCRE if c.debt <= c.credit_line() else S.NEGATIF))
+	t.add_child(U.case_chiffre("Prêts à rembourser", Fmt.money(du), "%d en cours" % c.prets.size() if not c.prets.is_empty() else "aucun"))
+	t.add_child(U.case_chiffre("Intérêts", Fmt.money(float(c.last.get("interest", 0.0))), "au dernier trimestre"))
+	var dit := ""
+	if c.debt > c.credit_line():
+		dit = "« Vous dépassez votre ligne de crédit. Quatre trimestres comme cela, et je ne pourrai plus vous suivre : [b]remboursez d'abord[/b]. »"
+	elif c.debt > 0.5 and c.cash > c.debt:
+		dit = "« Vous avez de quoi effacer votre découvert : chaque trimestre d'attente vous coûte %s. »" % Fmt.money(c.debt * D.INTEREST * E.chronique(Jeu.world, "taux"))
+	elif c.debt > 0.5:
+		dit = "« Il vous reste %s de découvert possible. Pour une usine ou une nouvelle voiture, un prêt coûte moins cher. »" % Fmt.money(libre)
+	else:
+		dit = "« Vous ne devez rien au découvert, et %s restent à votre disposition si un coup dur arrive. »" % Fmt.money(libre)
+	g.add_child(P.parole("banquier", dit, 16, 62))

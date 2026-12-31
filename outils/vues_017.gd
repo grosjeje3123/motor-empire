@@ -50,15 +50,15 @@ func _essai() -> void:
 		"foraine": [D.qidx(1962, 2), 0, "foraine", 0.62, 5.0],
 		"foraine_large": [D.qidx(1962, 2), 0, "foraine", 0.34, 1.0],
 		"foraine_pres": [D.qidx(1962, 2), 0, "foraine", 1.05, 1.0],
-		"rallye": [D.qidx(1966, 1), 1, "cortege", 0.62, 16.0],
-		"rallye_pres": [D.qidx(1966, 1), 1, "cortege", 1.1, 2.0],
+		"rallye": [D.qidx(1966, 1), 0, "cortege", 0.62, 16.0],
+		"rallye_pres": [D.qidx(1966, 1), 0, "cortege", 1.1, 2.0],
 		"flamme": [D.qidx(1968, 1), 0, "cortege", 0.85, 18.0],
 		"lune": [D.qidx(1969, 3), 0, "lune", 0.42, 9.0],
 		"lune_pres": [D.qidx(1969, 3), 0, "lune", 0.95, 1.5],
 		"pietonne": [D.qidx(1972, 2), 0, "pietonne", 0.85, 5.0],
 		"pietonne_large": [D.qidx(1972, 2), 0, "pietonne", 0.42, 1.0],
-		"defile": [D.qidx(1975, 2), 1, "cortege", 0.70, 26.0],
-		"defile_pres": [D.qidx(1975, 2), 1, "cortege", 1.1, 14.0],
+		"defile": [D.qidx(1975, 2), 0, "cortege", 0.70, 26.0],
+		"defile_pres": [D.qidx(1975, 2), 0, "cortege", 1.1, 14.0],
 	}
 	if voulues.has("ecrans"):
 		await _ecrans(p, jeu, dossier)

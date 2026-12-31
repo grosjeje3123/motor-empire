@@ -106,7 +106,8 @@ func _essai() -> void:
 		memoire = jeu.joueur.ai_mem
 		p._suivant()
 		await _attendre(3)
-		p.fermer_fenetres()
+		p.fermer_fenetres()                    # le rapport du trimestre
+		await _lire()                          # puis la une et la décision du suivant
 		if n % 8 == 0:
 			for e in p.ECRANS:
 				p.aller(e[0])

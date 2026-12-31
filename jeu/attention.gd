@@ -87,7 +87,7 @@ static func liste(jeu, tout: bool = false) -> Array:
 		if c.cash < 900000.0 and c.debt <= 0.0:
 			for b in Bq.liste():
 				if float(b["taux"]) < 0.02 and Bq.refus(c, b) == "":
-					l.call(0, "banque:" + b["cle"], "[b]%s[/b] accepterait votre dossier : jusqu'à %s." % [b["nom"], Fmt.money(Bq.plafond(c, b))], "Voir le financement", ["ecran", "finances"])
+					l.call(0, "banque:" + b["cle"], "[b]%s[/b] accepterait votre dossier : jusqu'à %s." % [b["nom"], Fmt.money(Bq.plafond(c, b))], "Voir le financement", ["ecran", "banque"])
 					break
 		for x in w.active():
 			if x != c and x.ai_mem.get("forme", "") == "endormi" and w.t < int(x.ai_mem.get("forme_fin", 0)):

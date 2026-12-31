@@ -23,7 +23,7 @@ const CARAVANE := {"podium": [0.54, "Le camion-podium du Tour : musique et récl
 
 ## Ce qui distingue les cortèges : [côtés d'îlot par seconde, secondes entre les barrières et le premier passage, où regarder
 ## derrière la tête].
-const GENRES := {"tour": [VITESSE, FERMETURE, 3.0], "rallye": [0.62, 9.0, 2.2], "flamme": [0.17, 9.0, 1.0], "defile": [0.20, 11.0, 1.6]}
+const GENRES := {"tour": [VITESSE, FERMETURE, 3.0], "rallye": [0.62, 7.0, 2.2], "flamme": [0.26, 6.0, 1.0], "defile": [0.30, 7.0, 1.6]}
 
 var genre := "tour"
 var phase := ""                      # "", "barrage", "passage", "fin"
@@ -130,6 +130,8 @@ func front_de_mer(graine: int) -> Array:
 			suite = []
 	if l.size() < 6:
 		return parcours(graine)
+	if genre != "rallye" and l.size() > 8:              # au pas, toute la promenade prendrait un an de jeu : son milieu suffit
+		l = l.slice((l.size() - 8) / 2, (l.size() - 8) / 2 + 8)
 	if absi(graine) % 2 == 0:
 		l.reverse()
 	return l
@@ -419,7 +421,7 @@ func _poser_defile(voitures: Callable) -> void:
 		if sp == null:
 			continue
 		_ajouter(sp, s, 0.0, "voiture")
-		s += 0.40
+		s += 0.34
 	_ajouter(voitures.call("moto"), s + 0.1, 0.0, "moto")
 
 

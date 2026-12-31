@@ -22,7 +22,9 @@ const ECRANS := [
 	["catalogue", "Catalogue et musée", "res://jeu/ecrans/catalogue.gd"],
 	["production", "Production", "res://jeu/ecrans/production.gd"],
 	["recherche", "Recherche", "res://jeu/ecrans/recherche.gd"],
-	["finances", "Finances et études", "res://jeu/ecrans/finances.gd"],
+	["finances", "Les comptes", "res://jeu/ecrans/finances.gd"],
+	["banque", "La banque", "res://jeu/ecrans/banque.gd"],
+	["etude", "Étude de marché", "res://jeu/ecrans/etude.gd"],
 	["reseau", "Vos concessions", "res://jeu/ecrans/reseau.gd"],
 	["publicite", "Publicité et image", "res://jeu/ecrans/publicite.gd"],
 	["etranger", "À l'étranger", "res://jeu/ecrans/etranger.gd"],
@@ -41,7 +43,7 @@ const FENETRES := [
 	["usine", "Usine", "Usine %s", ["production"]],
 	["reseau", "Commerce", "Commerce %s", ["reseau", "publicite", "etranger"]],
 	["catalogue", "Catalogue", "Catalogue et musée", ["catalogue"]],
-	["finances", "Finances", "Banque et comptes", ["finances"]],
+	["finances", "Finances", "Banque et comptes", ["finances", "banque", "etude"]],
 ]
 ## 0.12a1 : les quatre lectures de la carte. [clef, nom, explication]
 ## 0.14a1 (audit de la 0.13a1) : elles portent le nom de ce qu'on y lit — Ventes, Production, Parts de marché — et plus
@@ -361,7 +363,7 @@ func _etapes_guide() -> Array:
 				[], w.t >= 1],
 		["directrice", "Lire le bilan : le catalogue", "Premier bilan. Dans le [b]Catalogue[/b] : les ventes de chaque voiture, sa marge, son stock, et son [b]prix[/b], qui vaut pour toutes vos concessions. Trop cher, on n'achète pas ; trop bas, vous ne gagnez rien.",
 				["Ouvrir le catalogue", "catalogue"], _guide_vu.has("catalogue")],
-		["banquier", "Lire le bilan : la banque", "Dans [b]Finances[/b], à la banque : le compte de résultat, la trésorerie et le [b]point mort[/b], c'est-à-dire le nombre de ventes qui couvre vos charges fixes. Les premières années se jouent souvent à perte : surveillez la trésorerie.",
+		["banquier", "Lire le bilan : la banque", "Dans [b]Finances[/b], onglet [b]Les comptes[/b] : le compte de résultat, la trésorerie et le [b]point mort[/b], c'est-à-dire le nombre de ventes qui couvre vos charges fixes. Les premières années se jouent souvent à perte : surveillez la trésorerie.",
 				["Ouvrir les finances", "finances"], _guide_vu.has("finances")],
 		["maire", "La ville", "Voici la ville : six quartiers, six clientèles. [b]Touchez un quartier[/b] pour voir ses acheteurs, ce qu'ils attendent d'une voiture et qui leur en vend. Glissez pour vous déplacer, pincez ou tournez la molette pour zoomer.",
 				[], D.DISTRICT.has(sel) or _guide_vu.has("quartier")],
@@ -832,7 +834,7 @@ func aller(nom: String) -> void:
 		cadre.visible = false
 	else:
 		fenetre_ouverte = f[0]
-		if nom == f[0]:
+		if nom == f[0] and nom != "finances":            # 0.17a1 : « Voir les comptes » mène aux comptes, pas au dernier onglet lu
 			nom = _onglet_de.get(f[0], f[3][0])
 		_onglet_de[f[0]] = nom
 		for k in ecrans:
@@ -1948,7 +1950,7 @@ const GUIDE := [
 	["Le bureau d'études", "Deux onglets.\n· [b]Dessiner une voiture[/b] : type de carrosserie (berline, break, coupé, citadine, utilitaire), [b]ligne[/b] (Moderne ou Élégance : chacune sa silhouette ; selon les règles de la partie, elle change aussi les notes), moteur, finition, options, prix. Le développement prend plusieurs trimestres et coûte cher. Les notes (confort, fiabilité, économie, prestige, performances, utilité) sont celles que comparent les acheteurs de chaque quartier.\n· [b]Recherche[/b] : un budget par trimestre et un programme à la fois, rangés en trois sous-catégories — [b]Conception[/b] (vos prochaines voitures), [b]Fabrication[/b] (l'usine, toute la gamme), [b]Équipements[/b] (des options). Le premier à aboutir dépose un [b]brevet[/b] : six trimestres d'exclusivité, puis les suivants paient une licence."],
 	["Commerce", "Votre marque (notoriété, réputation, image), le [b]budget de publicité[/b] et les campagnes, avec leur coût total et leur effet estimé (la [b]télévision[/b] s'ouvre à la réclame en octobre 1968, dans le jeu complet), le [b]tableau de vos concessions[/b] (ventes, résultat, hall, atelier), les quartiers où vous n'êtes pas, et ce que font vos concurrents."],
 	["Catalogue et musée", "Toutes les voitures en vente, les vôtres et celles des concurrents, avec leurs notes et leurs prix ; et les modèles retirés. C'est ici qu'on change un [b]prix[/b], qu'on [b]modernise[/b] une voiture (retouche de style, autre moteur, autre finition) ou qu'on la [b]retire[/b]."],
-	["La banque", "En tête, [b]le diagnostic[/b] : combien de voitures il faut vendre pour l'équilibre, combien il en manque, et trois chemins pour agir. Dessous, le compte de résultat, la trésorerie, la valeur de l'entreprise et son historique. Vous pouvez [b]emprunter[/b] (dans la limite de votre crédit) et commander une [b]étude de marché[/b] qui chiffre ce que chaque quartier pense de chaque voiture."],
+	["Finances", "Trois onglets.\n· [b]Les comptes[/b] : en tête, le diagnostic — combien de voitures il faut vendre pour l'équilibre, combien il en manque, trois chemins pour agir. Dessous, le compte de résultat, ce qui a changé depuis le trimestre dernier, les courbes et ce que vaut l'entreprise.\n· [b]La banque[/b] : votre découvert, dans la limite de la ligne de crédit, et les prêts des trois banques.\n· [b]Étude de marché[/b] : pour chaque carrosserie, la voiture que vos quartiers récompenseraient le mieux ; et les nouvelles des derniers trimestres."],
 	["Les interventions", "De temps en temps, un personnage vient vous proposer quelque chose : commande de flotte, prêt, modernisation de l'outillage, terrain cédé par la ville, transfert de technologie, match de presse, revendication du personnel. Chaque carte donne ses chiffres et son revers ; vous avez [b]deux trimestres[/b] pour répondre, et ne rien répondre vaut refus. Montclair et Adler reçoivent les mêmes offres."],
 	["Les décisions permanentes", "Trois de ces interventions se décident aussi [b]à tout moment[/b], sans attendre qu'on vous les propose, mais plus cher :\n· [b]Moderniser l'outillage[/b] (fenêtre de l'usine) : coût de revient −4 % sur les places du moment, trois fois au plus ; 25 % de plus que le devis du directeur d'usine.\n· [b]Acheter un savoir-faire[/b] (bureau d'études, Recherche) : une technologie accessible et sans brevet, acquise sur-le-champ pour deux fois ce qui reste à financer (une fois et demie quand l'ingénieur le propose).\n· [b]Faire essayer une voiture par la presse[/b] (Catalogue) : le même match que celui de la journaliste, mais vous payez la réception, et une fois par an au plus.\nQuand une occasion est en attente, la fenêtre la rappelle : c'est la même décision, moins chère."],
 	["Les concessions une par une", "Chaque quartier achète à votre concession [b]la plus proche[/b]. Dans la fenêtre [b]Commerce[/b] (ou sur la concession, dans la ville), « Gérer la concession » ouvre son bilan : ventes par modèle, marge, loyer, résultat.\n· [b]Le hall[/b] n'expose que deux modèles (trois sur un terrain en vue). Les autres s'y vendent sur catalogue, à peu près deux fois moins. Le concessionnaire expose de lui-même ce que ses acheteurs demandent le plus ; vous pouvez choisir à sa place — une berline chère dans le quartier bourgeois rapporte parfois plus que la voiture la plus demandée.\n· [b]Agrandir le hall[/b] : une place de plus, jusqu'à cinq. La fenêtre dit en combien de trimestres elle se paie.\n· [b]Remise locale[/b] : 3, 5, 8 ou 10 % sur tous les modèles, pour les acheteurs de cette concession seulement. Une remise attire moins qu'une baisse de prix affichée du même montant : elle sert à ajuster un quartier, pas à remplacer le bon prix. La fenêtre chiffre les ventes gagnées et la marge, avant de décider.\nSans rien régler, le réseau tourne : les halls sont tenus automatiquement, sans remise. Vos concurrents agrandissent leurs halls et règlent leurs remises une fois par an."],

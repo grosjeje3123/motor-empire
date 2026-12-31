@@ -47,7 +47,7 @@ Tout vaut dans les parties jusqu'en 1975 commencées depuis la 0.15a5 ; la démo
 « Performances + 15 % » : leur poids dans le choix des acheteurs. La page chiffre l'effet pour vous et vos concurrents.
 
 **Ce qui se voit en ville**
-- **La fête foraine** sur la digue : grande roue qui tourne, manège, chaises volantes, autos tamponneuses, baraques, ballons.
+- **La fête foraine** sur la digue, du printemps à la rentrée : grande roue qui tourne, manège, chaises volantes, autos tamponneuses, baraques, ballons.
 - **Le rallye**, **la flamme** et **le défilé** passent sur le front de mer : rues barrées, foule, bandeau « Suivre ». Le défilé
   montre les voitures que les usines de la ville ont vraiment sorties depuis 1950, de la plus ancienne à la plus récente.
 - **La nuit de la Lune** : la ville s'assombrit, les réverbères s'allument, chaque fenêtre luit du bleu d'un téléviseur.
@@ -59,6 +59,11 @@ s'ajoutent à Suez, Mai 68, la sécurité et le choc pétrolier.
 **La réclame à la télévision**, à partir d'octobre 1968 : 110 000 F par trimestre, notoriété + 14 points visés. Chère : il faut
 vendre beaucoup pour la payer, et la fenêtre le chiffre. Le spot se regarde, avec votre voiture. Les concurrents y vont aussi
 quand elle se paie.
+
+**Finances en trois onglets**, au lieu d'une longue page :
+- **Les comptes** : le diagnostic, le compte de résultat, ce qui a changé, les courbes et le bilan.
+- **La banque** : trésorerie, découvert, prêts et intérêts en quatre chiffres, puis le découvert et les trois banques.
+- **Étude de marché** : le tableau de l'étude, et les nouvelles des derniers trimestres.
 
 **Équilibre** (36 carrières automatiques, 1950–1975)
 
@@ -75,7 +80,7 @@ Aussi : le banquier n'appelle plus à la prudence quand la demande s'emballe (19
 Les photos des unes sont pour l'instant des vues d'avion prises dans la ville du jeu ; huit pages n'en ont pas. Prompts prêts :
 `docs/PROMPTS_PRESSE_0.17.md`.
 
-Fichiers : `moteur/donnees.json` (`regles_010.chronique_suite`, `carrefours`, `campagnes.television`), `jeu/fetes.gd`,
+Fichiers : `jeu/ecrans/finances.gd`, `banque.gd`, `etude.gd`, `moteur/donnees.json` (`regles_010.chronique_suite`, `carrefours`, `campagnes.television`), `jeu/fetes.gd`,
 `jeu/spot_tele.gd`, `jeu/tour.gd`, `jeu/evenements.gd`, `outils/foraine/`, `outils/presse/ville.py`, `tests/test_suite.gd`,
 `tests/test_interface_17a1.gd`, `tests/test_partie_1975.gd`.
 

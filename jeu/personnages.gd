@@ -51,6 +51,8 @@ const VILLE := ["maire", "banquier", "journaliste"]
 ## Qui porte un conseil, selon l'écran vers lequel il renvoie.
 const PAR_ECRAN := {
 	"finances": "banquier",
+	"banque": "banquier",
+	"etude": "banquier",
 	"production": "directeur_usine",
 	"recherche": "ingenieur",
 	"catalogue": "directrice",

@@ -125,12 +125,15 @@ func _essai() -> void:
 	p.aller("finances")
 	await _attendre(8)
 	tx = _textes(p.ecrans["finances"])
+	p.aller("banque")                              # 0.17a1 : la banque a son onglet
+	await _attendre(8)
+	tx += _textes(p.ecrans["banque"])
 	_verifier("Trois banques" in tx and "Comptoir Wallet" in tx and "dont l'étranger" in tx and "Agences à l'étranger" in tx, "les banques, et l'étranger dans les comptes")
 	var cash: float = j.cash
-	_avec_meta(p.ecrans["finances"], "banque").back().pressed.emit()
+	_avec_meta(p.ecrans["banque"], "banque").back().pressed.emit()
 	await _attendre(6)
-	_verifier(j.cash > cash and j.prets.size() == 1 and _avec_meta(p.ecrans["finances"], "banque_solder").size() == 1, "un toucher emprunte ; la carte montre ce qui reste")
-	var sc = _avec_meta(p.ecrans["finances"], "banque_solder")[0]
+	_verifier(j.cash > cash and j.prets.size() == 1 and _avec_meta(p.ecrans["banque"], "banque_solder").size() == 1, "un toucher emprunte ; la carte montre ce qui reste")
+	var sc = _avec_meta(p.ecrans["banque"], "banque_solder")[0]
 	var pr: Node = sc
 	while pr != null and not pr is ScrollContainer:
 		pr = pr.get_parent()
