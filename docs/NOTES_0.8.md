@@ -65,7 +65,7 @@ laisser la place à une concession : 54 à 76 par ville, en plus des terrains à
 - Vos concurrents le font aussi, quand un quartier n'a plus de terrain libre.
 - Église, mairie, école, banque, cinéma, commerces et bâtiments de vos interlocuteurs ne se rachètent pas.
 
-@@EQUILIBRE@@
+L'équilibre mesuré est dans le tableau de la 0.18a2, ci-dessus.
 
 Fichiers : `outils/villes/` (tirage, contrôle, choix), `ville/cartes/`, `jeu/plan_ville.gd`, `moteur/D.gd` (`charger_ville`),
 `moteur/moteur.gd` (`racheter`), `ville/ville.gd` (`raser`). Essais : `tests/test_villes.gd`, `tests/test_interface_18a1.gd`.
