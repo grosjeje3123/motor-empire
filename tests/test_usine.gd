@@ -37,6 +37,8 @@ func _initialize() -> void:
 	print("Sans rien toucher, l'usine sort ce qu'elle sortait")
 	var a := _partie(false)
 	var b := _partie(true)
+	var crises: Dictionary = D.REGLES_010["crises"]        # 0.18a3 : ni les essais d'endurance, qui se paient
+	D.REGLES_010["crises"] = {}
 	var essor: Dictionary = D.REGLES_010["essor"]          # 0.16a1 : les concurrents plus vifs n'ont rien à faire dans cette comparaison
 	D.REGLES_010["essor"] = {}
 	for t in 12:
@@ -45,6 +47,7 @@ func _initialize() -> void:
 	D.REGLES_010["essor"] = essor
 	var ja: T.Company = a.companies[0]
 	var jb: T.Company = b.companies[0]
+	D.REGLES_010["crises"] = crises
 	_verifier(ja.units_hist == jb.units_hist and absf(ja.cash - jb.cash) < 1.0 and ja.units_hist.size() == 12, "trois ans en automatique : mêmes ventes, même caisse que sans les règles (%d voitures)" % int(D.psum(jb.units_hist)))
 	_verifier(not C.execute(a, ja, {"cmd": "parc_agrandir"})["ok"], "une partie d'avant garde son usine : les commandes nouvelles sont refusées")
 

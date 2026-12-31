@@ -101,6 +101,7 @@ func _initialize() -> void:
 	_verifier(not C.execute(w, moi, {"cmd": "set_endurance", "niveau": 7})["ok"], "un niveau inconnu est refusé")
 
 	print("Le joueur frappé")
+	D.REGLES_010["crises"]["vice"]["reference"] = 0.0              # il ne reste que lui à tirer : le tirage doit le trouver
 	for choix in ["rappel", "silence", "nier"]:
 		w = _partie(1000)
 		w.set_meta("joueur_auto", true)
@@ -133,6 +134,7 @@ func _initialize() -> void:
 		_verifier(absf(c2 - float(moi.cf.get("attrait", 0.0))) < 1e-6, "  et pèse autant après chargement")
 
 	print("Sur des parties entières")
+	D.REGLES_010["crises"]["vice"]["reference"] = 0.2
 	var qui := {}
 	var fuites := 0
 	var agents := 0

@@ -104,7 +104,8 @@ func _essai() -> void:
 	jeu.commande({"cmd": "design_model", "name": "Petite", "body": "citadine", "engine": "2t" if false else "4s", "finish": "std", "price": 5200, "immediate": true}, false)
 	c.cash = 6000000.0
 	var liste: Array = Ev.tous(w)
-	_verifier(liste.size() == Ev.TEXTES.size(), "%d événements racontés, tous datés" % liste.size())
+	var crises: int = Ev.TEXTES.keys().filter(func(k): return k.begins_with("vice") or k == "scandale").size()      # 0.18a3 : sans date à l'avance (test_interface_18a3)
+	_verifier(liste.size() == Ev.TEXTES.size() - crises, "%d événements racontés, tous datés" % liste.size())
 	print("Chaque une, chiffrée")
 	var vues := 0
 	var debordent := []
