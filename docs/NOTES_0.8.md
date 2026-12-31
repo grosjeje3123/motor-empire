@@ -40,7 +40,18 @@ tête, puis un successeur pressé de faire ses preuves. Adler, qui vit de son im
 **La fiabilité compte davantage avec les années.** À partir de 1961, les acheteurs jugent normale une fiabilité de 80, puis de 93 en
 1975. En dessous, la demande baisse.
 
-@@EQUILIBRE3@@
+**Équilibre** (36 carrières automatiques jusqu'en 1975, les mêmes villes et les mêmes graines qu'en 0.18a2)
+
+| | 0.18a2 | 0.18a3 | Cible |
+|---|---|---|---|
+| Parties où la tête change après 1962 | 45 % | 70 % | 75 % |
+| Changements durables de premier, par partie | 2,0 | 2,5 | 2 à 5 |
+| Premier en 1955 et encore en 1975 | 50 % | 44 % | 40 à 60 % |
+| Dernier en 1955, premier en 1975 | 25 % | 19 % | 10 à 20 % |
+| Constructeurs en vie en 1975 | 3,8 | 4,0 | 3 à 5 |
+
+Le vice de série a frappé le premier 26 fois, le deuxième 6 fois, le troisième 2 fois ; deux parties y ont échappé. Le premier frappé a
+perdu sa place dans les quatre ans 25 fois sur 26, et l'a retrouvée en 1975 17 fois : on tombe, on peut revenir.
 
 Fichiers : `moteur/crises.gd`, `regles_010.crises`, `jeu/pannes.gd`, `jeu/evenements.gd`, `jeu/ecrans/recherche.gd`. Essais :
 `tests/test_crises.gd`, `tests/test_interface_18a3.gd`.
