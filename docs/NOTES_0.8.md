@@ -41,7 +41,17 @@ d'origine), dix sur une rivière, dix à l'intérieur.
   ou « Route Nationale » au lieu de « Route de la Mer ».
 - Aucun terrain n'y est « face à la mer » : la mairie est la seule vue qui compte.
 
-@@EQUILIBRE2@@
+**Équilibre** (72 carrières automatiques, 1950–1975, dans les villes tirées au sort)
+
+| | Côte (36) | Rivière (18) | Intérieur (18) | Ensemble | Cible |
+|---|---|---|---|---|---|
+| Premier en 1955 et encore en 1975 | 50 % | 61 % | 61 % | 56 % | 40 à 60 % |
+| Dernier en 1955, premier en 1975 | 25 % | 17 % | 6 % | 18 % | 10 à 20 % |
+| Changements durables de premier (moyenne) | 2,0 | 2,0 | 2,3 | 2,1 | 2 à 5 |
+| Constructeurs en vie en 1975 | 3,8 | 3,7 | 3,7 | 3,8 | 3 à 5 |
+| Avance du premier sur le deuxième | × 1,9 | × 1,7 | × 1,6 | | |
+
+Dix-huit carrières ne suffisent pas pour distinguer 50 % de 61 % : rien ne montre qu'un paysage soit plus facile qu'un autre.
 
 Fichiers : `ville/ville.gd` (quais, champ de foire, rues de fête, hôtels), `ville/sol.gd` (`_quais`, `_ponts`), `jeu/peniches.gd`,
 `moteur/D.gd` (`local`), `outils/peniche/`. Essais : `tests/test_interface_18a2.gd`.
