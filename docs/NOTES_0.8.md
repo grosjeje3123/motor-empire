@@ -31,12 +31,12 @@ d'origine), dix sur une rivière, dix à l'intérieur.
   passent sous les ponts, une ou deux restent à quai.
 
 **Ville de l'intérieur.** Des champs de tous les côtés.
-- Un peu plus petite que les autres : 45 à 54 îlots de maisons à racheter, contre 54 à 76 ailleurs.
+- Un peu plus petite que les autres : 45 à 54 îlots de maisons à racheter, contre 56 à 70 sur une rivière et 54 à 76 sur la côte.
 
 **Ce qui remplace la mer**
 - Le casino et les grands hôtels sont face au grand parc du quartier touristique.
-- La fête foraine s'installe dans un pré au bord de la ville. Les cortèges (rallye, flamme, défilé, carnaval) prennent la rue droite où
-  on les voit le mieux.
+- La fête foraine s'installe dans un pré au bord de la ville. Le rallye, la flamme et le défilé passent sur les quais, ou
+  dans la grande rue d'une ville de l'intérieur ; le carnaval prend une grande rue dans les deux cas.
 - Les annonces, les pages de L'Écho, leurs photos vues d'avion et les noms des terrains d'usine sont ceux du paysage : « Route du Pont »
   ou « Route Nationale » au lieu de « Route de la Mer ».
 - Aucun terrain n'y est « face à la mer » : la mairie est la seule vue qui compte.
@@ -68,7 +68,7 @@ nom et une phrase disent ce qui la distingue ; on peut en tirer une autre, ou re
 - Les défis se jouent toujours dans la ville d'origine. La sauvegarde retient la ville.
 
 **Racheter un îlot de maisons.** Dans la fiche d'un quartier, « Choisir un îlot sur la carte » encadre d'orange ceux qui peuvent
-laisser la place à une concession : 54 à 76 par ville, en plus des terrains à vendre.
+laisser la place à une concession : 54 à 76 par ville de la côte, en plus des terrains à vendre (58 dans la ville d'origine).
 - Prix : celui d'un terrain au même endroit, plus la moitié pour les maisons, plus 30 000 F de démolition.
 - On rase pendant le trimestre, la concession ouvre au suivant. Un seul chantier de ce genre à la fois.
 - L'îlot reste ensuite un terrain : on le retrouve à vendre si la concession ferme.
