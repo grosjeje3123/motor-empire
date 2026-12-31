@@ -11,7 +11,7 @@ possible.
 | Produit | Contenu | Prix envisagé |
 |---|---|---:|
 | Démo | 1950–1960 | gratuit |
-| Jeu de base | 1950–1975 ; villes tirées au sort sur trois paysages : côte (0.18a1), rivière et intérieur (0.18a2) | à revoir |
+| Jeu de base | 1950–1975 ; villes tirées au sort sur trois paysages : côte, rivière, intérieur (0.18a2) | fait |
 | Extension « Mondialisation » | 1976–1999 : usines à l'étranger, plateformes communes, rachat de concurrents, normes ; une usine qui ferme change son quartier | 6,99 € |
 | Extension « Électrification » | 2000–2030 : batteries dont le prix baisse, bornes, aides publiques, nouveaux rivaux sans passé, usine de moteurs à reconvertir ; la loi change en cours de route | 6,99 € |
 

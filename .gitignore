@@ -8,3 +8,4 @@ build/
 # Clés de signature : jamais dans le dépôt
 *.keystore
 *.jks
+__pycache__/

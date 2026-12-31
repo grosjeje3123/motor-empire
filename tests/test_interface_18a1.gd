@@ -110,6 +110,51 @@ func _fonder(ville: String) -> void:
 	await _attendre(6)
 
 
+## Une ville de la réserve chargée dans le jeu : tout ce dont les règles et les fêtes ont besoin s'y trouve.
+func _controler_ville(cle: String, usines: Dictionary) -> void:
+	await _fonder(cle)
+	var v = carte.ville
+	var fautes := []
+	if v.terrains_usine.size() != 3:
+		fautes.append("%d terrains d'usine" % v.terrains_usine.size())
+	if v.circuit.is_empty() or v.rail.size() < 2 or v.lieux.size() < 8:
+		fautes.append("circuit, rail ou interlocuteurs (%d)" % v.lieux.size())
+	if carte._circulation.sorties.is_empty():
+		fautes.append("aucune sortie")
+	for q in D.DISTRICT:
+		for t in jeu.terrains_concession(q):
+			if v.parcelle(t["id"]).is_empty() or v.parcelle(t["id"])["usage"] != "concession":
+				fautes.append("terrain %s" % t["id"])
+		for id in D.BATIS_IN.get(q, []):
+			var a: Dictionary = v.parcelle(id)
+			if a.is_empty() or a.has("usage") or a["quartier"] != q or a["i"] != int(D.LOTS[id].fiche["i"]) or v.lieux_cases.has(Vector2i(a["i"], a["j"])) or v.equip_cases.has(Vector2i(a["i"], a["j"])):
+				fautes.append("îlot %s" % id)
+	for u in Ville.USAGES_USINE:
+		if carte.parcelle_usine(u).is_empty():
+			fautes.append(u)
+		else:
+			usines["%s %s" % [u, carte.parcelle_usine(u)["id"]]] = true
+	await _au(49)
+	await _passer(1.0)
+	var f = carte._chronique.fetes
+	if f.lieu_foraine == Vector2.ZERO:
+		fautes.append("pas de fête foraine")
+	await _au(72)
+	await _passer(0.5)
+	if carte.tour.genre != "flamme" or carte.tour.route.size() < 6:
+		fautes.append("pas de flamme (%s, %d)" % [carte.tour.genre, carte.tour.route.size()])
+	await _au(89)
+	await _passer(1.0)
+	if f.lieu_pietonne == Vector2.ZERO:
+		fautes.append("pas de rue piétonne")
+	var courts := 0
+	for g in 12:
+		courts += 1 if carte.tour.parcours(g).size() < 9 else 0
+	if courts > 2:
+		fautes.append("%d parcours du Tour trop courts" % courts)
+	_verifier(fautes.is_empty(), "%s (%s) : %d terrains, %d îlots à racheter %s" % [jeu.nom_ville(), cle, D.LOTS_IN.values().reduce(func(s, l): return s + l.size(), 0), D.BATIS_IN.values().reduce(func(s, l): return s + l.size(), 0), str(fautes) if not fautes.is_empty() else ""])
+
+
 func _essai() -> void:
 	D.charger()
 	jeu = root.get_node("Jeu")
@@ -146,47 +191,8 @@ func _essai() -> void:
 	print("Toutes les villes")
 	var usines := {}
 	for cle in D.VILLES:
-		await _fonder(cle)
-		var v = carte.ville
-		var fautes := []
-		if v.terrains_usine.size() != 3:
-			fautes.append("%d terrains d'usine" % v.terrains_usine.size())
-		if v.circuit.is_empty() or v.rail.size() < 2 or v.lieux.size() < 8:
-			fautes.append("circuit, rail ou interlocuteurs (%d)" % v.lieux.size())
-		if carte._circulation.sorties.is_empty():
-			fautes.append("aucune sortie")
-		for q in D.DISTRICT:
-			for t in jeu.terrains_concession(q):
-				if v.parcelle(t["id"]).is_empty() or v.parcelle(t["id"])["usage"] != "concession":
-					fautes.append("terrain %s" % t["id"])
-			for id in D.BATIS_IN.get(q, []):
-				var a: Dictionary = v.parcelle(id)
-				if a.is_empty() or a.has("usage") or a["quartier"] != q or a["i"] != int(D.LOTS[id].fiche["i"]) or v.lieux_cases.has(Vector2i(a["i"], a["j"])) or v.equip_cases.has(Vector2i(a["i"], a["j"])):
-					fautes.append("îlot %s" % id)
-		for u in Ville.USAGES_USINE:
-			if carte.parcelle_usine(u).is_empty():
-				fautes.append(u)
-			else:
-				usines["%s %s" % [u, carte.parcelle_usine(u)["id"]]] = true
-		await _au(49)
-		await _passer(1.0)
-		var f = carte._chronique.fetes
-		if f.lieu_foraine == Vector2.ZERO:
-			fautes.append("pas de fête foraine")
-		await _au(72)
-		await _passer(0.5)
-		if carte.tour.genre != "flamme" or carte.tour.route.size() < 6:
-			fautes.append("pas de flamme (%s, %d)" % [carte.tour.genre, carte.tour.route.size()])
-		await _au(89)
-		await _passer(1.0)
-		if f.lieu_pietonne == Vector2.ZERO:
-			fautes.append("pas de rue piétonne")
-		var courts := 0
-		for g in 12:
-			courts += 1 if carte.tour.parcours(g).size() < 9 else 0
-		if courts > 2:
-			fautes.append("%d parcours du Tour trop courts" % courts)
-		_verifier(fautes.is_empty(), "%s (%s) : %d terrains, %d îlots à racheter %s" % [jeu.nom_ville(), cle, D.LOTS_IN.values().reduce(func(s, l): return s + l.size(), 0), D.BATIS_IN.values().reduce(func(s, l): return s + l.size(), 0), str(fautes) if not fautes.is_empty() else ""])
+		if D.paysage(cle) == "cote":              # rivière et intérieur : test_interface_18a2
+			await _controler_ville(cle, usines)
 	var mains := {}
 	for g in 40:
 		jeu.world.seed = g

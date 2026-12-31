@@ -160,8 +160,26 @@ static func a_annoncer(w: T.World, vus: Dictionary) -> Dictionary:
 	return {}
 
 
+## 0.18a2 : la page de L'Écho telle qu'on la lit dans cette ville-là (les textes sont écrits pour une ville de la côte).
+static func texte(cle: String) -> Dictionary:
+	return _local(TEXTES[cle])
+
+
+static func _local(x):
+	if x is String:
+		return D.local(x)
+	if x is Array:
+		return x.map(func(y): return _local(y))
+	if x is Dictionary:
+		var out := {}
+		for k in x:
+			out[k] = _local(x[k])
+		return out
+	return x
+
+
 static func photo(cle: String) -> Texture2D:
-	for ch in ["res://assets/presse/%s.jpg" % cle, "res://assets/presse/%s_avion.jpg" % cle]:      # 0.17a1 : à défaut, la ville vue d'avion
+	for ch in ["res://assets/presse/%s_%s.jpg" % [cle, D.paysage()], "res://assets/presse/%s.jpg" % cle, "res://assets/presse/%s_avion.jpg" % cle]:      # 0.17a1 : à défaut, la ville vue d'avion
 		if ResourceLoader.exists(ch):
 			return load(ch)
 	return null
@@ -176,8 +194,8 @@ const AVION := {"foraine": "La fête, vue d'avion, dimanche après-midi.", "gran
 
 static func legende(cle: String) -> String:
 	if AVION.has(cle) and not ResourceLoader.exists("res://assets/presse/%s.jpg" % cle):
-		return AVION[cle]
-	return String(TEXTES[cle]["legende"])
+		return D.local(AVION[cle])
+	return D.local(String(TEXTES[cle]["legende"]))
 
 
 ## f appelée comme si l'événement n'avait pas lieu, toutes choses égales d'ailleurs.

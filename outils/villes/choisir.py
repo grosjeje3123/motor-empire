@@ -50,9 +50,11 @@ def tailles(a, b):
 def bonne(r, prefixe):
     if "illisible" in r or len(r["sites"]) < 3 or not (r["circuit"] and r["place"] and r["eglise"] and r["mine"] and r["cimetiere"]):
         return False
-    if r["lieux"] < 8 or r["equip"] < 10 or r["rail"] < 2 or r["routes"] < 1 or len(r["rachetables"]) < 50:
+    if r["lieux"] < 8 or r["equip"] < 10 or r["rail"] < 2 or r["routes"] < 1 or len(r["rachetables"]) < (50 if prefixe != "interieur" else 45):
         return False
-    return prefixe != "cote" or r["digues"] >= 8
+    if prefixe != "cote":                 # 0.18a2 : sans mer, il faut un champ de foire, une grande rue pour les cortèges, une banque
+        return r["banque"] and r["foire"] >= 3 and any(x[2] >= 6 for x in r["fete"]) and r["hotels"] >= 1
+    return r["digues"] >= 8
 
 
 def fiche(d, rachetables):
@@ -97,7 +99,7 @@ def main():
     for k in [k for k in index["villes"] if k.startswith(prefixe + "_")]:
         del index["villes"][k]
     for f in os.listdir(CARTES):
-        if f.startswith(prefixe + "_"):
+        if f.startswith(prefixe + "_") and len(f) == len(prefixe) + 8:      # riviere_7.json et interieur_7.json : des exemples du générateur
             os.remove(os.path.join(CARTES, f))
     for n, f in enumerate(choisies):
         d = villes[f]

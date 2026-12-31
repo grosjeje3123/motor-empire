@@ -257,7 +257,7 @@ func _melanger() -> void:
 	for q in prox:
 		partout = maxf(partout, prox[q])
 	_cible["ville"] = presence * urbain * (0.45 + 0.55 * pres)
-	_cible["mer"] = presence * prox.get("touristique", 0.0) * (0.35 + 0.65 * pres) * 0.9
+	_cible["mer"] = presence * prox.get("touristique", 0.0) * (0.35 + 0.65 * pres) * 0.9 if carte.ville.ligne_cote >= 0 else 0.0
 	_cible["usine"] = presence * prox.get("industriel", 0.0) * (0.3 + 0.7 * pres) * 0.85
 	_cible["campagne"] = presence * clampf(1.0 - partout * (0.5 + 0.5 * pres), 0.0, 1.0) * 0.7
 	if not dehors:

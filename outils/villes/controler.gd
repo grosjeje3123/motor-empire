@@ -59,6 +59,7 @@ static func releve(v) -> Dictionary:
 			"lieux_cases": v.lieux_cases.size(), "equip": v.equip_cases.size(), "mine": v.case_mine.x >= 0, "cimetiere": v.case_cimetiere.x >= 0,
 			"rail": v.rail.size(), "routes": v.routes_rurales.size(), "eglise": v.decors.values().has("eglise"), "place": v.decors.values().has("place"),
 			"rachetables": rachetables(v), "usines": u.size(),
+			"foire": v.champ_de_foire.size(), "banque": v.case_banque.x >= 0, "fete": v.rues_de_fete.values(), "quais": v.quais.size(), "hotels": v._face_au_parc.size(),
 			"dessins": _noms(v)}
 
 

@@ -231,14 +231,16 @@ func _poser_muguet() -> void:
 
 
 func _poser_carnaval() -> void:
-	if _ville.ligne_cote < 0 or _ville.digues.is_empty():
+	var grande_rue: Array = _ville.rues_de_fete.get(false, [])      # 0.18a2 : sans mer, le cortège prend une grande rue
+	if (_ville.ligne_cote < 0 or _ville.digues.is_empty()) and grande_rue.is_empty():
 		groupes["carnaval"] = []
 		return
-	var vo := Ville.voie(false, _ville.ligne_cote)
+	var ligne: int = _ville.ligne_cote if grande_rue.is_empty() else grande_rue[0]
+	var vo := Ville.voie(false, ligne)
 	bande = _Bande.new()
-	bande.u = Ville.axe_u(_ville.ligne_cote) + vo["decalage"]
-	var v0 := 1e9
-	var v1 := -1e9
+	bande.u = Ville.axe_u(ligne) + vo["decalage"]
+	var v0 := 1e9 if grande_rue.is_empty() else Ville.axe_v(grande_rue[1])
+	var v1 := -1e9 if grande_rue.is_empty() else Ville.axe_v(grande_rue[1] + grande_rue[2])
 	for d in _ville.digues:
 		v0 = minf(v0, d.position.y)
 		v1 = maxf(v1, d.end.y)

@@ -319,6 +319,11 @@ var stationnements: Array = []     # places de parking : {"p": point du plan, "f
 var potagers := {}                # case -> [Rect2 des jardins dans la case, rangées selon u ?]
 var case_mine := Vector2i(-1, -1)      # fosse de mine et terril (pour les captures)
 var case_cimetiere := Vector2i(-1, -1)
+var case_banque := Vector2i(-1, -1)      # 0.18a2 : dans une ville sans mer, l'îlot qui porte la banque à coup sûr
+var champ_de_foire: Array = []           # 0.18a2 : trois emplacements (Rect2) pour les manèges, dans un pré au bord de la ville
+var rues_de_fete := {}                   # 0.18a2 : la plus belle ligne droite dans chaque sens, pour les cortèges (true : selon u)
+var quais: Array = []                    # 0.18a2 : bords de rivière maçonnés [rive (-1 ou 1), du nœud x, au nœud x]
+var _centres := {}
 var _case_casino := Vector2i(-1, -1)
 var _uniques := {}                # bâtiments limités en nombre : nom -> nombre posé
 var decors := {}                  # case -> "place", "square", "jardin", "jardins", "terrain_vague" (îlot laissé sans bâtiment)
@@ -543,6 +548,8 @@ func charger(chemin: String, usages := {}) -> Array:
 	_chemins_de_ferme()
 	_choisir_circuit()
 	_choisir_terrains_usine()
+	_choisir_champ_de_foire()
+	_choisir_rues_de_fete()
 	_construire()
 	return []
 
@@ -572,6 +579,10 @@ func emprise_ville() -> Rect2:
 
 ## Centre à l'écran d'un quartier (barycentre de ses cases).
 func centre_quartier(q: String) -> Vector2:
+	if carte.has("reserve"):             # 0.18a2 : un quartier à cheval sur la rivière est nommé dans son plus grand morceau
+		if not _centres.has(q):
+			_centres[q] = _centre_du_plus_grand(q)
+		return _centres[q]
 	var s := Vector2.ZERO
 	var n := 0
 	for c in urbain:
@@ -581,6 +592,40 @@ func centre_quartier(q: String) -> Vector2:
 	if n == 0:
 		return Vector2.ZERO
 	return ecran(s.x / n, s.y / n)
+
+
+func _centre_du_plus_grand(q: String) -> Vector2:
+	var reste := {}
+	for c in urbain:
+		if urbain[c]["quartier"] == q:
+			reste[c] = true
+	var best: Array = []
+	for c in reste.keys():
+		if not reste.has(c):
+			continue
+		var bloc := [c]
+		reste.erase(c)
+		var k := 0
+		while k < bloc.size():
+			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				if reste.has(bloc[k] + d):
+					reste.erase(bloc[k] + d)
+					bloc.append(bloc[k] + d)
+			k += 1
+		if bloc.size() > best.size():
+			best = bloc
+	if best.is_empty():
+		return Vector2.ZERO
+	var s := Vector2.ZERO
+	for c in best:
+		s += Vector2(bloc_u(c.x) + 0.5, bloc_v(c.y) + 0.5)
+	s /= best.size()
+	var pres := Vector2.ZERO                       # un quartier en équerre a son milieu ailleurs : son îlot le plus proche
+	for c in best:
+		var m := Vector2(bloc_u(c.x) + 0.5, bloc_v(c.y) + 0.5)
+		if pres == Vector2.ZERO or m.distance_to(s) < pres.distance_to(s):
+			pres = m
+	return ecran(s.x, s.y) if pres.distance_to(s) < 1.1 else ecran(pres.x, pres.y)
 
 
 func centre_parcelle(a: Dictionary) -> Vector2:
@@ -675,6 +720,7 @@ func _construire() -> void:
 		montrer_terrain(cle, 0)
 	_courante = ""
 	_alignements()
+	_arbres_de_quai()
 	_front_de_mer()
 	if demo:
 		_poser_voitures()
@@ -1407,6 +1453,9 @@ func _composer(a: Dictionary, x: int, y: int) -> void:
 			if a["i"] + a["l"] == ligne_cote:
 				_noter("hôtels et casino du front de mer (planche 3)")
 				_hotel(r, x, y)
+			elif _face_au_parc.has(Vector2i(x, y)):
+				_noter("hôtels et casino du parc (0.18a2)")
+				_hotel(r, x, y, _face_au_parc[Vector2i(x, y)])
 			else:
 				_noter("villas balnéaires (planche 3)")
 				_villas_dessinees(r, x, y, ["villa_normande", "villa_balneaire", "chalet", "villa_artdeco"],
@@ -1560,6 +1609,8 @@ func _poser_corons(rg: Dictionary, x: int, y: int, depart: Vector2, pas: Vector2
 func _ilot_ferme(r: RandomNumberGenerator, x: int, y: int) -> void:
 	# angle avant (le carrefour face au joueur) : bâtiment d'angle à deux façades, souvent
 	var angle := _angle(r)
+	if Vector2i(x, y) == case_banque:
+		angle = "banque"
 	var ta := Vector2.ZERO
 	var lieu: String = lieux_cases.get(Vector2i(x, y), "")
 	var equip: String = equip_cases.get(Vector2i(x, y), "")
@@ -1607,6 +1658,8 @@ func _angle(r: RandomNumberGenerator) -> String:
 	if r.randf() > 0.65:
 		return ""
 	var t := r.randf()
+	if case_banque.x >= 0 and t >= 0.75 and t < 0.88:
+		t = 0.5                                # la banque a déjà son îlot
 	var nom := "cafe_angle" if t < 0.4 else ("immeuble_angle" if t < 0.75 else ("banque" if t < 0.88 else "angle_artdeco"))
 	if nom in ["banque", "angle_artdeco"] and _uniques.get(nom, 0) >= 2:
 		nom = "immeuble_angle"
@@ -1710,9 +1763,16 @@ func _villas(r: RandomNumberGenerator, x: int, y: int, n: int, mur: Color, couv:
 
 ## Front de mer : deux grands hôtels façade vers la mer (côté +u, dessin en miroir), ou le casino sur une
 ## seule case ; une villa et des arbres à l'arrière.
-func _hotel(r: RandomNumberGenerator, x: int, y: int) -> void:
+func _hotel(r: RandomNumberGenerator, x: int, y: int, vers_v := false) -> void:
 	var occupe: Array[Rect2] = []
-	if Vector2i(x, y) == _case_casino:
+	if vers_v:                               # 0.18a2 : le parc est du côté +v, façades sans miroir
+		if Vector2i(x, y) == _case_casino:
+			var t := _monument_taille("casino", 1.2)
+			occupe.append(_poser_bat("casino", x, y, Vector2(0.5 + t.x / 2, 0.97), 1.2, false))
+		else:
+			for fin in [0.50, 0.99]:
+				occupe.append(_poser_bat("grand_hotel", x, y, Vector2(fin, 0.97), 1.0, false))
+	elif Vector2i(x, y) == _case_casino:
 		var t := _monument_taille("casino", 1.2)
 		occupe.append(_poser_bat("casino", x, y, Vector2(0.97, 0.5 + t.x / 2), 1.2, true))
 	else:
@@ -1897,17 +1957,27 @@ func _choisir_lieux() -> void:
 	var vers_mairie := Vector2(m)
 	cand.sort_custom(func(p, q): return cle.call(p, vers_mairie) < cle.call(q, vers_mairie))
 	var pris: Array = []
-	var libre := func(c: Vector2i) -> bool:
+	# 0.18a2 : dans une ville sans mer, chacun a sa place, quitte à être voisins quand le centre est petit
+	var ecarts: Array = [2, 1] if carte.has("reserve") else [2]
+	case_banque = Vector2i(-1, -1)
+	if carte.has("reserve"):
+		for c in cand:
+			if urbain[c]["l"] * urbain[c]["h"] == 1:
+				case_banque = c
+				pris.append(c)
+				break
+	var libre := func(c: Vector2i, ecart: int) -> bool:
 		for p in pris:
-			if maxi(absi(p.x - c.x), absi(p.y - c.y)) < 2:
+			if maxi(absi(p.x - c.x), absi(p.y - c.y)) < ecart:
 				return false
 		return true
 	var poser := func(nom: String, liste: Array) -> void:
-		for c in liste:
-			if libre.call(c):
-				lieux_cases[c] = nom
-				pris.append(c)
-				return
+		for e in ecarts:
+			for c in liste:
+				if libre.call(c, e):
+					lieux_cases[c] = nom
+					pris.append(c)
+					return
 	poser.call("avocat", cand)
 	poser.call("journal", cand)
 	poser.call("agence_reclame", cand)
@@ -1925,17 +1995,18 @@ func _choisir_lieux() -> void:
 	var libres := cand.filter(func(c): return not lieux_cases.has(c))
 	var poses: Array = []
 	var poser_e := func(nom: String, liste: Array) -> void:
-		for c in liste:
-			if lieux_cases.has(c) or equip_cases.has(c):
-				continue
-			var ok := true
-			for p in poses:
-				if maxi(absi(p.x - c.x), absi(p.y - c.y)) < 2:
-					ok = false
-			if ok:
-				equip_cases[c] = nom
-				poses.append(c)
-				return
+		for e in ecarts:
+			for c in liste:
+				if lieux_cases.has(c) or equip_cases.has(c) or c == case_banque:
+					continue
+				var ok := true
+				for p in poses:
+					if maxi(absi(p.x - c.x), absi(p.y - c.y)) < e:
+						ok = false
+				if ok:
+					equip_cases[c] = nom
+					poses.append(c)
+					return
 	poser_e.call("cinema", libres)
 	poser_e.call("kiosque", libres)
 	poser_e.call("caserne", libres)
@@ -2610,6 +2681,27 @@ func _dist_case(a: Dictionary, m: Vector2i) -> int:
 	return d if d >= 2 else 99
 
 
+## 0.18a2 : ville sans mer. Le casino et les grands hôtels font face au parc des villégiatures : jusqu'à quatre îlots de
+## villas du côté où leurs façades se voient (au-dessus du parc à l'écran).
+var _face_au_parc := {}                # case -> façades vers +v (vrai) ou +u (faux)
+
+func _choisir_hotels() -> void:
+	var cand: Array = []
+	for a in parcelles:
+		if a.get("famille", "") != "parc" or a["quartier"] != "touristique":
+			continue
+		for y in range(a["j"], a["j"] + a["h"]):
+			cand.append([Vector2i(a["i"] - 1, y), false])
+		for x in range(a["i"], a["i"] + a["l"]):
+			cand.append([Vector2i(x, a["j"] - 1), true])
+	for c in cand:
+		var b: Dictionary = urbain.get(c[0], {})
+		if _face_au_parc.size() < 4 and _simple(b) and b.get("famille", "") == "touristique" and b["l"] * b["h"] == 1:
+			_face_au_parc[c[0]] = c[1]
+	if not _face_au_parc.is_empty():
+		_case_casino = _face_au_parc.keys()[0]
+
+
 func _choisir_decors() -> void:
 	decors.clear()
 	# casino : la case du front de mer du milieu
@@ -2619,6 +2711,9 @@ func _choisir_decors() -> void:
 			cote.append(Vector2i(a["i"], a["j"]))
 	cote.sort_custom(func(p, q): return p.y < q.y)
 	_case_casino = cote[cote.size() / 2] if not cote.is_empty() else Vector2i(-1, -1)
+	_face_au_parc.clear()
+	if carte.has("reserve"):
+		_choisir_hotels()
 	var voisins := [Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, -1)]
 	for a in parcelles:
 		if a.get("lieu", "") == "mairie_place":
@@ -2694,6 +2789,26 @@ func _alignements() -> void:
 				var h := absi(int((pa.x + t) * 1000) * 31 + int(pa.y * 1000))
 				_arbre(pa + dir * t + c, 1 + h % 6, 0.62 if vo["type"] == "boulevard" else 0.55, vo["type"])
 			t += pas
+
+
+## 0.18a2 : une file d'arbres sur les quais, entre la rue et l'eau, sauf devant les ponts.
+func _arbres_de_quai() -> void:
+	if quais.is_empty():
+		return
+	var pts: PackedVector2Array = sol.cours(carte["eau"][0]["trace"])
+	var j := floori(float(carte["eau"][0]["trace"][0][1]))
+	var ponts: Array = []
+	for v in voies:
+		if v["a"].x == v["b"].x and mini(v["a"].y, v["b"].y) == j:
+			ponts.append(axe_u(v["a"].x))
+	for q in quais:
+		var u: float = bloc_u(q[1]) + 0.1
+		while u < fin_u(q[1], q[2] - q[1]) - 0.05:
+			var bord: float = sol._v_riviere(pts, u) + q[0] * sol.DEMI_RIVIERE
+			var rue: float = axe_v(j) + voie(true, j)["ecart"] / 2.0 if q[0] < 0 else axe_v(j + 1) - voie(true, j + 1)["ecart"] / 2.0
+			if absf(bord - rue) > 0.16 and ponts.all(func(p): return absf(p - u) > 0.34):
+				_arbre(Vector2(u, lerpf(bord, rue, 0.52)), 1 + absi(int(u * 1000.0)) % 6, 0.55, "avenue")
+			u += 0.42
 
 
 func _front_de_mer() -> void:
@@ -3082,6 +3197,108 @@ func _choisir_terrains_usine() -> void:
 		t["usage"] = "usine_site_" + cle
 		t["quartier"] = "industriel"
 		terrains_usine[cle] = t
+
+
+## 0.18a2 : dans une ville sans mer, la fête foraine s'installe dans un pré au bord des rues, au plus près du centre et de
+## préférence du côté où aucune maison ne la cache. Le pré quitte les champs : ni labours, ni maisons neuves.
+func _choisir_champ_de_foire() -> void:
+	champ_de_foire.clear()
+	if not carte.has("reserve"):
+		return
+	var centre := _centre_plan("centre")
+	var best := {}
+	var score := INF
+	for a in campagne:
+		if not a["sous_type"] in ["champ", "pre"] or mini(a["l"], a["h"]) < 2 and maxi(a["l"], a["h"]) < 4:
+			continue
+		var r := Rect2(bloc_u(a["i"]), bloc_v(a["j"]), fin_u(a["i"], a["l"]) - bloc_u(a["i"]), fin_v(a["j"], a["h"]) - bloc_v(a["j"]))
+		var libre := true
+		for s in 6:
+			for t in 6:
+				if libre and not _loin_des_traces(r.position + r.size * Vector2((s + 0.5) / 6.0, (t + 0.5) / 6.0), 0.2):
+					libre = false
+		if not libre:
+			continue
+		var d: int = 99
+		for n in [Vector2i(a["i"], a["j"]), Vector2i(a["i"] + a["l"], a["j"]), Vector2i(a["i"], a["j"] + a["h"]), Vector2i(a["i"] + a["l"], a["j"] + a["h"])]:
+			d = mini(d, int(_rue_proche(n)[1]))
+		if d > 2:
+			continue
+		var cache := 0
+		for x in range(a["i"], a["i"] + a["l"] + 1):
+			for y in range(a["j"], a["j"] + a["h"] + 1):
+				if (x == a["i"] + a["l"] or y == a["j"] + a["h"]) and urbain.has(Vector2i(x, y)):
+					cache += 1
+		var sc: float = r.get_center().distance_to(centre) + 1.5 * d + 1.2 * cache
+		if sc < score:
+			score = sc
+			best = a
+	if best.is_empty():
+		return
+	best["sous_type"] = "foire"
+	var o := Vector2(bloc_u(best["i"]), bloc_v(best["j"]))
+	var t := Vector2(fin_u(best["i"], best["l"]), fin_v(best["j"], best["h"])) - o
+	if t.y >= 3.3:                             # trois emplacements en file…
+		for k in 3:
+			champ_de_foire.append(Rect2(o + Vector2(t.x / 2.0 - 0.5, t.y / 2.0 + (k - 1.5) * 1.1), Vector2(1.0, 1.08)))
+	elif t.x >= 3.3:
+		for k in 3:
+			champ_de_foire.append(Rect2(o + Vector2(t.x / 2.0 + (k - 1.5) * 1.06, t.y / 2.0 - 0.54), Vector2(1.0, 1.08)))
+	else:                                      # … ou en équerre dans un pré carré
+		var m := o + t / 2.0
+		champ_de_foire = [Rect2(m + Vector2(-1.03, -1.10), Vector2(1.0, 1.08)), Rect2(m + Vector2(0.03, -1.10), Vector2(1.0, 1.08)),
+				Rect2(m + Vector2(-1.03, 0.02), Vector2(1.0, 1.08))]
+
+
+## 0.18a2 : les cortèges d'une ville sans mer prennent la rue droite où on les voit le mieux : des façades derrière eux et rien
+## de haut devant (une place, un champ, la rivière). Pour chaque sens : [ligne, premier nœud, nombre de rues].
+func _choisir_rues_de_fete() -> void:
+	rues_de_fete.clear()
+	quais.clear()
+	if not carte.has("reserve"):
+		return
+	var rues := {}
+	for v in voies:
+		if bordee(v):
+			rues[cle_arete(v["a"], v["b"])] = true
+	var eau: Array = carte["eau"].filter(func(e): return e["type"] != "mer")
+	var j := floori(float(eau[0]["trace"][0][1])) if not eau.is_empty() else -1
+	for selon_u in [true, false]:
+		var best := -1.0
+		for k in range(1, (gh if selon_u else gw)):
+			if selon_u and j >= 0 and not k in [j, j + 1]:
+				continue                         # une ville de rivière défile sur ses quais
+			var notes: Array = []
+			var n: int = gw if selon_u else gh
+			for x in n:
+				var a := Vector2i(x, k) if selon_u else Vector2i(k, x)
+				var b := a + (Vector2i(1, 0) if selon_u else Vector2i(0, 1))
+				if not rues.has(cle_arete(a, b)):
+					notes.append(-99.0)
+					continue
+				var fond := a + (Vector2i(0, -1) if selon_u else Vector2i(-1, 0))
+				var devant: Dictionary = urbain.get(a, {})
+				var haut: float = 1.0 if devant.is_empty() or devant.get("famille", "") in ["parc", "gare"] or devant.get("usage", "") == "concession" else \
+						(0.55 if devant["quartier"] in ["residentiel", "touristique", "bourgeois"] else (0.3 if devant["quartier"] == "ouvrier" else 0.0))
+				notes.append(0.7 + haut + (0.4 if urbain.has(fond) else 0.0))
+			for d in range(0, n - 5):
+				for l in range(6, mini(9, n - d) + 1):
+					var s := 0.0
+					for x in range(d, d + l):
+						s += notes[x]
+					if s > best:
+						best = s
+						rues_de_fete[selon_u] = [k, d, l]
+	if j >= 0:                                 # les rives bâties sont maçonnées
+		for rive in [-1, 1]:
+			var x0 := -1
+			for x in gw + 1:
+				var bati := urbain.has(Vector2i(x, j - 1 if rive < 0 else j + 1))
+				if bati and x0 < 0:
+					x0 = x
+				elif not bati and x0 >= 0:
+					quais.append([rive, x0, x])
+					x0 = -1
 
 
 ## Ce qu'on voit d'un terrain : 0 rien (un champ), 1 à 3 le stade de l'usine.

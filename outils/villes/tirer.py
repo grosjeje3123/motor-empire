@@ -306,13 +306,96 @@ def g_connexe(reste, avant):
     return morceaux(reste) <= morceaux(avant)
 
 
+def degager_gare(d):
+    """La voie ferrée sort de la gare vers l'est ou l'ouest : il lui faut la campagne au bout. Une gare enclavée change de place
+    avec ce qui la sépare du bord de la ville (usines comprises), sans toucher aux rues."""
+    s = next(a for a in d["ilots"] if a.get("famille") == "gare")
+    at = {p: a for a in d["ilots"] + d["terrains"] if a.get("famille") != "campagne" for p in g.footprint(a)}
+    rangs = range(s["j"], s["j"] + s["h"])
+    W = d["grille"][0]
+    if any(all((x, y) not in at for x in cote for y in rangs) for cote in (range(0, s["i"]), range(s["i"] + s["l"], W))):
+        return True
+    for sens in (-1, 1):
+        x = s["i"] - 1 if sens < 0 else s["i"] + s["l"]
+        cote = []
+        while 0 <= x < W and any((x, y) in at for y in rangs):
+            cote.append(x)
+            x += sens
+        au_dela = range(0, x + 1) if sens < 0 else range(x, W)
+        if len(cote) > 5 or not all((c, y) in at for c in cote for y in rangs) or any((c, y) in at for c in au_dela for y in rangs):
+            continue
+        touches = {at[(c, y)]["id"]: at[(c, y)] for c in cote for y in rangs}
+        if any(not (a["j"] in rangs and a["j"] + a["h"] - 1 in rangs and a["i"] in cote and a["i"] + a["l"] - 1 in cote) or a.get("lieu") for a in touches.values()):
+            continue
+        for a in touches.values():
+            a["i"] -= sens * s["l"]
+        s["i"] += sens * len(cote)
+        urb = urbaines(d)
+        if all(lisiere(a, urb) >= 2 for a in d["terrains"] if a["usage"] in USINES):
+            return True
+        for a in touches.values():        # une usine se retrouverait enfermée : on remet tout en place
+            a["i"] += sens * s["l"]
+        s["i"] -= sens * len(cote)
+    # sinon, elle échange sa place avec quatre îlots ordinaires du bord de la ville, au plus près
+    cand = []
+    for (x, y) in at:
+        r = g.rect((x, y), 2, 2)
+        sur = {at[p]["id"]: at[p] for p in r if p in at}
+        if any(p not in at for p in r) or set().union(*(g.footprint(a) for a in sur.values())) != r:
+            continue
+        if any(a.get("usage") or a.get("lieu") or a.get("quartier") not in ("industriel", "ouvrier") or a["famille"] in ("gare", "parc") for a in sur.values()):
+            continue
+        if not any(all((c, v) not in at for c in cote for v in (y, y + 1)) for cote in (range(0, x), range(x + 2, W))):
+            continue
+        cand.append((math.hypot(x - s["i"], y - s["j"]), x, y, set(sur)))
+    if not cand:
+        return False
+    _, x, y, ids = min(cand, key=lambda c: c[:3])
+    d["ilots"] = [a for a in d["ilots"] if a["id"] not in ids]
+    genres = ("atelier", "entrepot", "depot", "atelier")
+    for k, (dx, dy) in enumerate(((0, 0), (1, 0), (0, 1), (1, 1))):
+        d["ilots"].append({"id": "g%d" % k, "i": s["i"] + dx, "j": s["j"] + dy, "l": 1, "h": 1, "quartier": "industriel", "famille": "industriel",
+                           "variante": 1, "sous_type": genres[k]})
+    s["i"], s["j"] = x, y
+    return True
+
+
+def rive_sud(d, rng):
+    """Ville de rivière : l'autre rive n'a que des villas ; un lotissement de pavillons y prend la place des plus éloignées du pont."""
+    c = g.stats(d)["cases_quartiers"]
+    trop = c["bourgeois"] + c["touristique"] - round((REF["bourgeois"] + REF["touristique"]) * rng.uniform(0.86, 1.1))
+    if trop < 3:
+        return True
+    at = {(a["i"], a["j"]): a for a in d["ilots"] if a.get("quartier") == "bourgeois" and a["l"] * a["h"] == 1 and not a.get("lieu") and a["famille"] == "bourgeois"}
+    autres = [p for a in d["ilots"] + d["terrains"] if a.get("quartier") == "touristique" for p in g.footprint(a)]
+    if not at or not autres:
+        return False
+    loin = lambda p: min(math.hypot(p[0] - q[0], p[1] - q[1]) for q in autres)
+    pris = [max(sorted(at), key=loin)]
+    while len(pris) < trop:
+        bord = sorted({n for p in pris for n in g.neighbors(p) if n in at and n not in pris}, key=lambda n: (-sum(m in pris for m in g.neighbors(n)), -loin(n)))
+        if not bord:
+            break
+        pris.append(bord[0])
+    for p in pris:
+        at[p]["quartier"], at[p]["famille"], at[p]["variante"] = "residentiel", "pavillons", rng.choice((1, 2))
+    return True
+
+
 def ville(graine, type_="littoral"):
     try:
         d, _ = g.generate(graine, type_)
     except RuntimeError:
         return None
     rng = random.Random("ville:%s:%d" % (type_, graine))
-    if not doser(d, rng) or not troisieme_usine(d, rng) or not terrains(d, rng) or not terrains_usine(d):
+    if type_ != "littoral" and not degager_gare(d) or type_ == "riviere" and not rive_sud(d, rng):
+        return None
+    base = d
+    for _ in range(6):                    # le dosage tire au sort : quelques essais par ville
+        d = json.loads(json.dumps(base))
+        if doser(d, rng) and troisieme_usine(d, rng) and terrains(d, rng) and terrains_usine(d):
+            break
+    else:
         return None
     urb = urbaines(d)
     if any(lisiere(a, urb) < 2 for a in d["terrains"] if a["usage"] in USINES):
@@ -321,6 +404,8 @@ def ville(graine, type_="littoral"):
     for t in d["terrains"]:
         t.update(v[t["id"]])
     d["version_jeu"] = "0.7"
+    if type_ != "littoral":
+        d["reserve"] = 2                  # 0.18a2 : banque et équipements toujours posés (Ville._choisir_lieux)
     return d
 
 

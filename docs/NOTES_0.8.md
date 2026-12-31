@@ -1,6 +1,6 @@
 # Motor Empire 0.8 et 0.9 — notes pour la relecture et la session de test
 
-État au 31 décembre 2026, version 0.17-alpha1. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 38.
+État au 31 décembre 2026, version 0.18-alpha2. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 39.
 
 ## Ce que la 0.8 ajoute
 
@@ -18,6 +18,33 @@ partie de onze ans.
 | Transfert de technologie | ingénieur en chef | à partir de 1952, recherche en cours sans brevet | 150 % de ce qui reste à financer ; acquis tout de suite |
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
+
+## Ce que la 0.18a2 apporte : la rivière et l'intérieur
+
+**Trois paysages.** À la fondation, on choisit Côte, Rivière, Intérieur, ou « Au hasard ». « Tirer une autre ville » reste dans le
+paysage choisi, et le choix est gardé pour la partie suivante. Quarante et une villes en tout : vingt et une sur la côte (dont la ville
+d'origine), dix sur une rivière, dix à l'intérieur.
+
+**Ville de rivière.** La rivière la traverse de part en part.
+- Usines, cités ouvrières et centre d'un côté ; villas, parc et une partie des pavillons sur l'autre rive.
+- Des quais de pierre plantés d'arbres là où la ville borde l'eau, des ponts à parapets, des péniches : deux descendent le courant et
+  passent sous les ponts, une ou deux restent à quai.
+
+**Ville de l'intérieur.** Des champs de tous les côtés.
+- Un peu plus petite que les autres : 45 à 54 îlots de maisons à racheter, contre 54 à 76 ailleurs.
+
+**Ce qui remplace la mer**
+- Le casino et les grands hôtels sont face au grand parc du quartier touristique.
+- La fête foraine s'installe dans un pré au bord de la ville. Les cortèges (rallye, flamme, défilé, carnaval) prennent la rue droite où
+  on les voit le mieux.
+- Les annonces, les pages de L'Écho, leurs photos vues d'avion et les noms des terrains d'usine sont ceux du paysage : « Route du Pont »
+  ou « Route Nationale » au lieu de « Route de la Mer ».
+- Aucun terrain n'y est « face à la mer » : la mairie est la seule vue qui compte.
+
+@@EQUILIBRE2@@
+
+Fichiers : `ville/ville.gd` (quais, champ de foire, rues de fête, hôtels), `ville/sol.gd` (`_quais`, `_ponts`), `jeu/peniches.gd`,
+`moteur/D.gd` (`local`), `outils/peniche/`. Essais : `tests/test_interface_18a2.gd`.
 
 ## Ce que la 0.18a1 apporte : une autre ville à chaque partie, et des concessions où l'on veut
 

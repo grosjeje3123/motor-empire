@@ -61,13 +61,15 @@ func _poser(g: Node2D, n: Node2D, p: Vector2, prise: Vector2) -> void:
 
 ## Rend les groupes à montrer. groupe : fabrique de groupes (jeu/chronique.gd).
 func foraine(groupe: Callable) -> Array:
-	if _ville.ligne_cote < 0 or _ville.digues.size() < 3:
+	if (_ville.ligne_cote < 0 or _ville.digues.size() < 3) and _ville.champ_de_foire.size() < 3:
 		return []
 	var g: Node2D = groupe.call()
-	var k: int = clampi(_ville.digues.size() / 2 - 1, 1, _ville.digues.size() - 2)
-	var a: Rect2 = _ville.digues[k - 1]
-	var b: Rect2 = _ville.digues[k]
-	var c: Rect2 = _ville.digues[k + 1]
+	# 0.18a2 : sur la digue s'il y en a une, sinon dans le pré gardé pour elle au bord de la ville
+	var lieux: Array = _ville.digues if _ville.champ_de_foire.is_empty() else _ville.champ_de_foire
+	var k: int = clampi(lieux.size() / 2 - 1, 1, lieux.size() - 2)
+	var a: Rect2 = lieux[k - 1]
+	var b: Rect2 = lieux[k]
+	var c: Rect2 = lieux[k + 1]
 	lieu_foraine = b.get_center()
 	var roue := _Roue.new()
 	_poser(g, roue, Vector2(b.position.x + 0.40, b.get_center().y), Vector2(0.27, 0.66))

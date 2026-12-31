@@ -24,6 +24,7 @@ var vagues: Node2D                   # les vagues qui viennent mourir sur la pla
 var meeting := false                 # 0.9a6 : meeting aérien (été 1952), les avions passent à trois et bien plus souvent
 var ailiers: Array = []              # les deux équipiers de la patrouille
 var passages := 0                    # vols terminés, pour les contrôles
+var peniches                         # 0.18a2 : jeu/peniches.gd
 var gel := false                     # 0.9a6 : grand froid (hiver 1954), la mer prend au bord
 
 
@@ -39,6 +40,7 @@ func _init(ville: Ville) -> void:
 		ville.add_child(eq)
 		ailiers.append(eq)
 	if ville.ligne_cote < 0:
+		peniches = preload("res://jeu/peniches.gd").new(ville)       # 0.18a2 : pas de mer, mais parfois une rivière
 		return
 	var vo := Ville.voie(false, ville.ligne_cote)
 	# la mer va de la plage (digue + 0,5) au bord du sol dessiné (0,6 au-delà de la grille) : on reste dedans
@@ -84,6 +86,8 @@ func regler(saison: String, decors: Array = []) -> void:
 
 func avancer(delta: float, zoom: float = 1.0) -> void:
 	_t += delta
+	if peniches != null:
+		peniches.avancer(delta)
 	if vagues != null:
 		vagues.visible = zoom >= 0.1
 		vagues.glace = move_toward(vagues.glace, 1.0 if gel else 0.0, delta / 7.0)

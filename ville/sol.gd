@@ -424,6 +424,7 @@ func _formes() -> void:
 	_parcelles()
 	_voies()
 	_routes_courbes()
+	_ponts()
 	_voie_ferree()
 
 
@@ -475,6 +476,11 @@ func _campagne() -> void:
 						for p in morceau:
 							uv.append(uv_champ(p, centre, dir, 1 + culture))
 						_d_poly(morceau, TEINTES_CULTURES[culture], uv, _grain)
+			"foire":                             # 0.18a2 : l'herbe usée du champ de foire
+				var r: Rect2 = ville.champ_de_foire[0].merge(ville.champ_de_foire[1]).merge(ville.champ_de_foire[2]).grow(0.10)
+				var c := Vector2(0.32, 0.32)
+				_poly(PackedVector2Array([r.position + Vector2(c.x, 0), Vector2(r.end.x - c.x, r.position.y), Vector2(r.end.x, r.position.y + c.y), r.end - Vector2(0, c.y),
+						r.end - Vector2(c.x, 0), Vector2(r.position.x + c.x, r.end.y), Vector2(r.position.x, r.end.y - c.y), r.position + Vector2(0, c.y)]), Color("a89d7c"), 1.5, HERBE_RASE)
 			_:
 				pass      # pré : l'herbe du fond
 		# haie sur le pourtour
@@ -625,6 +631,79 @@ func _eau(tout: Rect2) -> void:
 			for p in pts:
 				reflet.append(p + Vector2(0, -0.12))
 			_d_polyline(reflet, Color(ECUME, 0.25), 0.02)
+			_quais(pts)
+
+
+const PIERRE := Color("cfc6b6")
+const DEMI_RIVIERE := 0.28
+
+## 0.18a2 : là où la ville borde la rivière, la berge est maçonnée : un quai dallé jusqu'à la rue, sa bordure de pierre et le
+## mur qui descend dans l'eau (on ne voit que celui de la rive du fond).
+func _quais(pts: PackedVector2Array) -> void:
+	if pts[0].x > pts[pts.size() - 1].x:                # ville retournée : la rivière est décrite dans l'autre sens
+		pts = pts.duplicate()
+		pts.reverse()
+	var j := floori(float(ville.carte["eau"][0]["trace"][0][1]))
+	for q in ville.quais:
+		var rive: float = q[0]
+		var u0 := V.bloc_u(q[1]) - V.TROT
+		var u1 := V.fin_u(q[1], q[2] - q[1]) + V.TROT
+		var bord := PackedVector2Array()
+		for u in [u0] + Array(pts).filter(func(p): return p.x > u0 and p.x < u1).map(func(p): return p.x) + [u1]:
+			bord.append(Vector2(u, _v_riviere(pts, u) + rive * DEMI_RIVIERE))
+		var rue: float = V.axe_v(j) + V.voie(true, j)["ecart"] / 2.0 if rive < 0.0 else V.axe_v(j + 1) - V.voie(true, j + 1)["ecart"] / 2.0
+		var poly := bord.duplicate()
+		poly.append(Vector2(u1, rue))
+		poly.append(Vector2(u0, rue))
+		_poly(poly, TROTTOIR.darkened(0.04), 1.0, DALLES)
+		if rive < 0.0:                                  # le mur, puis son ombre sur l'eau
+			for couche in [[0.030, PIERRE.darkened(0.38), 0.060], [0.075, Color(0.10, 0.16, 0.17, 0.35), 0.035]]:
+				var l := PackedVector2Array()
+				for p in bord:
+					l.append(p + Vector2(0, couche[0]))
+				_d_polyline(l, couche[1], couche[2])
+		_d_polyline(bord, PIERRE, 0.040)
+
+
+## Le fil de la rivière, toujours décrit de gauche à droite.
+func cours(trace: Array) -> PackedVector2Array:
+	var pts := _trace_lisse(trace)
+	if pts[0].x > pts[pts.size() - 1].x:
+		pts.reverse()
+	return pts
+
+
+func _v_riviere(pts: PackedVector2Array, u: float) -> float:
+	for k in range(1, pts.size()):
+		if pts[k].x >= u:
+			var f := (u - pts[k - 1].x) / maxf(pts[k].x - pts[k - 1].x, 0.0001)
+			return lerpf(pts[k - 1].y, pts[k].y, clampf(f, 0.0, 1.0))
+	return pts[pts.size() - 1].y
+
+
+## 0.18a2 : les ponts des rues de la ville : l'ombre du tablier sur l'eau, les parapets de pierre de part et d'autre.
+func _ponts() -> void:
+	for e in ville.carte["eau"]:
+		if e["type"] == "mer":
+			continue
+		var pts := cours(e["trace"])
+		var j := floori(float(e["trace"][0][1]))
+		for v in ville.voies:
+			var a: Vector2i = v["a"]
+			var b: Vector2i = v["b"]
+			if a.x != b.x or mini(a.y, b.y) != j:
+				continue
+			var vo := V.voie(false, a.x)
+			var u: float = V.axe_u(a.x) + vo["decalage"]
+			var m := _v_riviere(pts, u)
+			var demi: float = vo["ecart"] / 2.0 - 0.01
+			var h := DEMI_RIVIERE + 0.06
+			_d_line(Vector2(u + demi + 0.07, m - DEMI_RIVIERE + 0.03), Vector2(u + demi + 0.07, m + DEMI_RIVIERE - 0.02), Color(0.08, 0.13, 0.14, 0.38), 0.10)
+			for c in [-1.0, 1.0]:
+				var bord: float = vo["chaussee"] / 2.0
+				_rect(Rect2(u + (bord if c > 0.0 else -demi), m - h, demi - bord, 2.0 * h), TROTTOIR, 1.0, DALLES)
+				_d_line(Vector2(u + c * demi, m - h - 0.02), Vector2(u + c * demi, m + h + 0.02), PIERRE, 0.034)
+			_d_line(Vector2(u + demi + 0.028, m - DEMI_RIVIERE), Vector2(u + demi + 0.028, m + DEMI_RIVIERE), PIERRE.darkened(0.42), 0.026)
 
 
 # ----------------------------------------------------------------------------- îlots et terrains

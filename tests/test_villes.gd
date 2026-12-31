@@ -89,11 +89,24 @@ func _initialize() -> void:
 				fautes.append("%s : part %s" % [cle, q])
 		if v["rachetables"].size() < 40:
 			fautes.append("%s : %d îlots à racheter" % [cle, v["rachetables"].size()])
-	_verifier(int(paysages.get("cote", 0)) >= 21 and fautes.is_empty(), "%s ; chacune a ses trois usines en périphérie, 17 à 20 terrains, des quartiers à 20 %% près (%s)" % [str(paysages), str(fautes.slice(0, 6))])
+	_verifier(int(paysages.get("cote", 0)) >= 21 and int(paysages.get("riviere", 0)) >= 10 and int(paysages.get("interieur", 0)) >= 10 and fautes.is_empty(), "%s ; chacune a ses trois usines en périphérie, 17 à 20 terrains, des quartiers à 20 %% près (%s)" % [str(paysages), str(fautes.slice(0, 6))])
 	var noms := {}
 	for cle in D.VILLES:
 		noms[D.VILLES[cle]["nom"]] = true
 	_verifier(noms.size() == D.VILLES.size(), "chaque ville a son nom")
+
+	print("Les mots d'une ville sans mer (0.18a2)")
+	D.charger_ville("cote_01")
+	var annonces := func() -> Array:
+		return (D.HISTORY + D.CHRONIQUE + D.CHRONIQUE_SUITE).map(func(h): return h[3])
+	var cote: Array = annonces.call()
+	for cle in ["riviere_01", "interieur_01"]:
+		D.charger_ville(cle)
+		var la: Array = annonces.call()
+		_verifier(la != cote and not " ".join(la).contains("front de mer") and not " ".join(la).contains("bord de la mer") and not " ".join(la).contains("la plage") \
+				and not str(D.REGLES_010["chaine"]["sites"]).contains("la Mer"), "%s : ni front de mer, ni plage dans les annonces" % D.VILLES[cle]["nom"])
+	D.charger_ville("")
+	_verifier(annonces.call() == cote and str(D.REGLES_010["chaine"]["sites"]).contains("la Mer"), "de retour sur la côte, les textes d'avant")
 
 	print("La ville d'une partie")
 	var w0 := _monde()

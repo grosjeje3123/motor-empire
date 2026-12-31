@@ -774,3 +774,6 @@ carrosserie en première voiture), en plus de `tests/diag_carrieres.gd`.
   `World.rases` et `Company.rachats` ; `_ouvrir_rachats` ouvre la concession (ou l'annexe) à la fin du trimestre.
   Prix : foncier × aléa × (1 + `maisons`) + `demolition`.
 - **Concurrents** (`IA._open_on_lot`) : les deux meilleurs îlots d'un quartier sans terrain libre entrent dans leur comparaison.
+- **Paysages (0.18a2)** : `D.paysage()` rend « cote », « riviere » ou « interieur ». `D.local(texte)` remplace dans un texte écrit pour la
+  côte ce qui parle de la mer (`regles_010.locaux`) ; `charger_ville` l'applique sur place aux annonces de la chronique, aux terrains
+  d'usine et aux visages, et rend les textes d'origine au retour sur la côte. Aucune règle ne change d'un paysage à l'autre.

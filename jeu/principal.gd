@@ -1964,7 +1964,7 @@ const GUIDE := [
 	["Banques et enchères", "En plus de la ligne de crédit, [b]trois banques[/b] prêtent, chacune à son taux et à ses conditions (Finances). Un terrain qu'un concurrent veut aussi part [b]aux enchères[/b] : il suit jusqu'à un plafond que personne ne connaît."],
 	["Les défis", "À la fondation, « Un défi court » : quatre parties de cinq à huit ans avec un seul but, rappelé dans la colonne de gauche."],
 	["L'histoire à la une", "Suez, Mai 68, le choc pétrolier… Quand un événement compte, [b]L'Écho[/b] sort une édition spéciale : ce qui change dans le pays, ce que cela vous coûte ou vous rapporte ce trimestre, et ce que vivent vos concurrents. S'il y a une décision à prendre, elle est dessous."],
-	["La ville en fête", "Tous les trois ou quatre ans, le Tour cycliste traverse la ville en juillet, sur un parcours à chaque fois différent. En août, d'autres années, un meeting aérien. Dans le jeu complet, d'autres rendez-vous : la [b]fête foraine[/b] sur la digue en 1962, le [b]rallye d'hiver[/b] en 1966, la [b]flamme olympique[/b] en 1968, la [b]nuit de la Lune[/b] en juillet 1969, une [b]rue piétonne[/b] en 1972, et en 1975 le [b]défilé[/b] de toutes les voitures sorties de vos usines. Un bandeau propose d'aller voir ; vos comptes n'en dépendent pas."],
+	["La ville en fête", "Tous les trois ou quatre ans, le Tour cycliste traverse la ville en juillet, sur un parcours à chaque fois différent. En août, d'autres années, un meeting aérien. Dans le jeu complet, d'autres rendez-vous : la [b]fête foraine[/b] en 1962, sur la digue ou au champ de foire, le [b]rallye d'hiver[/b] en 1966, la [b]flamme olympique[/b] en 1968, la [b]nuit de la Lune[/b] en juillet 1969, une [b]rue piétonne[/b] en 1972, et en 1975 le [b]défilé[/b] de toutes les voitures sorties de vos usines. Un bandeau propose d'aller voir ; vos comptes n'en dépendent pas."],
 	["À votre attention", "À gauche, ce que le trimestre vous demande, du plus grave au plus léger : [b]rouge[/b] ce qui vous coûte de l'argent ou expire, [b]orange[/b] ce qui mérite un regard, [b]vert[/b] une occasion. La plus pressée est ouverte ; touchez une autre ligne pour l'ouvrir. Son bouton mène à la décision, et la ligne s'en va quand c'est réglé. « Vu » la met de côté pour un an et demi. [b]Tout le courrier[/b] montre le reste, avec le calendrier."],
 	["Rien n'est joué", "À partir de 1953, les directions des autres constructeurs passent. Un premier de la classe [b]s'endort[/b] volontiers : il garde ses prix et ses vieux modèles. Un dernier change de patron et [b]ose[/b] : une nouveauté par an, plus de recherche et de publicité. Les nouvelles l'annoncent, et la fenêtre Concurrents le rappelle.\n· Une marque qui vend plus d'une voiture sur trois en ville finit par [b]lasser[/b] : il faut alors aller chercher des clients à l'étranger.\n· Une maison qui ne sert que deux ou trois quartiers et dont [b]la caisse dort[/b] tente une [b]percée[/b] : un quartier de plus et la voiture qu'il demande, ensemble, parce que l'un sans l'autre ne paie pas. Vos concurrents le font ; quand l'occasion existe pour vous, elle est dans « À votre attention ».\n· À partir de 1960, un [b]groupe étranger[/b] peut entrer au capital d'un concurrent que le premier a distancé : argent, méthodes, techniques. L'avance d'hier ne suffit plus.\n· En 1960, 1965 et 1971, la commune accorde à chaque constructeur [b]un agrandissement de plus[/b], sauf à qui tient déjà quatre dixièmes du marché."],
 	["Bon à savoir", "· Chaque partie neuve se joue dans une [b]ville tirée au sort[/b] : ses quartiers n'ont ni la même place ni la même taille, et les usines, toujours en périphérie, changent de main. À la fondation, on peut en tirer une autre ou reprendre la ville d'origine. Son visage (ce qu'aiment ses habitants) et les débuts de vos concurrents sont aussi tirés au sort.\n· L'emplacement de votre [b]première usine[/b] vient avec la ville ; les suivantes se choisissent.\n· Une seule voiture par carrosserie, cinq au plus ; une seule couleur par marque.\n· À l'étranger, vos concurrents de la ville ne se voient pas : ils comptent parmi les rivaux du pays.\n· Les montants sont en [b]francs[/b], à l'échelle du nouveau franc de 1960 pendant toute la partie : avant 1960, on comptait en anciens francs, cent fois plus (une petite voiture valait alors plus de 400 000 F).\n· Les bruits et la musique sont synthétisés."],
@@ -1996,10 +1996,12 @@ var _ville_section: VBoxContainer
 
 
 func _fonder() -> void:
-	_fondation_usine(Jeu.tirer_ville(Jeu.world.ville if Jeu.world != null else ""))
+	_fondation_usine(Jeu.tirer_ville(Jeu.world.ville if Jeu.world != null else "", _paysage))
 
 
 ## La ville de la partie : son plan, son nom, ce qui la distingue. Elle est bâtie à « Continuer » si on en a changé.
+var _paysage := ""                  # 0.18a2 : côte, rivière, intérieur, ou au hasard ; gardé d'une partie à l'autre
+
 func _montrer_ville() -> void:
 	var v := _ville_section
 	if v == null or not is_instance_valid(v):
@@ -2020,10 +2022,26 @@ func _montrer_ville() -> void:
 	d.add_child(U.titre(Jeu.nom_ville(cle), 22, S.BORDEAUX))
 	d.add_child(U.texte(Jeu.phrase_ville(cle) + ("" if not defi else " Les défis s'y jouent toujours."), 16))
 	d.add_child(U.texte("[color=#6b5d4f]Usines en noir, terrains de concession en blanc. Les usines sont toujours en périphérie.[/color]", 14))
+	# 0.18a2 : le paysage voulu ; la ville est tirée parmi celles de ce paysage
+	var hp := U.hbox(6)
+	hp.set_meta("paysages", true)
+	d.add_child(hp)
+	for x in [["", "Au hasard"], ["cote", "Côte"], ["riviere", "Rivière"], ["interieur", "Intérieur"]]:
+		var p: String = x[0]
+		var bp := U.bouton(x[1], func():
+			_paysage = p
+			if _ville_choisie == "" or (p != "" and D.paysage(_ville_choisie) != p):
+				_ville_choisie = Jeu.tirer_ville(_ville_choisie, p)
+			_montrer_ville(), "", 16)
+		bp.toggle_mode = true
+		bp.set_pressed_no_signal(not defi and _ville_choisie != "" and _paysage == p)
+		bp.disabled = defi
+		bp.set_meta("paysage", p)
+		hp.add_child(bp)
 	var hb := U.hbox(8)
 	d.add_child(hb)
 	var b := U.bouton("Tirer une autre ville", func():
-		_ville_choisie = Jeu.tirer_ville(_ville_choisie)
+		_ville_choisie = Jeu.tirer_ville(_ville_choisie, _paysage)
 		_montrer_ville())
 	b.disabled = defi
 	b.set_meta("autre_ville", true)
@@ -3146,7 +3164,7 @@ func _evenement_en_ville(quoi: String) -> void:
 			img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 			img.custom_minimum_size = Vector2(114, 76)
 			h.add_child(img)
-		h.add_child(U.label(EN_VILLE[quoi][0], 18, S.PAPIER_CLAIR, 600))
+		h.add_child(U.label(D.local(EN_VILLE[quoi][0]), 18, S.PAPIER_CLAIR, 600))
 		h.add_child(U.bouton_fort(EN_VILLE[quoi][1], func():
 			aller("ville")
 			ecrans["ville"].selection = ""            # la fiche du quartier cacherait le spectacle
@@ -3195,7 +3213,7 @@ var _evenement_vu := -1
 
 ## Le haut d'une page de L'Écho : manchette, gros titre, photo légendée, article, et ce que ça change (pays, joueur).
 func _une(e: Dictionary, large: float) -> VBoxContainer:
-	var tx: Dictionary = Evenements.TEXTES[e["cle"]]
+	var tx: Dictionary = Evenements.texte(e["cle"])
 	var noir := Color("1f1a16")
 	var v := U.vbox(6)
 	var tete := U.hbox(10)
@@ -3261,7 +3279,7 @@ func evenement(e: Dictionary) -> void:
 	var large := minf(size.x - 60.0, 1180.0)
 	var tout := U.vbox(10)
 	tout.add_child(_defilant(_feuille(_une(e, large)), size.y - 220.0))
-	for cs in Evenements.TEXTES[e["cle"]]["conseils"]:
+	for cs in Evenements.texte(e["cle"])["conseils"]:
 		var hc := U.hbox(12)
 		var tc := U.texte(String(cs[0]), 17)
 		tc.size_flags_vertical = Control.SIZE_SHRINK_CENTER

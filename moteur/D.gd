@@ -528,7 +528,43 @@ static func charger_ville(cle: String) -> bool:
 	if cle != VILLE:
 		VILLE = cle
 		_charger_lots()
+		_localiser()
 	return true
+
+
+## 0.18a2 : côte, rivière ou intérieur.
+static func paysage(cle: String = "?") -> String:
+	return String(VILLES.get(VILLE if cle == "?" else cle, {}).get("paysage", "cote"))
+
+
+## 0.18a2 : un texte écrit pour une ville de la côte, dit autrement dans une ville sans mer (regles_010.locaux).
+static func local(texte: String) -> String:
+	for x in REGLES_010.get("locaux", {}).get(paysage(), []):
+		texte = texte.replace(x[0], x[1])
+	return texte
+
+
+static var _dits := {}             # les textes tels qu'écrits, pour revenir à la côte
+
+static func _dire(cle: String, ou, champ) -> void:
+	if not _dits.has(cle):
+		_dits[cle] = ou[champ]
+	ou[champ] = local(_dits[cle])
+
+
+static func _localiser() -> void:
+	var l := [HISTORY, CHRONIQUE, CHRONIQUE_SUITE]
+	for i in l.size():
+		for j in l[i].size():
+			_dire("h%d.%d" % [i, j], l[i][j], 3)
+	var sites: Dictionary = REGLES_010.get("chaine", {}).get("sites", {})
+	for k in sites:
+		for c in ["nom", "ou", "atout"]:
+			_dire("s%s.%s" % [k, c], sites[k], c)
+	for v in REGLES_010.get("visages", {}).get("liste", []):
+		for c in ["nom", "mot"]:
+			if v.has(c):
+				_dire("v%s.%s" % [v["cle"], c], v, c)
 
 
 static func fichier_ville(cle: String) -> String:

@@ -1452,6 +1452,8 @@ func nom_ville(cle: String = "?") -> String:
 
 ## 0.18a1 : ce qui distingue une ville de la réserve : les quartiers qui ont nettement plus, ou moins, d'îlots que dans la ville
 ## d'origine. Leurs acheteurs suivent.
+const PAYSAGES := {"cote": "Au bord de la mer. ", "riviere": "Une rivière coupe la ville en deux, les villas sur l'autre rive. ",
+		"interieur": "Loin de la mer, des champs de tous les côtés. "}
 const HABITATS := {"ouvrier": "cités ouvrières", "residentiel": "pavillons", "bourgeois": "villas bourgeoises", "centre": "immeubles du centre",
 		"industriel": "ateliers et entrepôts", "touristique": "villas de villégiature"}
 
@@ -1470,11 +1472,12 @@ func phrase_ville(cle: String) -> String:
 	for l in [plus, moins]:
 		l.sort_custom(func(a, b): return a[0] > b[0])
 	var out := ""
+	var lieu: String = PAYSAGES.get(D.paysage(cle), "")
 	if not plus.is_empty():
 		out = "Plus " + " et ".join(plus.slice(0, 2).map(func(x): return _de(x[1])))
 	if not moins.is_empty():
 		out += (" ; moins " if out != "" else "Moins ") + " et ".join(moins.slice(0, 2).map(func(x): return _de(x[1])))
-	return (out if out != "" else "Autant de maisons de chaque sorte que dans la ville d'origine, mais ailleurs") + "."
+	return lieu + (out if out != "" else "Autant de maisons de chaque sorte que dans la ville d'origine, mais ailleurs") + "."
 
 
 static func _de(x: String) -> String:

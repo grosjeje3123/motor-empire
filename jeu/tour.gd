@@ -117,6 +117,24 @@ func parcours(graine: int) -> Array:
 ## parcours en ville.
 func front_de_mer(graine: int) -> Array:
 	var l := []
+	if not _ville.rues_de_fete.is_empty():              # 0.18a2 : pas de mer, la plus belle ligne droite de la ville
+		var sens: Array = _ville.rues_de_fete.keys()
+		for essai in sens.size():
+			var selon_u: bool = sens[(absi(graine) + essai) % sens.size()]
+			if not _ville.quais.is_empty():             # les quais d'abord : L'Écho dit que le cortège y passe
+				selon_u = essai == 0
+			var r: Array = _ville.rues_de_fete[selon_u]
+			l = []
+			for x in range(r[1], r[1] + r[2] + 1):
+				var n := Vector2i(x, r[0]) if selon_u else Vector2i(r[0], x)
+				if not l.is_empty() and not _circulation.a_voie(l[-1], n):
+					break
+				l.append(n)
+			if l.size() >= 6:
+				if absi(graine) % 4 < 2:
+					l.reverse()
+				return l
+		return parcours(graine)
 	var suite := []
 	for j in range(0, 60):
 		var n := Vector2i(_ville.ligne_cote, j)
