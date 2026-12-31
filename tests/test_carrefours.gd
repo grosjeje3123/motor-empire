@@ -50,7 +50,8 @@ func _initialize() -> void:
 	D.charger()
 	print("Les dates")
 	var dates := Cf.liste().map(func(x): return [x["cle"], 1950 + int(x["t"]) / 4, int(x["t"]) % 4 + 1])
-	_verifier(dates == [["suez", 1956, 4], ["mai68", 1968, 2], ["securite", 1970, 1], ["petrole", 1973, 4]], str(dates))
+	_verifier(dates == [["suez", 1956, 4], ["mai68", 1968, 2], ["securite", 1970, 1], ["petrole", 1973, 4],
+			["autoroute", 1961, 2], ["rallye", 1966, 1], ["os", 1971, 2], ["credit", 1974, 3], ["jubile", 1975, 2]], str(dates))     # 0.17a1 : neuf
 	var bien := true
 	for f in Cf.liste():
 		bien = bien and f["options"].size() == 3 and not Cf.option(f["cle"], f["defaut"]).is_empty()

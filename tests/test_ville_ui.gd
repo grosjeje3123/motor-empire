@@ -238,7 +238,7 @@ func _essai() -> void:
 	p.aller("finances")
 	await _attendre()
 	var ecran := _textes(p)
-	_verifier(" F" in ecran and not ("€" in ecran), "l'écran Finances compte en francs, sans aucun « € »")
+	_verifier("\u00a0F" in ecran and not ("€" in ecran), "l'écran Finances compte en francs, sans aucun « € »")
 	p.aller("recherche")
 	await _attendre()
 	ecran = _textes(p)
