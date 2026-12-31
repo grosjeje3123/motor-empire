@@ -76,7 +76,7 @@ quand elle se paie.
 | Avance du premier sur le deuxième | × 1,83 | × 1,76 | |
 
 Aussi : le banquier n'appelle plus à la prudence quand la demande s'emballe (1963) ; une erreur dans le film « La ville au fil
-des ans » (des antennes ne suivaient plus) est corrigée.
+des ans » (des antennes ne suivaient plus) est corrigée ; l'hiver, les réverbères ne font plus de disques blancs sur la neige.
 
 Les photos des unes sont pour l'instant des vues d'avion prises dans la ville du jeu ; huit pages n'en ont pas. Prompts prêts :
 `docs/PROMPTS_PRESSE_0.17.md`.

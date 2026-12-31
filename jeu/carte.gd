@@ -919,6 +919,7 @@ func _regler_saison() -> void:
 	var grand_froid: bool = dec.has("grand_froid")
 	meteo.regler(METEOS.get(s, ""), grand_froid and s == "hiver")
 	_mobilier.allumer(s == "automne" or s == "hiver")
+	_mobilier.enneiger(s == "hiver")
 	_sol_saison.regler(s, self, grand_froid)
 	_pietons.abriter(s == "automne")
 	_large.regler(s, dec)
@@ -1444,7 +1445,7 @@ func _la_lune(delta: float) -> void:
 			_mobilier.allumer(true)
 			var clair: Color = _chronique.fetes.NUIT
 			for h in _mobilier.halos:                  # la nuit teinte la ville, pas ses lanternes
-				var fort: float = 0.9 if h.modulate.a > 0.9 else 0.42
+				var fort: float = 0.9 if h.has_meta("lueur") else 0.42
 				h.modulate = Color(fort / clair.r, fort / clair.g, fort / clair.b, h.modulate.a)
 			evenement_en_ville.emit("lune")
 		return

@@ -135,6 +135,20 @@ func avancer(delta: float) -> void:
 			h.visible = visibles and allumes and not economie
 
 
+var _mat_lueur: CanvasItemMaterial
+var _sur_neige := false
+
+## 0.17a1 : sur la neige, la lumière ajoutée saturait en disques blancs. La lueur s'y mélange au lieu de s'ajouter : la
+## neige se teinte de jaune au pied des réverbères.
+func enneiger(oui: bool) -> void:
+	if oui == _sur_neige or halos.is_empty():
+		return
+	_sur_neige = oui
+	for h in halos:
+		h.material = null if oui else _mat_lueur
+		h.modulate.a = (0.62 if oui else 1.0) if h.has_meta("lueur") else (0.55 if oui else 0.32)
+
+
 ## Allume ou éteint les réverbères (automne et hiver). Les lueurs sont des dessins ajoutés à la lumière de la scène,
 ## rangés en profondeur avec leur réverbère : un immeuble placé devant les cache.
 func allumer(oui: bool) -> void:
@@ -154,6 +168,7 @@ func allumer(oui: bool) -> void:
 		tex.height = 96
 		var mat := CanvasItemMaterial.new()
 		mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		_mat_lueur = mat
 		# la même lueur en image : elle a sa place dans l'atlas de la vue lointaine
 		var lueur: Texture2D = load("res://assets/mobilier/lueur.png") if ResourceLoader.exists("res://assets/mobilier/lueur.png") else null
 		# 0.10a18 : les flaques de lumière au pied des réverbères vont sur une couche du sol, sous les objets : mêmes
