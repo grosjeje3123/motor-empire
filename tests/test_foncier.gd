@@ -33,6 +33,7 @@ func _moyenne(w: T.World, q: String) -> float:
 
 func _initialize() -> void:
 	D.charger()
+	var a_vendre: Array = D.LOTS.keys().filter(func(id): return not D.LOTS[id].bati)      # 0.18a1 : sans les îlots à racheter
 	var w := _monde("0.9f")
 	var v := _monde("0.9e")
 	print("Les prix")
@@ -43,13 +44,13 @@ func _initialize() -> void:
 	_verifier(m["bourgeois"] > m["residentiel"] and m["residentiel"] > m["ouvrier"] and m["ouvrier"] > m["industriel"], "bourgeois > résidentiel > ouvrier > industriel")
 	_verifier(m["centre"] > m["residentiel"] and m["touristique"] > m["residentiel"], "le centre et le front de mer valent plus que le résidentiel")
 	var cher := ""
-	for id in D.LOTS:
+	for id in a_vendre:
 		if cher == "" or E.dealer_cost(w, id) > E.dealer_cost(w, cher):
 			cher = id
 	_verifier(D.LOTS[cher].district == "centre" and D.LOTS[cher].distance <= 1.5, "le terrain le plus cher fait face à la mairie (%s, %s)" % [cher, str(E.dealer_cost(w, cher))])
 	_verifier(E.dealer_cost(w, "t12") > E.dealer_cost(w, "t11"), "dans un quartier, le terrain le plus proche de la mairie vaut plus, à visibilité égale ou presque (t12 %s, t11 %s)" % [E.dealer_cost(w, "t12"), E.dealer_cost(w, "t11")])
 	var neutre := true
-	for id in D.LOTS:
+	for id in a_vendre:
 		if E.dealer_cost(v, id) != D.LOTS[id].cost or E.lot_supplement(v, id) < 0.0:
 			neutre = false
 	_verifier(neutre, "en règles 0.9e : prix et suppléments d'avant")
@@ -60,11 +61,11 @@ func _initialize() -> void:
 	g2.seed = g1.seed + 1
 	var differents := 0
 	var ecart_max := 0.0
-	for id in D.LOTS:
+	for id in a_vendre:
 		if E.dealer_cost(g1, id) != E.dealer_cost(g2, id):
 			differents += 1
 		ecart_max = maxf(ecart_max, absf(E.dealer_cost(g1, id) / D.LOTS[id].cost_foncier - 1.0))
-	_verifier(differents > D.LOTS.size() / 2 and ecart_max <= 0.215, "deux parties, deux prix pour %d terrains sur %d (écart au plus %d %%)" % [differents, D.LOTS.size(), int(round(100 * ecart_max))])
+	_verifier(differents > a_vendre.size() / 2 and ecart_max <= 0.215, "deux parties, deux prix pour %d terrains sur %d (écart au plus %d %%)" % [differents, a_vendre.size(), int(round(100 * ecart_max))])
 	_verifier(E.dealer_cost(g1, "t2") == E.dealer_cost(_monde("0.9g"), "t2"), "même partie, même prix")
 	var ordre_tient := 0
 	for graine in 40:
