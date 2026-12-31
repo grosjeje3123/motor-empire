@@ -178,7 +178,7 @@ func _essai() -> void:
 	var w = IA.new_world(1003, false, null, false, 1975, true, "0.10", 1.0, 1.0, "notables")
 	w.chaine = true
 	var fait := false
-	for t in 48:
+	for t in 60:
 		for r in w.companies:
 			r.cash = maxf(r.cash, 4000000.0)
 		C.advance(w)
