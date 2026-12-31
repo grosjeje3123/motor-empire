@@ -1424,6 +1424,7 @@ const NUIT_DUREE := 26.0
 var _nuit := 0.0                     # 0 : le jour, 1 : la nuit
 var _nuit_t := -1.0                  # temps passé dans la nuit ; -1 : elle n'a pas lieu
 var _lueurs: Node2D
+var _jour := Color.WHITE             # la lumière du moment où elle a commencé
 
 
 func _la_lune(delta: float) -> void:
@@ -1431,6 +1432,9 @@ func _la_lune(delta: float) -> void:
 		if decors.has("lune") and Jeu.fondee() and _croissance.tau_force < 0.0 and Jeu.mois_annee() == 6 and int(_corteges_vus.get("lune", 0)) != Jeu.world.year():
 			_corteges_vus["lune"] = Jeu.world.year()
 			_nuit_t = 0.0
+			_jour = monde.modulate
+			if _fondu_saison != null and _fondu_saison.is_valid():
+				_fondu_saison.kill()               # la nuit prend la main sur la lumière
 			_lueurs = _chronique.fetes.lueurs(_antennes.toits, _chronique.fetes.NUIT)
 			_lueurs.self_modulate.a = 0.0
 			ville.add_child(_lueurs)
@@ -1444,10 +1448,12 @@ func _la_lune(delta: float) -> void:
 	_nuit_t += delta
 	var fini: bool = _nuit_t > NUIT_DUREE or not decors.has("lune") or not Jeu.fondee() or _croissance.tau_force >= 0.0
 	_nuit = move_toward(_nuit, 0.0 if fini else 1.0, delta / 4.0)
-	monde.modulate = LUMIERES[saison].lerp(_chronique.fetes.NUIT, smoothstep(0.0, 1.0, _nuit))
+	_jour = _jour.lerp(LUMIERES[saison], minf(1.0, delta))
+	monde.modulate = _jour.lerp(_chronique.fetes.NUIT, smoothstep(0.0, 1.0, _nuit))
 	_lueurs.self_modulate.a = smoothstep(0.35, 1.0, _nuit)
 	if fini and _nuit <= 0.0:
 		_nuit_t = -1.0
+		monde.modulate = LUMIERES[saison]
 		_lueurs.queue_free()
 		_lueurs = null
 		for h in _mobilier.halos:
