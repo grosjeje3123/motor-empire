@@ -1,6 +1,6 @@
 # Motor Empire 0.8 et 0.9 — notes pour la relecture et la session de test
 
-État au 1er janvier 2027, version 0.18-alpha5. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 42.
+État au 1er janvier 2027, version 0.18-alpha6. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 42.
 
 ## Ce que la 0.8 ajoute
 
@@ -19,9 +19,11 @@ partie de onze ans.
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
 
-## Ce que la 0.18a5 apporte : comprendre, prévenir, savourer
+## Ce que la 0.18a5 et la 0.18a6 apportent : comprendre, prévenir, savourer
 
-Réponse à l'audit GPT de la 0.18a4.
+Réponse à l'audit GPT de la 0.18a4. La 0.18a6 corrige deux défauts trouvés dans la 0.18a5 en la faisant jouer seule pendant des dizaines
+de parties : la page d'une voiture qui fait carrière revenait après chaque restylage, et le nom proposé pour la remplaçante d'une
+voiture restylée pouvait déjà être pris.
 
 **Deux défauts corrigés.**
 - « Dessiner sa remplaçante » ouvre le bureau d'études sur la voiture à remplacer : carrosserie, moteur, finition, équipements, ligne et
@@ -45,7 +47,7 @@ la part de recherche et celle qu'il fallait. Un petit changement de prix ne dép
 successeur qu'on voit.
 
 **Les réussites ont leur une** : un concurrent dépassé ou tombé, la première place, un succès dès la sortie, une voiture qui fait
-carrière, ses adieux, les clients revenus après une panne, la fin des pertes.
+carrière, ses adieux, les clients revenus après une panne, la fin des pertes. Chacune se raconte une fois.
 
 ## Ce que la 0.18a4 apporte : voir venir les années 60
 

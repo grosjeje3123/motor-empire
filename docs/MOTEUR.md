@@ -825,7 +825,7 @@ de réputation, nouveauté hors de prix −0,14 trois trimestres. `World.salon` 
 **Patrons** (`jeu/rivaux.gd`). Réactions du trimestre, sans effet sur les comptes ; mémoire dans `Jeu.voix`.
 **Couleurs** (`Jeu.couleurs_venues`). Bellandi et Kessler prennent une livrée de rechange à moins de 10 points d'écart (OKLab).
 
-## 42. Causes des ventes, tirage de la panne, réussites (0.18a5)
+## 42. Causes des ventes, tirage de la panne, réussites (0.18a5, 0.18a6)
 
 **Les causes d'un mouvement** (`jeu/explication.gd`). `effets(jeu)`, lu juste avant de jouer le trimestre, donne les ventes prévues avec
 et sans chaque chose qui passe : sa propre panne (attrait de la conduite et de la fuite, réputation pas encore revenue), la panne d'un
@@ -845,6 +845,8 @@ génération suivante ; bandeau permanent. Le lien tient au nom (`releve`) et à
 en contour. Trait rouge : `E.break_even` rapporté aux ventes de chaque voiture.
 
 **Les réussites** (`jeu/triomphes.gd`) : huit sujets, une page au plus tous les trois trimestres, mémoire dans `Jeu.records`
-(« triomphe:… »). Aucun effet sur les comptes.
+(« triomphe:… », sous le nom d'origine de la voiture : un restylage ne la fait pas recommencer). Aucun effet sur les comptes.
+
+**Noms.** Une voiture dont le nom d'origine finit par un chiffre romain prend « phase II » à son restylage (« Junior II phase II »).
 
 **L'assemblée** : `Jeu._assemblee` rend un compte chaque décembre à partir de 1961, versement ou non ; `principal.mot_assemblee` le raconte.

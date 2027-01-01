@@ -237,13 +237,15 @@ func _nom_du_projet() -> String:
 	var m = _a_remplacer()
 	if m == null:
 		return _nom_libre(NOMS[body])
-	var mots: PackedStringArray = String(m.name).split(" ")
+	var mots: PackedStringArray = String(m.base_name if m.base_name != "" else m.name).split(" ")
 	var rang := 1
 	if mots.size() > 1 and GENERATIONS.has(mots[-1]):
 		rang = GENERATIONS.find(mots[-1]) + 1
 		mots.remove_at(mots.size() - 1)
+	elif not String(mots[-1]).is_valid_int():
+		rang = maxi(1, m.generation)            # restylée, la Junior s'appelle déjà « Junior II »
 	var base := " ".join(mots)
-	var pris: Array = Jeu.joueur.models.map(func(x): return x.name)
+	var pris: Array = Jeu.joueur.models.map(func(x): return x.name) + Jeu.joueur.models.map(func(x): return x.base_name)
 	for k in range(rang, GENERATIONS.size()):
 		if not pris.has("%s %s" % [base, GENERATIONS[k]]):
 			return "%s %s" % [base, GENERATIONS[k]]

@@ -1,4 +1,4 @@
-# Motor Empire — 1950-1960 (démonstration) et 1950-1975 (jeu complet), Godot 4.4, version 0.18-alpha5
+# Motor Empire — 1950-1960 (démonstration) et 1950-1975 (jeu complet), Godot 4.4, version 0.18-alpha6
 
 Jeu de gestion de constructeur automobile, successeur spirituel de *Car Tycoon*.
 Wild Minerva Studio, nom de travail.

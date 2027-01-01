@@ -3,7 +3,7 @@
 # qu'ils en disent, et les chiffres de l'affaire : un concurrent dépassé ou tombé, la première place, un succès dès la sortie, une
 # voiture qui fait carrière, ses adieux, la fin des pertes, les clients revenus après une panne.
 # Rien ne change aux comptes. Une page au plus tous les trois trimestres (la première place et la chute d'un rival passent
-# toujours) ; chaque réussite ne se raconte qu'une fois : Jeu.records garde « triomphe:<clé> ».
+# toujours) ; une dizaine par partie complète (mesuré par outils/joueur_applique.gd) ; chaque réussite ne se raconte qu'une fois : Jeu.records garde « triomphe:<clé> ».
 extends RefCounted
 
 const D = preload("res://moteur/D.gd")
@@ -12,7 +12,8 @@ const Fmt = preload("res://moteur/fmt.gd")
 const Rivaux = preload("res://jeu/rivaux.gd")
 
 const ECART := 3                     # trimestres entre deux pages
-const CARRIERE := [2500, 5000, 10000, 20000, 40000]
+const INSTALLE := 12                 # avant la quatrième année, les rangs bougent pour un rien
+const CARRIERE := [2500, 5000, 10000, 20000, 40000]      # 2 500 : pour la première voiture de la maison qui y arrive
 ## Les photos de reportage, quand elles existent (assets/presse/triomphe_<sujet>.jpg), et leur légende. Sans elles, la page montre la
 ## voiture, ou le patron tombé.
 const LEGENDES := {"chute": "Devant les grilles, lundi matin.", "tete": "À la concession du centre, vendredi soir.", "retour": "Devant la concession, samedi matin.", "rouge": "À la comptabilité, le soir de la clôture."}
@@ -50,6 +51,11 @@ static func chercher(jeu, avant: Dictionary, apres: Dictionary, rangs_avant: Dic
 			jeu.records["triomphe:" + String(x["cle"])] = [int(x.get("seuil", 1)), w.t, w.t]
 			return x
 	return {}
+
+
+## Le nom d'une voiture sans ses phases : restylée, la Junior reste la Junior.
+static func _nom(m) -> String:
+	return m.base_name if m.base_name != "" else m.name
 
 
 static func _deja(jeu, cle: String) -> bool:
@@ -109,9 +115,9 @@ static func _parc_de(jeu, c) -> int:
 	return int(round(n))
 
 
-static func _tete(jeu, _avant: Dictionary, _apres: Dictionary, ra: Dictionary, rb: Dictionary) -> Dictionary:
+static func _tete(jeu, _avant: Dictionary, _apres: Dictionary, _ra: Dictionary, rb: Dictionary) -> Dictionary:
 	var moi = jeu.joueur
-	if int(rb.get(moi.name, 9)) != 1 or int(ra.get(moi.name, 9)) == 1 or _deja(jeu, "tete") or rb.size() < 2:
+	if jeu.world.t < INSTALLE or int(rb.get(moi.name, 9)) != 1 or _deja(jeu, "tete") or rb.size() < 2:
 		return {}
 	var second = null
 	for c in jeu.world.active():
@@ -130,6 +136,8 @@ static func _tete(jeu, _avant: Dictionary, _apres: Dictionary, ra: Dictionary, r
 
 static func _depasse(jeu, _avant: Dictionary, _apres: Dictionary, ra: Dictionary, rb: Dictionary) -> Dictionary:
 	var moi = jeu.joueur
+	if jeu.world.t < INSTALLE:
+		return {}
 	for c in jeu.world.active():
 		if c == moi or not Rivaux.PATRONS.has(c.name) or not ra.has(c.name) or not rb.has(c.name) or _deja(jeu, "passe:" + c.name):
 			continue
@@ -161,65 +169,71 @@ static func _face_a(jeu, c) -> Dictionary:
 
 
 # ----------------------------------------------------------------------------- les voitures
-## Une voiture neuve (un an au plus) que personne ne bat en ville.
+## Une voiture neuve (un an au plus) que personne ne bat en ville, ou dans sa catégorie (une fois par catégorie).
 static func _succes(jeu, _avant: Dictionary, apres: Dictionary, _ra: Dictionary, _rb: Dictionary) -> Dictionary:
 	var moi = jeu.joueur
 	for m in moi.active_models():
-		if m.q_on_sale > 4 or jeu.world.t - m.launch_t > 8 or _deja(jeu, "succes:" + m.name) or not (apres["modeles"] as Dictionary).has(m.name):
+		if m.q_on_sale > 4 or jeu.world.t - m.launch_t > 8 or not (apres["modeles"] as Dictionary).has(m.name):
 			continue
 		var n := int(apres["modeles"][m.name]["sold"])
-		var dauphin := {}
-		for k in apres["rivaux"]:
-			if dauphin.is_empty() or int(apres["rivaux"][k]["sold"]) > int(dauphin["sold"]):
-				dauphin = apres["rivaux"][k]
-		if n < 25 or dauphin.is_empty() or int(dauphin["sold"]) >= n or int(dauphin["sold"]) <= 0:
-			continue
-		if (apres["modeles"] as Dictionary).keys().any(func(k): return int(apres["modeles"][k]["sold"]) > n):
-			continue
-		var d := "%s %s" % [Rivaux._sans(dauphin["nom"], dauphin["qui"]), Fmt.de(dauphin["qui"])]
-		return {"cle": "succes:" + m.name, "titre": "On se dispute la %s" % m.name, "chapeau": "%s depuis sa sortie, et la voilà en tête des ventes de la ville." % {1: "Un trimestre", 2: "Six mois", 3: "Neuf mois"}.get(m.q_on_sale, "Un an"),
-			"article": "Les vendeurs ne finissent plus leurs phrases : on signe avant. %d %s livrées ce trimestre, devant la %s (%d). Les voisins se penchent aux fenêtres, les enfants la reconnaissent au bruit, et l'on commence à dire « une %s » comme on dit « une voiture »." % [n, m.name, d, int(dauphin["sold"]), m.name],
-			"modele": m.name, "rival": dauphin["qui"] if BATTU.has(dauphin["qui"]) else "", "mot_rival": String(BATTU.get(dauphin["qui"], "")).format({"voiture": m.name}), "qui": "concessionnaire",
-			"mot": "J'ai vendu celle de la vitrine. Et puis celle du patron. Il m'en faut d'autres.",
-			"chiffres": [["Vendues ce trimestre", "%d" % n], ["Sa première poursuivante", "%s, %d" % [d, int(dauphin["sold"])]], ["Prix", Fmt.money(m.price)]],
-			"legende": "La %s, photographiée devant la concession." % m.name, "ecran": "production", "bouton": "Voir la production"}
+		for partout in [true, false]:
+			var cle: String = "succes:" + (_nom(m) if partout else String(m.spec.body))
+			if _deja(jeu, cle) or _deja(jeu, "succes:" + _nom(m)):
+				continue
+			var dauphin := {}
+			for k in apres["rivaux"]:
+				if (partout or apres["rivaux"][k]["corps"] == m.spec.body) and (dauphin.is_empty() or int(apres["rivaux"][k]["sold"]) > int(dauphin["sold"])):
+					dauphin = apres["rivaux"][k]
+			if dauphin.is_empty() or int(dauphin["sold"]) < 5 or n < 25 or n <= int(dauphin["sold"]) * (1.0 if partout else 1.2):
+				continue
+			if partout and (apres["modeles"] as Dictionary).keys().any(func(k): return int(apres["modeles"][k]["sold"]) > n):
+				continue
+			var d := "%s %s" % [Rivaux._sans(dauphin["nom"], dauphin["qui"]), Fmt.de(dauphin["qui"])]
+			var depuis: String = {1: "Un trimestre", 2: "Six mois", 3: "Neuf mois"}.get(m.q_on_sale, "Un an")
+			return {"cle": cle, "titre": "On se dispute la %s" % _nom(m), "chapeau": ("%s depuis sa sortie, et la voilà en tête des ventes de la ville." if partout else "%s depuis sa sortie, et plus personne ne la bat dans sa catégorie.") % depuis,
+				"article": "Les vendeurs ne finissent plus leurs phrases : on signe avant. %d exemplaires livrés ce trimestre, devant la %s (%d). Les voisins se penchent aux fenêtres, les enfants la reconnaissent au bruit, et l'on commence à dire « une %s » comme on dit « une voiture »." % [n, d, int(dauphin["sold"]), _nom(m)],
+				"modele": m.name, "rival": dauphin["qui"] if BATTU.has(dauphin["qui"]) else "", "mot_rival": String(BATTU.get(dauphin["qui"], "")).format({"voiture": _nom(m)}), "qui": "concessionnaire",
+				"mot": "J'ai vendu celle de la vitrine. Et puis celle du patron. Il m'en faut d'autres.",
+				"chiffres": [["Vendues ce trimestre", "%d" % n], ["Sa première poursuivante", "%s, %d" % [d, int(dauphin["sold"])]], ["Prix", Fmt.money(m.price)]],
+				"legende": "La %s, photographiée devant la concession." % _nom(m), "ecran": "production", "bouton": "Voir la production"}
 	return {}
 
 
 static func _carriere(jeu, _avant: Dictionary, _apres: Dictionary, _ra: Dictionary, _rb: Dictionary) -> Dictionary:
 	for m in jeu.joueur.active_models():
-		var vu := int((jeu.records.get("triomphe:carriere:" + m.name, [0]) as Array)[0])
+		var vu := int((jeu.records.get("triomphe:carriere:" + _nom(m), [0]) as Array)[0])
 		var seuil := 0
 		for s in CARRIERE:
-			if m.sold_total >= s and s > vu:
+			if m.sold_total >= s and s > vu and (s > CARRIERE[0] or not jeu.records.keys().any(func(k): return String(k).begins_with("triomphe:carriere:"))):
 				seuil = s
 		if seuil == 0:
 			continue
 		var ans: int = maxi(1, (jeu.world.t - m.launch_t) / 4)
-		return {"cle": "carriere:" + m.name, "seuil": seuil, "titre": "%s %s" % [EN_LETTRES[seuil], m.name], "chapeau": "%d ans de carrière, et elle fait maintenant partie de la rue." % ans if ans > 1 else "Un an de carrière, et elle fait déjà partie de la rue.",
+		return {"cle": "carriere:" + _nom(m), "seuil": seuil, "titre": "%s %s" % [EN_LETTRES[seuil], _nom(m)], "chapeau": "%d ans de carrière, et elle fait maintenant partie de la rue." % ans if ans > 1 else "Un an de carrière, et elle fait déjà partie de la rue.",
 			"article": "Le médecin en a une, le boulanger aussi, et celle de l'instituteur attend toujours devant l'école. On la prête au cousin, on la revend au voisin. À l'usine, les plus anciens disent qu'ils pourraient la monter les yeux fermés ; le directeur préfère qu'ils les gardent ouverts.",
 			"modele": m.name, "rival": "", "mot_rival": "", "qui": "directeur_usine",
 			"mot": "Les gars ont écrit le numéro à la craie sur le capot. Le client a demandé qu'on le laisse.",
 			"chiffres": [["Vendues depuis %d" % (D.START_YEAR + m.launch_t / 4), Fmt.entier(m.sold_total)], ["Encore en circulation en ville", "environ %s" % Fmt.entier(en_circulation(jeu, m))], _gagne(m)],
-			"legende": "La %s numéro %s, à la sortie des ateliers." % [m.name, Fmt.entier(seuil)], "ecran": "catalogue", "bouton": "Voir la gamme"}
+			"legende": "La %s numéro %s, à la sortie des ateliers." % [_nom(m), Fmt.entier(seuil)], "ecran": "catalogue", "bouton": "Voir la gamme"}
 	return {}
 
 
-## Une voiture qui a compté s'en va : quatre ans de carrière au moins, et mille cinq cents exemplaires.
+## Une voiture qui a compté s'en va : cinq ans de carrière et quatre mille exemplaires, ou la toute première de la maison.
 static func _adieu(jeu, avant: Dictionary, _apres: Dictionary, _ra: Dictionary, _rb: Dictionary) -> Dictionary:
 	for m in jeu.joueur.models:
-		if not m.retired or m.sold_total < 1500 or jeu.world.t - m.launch_t < 16 or _deja(jeu, "adieu:" + m.name) or not (avant["modeles"] as Dictionary).has(m.name):
+		var premiere: bool = m == jeu.joueur.models[0]
+		if not m.retired or m.sold_total < (1000 if premiere else 4000) or jeu.world.t - m.launch_t < (12 if premiere else 20) or _deja(jeu, "adieu:" + _nom(m)) or not (avant["modeles"] as Dictionary).has(m.name):
 			continue
 		var suite = null
 		for x in jeu.joueur.active_models():
 			if x.replaces == m or (x.spec.body == m.spec.body and jeu.world.t - x.launch_t <= 1):
 				suite = x
-		return {"cle": "adieu:" + m.name, "titre": "La dernière %s" % m.name, "chapeau": "Sortie en %d, elle quitte la chaîne. Elle ne quittera pas la rue de sitôt." % (D.START_YEAR + m.launch_t / 4),
-			"article": "La chaîne s'est arrêtée une minute, ce qui n'arrive jamais. On a laissé passer la dernière %s, puis on a remis en route%s. Dehors, la première de la série roule encore : son propriétaire est venu la garer devant la grille." % [m.name, " : la %s attendait derrière" % suite.name if suite != null else ""],
+		return {"cle": "adieu:" + _nom(m), "titre": "La dernière %s" % _nom(m), "chapeau": ("C'était la première voiture de la maison. Sortie en %d, elle quitte la chaîne." if premiere else "Sortie en %d, elle quitte la chaîne. Elle ne quittera pas la rue de sitôt.") % (D.START_YEAR + m.launch_t / 4),
+			"article": "La chaîne s'est arrêtée une minute, ce qui n'arrive jamais. On a laissé passer la dernière %s, puis on a remis en route%s. Dehors, la première de la série roule encore : son propriétaire est venu la garer devant la grille." % [_nom(m), " : la %s attendait derrière" % suite.name if suite != null else ""],
 			"modele": m.name, "rival": "", "mot_rival": "", "qui": "styliste",
 			"mot": "J'en connais chaque courbe. Je vais faire semblant d'être triste pour qu'on ne voie pas que je le suis.",
 			"chiffres": [["Sa carrière", "%d à %d" % [D.START_YEAR + m.launch_t / 4, jeu.world.year()]], ["Vendues", Fmt.entier(m.sold_total)], ["Encore en circulation en ville", "environ %s" % Fmt.entier(en_circulation(jeu, m))], _gagne(m)],
-			"legende": "La dernière %s, signée par tout l'atelier." % m.name, "ecran": "catalogue", "bouton": "Voir la gamme"}
+			"legende": "La dernière %s, signée par tout l'atelier." % _nom(m), "ecran": "catalogue", "bouton": "Voir la gamme"}
 	return {}
 
 

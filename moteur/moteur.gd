@@ -1281,7 +1281,8 @@ static func finish_modernization(world: T.World, comp: T.Company, m: T.Model) ->
 		m.generation += 1
 		var phase := "I".repeat(m.generation)
 		var last_char := m.base_name.right(1)
-		m.name = ("%s phase %s" if last_char.is_valid_int() else "%s %s") % [m.base_name, phase]
+		# 0.18a6 : « Junior II » restylée devient « Junior II phase II », et non « Junior II II »
+		m.name = ("%s phase %s" if last_char.is_valid_int() or m.base_name.get_slice(" ", m.base_name.get_slice_count(" ") - 1) in ["II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"] else "%s %s") % [m.base_name, phase]
 	log_version(world, m)
 	m.versions[-1]["t"] = world.t + 1
 	var what := "restylé" if job["restyle"] else "remotorisé"

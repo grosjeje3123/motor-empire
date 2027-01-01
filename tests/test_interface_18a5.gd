@@ -96,6 +96,27 @@ func _essai() -> void:
 	var j2 = moi.active_models().filter(func(m): return m.name == jr.name + " II")[0]
 	co.remplacer(j2)
 	_verifier(co.nom == "Junior III", "la suivante s'appellera %s" % co.nom)
+	j2.generation = 2                              # restylée
+	j2.name = "Junior II phase II"
+	co.remplacer(j2)
+	_verifier(co.nom == "Junior III", "même restylée : %s" % co.nom)
+	j2.generation = 1
+	j2.name = "Junior II"
+	var fa = moi.active_models().filter(func(m): return m.spec.body == "break")[0]
+	var nf: String = fa.name
+	fa.generation = 2
+	fa.name = nf + " II"
+	co.remplacer(fa)
+	_verifier(co.nom == nf + " III", "une voiture restylée porte déjà le II : sa remplaçante s'appellera %s" % co.nom)
+	fa.generation = 1
+	fa.name = nf
+	moi.cash = 9000000.0
+	jeu.commande({"cmd": "modernize_model", "model": moi.models.find(j2), "restyle": true}, false)
+	_verifier(j2.pending != null, "la Junior II est au restylage")
+	await _jouer(w.t + 3)
+	_verifier(j2.name == "Junior II phase II", "restylée, elle s'appelle %s" % j2.name)
+	j2.name = "Junior II"
+	j2.generation = 1
 	p._fenetre_de("")
 	p.aller("ville")
 
@@ -280,6 +301,15 @@ func _gloires(w, moi) -> void:
 	var meme := {moi.name: 1, autres[0].name: 2, autres[1].name: 3}
 	x = Tr._carriere(jeu, av, av, meme, meme)
 	_verifier(x.get("seuil", 0) == 2500, x.get("titre", ""))
+	jeu.records["triomphe:carriere:" + m.name] = [2500, w.t, w.t]
+	var nom_m: String = m.name
+	m.base_name = nom_m
+	m.name = nom_m + " II"
+	_verifier(Tr._carriere(jeu, av, av, meme, meme).is_empty(), "restylée, la même voiture ne refait pas la une")
+	m.sold_total = 5100
+	_verifier(Tr._carriere(jeu, av, av, meme, meme).get("titre", "") == "Cinq mille " + nom_m, "les cinq mille, sous son nom")
+	m.name = nom_m
+	m.sold_total = 2600
 	p.triomphe(x)
 	await _attendre(4)
 	await _photo("12_carriere")
@@ -291,6 +321,7 @@ func _gloires(w, moi) -> void:
 	jr.sold_total = 3200
 	var av2: Dictionary = av.duplicate(true)
 	av2["modeles"]["Junior"] = {"sold": 12}
+	jr.sold_total = 4200
 	x = Tr._adieu(jeu, av2, av, meme, meme)
 	_verifier(x.get("titre", "") == "La dernière Junior", x.get("chapeau", "rien"))
 	p.triomphe(x)
