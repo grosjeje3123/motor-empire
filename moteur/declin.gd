@@ -141,23 +141,42 @@ static func gamme(world: T.World, c: T.Company, annees := 5) -> Array:
 	return out
 
 
-## Une voiture encore à l'étude, mise en vente aujourd'hui à ce prix, à la place de celles de `sans` : ce qu'elle vendrait, année
-## après année, et ce qui la fera vieillir. {"ventes": [aujourd'hui, dans 1 an, …], "causes": [[clé, part]…], "perte": dans trois ans}
-static func projet(world: T.World, c: T.Company, spec: T.Spec, prix: float, sans: Array = [], annees := 4) -> Dictionary:
-	var v := []
-	for a in annees + 1:
-		v.append(float(prevoir(world, c, a * 4, [[spec, prix]], sans)[0].get("x0", 0.0)))
-	return {"ventes": v, "causes": _rangees(baisse(world, c, _essai(spec, prix, world.t), 12)["causes"]), "perte": 1.0 - v[mini(3, annees)] / maxf(1.0, v[0])}
+## Une voiture encore à l'étude, mise en vente aujourd'hui à ce prix, à la place de celles de `sans` : ses ventes aujourd'hui et
+## dans trois ans, la part perdue et ce qui la fera vieillir, et ce qu'elle rapporterait de plus par trimestre, en moyenne sur
+## ces trois ans, par rapport à ne rien faire. Celle qu'elle remplace aurait perdu des clients entre-temps : comparer aux
+## seules ventes d'aujourd'hui faisait dire « jamais remboursée » d'une remplaçante qui sauvait la maison.
+## {"v0", "v3", "perte", "causes": [[clé, part]…], "gain"}. Deux prévisions ; celles de la gamme actuelle sont gardées.
+static func projet(world: T.World, c: T.Company, spec: T.Spec, prix: float, sans: Array = []) -> Dictionary:
+	var p0 := prevoir(world, c, 0, [[spec, prix]], sans)
+	var p3 := prevoir(world, c, 12, [[spec, prix]], sans)
+	var b := _sans_rien_faire(world, c)
+	var v0 := float(p0[0].get("x0", 0.0))
+	var v3 := float(p3[0].get("x0", 0.0))
+	return {"v0": v0, "v3": v3, "perte": 1.0 - v3 / maxf(1.0, v0), "causes": _rangees(baisse(world, c, _essai(spec, prix, world.t), 12)["causes"]),
+			"gain": (float(p0[1]) + float(p3[1]) - float(b[0]) - float(b[1])) / 2.0}
 
 
-## Ce qu'une voiture nouvelle rapporterait de plus par trimestre, en moyenne sur trois ans, par rapport à ne rien faire. Celle
-## qu'elle remplace aurait perdu des clients entre-temps : comparer aux seules ventes d'aujourd'hui faisait dire « jamais
-## remboursée » d'une remplaçante qui sauvait la maison.
 static func gain_moyen(world: T.World, c: T.Company, spec: T.Spec, prix: float, sans: Array = []) -> float:
-	var tot := 0.0
-	for h in [0, 6, 12]:
-		tot += float(prevoir(world, c, h, [[spec, prix]], sans)[1]) - float(prevoir(world, c, h)[1])
-	return tot / 3.0
+	return projet(world, c, spec, prix, sans)["gain"]
+
+
+static var _base := {}
+
+
+## La marge de la gamme telle qu'elle est, aujourd'hui et dans trois ans.
+static func _sans_rien_faire(world: T.World, c: T.Company) -> Array:
+	var cle := _etat(world, c)
+	if _base.get("cle", []) != cle:
+		_base = {"cle": cle, "x": [prevoir(world, c, 0)[1], prevoir(world, c, 12)[1]]}
+	return _base["x"]
+
+
+## Ce dont dépendent les prévisions d'une maison pendant un trimestre.
+static func _etat(w: T.World, c: T.Company) -> Array:
+	var cle := [w.get_instance_id(), w.t, c.dealers.size(), c.techs.size(), c.in_dev().size(), c.campagnes.size(), c.endurance, snappedf(c.reputation, 0.1), snappedf(c.awareness, 0.001), str(c.halls).hash()]
+	for m in c.active_models():
+		cle.append_array([m.name, m.price, m.q_style, m.pending != null, m.salon.size()])
+	return cle
 
 
 ## La carrosserie qui manque au catalogue, quand la caisse le permet et qu'elle se rembourse (étude et places d'usine) avant
@@ -179,10 +198,6 @@ static func carrosserie_de_plus(world: T.World, c: T.Company) -> Dictionary:
 		return {}
 	var spec: T.Spec = f[1]
 	var prix: float = f[2]
-	var mieux := plus_durable(world, c, spec, prix)
-	if not mieux.is_empty():
-		spec = E.make_spec(spec.body, mieux["engine"], mieux["finish"], spec.options, spec.passive, spec.ligne)
-		prix = mieux["prix"]
 	var gain := gain_moyen(world, c, spec, prix)
 	var unites: float = D.psum(E.forecast(world, c, null, null, [[spec, prix]])[0].values())
 	var places: int = int(ceil(maxf(0.0, 1.1 * unites - c.capacity - c.pending_capacity) / 50.0)) * 50
@@ -233,7 +248,8 @@ static func modernisation(world: T.World, c: T.Company, m: T.Model) -> Dictionar
 	var ici := (v0 + v2) / 2.0 * E.unit_margin(m.price, m.spec, c, world, m.cum_prod, m.q_mature)
 	var cout_ici := E.unit_cost(m.spec, c, world, m.cum_prod)
 	var best := {}
-	for f in D.FINISHES:
+	var rangs: Array = D.FINISHES.keys()
+	for f in rangs.slice(rangs.find(m.spec.finish)):          # on ne rajeunit pas une voiture en l'appauvrissant
 		for k in D.BODIES[m.spec.body].engines:
 			if k != m.spec.engine and world.an_moteur(k) > world.year():
 				continue
@@ -268,9 +284,7 @@ static var _memo := {}
 
 ## La même chose, calculée une fois par état de la partie (les écrans la redemandent à chaque dessin).
 static func gamme_memo(w: T.World, c: T.Company) -> Array:
-	var cle := [w.get_instance_id(), w.t, c.dealers.size(), c.techs.size(), c.in_dev().size()]
-	for m in c.active_models():
-		cle.append_array([m.name, m.price, m.q_style, m.pending != null, m.salon.size()])
+	var cle := _etat(w, c)
 	if _memo.get("cle", []) != cle:
 		_memo = {"cle": cle, "l": gamme(w, c)}
 	return _memo["l"]

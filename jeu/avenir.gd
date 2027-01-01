@@ -30,8 +30,8 @@ static func contenu(principal, conseil: bool, large: float) -> VBoxContainer:
 	var dix: int = 60 if w.t < 52 else 70
 	v.add_child(U.titre("Conseil de direction : préparer les années %d" % dix if conseil else "L'avenir de la gamme", 28, S.BORDEAUX))
 	v.add_child(principal._parole("directrice", _mot(w, c, l, conseil), 16, 84, large - 130.0))
-	for x in l:
-		v.add_child(_voiture(principal, w, c, x))
+	for k in l.size():
+		v.add_child(_voiture(principal, w, c, l[k], k))
 	if l.is_empty():
 		v.add_child(U.texte("Aucune voiture en vente pour l'instant.", 16))
 	var note := U.texte("[color=#6b5d4f]Ventes attendues par trimestre, en début d'année, avec vos prix d'aujourd'hui%s.[/color]" % (", en comptant ce que les concurrents prennent d'habitude à une gamme qui ne bouge pas" if Dc.concurrence(w, 4) < 1.0 else ""), 14)
@@ -66,7 +66,7 @@ static func _mot(w: T.World, c: T.Company, l: Array, conseil: bool) -> String:
 	return t
 
 
-static func _voiture(principal, w: T.World, c: T.Company, x: Dictionary) -> Control:
+static func _voiture(principal, w: T.World, c: T.Company, x: Dictionary, rang: int) -> Control:
 	var m: T.Model = x["m"]
 	var pn := U.panneau(S.PAPIER_CLAIR, 12)
 	pn.set_meta("avenir", m.name)
@@ -98,20 +98,7 @@ static func _voiture(principal, w: T.World, c: T.Company, x: Dictionary) -> Cont
 		act.add_child(U.texte("[color=#2f6b45][b]%s en cours, encore %d trimestre%s.[/b][/color]" % ["Restylage" if m.pending["restyle"] else "Nouveau moteur", int(m.pending["left"]), "s" if int(m.pending["left"]) > 1 else ""], 16))
 	else:
 		var i: int = c.models.find(m)
-		var mo := Dc.modernisation(w, c, m)
-		if not mo.is_empty():
-			var quoi := []
-			if mo["finish"] != m.spec.finish:
-				quoi.append("finition %s" % D.FINISHES[mo["finish"]].name)
-			if mo["engine"] != "":
-				quoi.append(D.ENGINES[mo["engine"]].name)
-			var b := U.bouton("%s, %s\n%d ventes dans deux ans au lieu de %d" % ["Moderniser : " + ", ".join(quoi) if not quoi.is_empty() else "Restyler la ligne", Fmt.money_short(mo["cout"]), int(round(mo["ventes"])), int(round(mo["sans"]))], func():
-				principal.fermer_fenetres()
-				principal.aller("catalogue")
-				principal.ecrans["catalogue"]._moderniser(i, mo), "Le tiers environ du prix d'une remplaçante, deux trimestres de travaux. La fenêtre s'ouvre avec ce réglage ; vous le changez comme vous voulez.", 16)
-			b.set_meta("avenir_restyle", m.name)
-			b.custom_minimum_size.y = 62
-			act.add_child(b)
+		_proposer.call_deferred(principal, act, m, i, rang)
 		var b3 := U.bouton("Dessiner sa remplaçante", func():
 			principal.fermer_fenetres()
 			principal.aller("conception"), "Le bureau d'études : une voiture de même carrosserie prend la place de l'ancienne à sa sortie.", 16)
@@ -126,6 +113,32 @@ static func _voiture(principal, w: T.World, c: T.Company, x: Dictionary) -> Cont
 	gr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h.add_child(gr)
 	return pn
+
+
+## La modernisation qui se rembourse, cherchée une voiture par image : la fenêtre s'ouvre tout de suite, les boutons suivent.
+static func _proposer(principal, act: Container, m: T.Model, i: int, rang: int) -> void:
+	for _k in 2 + 2 * rang:
+		if not is_instance_valid(act) or not act.is_inside_tree():
+			return
+		await act.get_tree().process_frame
+	if not is_instance_valid(act) or not Jeu.joueur.active_models().has(m):
+		return
+	var mo := Dc.modernisation(Jeu.world, Jeu.joueur, m)
+	if mo.is_empty():
+		return
+	var quoi := []
+	if mo["finish"] != m.spec.finish:
+		quoi.append("finition %s" % D.FINISHES[mo["finish"]].name)
+	if mo["engine"] != "":
+		quoi.append(D.ENGINES[mo["engine"]].name)
+	var b := U.bouton("%s, %s\n%d ventes dans deux ans au lieu de %d" % ["Moderniser : " + ", ".join(quoi) if not quoi.is_empty() else "Restyler la ligne", Fmt.money_short(mo["cout"]), int(round(mo["ventes"])), int(round(mo["sans"]))], func():
+		principal.fermer_fenetres()
+		principal.aller("catalogue")
+		principal.ecrans["catalogue"]._moderniser(i, mo), "Le tiers environ du prix d'une remplaçante, deux trimestres de travaux. La fenêtre s'ouvre avec ce réglage ; vous le changez comme vous voulez.", 16)
+	b.set_meta("avenir_restyle", m.name)
+	b.custom_minimum_size.y = 62
+	act.add_child(b)
+	act.move_child(b, 0)
 
 
 ## Ce que l'époque va demander (les règles du marché, en clair), et ce qui est déjà prêt.

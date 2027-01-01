@@ -84,7 +84,7 @@ func _essais() -> void:
 	w.t = 47                                     # fin 1961 : la finition Économique se vend mieux aujourd'hui, la Standard dure
 	var pe := Dc.projet(w, moi, eco, 4560.0, [m])
 	var ps := Dc.projet(w, moi, std, 5010.0, [m])
-	_verifier(pe["perte"] > ps["perte"] and moi.models.size() == nm, "fin 1961, une citadine économique perd %d %% de ses clients en trois ans, une Standard %d %%" % [int(100 * pe["perte"]), int(100 * ps["perte"])])
+	_verifier(pe["v3"] < pe["v0"] and pe["perte"] > ps["perte"] and moi.models.size() == nm, "fin 1961, une citadine économique perd %d %% de ses clients en trois ans, une Standard %d %%" % [int(100 * pe["perte"]), int(100 * ps["perte"])])
 	var pd := Dc.plus_durable(w, moi, eco, 4560.0, [m])
 	_verifier(pd.is_empty() or float(pd["gain"]) > 0.0, "un choix qui dure mieux : %s" % str(pd))
 	w.t = t0

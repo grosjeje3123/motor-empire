@@ -77,13 +77,25 @@ func _essai() -> void:
 	var me: Dictionary = Dc.menacee(w, moi)
 	_verifier(not me.is_empty() and Att.liste(jeu, true).any(func(x): return x["f"] == ["avenir"]), "la voiture menacée est dans « À votre attention » : %s" % (me["m"].name if not me.is_empty() else "aucune"))
 	p._faire(["avenir"])
-	await _attendre(3)
+	await _attendre(16)
 	var br: Array = _avec_meta(p.calque_fenetres, "avenir_restyle")
 	_verifier(br.size() == (1 if not Dc.modernisation(w, moi, moi.active_models()[0]).is_empty() else 0) and _avec_meta(p.calque_fenetres, "avenir_remplacer").size() >= 1, "les gestes possibles : remplacer, et %s" % (br[0].text.replace("\n", " ") if not br.is_empty() else "pas de modernisation qui se rembourse"))
 	if not br.is_empty():
 		br[0].pressed.emit()
 		await _attendre(4)
 		_verifier("Moderniser la" in _textes(p.calque_fenetres), "le bouton ouvre la modernisation de cette voiture")
+	var part: float = D.RESTYLE_SHARE
+	D.RESTYLE_SHARE = 0.01                         # des travaux pour presque rien : la proposition doit venir
+	p.avenir()
+	await _attendre(20)
+	br = _avec_meta(p.calque_fenetres, "avenir_restyle")
+	_verifier(br.size() == 1, "une modernisation rentable est proposée : %s" % (br[0].text.replace("\n", " ") if not br.is_empty() else "non"))
+	await _photo("4b_avenir")
+	if not br.is_empty():
+		br[0].pressed.emit()
+		await _attendre(4)
+		_verifier("Moderniser la" in _textes(p.calque_fenetres), "le bouton ouvre la modernisation, déjà réglée")
+	D.RESTYLE_SHARE = part
 	p.fermer_fenetres()
 	p.aller("catalogue")
 	await _attendre(4)
@@ -105,6 +117,8 @@ func _essai() -> void:
 	await _attendre(5)
 	_verifier(_avec_meta(co, "duree").size() == 1 and "trois ans" in _textes(co), "l'étude dit ce que la voiture vendra dans trois ans")
 	_verifier("moyenne sur 3 ans" in _textes(co), "la marge en plus est celle des trois ans")
+	await create_timer(0.6).timeout
+	await _attendre(3)
 	await _photo("5b_conception")
 	var pd: Array = _avec_meta(co, "plus_durable")
 	if not pd.is_empty():

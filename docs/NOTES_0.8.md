@@ -60,7 +60,7 @@ Kessler au bleu ciel si vous roulez en ocre.
 **Peut-on tenir jusqu'en 1975 ?** Oui, en difficulté normale, à condition de se servir des écrans. Un joueur simulé qui renouvelle sa
 gamme, agrandit, cherche et fait de la réclame a tenu dans les 6 villes essayées, avec ou sans les nouveaux conseils. En les suivant, il
 vend 27 % de voitures de plus en 1968 et 49 % de plus en 1974. Il finit 3e en moyenne au lieu de 4e, jamais premier : l'automate qui
-conduit les concurrents, mis à sa place, gagne deux parties sur trois. Une maison qui ne change rien fait toujours faillite vers 1967.
+conduit les concurrents, mis à sa place, gagne deux parties sur trois. La campagne passive de l'audit fait toujours faillite en 1967.
 
 @@EQUILIBRE4@@
 

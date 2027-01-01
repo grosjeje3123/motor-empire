@@ -60,7 +60,7 @@ func _tout() -> void:
 									var sp = E.make_spec(m.spec.body, en, fi, [], c.techs.filter(func(t): return not D.TECH[t].optional if "optional" in D.TECH[t] else false), E.ligne_par_defaut(w, c))
 									var bp: Array = E.best_price(w, c, sp, null, [m])
 									var pj: Dictionary = Dc.projet(w, c, sp, bp[0], [m])
-									print("      %s %s %d F : %s marge %d  %s conf %d perf %d" % [fi, en, int(bp[0]), pj["ventes"].map(func(x): return int(x)), int(pj["ventes"][0] * E.unit_margin(bp[0], sp, c, w)), pj["causes"].map(func(x): return "%s %d" % [x[0], int(100 * x[1])]), int(sp.confort), int(sp.perf)])
+									print("      %s %s %d F : %s marge %d  %s conf %d perf %d" % [fi, en, int(bp[0]), [int(pj["v0"]), int(pj["v3"])], int(pj["v0"] * E.unit_margin(bp[0], sp, c, w)), pj["causes"].map(func(x): return "%s %d" % [x[0], int(100 * x[1])]), int(sp.confort), int(sp.perf)])
 						var mx: Dictionary = Dc.plus_durable(w, c, b[1], b[2], [m])      # le bouton « Essayer… » de l'écran d'étude
 						if not mx.is_empty():
 							b[1] = E.make_spec(b[1].body, mx["engine"], mx["finish"], b[1].options, b[1].passive, b[1].ligne)
