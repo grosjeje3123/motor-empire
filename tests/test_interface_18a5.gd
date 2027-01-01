@@ -310,6 +310,13 @@ func _gloires(w, moi) -> void:
 	_verifier(Tr._carriere(jeu, av, av, meme, meme).get("titre", "") == "Cinq mille " + nom_m, "les cinq mille, sous son nom")
 	m.name = nom_m
 	m.sold_total = 2600
+	jeu.records["triomphe:carriere:" + nom_m] = [5000, w.t, w.t]
+	var autre = moi.active_models()[-1]
+	var va: int = autre.sold_total
+	autre.sold_total = 5200
+	_verifier(Tr._carriere(jeu, av, av, meme, meme).is_empty(), "une deuxième voiture à cinq mille : déjà raconté")
+	autre.sold_total = va
+	jeu.records.erase("triomphe:carriere:" + nom_m)
 	p.triomphe(x)
 	await _attendre(4)
 	await _photo("12_carriere")

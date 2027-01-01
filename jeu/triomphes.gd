@@ -13,7 +13,7 @@ const Rivaux = preload("res://jeu/rivaux.gd")
 
 const ECART := 3                     # trimestres entre deux pages
 const INSTALLE := 12                 # avant la quatrième année, les rangs bougent pour un rien
-const CARRIERE := [2500, 5000, 10000, 20000, 40000]      # 2 500 : pour la première voiture de la maison qui y arrive
+const CARRIERE := [2500, 5000, 10000, 20000, 40000]
 ## Les photos de reportage, quand elles existent (assets/presse/triomphe_<sujet>.jpg), et leur légende. Sans elles, la page montre la
 ## voiture, ou le patron tombé.
 const LEGENDES := {"chute": "Devant les grilles, lundi matin.", "tete": "À la concession du centre, vendredi soir.", "retour": "Devant la concession, samedi matin.", "rouge": "À la comptabilité, le soir de la clôture."}
@@ -201,10 +201,13 @@ static func _succes(jeu, _avant: Dictionary, apres: Dictionary, _ra: Dictionary,
 
 static func _carriere(jeu, _avant: Dictionary, _apres: Dictionary, _ra: Dictionary, _rb: Dictionary) -> Dictionary:
 	for m in jeu.joueur.active_models():
-		var vu := int((jeu.records.get("triomphe:carriere:" + _nom(m), [0]) as Array)[0])
+		var vu := 0                          # le plus haut palier déjà raconté, toutes voitures confondues : chaque page bat la précédente
+		for k in jeu.records:
+			if String(k).begins_with("triomphe:carriere:"):
+				vu = maxi(vu, int((jeu.records[k] as Array)[0]))
 		var seuil := 0
 		for s in CARRIERE:
-			if m.sold_total >= s and s > vu and (s > CARRIERE[0] or not jeu.records.keys().any(func(k): return String(k).begins_with("triomphe:carriere:"))):
+			if m.sold_total >= s and s > vu:
 				seuil = s
 		if seuil == 0:
 			continue
@@ -218,10 +221,13 @@ static func _carriere(jeu, _avant: Dictionary, _apres: Dictionary, _ra: Dictiona
 	return {}
 
 
-## Une voiture qui a compté s'en va : cinq ans de carrière et quatre mille exemplaires, ou la toute première de la maison.
+## Une voiture qui a compté s'en va : la plus vendue de l'histoire de la maison (cinq ans de carrière, quatre mille exemplaires), ou
+## la toute première.
 static func _adieu(jeu, avant: Dictionary, _apres: Dictionary, _ra: Dictionary, _rb: Dictionary) -> Dictionary:
 	for m in jeu.joueur.models:
 		var premiere: bool = m == jeu.joueur.models[0]
+		if not premiere and jeu.joueur.models.any(func(x): return x != m and x.sold_total >= m.sold_total):
+			continue                             # seule la voiture la plus vendue de l'histoire de la maison a droit à ses adieux
 		if not m.retired or m.sold_total < (1000 if premiere else 4000) or jeu.world.t - m.launch_t < (12 if premiere else 20) or _deja(jeu, "adieu:" + _nom(m)) or not (avant["modeles"] as Dictionary).has(m.name):
 			continue
 		var suite = null
