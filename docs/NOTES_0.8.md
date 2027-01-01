@@ -59,10 +59,22 @@ Kessler au bleu ciel si vous roulez en ocre.
 
 **Peut-on tenir jusqu'en 1975 ?** Oui, en difficulté normale, à condition de se servir des écrans. Un joueur simulé qui renouvelle sa
 gamme, agrandit, cherche et fait de la réclame a tenu dans les 6 villes essayées, avec ou sans les nouveaux conseils. En les suivant, il
-vend 27 % de voitures de plus en 1968 et 49 % de plus en 1974. Il finit 3e en moyenne au lieu de 4e, jamais premier : l'automate qui
-conduit les concurrents, mis à sa place, gagne deux parties sur trois. La campagne passive de l'audit fait toujours faillite en 1967.
+vend 27 % de voitures de plus en 1968 et 49 % de plus en 1974, et finit un rang plus haut en moyenne. Il ne termine jamais premier.
+L'automate qui conduit les concurrents, mis à sa place, gagne une partie sur trois. La campagne passive de l'audit fait toujours
+faillite en 1967.
 
-@@EQUILIBRE4@@
+**Équilibre** (24 carrières automatiques jusqu'en 1975, mêmes villes et mêmes graines qu'en 0.18a3)
+
+| | 0.18a3 | 0.18a4 | Cible |
+|---|---|---|---|
+| Parties où la tête change après 1962 | 67 % | 79 % | 75 % |
+| Changements durables de premier, par partie | 2,2 | 2,6 | 2 à 5 |
+| Premier en 1955 et encore en 1975 | 46 % | 54 % | 40 à 60 % |
+| Dernier en 1955, premier en 1975 | 8 % | 21 % | 10 à 20 % |
+| Constructeurs en vie en 1975 | 4,0 | 3,9 | 3 à 5 |
+| Premier en 1975 : Minerva / Adler / Montclair | 16 / 7 / 1 | 8 / 11 / 5 | partagé |
+
+Seule nouveauté de la 0.18a4 qui agisse sur les concurrents, le Salon fait tourner les premières places.
 
 ## Ce que la 0.18a3 apporte : des crises qui font basculer le classement
 
