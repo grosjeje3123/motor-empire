@@ -98,6 +98,10 @@ var _cap_panneau: PanelContainer
 const Carriere = preload("res://jeu/carriere.gd")
 const Defis = preload("res://jeu/defis.gd")
 const Attention = preload("res://jeu/attention.gd")
+const Avenir = preload("res://jeu/avenir.gd")
+const Dc = preload("res://moteur/declin.gd")
+const Rivaux = preload("res://jeu/rivaux.gd")
+const Sl = preload("res://moteur/salon.gd")
 const Evenements = preload("res://jeu/evenements.gd")
 var stats := {}
 var bouton_suivant: Button
@@ -600,6 +604,14 @@ func _process(delta: float) -> void:
 			and not Cf.du_moment(Jeu.world, Jeu.joueur).is_empty():
 		_carrefour_vu = Jeu.world.t        # 0.15a6 : elle s'ouvre une fois, quand la voie est libre ; ensuite, la colonne de gauche la rappelle
 		carrefour()
+	if etape == "jeu" and Jeu.en_cours() and _rendez_vous_vu != Jeu.world.t and calque_fenetres.get_child_count() == 0 and not contemplation and not Jeu.finie():
+		_rendez_vous_vu = Jeu.world.t      # 0.18a4 : le conseil de 1959 et de 1966 ; le Salon, quand on y tient un stand
+		if Avenir.conseil_du_moment(Jeu.world, Jeu.joueur) and not Jeu.vus.has("conseil:%d" % Jeu.world.t):
+			Jeu.vus["conseil:%d" % Jeu.world.t] = Jeu.world.t
+			avenir(true)
+		elif Sl.ouvert(Jeu.world) and Jeu.a_un_stand() and not Jeu.vus.has("salon_vu:%d" % Jeu.world.t):
+			Jeu.vus["salon_vu:%d" % Jeu.world.t] = Jeu.world.t
+			salon()
 	if Jeu.guide_etape < 0 and not Jeu.lecons and not bandeau_guide.visible:
 		return
 	_guide_horloge += delta
@@ -2556,6 +2568,8 @@ func _rapport(r: Dictionary) -> void:
 		_premier_bilan(r, corps)
 	elif float(r.get("profit", 0.0)) < 0.0 and Jeu.pertes_de_suite() >= 2:
 		_bilan_pertes(corps)
+	_bilan_assemblee(r, corps)
+	_bilan_salon(r, corps)
 	# 0.10a24 : étapes de carrière et ambitions conquises ce trimestre
 	for d in r.get("distinctions", []):
 		if d["ambition"]:
@@ -2616,6 +2630,9 @@ func _rapport(r: Dictionary) -> void:
 			pv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			hv.add_child(pv)
 		corps.add_child(hv)
+	if not (r.get("rival_dit", {}) as Dictionary).is_empty():
+		corps.add_child(U.separateur())
+		corps.add_child(_parole_rival(r["rival_dit"]))
 	var a_decider := Jeu.offres()
 	if not a_decider.is_empty():
 		corps.add_child(U.separateur())
@@ -2653,6 +2670,101 @@ func _rapport(r: Dictionary) -> void:
 	v.add_child(U.separateur())
 	v.add_child(bas)
 	fenetre(v, 820)
+
+
+## 0.18a4 (audit 0.18a3) : l'assemblée générale de décembre. La caisse baisse d'un coup alors que le trimestre est bon : le
+## compte est posé, ligne à ligne, avant tout le reste.
+func _bilan_assemblee(r: Dictionary, corps: VBoxContainer) -> void:
+	var a: Dictionary = r.get("assemblee", {})
+	if a.is_empty():
+		return
+	var pn := U.panneau(S.PAPIER_CLAIR, 14)
+	pn.set_meta("assemblee", true)
+	var v := U.vbox(4)
+	pn.add_child(v)
+	v.add_child(U.titre("Assemblée générale des actionnaires", 20, S.BORDEAUX))
+	v.add_child(U.ligne("Résultat du trimestre", Fmt.money(a["profit"]), S.POSITIF if a["profit"] >= 0 else S.NEGATIF, 16))
+	v.add_child(U.ligne("Caisse avant l'assemblée", Fmt.money(a["avant"]), S.ENCRE, 16))
+	v.add_child(U.ligne("Versé aux actionnaires", Fmt.money(-float(a["verse"])), S.NEGATIF, 17))
+	v.add_child(U.ligne("Il reste en caisse", Fmt.money(a["reste"]), S.ENCRE, 17))
+	v.add_child(U.texte("[color=#6b5d4f]Chaque décembre, ils se partagent la moitié de la caisse au-delà de votre réserve. L'argent placé avant dans une usine, une étude ou une concession leur échappe ; la prochaine assemblée s'annonce dans Finances.[/color]", 14))
+	corps.add_child(pn)
+
+
+## 0.18a4 : le palmarès du Salon d'octobre, dans le bilan de fin d'année.
+func _bilan_salon(r: Dictionary, corps: VBoxContainer) -> void:
+	var s: Dictionary = r.get("salon", {})
+	if s.is_empty() or (s.get("votes", []) as Array).is_empty() or r.has("periode") or not (s["votes"] as Array).any(func(v): return v["qui"] == Jeu.joueur.name):
+		return
+	var pn := U.panneau(S.PAPIER_CLAIR, 14)
+	pn.set_meta("palmares", true)
+	pn.add_child(_palmares(s))
+	corps.add_child(pn)
+
+
+## Les voix du public, une barre par marque, et les prix.
+func _palmares(s: Dictionary) -> VBoxContainer:
+	var v := U.vbox(6)
+	v.add_child(U.titre("Le palmarès du Salon", 20, S.BORDEAUX))
+	for x in s["votes"]:
+		var c: T.Company = null
+		for y in Jeu.world.companies:
+			if y.name == x["qui"]:
+				c = y
+		var h := U.hbox(10)
+		h.add_child(Jeu.pastille(c, 24))
+		var nom := U.label(("Prototype " if x["proto"] else "") + _sans_marque(x["modele"], x["qui"]), 16, S.ENCRE, 700 if c == Jeu.joueur else 500)
+		nom.custom_minimum_size.x = 190
+		nom.clip_text = true
+		h.add_child(nom)
+		var b := ColorRect.new()
+		b.color = Jeu.couleur(c)
+		b.custom_minimum_size = Vector2(maxf(3.0, 150.0 * float(x["part"]) / maxf(0.01, float(s["votes"][0]["part"]))), 16)
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		h.add_child(b)
+		h.add_child(U.label("%d %%" % int(round(100.0 * float(x["part"]))), 16, S.ENCRE, 600))
+		v.add_child(h)
+	if not (s["public"] as Dictionary).is_empty():
+		v.add_child(U.texte("[color=#8a6d1a][b]★ Prix du public :[/b][/color] %s, %s. Un an de ventes portées par la foule." % [s["public"]["qui"], _sans_marque(s["public"]["modele"], s["public"]["qui"])], 16))
+	if not (s["technique"] as Dictionary).is_empty():
+		v.add_child(U.texte("[color=#4f6f86][b]★ Prix de la technique :[/b][/color] %s, %s." % [s["technique"]["qui"], _sans_marque(s["technique"]["modele"], s["technique"]["qui"])], 16))
+	for x in s["bide"]:
+		v.add_child(U.texte("[color=#a33a2a][b]La presse :[/b] « %s, %s ? À ce prix-là, on la regarde, on ne l'achète pas. »[/color]" % [x["qui"], _sans_marque(x["modele"], x["qui"])], 16))
+	if int(s.get("plus", 0)) != 0 and s["votes"].any(func(x): return x["qui"] == Jeu.joueur.name):
+		v.add_child(U.texte("Pour %s : [b]%s%d voitures[/b] au trimestre du Salon." % [Jeu.joueur.name, "+" if int(s["plus"]) > 0 else "−", absi(int(s["plus"]))], 16))
+	return v
+
+
+static func _sans_marque(modele: String, marque: String) -> String:
+	return modele.substr(marque.length() + 1) if modele.begins_with(marque + " ") else modele
+
+
+## 0.18a4 : un patron concurrent réagit (jeu/rivaux.gd) : son portrait s'il existe, sinon la pastille de sa marque.
+func _parole_rival(x: Dictionary) -> Control:
+	var c: T.Company = null
+	for y in Jeu.world.companies:
+		if y.name == x["qui"]:
+			c = y
+	var h := U.hbox(12)
+	h.set_meta("rival_dit", x["qui"])
+	var ch := Rivaux.portrait(c)
+	if ch != "":
+		var cadre := PanelContainer.new()
+		cadre.add_theme_stylebox_override("panel", S.boite(Color("fbf6ea"), S.BORD, 1, 2, 2))
+		cadre.add_child(U.image(ch, Vector2(72, 72)))
+		cadre.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		h.add_child(cadre)
+	else:
+		var p := Jeu.pastille(c, 52)
+		p.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		h.add_child(p)
+	var v := U.vbox(2)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_child(U.label(x["patron"], 16, Jeu.encre(c), 700))
+	v.add_child(U.label(Rivaux.fonction(c), 14, S.ENCRE_DOUCE))
+	v.add_child(U.texte("« %s »" % x["texte"], 16))
+	h.add_child(v)
+	return h
 
 
 ## 0.14a4 : ce qui a fait bouger le résultat depuis le trimestre dernier — une cause, celle qui pèse le plus, avec
@@ -2925,6 +3037,13 @@ func _faire(f: Array) -> void:
 		"offre": _fenetre_offre(O.trouver(Jeu.world, Jeu.joueur, int(f[1])))
 		"enchere": enchere(f[1])
 		"percee": percee()
+		"avenir": avenir()
+		"projet":                          # 0.18a4 : la carrosserie qui manque, ouverte au bureau d'études
+			var cp: Dictionary = Dc.carrosserie_de_plus(Jeu.world, Jeu.joueur)
+			fermer_fenetres()
+			aller("conception")
+			if not cp.is_empty():
+				ecrans["conception"].preparer(cp["spec"], float(cp["prix"]))
 		"usine": _usine_section(f[1])
 		"ecran": _vers(f[1])
 		"commande":
@@ -3305,6 +3424,7 @@ func evenement(e: Dictionary) -> void:
 
 # ----------------------------------------------------------------------------- les grandes décisions (0.15a6)
 var _carrefour_vu := -1
+var _rendez_vous_vu := -1
 
 
 ## Ce qu'un effet change, en clair. compte : l'entreprise, pour chiffrer la demande.
@@ -3424,6 +3544,24 @@ var _contre := 0.0
 ## Un terrain que deux constructeurs veulent : le concurrent suit, ou se retire. Rien n'est payé avant l'adjudication.
 ## 0.16a5 : la percée, chiffres en main : le quartier, la voiture qu'il demande, ce que les deux rapportent ensemble. Le
 ## joueur achète le terrain et dessine la voiture lui-même ; la fenêtre ouvre l'un et prépare l'autre.
+## 0.18a4 : ce que la gamme vendra dans les cinq ans, et pourquoi (jeu/avenir.gd).
+func avenir(conseil := false) -> void:
+	if not Jeu.en_cours() or not Jeu.fondee():
+		return
+	var large := minf(size.x - 60.0, 1160.0)
+	var tout := U.vbox(12)
+	tout.add_child(_defilant(Avenir.contenu(self, conseil, large - 60.0), size.y - 200.0))
+	var bas := U.hbox(12)
+	bas.add_child(U.bouton("Voir la recherche", func(): fermer_fenetres(); aller("recherche"), "", 17))
+	bas.add_child(U.bouton("Comparer avec les concurrents", func(): fermer_fenetres(); aller("concurrents"), "", 17))
+	bas.add_child(U.etire())
+	var f := U.bouton_fort("Continuer" if conseil else "Fermer", fermer_fenetres, S.VERT, 18)
+	f.custom_minimum_size.x = 200
+	bas.add_child(f)
+	tout.add_child(bas)
+	fenetre(tout, large)
+
+
 func percee() -> void:
 	var x: Dictionary = Attention.percee(Jeu.world, Jeu.joueur)
 	if x.is_empty():
@@ -4245,14 +4383,25 @@ func echos_salon() -> Array:
 			if total > note_max:
 				note_max = total
 				vedette = [c, e[0], e[1]]
-	if not vedette.is_empty():
+	var concours := Sl.ouvert(Jeu.world) or not Sl.palmares(Jeu.world).is_empty()
+	if Sl.ouvert(Jeu.world):                  # 0.18a4 : avant le vote, ce que disent les premiers visiteurs (le hasard du samedi reste à venir)
+		var favorite := []
+		for c in Jeu.world.active():
+			if c != Jeu.joueur:
+				var m := Sl.vedette(Jeu.world, c)
+				if m != null and (favorite.is_empty() or Sl.note(Jeu.world, c, m) > favorite[0]):
+					favorite = [Sl.note(Jeu.world, c, m), c, m]
+		if not favorite.is_empty():
+			lignes.append("[b]La voiture à battre :[/b] %s, la plus regardée depuis l'ouverture." % _la_voiture(favorite[1], favorite[2]))
+	elif not concours and not vedette.is_empty():
 		var nom: String = ("le prototype de " + _la_voiture(vedette[0], vedette[1])) if vedette[2] else _la_voiture(vedette[0], vedette[1])
 		lignes.append("[b]La vedette du Salon :[/b] %s, devant laquelle la foule se presse." % nom)
 	for c in Jeu.world.active():
 		var ex := exposes(c)
 		if ex.is_empty():
 			if c == Jeu.joueur:
-				lignes.append("[i]Pas de stand %s cette année : la directrice commerciale le proposera au printemps.[/i]" % Jeu.de(c.name))
+				if not concours:
+					lignes.append("[i]Pas de stand %s cette année : la directrice commerciale le proposera au printemps.[/i]" % Jeu.de(c.name))
 			continue
 		var e: Array = ex[0]
 		var q := _qualite(c, e[0])
@@ -4313,6 +4462,52 @@ func salon() -> void:
 	fenetre(v, 1120)
 
 
+## 0.18a4 : le concours (moteur/salon.gd). Sans stand, on peut encore en prendre un ; avec, on choisit sa vedette et le
+## public vote ; ensuite, le palmarès.
+func _concours(v: VBoxContainer) -> void:
+	var w := Jeu.world
+	var c := Jeu.joueur
+	var fini := Sl.palmares(w)
+	if not fini.is_empty():
+		v.add_child(_palmares(fini))
+		v.add_child(U.separateur())
+		return
+	if not Sl.ouvert(w):
+		return
+	if not Jeu.a_un_stand():
+		var prix := Sl.prix_stand(w)
+		v.add_child(_parole("publicitaire", "« Le public vote samedi. Il reste un grand stand, et nous n'y sommes pas. Avec une nouveauté à montrer, cela vaut le prix ; avec une vieille voiture, moins. »", 16, 66, 300))
+		var b := U.bouton_fort("Prendre un stand : %s" % Fmt.money(prix), func():
+			if Jeu.commande({"cmd": "salon_stand"})["ok"]:
+				fermer_fenetres()
+				salon(), S.VERT, 17)
+		b.set_meta("salon_stand", true)
+		b.disabled = Sl.candidates(c).is_empty() or c.cash + maxf(0.0, c.credit_line() - c.debt) < prix
+		v.add_child(b)
+		v.add_child(U.separateur())
+		return
+	v.add_child(U.titre("Quelle voiture présenter ?", 20, S.BORDEAUX))
+	v.add_child(U.texte("Le public aime les nouveautés, et regarde le prix. Son prix vaut un an de ventes.", 15))
+	for m in Sl.candidates(c).slice(0, 4):
+		var ref := Sl.prix_des_autres(w, c, m)
+		var mots := []
+		mots.append("prototype" if m.dev_left > 0 else ("nouveauté" if Sl.neuve(m) else ("en vente depuis %d ans" % (m.q_on_sale / 4) if m.q_on_sale >= 8 else "en vente depuis peu")))
+		if ref > 0.0:
+			var e := int(round(100.0 * (m.price / ref - 1.0)))
+			mots.append("%d %% %s que les autres" % [absi(e), "plus chère" if e > 0 else "moins chère"] if absi(e) >= 4 else "au prix des autres")
+		var b := U.bouton("%s\n%s" % [m.name, ", ".join(mots)], func():
+			if Jeu.commande({"cmd": "salon_vedette", "model": c.models.find(m)})["ok"]:
+				Sons.jouer("papier", 0.9)
+				fermer_fenetres()
+				salon(), "", 17)
+		b.set_meta("salon_vedette", m.name)
+		b.custom_minimum_size.y = 64
+		v.add_child(b)
+		if Sl.hors_de_prix(w, c, m):
+			v.add_child(U.texte("[color=#a33a2a]À ce prix, la presse ne la ratera pas.[/color]", 15))
+	v.add_child(U.separateur())
+
+
 ## Le Grand Palais illustré à gauche, les stands et la presse à droite.
 func _salon_illustre(v: VBoxContainer, ordre: Array) -> void:
 	var liste := []
@@ -4334,6 +4529,7 @@ func _salon_illustre(v: VBoxContainer, ordre: Array) -> void:
 	h.add_child(vue)
 	var droite := U.vbox(10)
 	droite.custom_minimum_size.x = 400
+	_concours(droite)
 	for c in ordre:
 		var ex := exposes(c)
 		var t := U.hbox(8)

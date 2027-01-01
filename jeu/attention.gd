@@ -16,7 +16,10 @@ const Cf = preload("res://moteur/carrefours.gd")
 const IA = preload("res://moteur/ia.gd")
 const Fmt = preload("res://moteur/fmt.gd")
 const Cr = preload("res://moteur/crises.gd")
+const Sl = preload("res://moteur/salon.gd")
+const Dc = preload("res://moteur/declin.gd")
 
+const CORPS := {"citadine": "Une citadine", "berline": "Une berline", "break": "Un break", "coupe": "Un coupé", "utilitaire": "Un utilitaire"}
 const RAPPEL := 6                    # une ligne vue revient au bout de tant de trimestres si rien n'a changé
 static var _terrain := {}            # le terrain convoité du trimestre (le calcul essaie chaque quartier)
 
@@ -50,14 +53,25 @@ static func liste(jeu, tout: bool = false) -> Array:
 				l.call(1, "pertes", "[b]Perte au dernier trimestre[/b] : avec %d ventes prévues, celui-ci devrait être bénéficiaire." % int(round(be[3])), "Voir les comptes", ["ecran", "finances"])
 	# ------------------------------------------------------------ ce qui mérite un regard
 	if jeu.salon_ouvert():
-		l.call(1, "salon:%d" % (w.t / 4), "[b]Salon de l'automobile[/b] : %s" % ("votre stand vous attend." if jeu.a_un_stand() else "les concurrents exposent, vous n'avez pas de stand."), "Visiter le Salon", ["salon"])
+		var sl: String = "votre stand vous attend." if jeu.a_un_stand() else "les concurrents exposent, vous n'avez pas de stand."
+		if Sl.ouvert(w):                         # 0.18a4 : le concours
+			sl = "choisissez la voiture que vous présentez au public." if jeu.a_un_stand() else "le public votera pour la plus belle voiture, et vous n'avez pas encore de stand."
+		l.call(1, "salon:%d" % (w.t / 4), "[b]Salon de l'automobile[/b] : %s" % sl, "Choisir ma vedette" if Sl.ouvert(w) and jeu.a_un_stand() else "Visiter le Salon", ["salon"])
+	var dv := E.dividende_prevu(w, c)            # 0.18a4 : prévenir avant l'assemblée, tant que l'argent peut encore servir
+	if not dv.is_empty() and int(dv["dans"]) <= 3 and float(dv["verse"]) >= 100000.0:
+		l.call(1, "assemblee:%d" % (int(dv["t"]) / 4), "En décembre, vos actionnaires se partageront environ [b]%s[/b] : la moitié de la caisse au-delà de votre réserve. Ce que vous investissez avant reste à la maison." % Fmt.money(roundf(float(dv["verse"]) / 10000.0) * 10000.0), "Voir la trésorerie", ["ecran", "finances"])
 	var tc := _terrain_convoite(w, c)
 	if not tc.is_empty():
 		l.call(1, "terrain:" + tc["lot"], "%s convoite un terrain, quartier [b]%s[/b]. Il vous rapporterait %s par trimestre." % [tc["qui"], D.DISTRICT[tc["q"]].name, Fmt.money(tc["marge"])], "Participer aux enchères", ["enchere", tc["lot"]])
-	for m in c.active_models():
-		if m.q_style >= 20 and not m.pending and m.generation < D.MAX_GENERATIONS and not c.in_dev().any(func(x): return x.replaces == m):
-			l.call(1, "age:%s:%d" % [m.name, m.generation], "La [b]%s[/b] vieillit : %d ans sans restylage." % [m.name, m.q_style / 4], "Étudier un restylage", ["ecran", "catalogue"])
-			break
+	# 0.18a4 : la voiture qui perdra le plus, et pourquoi, au lieu du seul âge de sa ligne
+	var me := Dc.menacee(w, c) if w.chaine else {}
+	if not me.is_empty():
+		l.call(1, "age:%s:%d" % [me["m"].name, me["m"].generation], "La [b]%s[/b] perdra %d %% de ses clients en deux ans : %s." % [me["m"].name, int(round(100.0 * me["perte"])), Dc.phrase(me)], "Préparer la suite", ["avenir"])
+	elif not w.chaine:
+		for m in c.active_models():
+			if m.q_style >= 20 and not m.pending and m.generation < D.MAX_GENERATIONS and not c.in_dev().any(func(x): return x.replaces == m):
+				l.call(1, "age:%s:%d" % [m.name, m.generation], "La [b]%s[/b] vieillit : %d ans sans restylage." % [m.name, m.q_style / 4], "Étudier un restylage", ["ecran", "catalogue"])
+				break
 	if w.chaine:
 		var trop := Us.debordement(w, c)
 		if trop["n"] > 0:
@@ -79,7 +93,11 @@ static func liste(jeu, tout: bool = false) -> Array:
 	if not pc.is_empty():
 		l.call(0, "percee:" + String(pc["q"]), "Votre caisse dort. Une concession %s et %s, ensemble, rapporteraient environ [b]%s[/b] par trimestre." % [O.dans(pc["q"]),
 				String(D.REGLES_010["suiveurs"]["noms"].get(pc["spec"].body, "une voiture")), Fmt.money(roundf(float(pc["gain"]) / 1000.0) * 1000.0)], "Étudier cette percée", ["percee"])
-	if pc.is_empty() and c.active_models().size() == 1 and c.in_dev().is_empty() and w.t >= 4:
+	var cp := Dc.carrosserie_de_plus(w, c) if pc.is_empty() else {}      # 0.18a4 : la voiture qui manque, chiffrée
+	if not cp.is_empty():
+		l.call(0, "carrosserie:" + cp["spec"].body, "Votre caisse dort. %s, la carrosserie qui vous manque, rapporterait environ [b]%s[/b] par trimestre, et se rembourserait en %d trimestres." % [CORPS.get(cp["spec"].body, "Une voiture"),
+				Fmt.money(roundf(float(cp["gain"]) / 1000.0) * 1000.0), int(cp["retour"])], "Ouvrir ce projet", ["projet"])
+	if pc.is_empty() and cp.is_empty() and c.active_models().size() == 1 and c.in_dev().is_empty() and w.t >= 4:
 		l.call(0, "une_seule", "Une seule voiture au catalogue : une deuxième carrosserie toucherait d'autres clients.", "Dessiner une voiture", ["ecran", "conception"])
 	if w.chaine:
 		for x in Ex.pays():
@@ -138,12 +156,14 @@ static func _court(jeu, x: Dictionary) -> String:
 		"pertes": return "Déficit à corriger" if x["n"] == 2 else "Perte passagère"
 		"salon": return "Salon de l'automobile"
 		"terrain": return "Enchères · %s" % D.DISTRICT[_terrain["x"]["q"]].name
-		"age": return "Une voiture vieillit"
+		"age": return "La %s vieillit" % p[1]
+		"assemblee": return "Les actionnaires en décembre"
 		"parc": return "Voitures hors du parc"
 		"stock": return "Trop de stock"
 		"recherche": return "Recherche à l'arrêt"
 		"vice": return "Pannes à craindre"
 		"neufs": return "Un nouveau programme"
+		"carrosserie": return "Une voiture à ajouter"
 		"une_seule": return "Une deuxième voiture ?"
 		"percee": return "Une percée · %s" % D.DISTRICT[p[1]].name
 		"pays": return "Un marché s'ouvre"

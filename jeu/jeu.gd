@@ -18,6 +18,8 @@ const C = preload("res://moteur/commandes.gd")
 const SV = preload("res://moteur/sauvegarde.gd")
 const Carriere = preload("res://jeu/carriere.gd")
 const Explication = preload("res://jeu/explication.gd")
+const Rivaux = preload("res://jeu/rivaux.gd")
+const Sl = preload("res://moteur/salon.gd")
 const Fmt = preload("res://moteur/fmt.gd")
 const S = preload("res://jeu/style.gd")
 const U = preload("res://jeu/ui.gd")
@@ -375,7 +377,7 @@ func couleur(c: T.Company) -> Color:
 	if c == joueur:
 		return Color(_teinte()[2])
 	if c != null and COULEURS_VENUS.has(c.name):
-		return COULEURS_VENUS[c.name]               # règles 0.10 : le rouge de l'importateur italien ; 0.15a3 : l'orange de l'allemand
+		return couleurs_venues()[c.name]            # règles 0.10 : le rouge de l'importateur italien ; 0.15a3 : l'orange de l'allemand
 	return S.COULEUR_ADLER if c != null and c.name == "Adler" else S.COULEUR_RIVAL
 
 
@@ -405,6 +407,47 @@ func pastille(c: T.Company, diametre: float = 24) -> Control:
 ## livrée et ses quartiers ; ses voitures y roulent tant que la partie dure, après la fin du contrat aussi.
 const COULEUR_BELLANDI := Color("a8322a")
 const COULEURS_VENUS := {"Bellandi": COULEUR_BELLANDI, "Kessler": Color("cf6a24")}
+## 0.18a4 (audit 0.18a3) : un nouveau venu prend une autre livrée quand la sienne se confond avec celle du joueur ou d'une
+## marque déjà là. Bellandi passe au jaune de Modène devant un joueur vermillon, Kessler au bleu ciel devant un joueur ocre.
+const LIVREES_DE_RECHANGE := {"Bellandi": [Color("d8a81e"), Color("5fa3c4")], "Kessler": [Color("5fa3c4"), Color("7fa043")]}
+const ECART_COULEURS := 10.0         # distance minimale entre deux marques (OKLab, sur 100) ; le rouge et le vermillon sont à 0,7
+var _venues := {}                    # teinte du joueur -> {nom: couleur}
+
+
+func couleurs_venues() -> Dictionary:
+	if not _venues.has(teinte):
+		var prises := [Color(_teinte()[2]), S.COULEUR_RIVAL, S.COULEUR_ADLER]
+		var out := {}
+		for nom in COULEURS_VENUS:
+			var choix: Color = COULEURS_VENUS[nom]
+			for k: Color in [COULEURS_VENUS[nom]] + LIVREES_DE_RECHANGE[nom]:
+				if prises.all(func(x): return ecart_couleurs(k, x) >= ECART_COULEURS):
+					choix = k
+					break
+			out[nom] = choix
+			prises.append(choix)
+		_venues[teinte] = out
+	return _venues[teinte]
+
+
+## À quel point deux couleurs se distinguent à l'œil (distance dans l'espace OKLab, sur 100).
+static func ecart_couleurs(a: Color, b: Color) -> float:
+	return 100.0 * _oklab(a).distance_to(_oklab(b))
+
+
+static func _oklab(c: Color) -> Vector3:
+	var x := c.srgb_to_linear()
+	var l := pow(0.4122214708 * x.r + 0.5363325363 * x.g + 0.0514459929 * x.b, 1.0 / 3.0)
+	var m := pow(0.2119034982 * x.r + 0.6806995451 * x.g + 0.1073969566 * x.b, 1.0 / 3.0)
+	var s := pow(0.0883024619 * x.r + 0.2817188376 * x.g + 0.6299787005 * x.b, 1.0 / 3.0)
+	return Vector3(0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+			0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s)
+
+
+## La couleur qui se lit sur celle d'une marque : clair sur les sombres, encre sur le jaune, l'ivoire ou le bleu ciel.
+static func texte_sur(c: Color) -> Color:
+	return S.ENCRE if _oklab(c).x > 0.68 else S.PAPIER_CLAIR
+
 
 const LIVREES := {
 	"la commune": ["2c3e5c", ["centre", "ouvrier", "residentiel", "industriel", "bourgeois", "touristique"], "Service de la commune"],
@@ -425,7 +468,7 @@ func _noter_livraisons() -> void:
 	if joueur == null:
 		return
 	for k in joueur.contrats:
-		var cle := str(k["id"])
+		var cle := str(int(k["id"]))          # 0.18a4 : relu d'un fichier, l'identifiant est un décimal (« 24.0 »), et la flotte roulait en double
 		var e: Dictionary = livraisons.get(cle, {"client": String(k["client"]), "body": String(k["body"]), "modele": String(k.get("modele", "")), "n": 0, "t": world.t})
 		e["n"] = maxi(int(e["n"]), int(k["livre"]))
 		if String(k.get("modele", "")) != "":
@@ -643,7 +686,7 @@ func materiau_marque(c: T.Company, chemin: String) -> Material:
 	if c == joueur:
 		return materiau_peinture(chemin)
 	if c != null and COULEURS_VENUS.has(c.name):
-		return materiau_couleur(COULEURS_VENUS[c.name])
+		return materiau_couleur(couleurs_venues()[c.name])
 	return null
 
 
@@ -678,6 +721,16 @@ func annuler() -> bool:
 
 
 ## Trimestres de pertes de suite, le dernier compris.
+## Le rang de chaque marque à la valeur, à cet instant : {nom: 1, 2…}.
+func rangs() -> Dictionary:
+	var l: Array = world.companies.filter(func(c): return c != null and not c.bankrupt and (c.capacity > 0 or c.ai_mem.get("importateur", false)))
+	l.sort_custom(func(a, b): return a.value() > b.value())
+	var out := {}
+	for i in l.size():
+		out[l[i].name] = i + 1
+	return out
+
+
 func pertes_de_suite() -> int:
 	var n := 0
 	if joueur == null:
@@ -738,6 +791,7 @@ func trimestre_suivant() -> void:
 		en_vente.append(ids)
 	annulable = {}
 	var avant_tour: Dictionary = Explication.avant_tour(self)
+	var rangs_avant := rangs()
 	C.advance(world)
 	# 0.10a21 : un constructeur entré pendant le trimestre (Bellandi en 1958) vend dès ce trimestre-là ; sans
 	# cette ligne, la mise à jour du parc lisait une case de trop et s'interrompait (signalé par l'audit 0.10a20)
@@ -776,6 +830,11 @@ func trimestre_suivant() -> void:
 		dernier_rapport["records"] = Explication.records(self, cloture, records)
 		for rec in dernier_rapport["records"]:
 			world.journal.append([date, "%s. %s" % [rec["titre"], rec["texte"]]])
+		# 0.18a4 : un patron d'en face réagit (jeu/rivaux.gd)
+		var mot: Dictionary = Rivaux.reaction(self, etat_bilan, cloture, nouvelles, rangs_avant, rangs())
+		if not mot.is_empty():
+			dernier_rapport["rival_dit"] = mot
+			world.journal.append([date, "%s : « %s »" % [mot["patron"], mot["texte"]]])
 		etat_bilan = cloture
 	for d in dernier_rapport["distinctions"]:
 		world.journal.append([date, ("Ambition atteinte : %s." % d["titre"]) if d["ambition"] else ("%s : %s." % [d["titre"], d["objet"]])])
@@ -887,6 +946,10 @@ func raison(r: Dictionary) -> String:
 			return "coup d'un concurrent"      # 0.11a1 : un concurrent réagit à ce que vous faites
 		if "lance un nouveau modèle" in n:
 			return "nouveau modèle concurrent"
+	if float((r.get("assemblee", {}) as Dictionary).get("verse", 0.0)) >= 100000.0:
+		return "assemblée"                # 0.18a4 : la caisse vient de baisser d'un coup, il faut dire pourquoi
+	if (r.get("salon", {}) as Dictionary).get("votes", []).any(func(v): return v["qui"] == joueur.name):
+		return "palmarès"                 # 0.18a4 : votre voiture au Salon
 	if r.get("manque_nouveau", false):
 		return "clients perdus"
 	var hist: Array = joueur.profit_hist
@@ -915,7 +978,7 @@ func urgent(r: Dictionary) -> bool:
 ## Ce qui arrête le temps qui passe (temps continu) : les urgences, et ce qui appelle une action de votre part.
 ## Un événement ou un modèle concurrent s'annonce sans arrêter le temps.
 func a_traiter(r: Dictionary) -> bool:
-	return raison(r) in RAISONS_URGENTES + ["votre entreprise", "pertes", "clients perdus", "grève", "distinction", "coup d'un concurrent"]
+	return raison(r) in RAISONS_URGENTES + ["assemblée", "palmarès", "votre entreprise", "pertes", "clients perdus", "grève", "distinction", "coup d'un concurrent"]
 
 
 func _rapport(date: String, nouvelles: Array, en_vente: Array) -> Dictionary:
@@ -939,7 +1002,16 @@ func _rapport(date: String, nouvelles: Array, en_vente: Array) -> Dictionary:
 			"rival_units": ventes_totales(r) if r else 0, "rival_revenue": r.last.get("revenue", 0.0) if r else 0.0,
 			"rivaux": rivaux().map(func(x): return {"name": x.name, "units": ventes_totales(x),
 					"revenue": x.last.get("revenue", 0.0), "bankrupt": x.bankrupt}),
-			"nouvelles": nouvelles, "fin": finie(), "premieres": _premieres_ventes(lignes)}
+			"nouvelles": nouvelles, "fin": finie(), "premieres": _premieres_ventes(lignes),
+			"assemblee": _assemblee(), "salon": world.salon.duplicate(true) if int(world.salon.get("t", -1)) == world.t - 1 else {}}
+
+
+## 0.18a4 : ce que l'assemblée générale vient de verser aux actionnaires, {} les autres trimestres.
+func _assemblee() -> Dictionary:
+	var verse := float(joueur.last.get("dividende", 0.0))
+	if verse <= 0.0:
+		return {}
+	return {"verse": verse, "profit": float(joueur.last.get("profit", 0.0)), "flux": float(joueur.last.get("flow", 0.0)), "avant": joueur.cash + verse, "reste": joueur.cash}
 
 
 ## 0.10a21 : le trimestre des toutes premières ventes de la marque (l'audit 0.10a20 : ce bilan-là doit toujours
@@ -1234,8 +1306,16 @@ func charger(chemin: String = FICHIER) -> bool:
 	records = extra.get("records", {}) if extra.get("records", {}) is Dictionary else {}
 	journaux = extra.get("journaux", []) if extra.get("journaux", []) is Array else []
 	temps_jeu = float(extra.get("temps_jeu", 0.0))
-	livraisons = extra.get("livraisons", {}) if extra.get("livraisons", {}) is Dictionary else {}
+	livraisons = {}
+	var lv = extra.get("livraisons")
+	if lv is Dictionary:
+		for k in lv:                                      # 0.18a4 : les doublons « 24.0 » d'avant rejoignent « 24 »
+			var cle := str(int(float(k)))
+			if lv[k] is Dictionary and (not livraisons.has(cle) or int(lv[k].get("n", 0)) > int(livraisons[cle].get("n", 0))):
+				livraisons[cle] = lv[k]
 	salons = extra.get("salons", {}) if extra.get("salons", {}) is Dictionary else {}
+	if world.chaine and joueur.stand_t < 0 and salons.get(str(D.START_YEAR + int(world.t / 4))) is Dictionary:
+		joueur.stand_t = world.t                         # 0.18a4 : le stand retenu au printemps, avant que le moteur ne le note
 	fer = bool(extra.get("fer", false))
 	var ch = extra.get("chantiers")
 	croissance_emplois = ch is Dictionary
@@ -1251,11 +1331,15 @@ func charger(chemin: String = FICHIER) -> bool:
 	for n in E.repair_lots(world):
 		world.journal.append([world.date(), n])
 		message.emit(n, false)
-	if world.regles != "0.6" and world.regles != REGLES:
+	var anciennes: bool = world.regles != "0.6" and world.regles != REGLES
+	if anciennes:
 		world.chron_t = -99       # la chronique (0.9e) se relit avec les nouvelles règles
 		world.regles = REGLES     # les parties reprises reçoivent les offres (0.8), les coups bas (0.9), les halls (0.9b)
-	for c in world.active():
-		R.regler(world, c)
+	if anciennes:
+		for c in world.active():
+			R.regler(world, c)
+	else:
+		R.reprendre(world)            # 0.18a4 : une partie relue continue exactement comme si on ne l'avait pas quittée
 	vus = extra["vus"] if extra.get("vus") is Dictionary else {}
 	var df = extra.get("defi", ["", "", 0])
 	defi = String(df[0]) if df is Array and df.size() == 3 and not Defis.un(String(df[0])).is_empty() else ""
@@ -1630,5 +1714,5 @@ func salon_ouvert() -> bool:
 
 ## Le joueur a-t-il pris un grand stand cette année (offre « Salon » acceptée) ?
 func a_un_stand() -> bool:
-	return world != null and salons.has(str(D.START_YEAR + int(world.t / 4)))
+	return world != null and (salons.has(str(D.START_YEAR + int(world.t / 4))) or (joueur != null and joueur.stand_t >= 0 and joueur.stand_t / 4 == world.t / 4))
 

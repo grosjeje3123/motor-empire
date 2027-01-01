@@ -76,6 +76,7 @@ class Model:
 	var cost_total: float = 0.0
 	var replaces = null              # Model remplacé, ou null
 	var serie_t: int = -1            # règles 0.10 : trimestre où commence sa série anniversaire (-1 : jamais)
+	var salon: Array = []            # 0.18a4 : ce que le Salon lui a valu, [premier trimestre, trimestre de fin, écart d'attrait, titre] (moteur/salon.gd)
 	var last: Dictionary = {}
 
 	func _init(n: String = "", s: Spec = null, p: float = 0.0, t: int = 0) -> void:
@@ -149,6 +150,7 @@ class Company:
 	var crises: Array = []           # 0.18a3 : les crises traversées, [{"type": "vice" ou "scandale", "t", "modele", "corps", "su", "agent", "vers"}] (moteur/crises.gd)
 	var recherche_hist: Array = []   # 0.18a3 : dépense de recherche des douze derniers trimestres
 	var endurance := 1               # 0.18a3 : essais d'endurance, 0 sans, 1 courants, 2 poussés
+	var stand_t := -1                # 0.18a4 : trimestre de l'automne où il tient un grand stand au Salon (le joueur ; les concurrents en ont un chaque année)
 	var rachats: Array = []          # 0.18a1 : îlots rachetés qu'on démolit, [{"q": quartier, "lot": id}] ; la concession ouvre au trimestre suivant
 	var campagnes: Array = []        # règles 0.9g : campagnes de publicité en cours, [{"type", "cible", "reste"}]
 	var labos: Array = []            # règles 0.9g : équipes d'ingénieurs en plus, [{"tech": clé ou "", "budget"}]
@@ -267,6 +269,7 @@ class World:
 	var chron: Dictionary = {}           # effets de la chronique qui n'ont pas d'indice à eux : steel, fiab, rallye
 	var steel_until: int = -1
 	var market: Dictionary = {}
+	var salon: Dictionary = {}           # 0.18a4 : le palmarès du dernier Salon (moteur/salon.gd)
 	var patents: Dictionary = {}     # technologie -> {"holder": Company, "t": trimestre}
 	var journal: Array = []          # [date, message]
 	var closed: bool = false

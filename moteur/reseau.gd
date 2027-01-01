@@ -93,6 +93,32 @@ static func regler(world: T.World, comp: T.Company) -> void:
 			h["vitrine"] = noms
 
 
+## 0.18a4 : une partie relue garde ses vitrines telles qu'elles étaient. Les regarnir au chargement montrait un trimestre
+## trop tôt les modèles sortis à la clôture, et les concurrents décidaient autrement que sans la pause (audit 0.18a3).
+## Seuls des halls absents, d'une ancienne règle ou abîmés sont remis en ordre ; le trimestre suivant regarnira les autres.
+## Un hall peut manquer (un constructeur arrivé ce trimestre-ci) ; quand aucun n'existe en ville, c'est une vieille partie.
+static func reprendre(world: T.World) -> void:
+	if not world.reseau_actif():
+		return
+	var vieille: bool = world.companies.all(func(c): return c.halls.is_empty())
+	for c in world.active():
+		if vieille or not _halls_entiers(world, c):
+			regler(world, c)
+
+
+static func _halls_entiers(world: T.World, comp: T.Company) -> bool:
+	var noms := {}
+	for m in comp.models:
+		noms[m.base_name] = true
+	for h in comp.halls.values():
+		if world.apres_vente_actif() and not h.has("atelier") or (h["vitrine"] as Array).size() > int(h["places"]):
+			return false
+		for nom in h["vitrine"]:
+			if not noms.has(nom):
+				return false
+	return true
+
+
 ## Nom d'origine du modèle en vente qui remplace le modèle retiré `nom`, ou null.
 static func _successeur(comp: T.Company, nom: String):
 	for m in comp.active_models():

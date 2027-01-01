@@ -312,11 +312,13 @@ static func peser(world: T.World, comp: T.Company) -> void:
 
 # ----------------------------------------------------------------------------- les exigences
 ## La fiabilité que les acheteurs jugent normale : elle monte avec les années (0 : rien n'est exigé).
-static func fiab_attendue(world: T.World) -> float:
+static func fiab_attendue(world: T.World, t: int = -1) -> float:
 	var q: Dictionary = p(world).get("exigence", {})
-	if q.is_empty() or not world.complet() or world.t < int(q["des_t"]):
+	if t < 0:
+		t = world.t                       # 0.18a4 : ou une date à venir, pour prévoir (moteur/declin.gd)
+	if q.is_empty() or not world.complet() or t < int(q["des_t"]):
 		return 0.0
-	return lerpf(float(q["debut"]), float(q["fin"]), clampf(float(world.t - int(q["des_t"])) / (int(q["fin_t"]) - int(q["des_t"])), 0.0, 1.0))
+	return lerpf(float(q["debut"]), float(q["fin"]), clampf(float(t - int(q["des_t"])) / (int(q["fin_t"]) - int(q["des_t"])), 0.0, 1.0))
 
 
 ## Le choix d'un concurrent : endormi, il ne teste plus ; audacieux et à l'aise, il teste tout.

@@ -10,6 +10,7 @@ const Fmt = preload("res://moteur/fmt.gd")
 const Us = preload("res://moteur/usine.gd")
 const Ex = preload("res://moteur/export.gd")
 const Cr = preload("res://moteur/crises.gd")
+const Sl = preload("res://moteur/salon.gd")
 
 static var _spec_cache: Dictionary = {}
 
@@ -159,6 +160,34 @@ static func poser_cote(world: T.World) -> void:
 		if oui:
 			c.cote_multiple = float(pb.get("multiple", 8.0))
 			c.cote_trimestres = int(pb.get("trimestres", 12))
+
+
+## 0.18a4 : ce que les actionnaires prendraient sur une caisse de `cash`, et la réserve qu'ils laissent à la maison. La règle
+## est la même pour tous ; la fin d'année l'applique (run_quarter), les écrans l'annoncent (dividende_prevu).
+static func dividende(c: T.Company, cash: float) -> Dictionary:
+	var pb: Dictionary = D.REGLES_010.get("bourse", {})
+	var fixes: float = float(c.last.get("factory", 0.0)) + float(c.last.get("dealers", 0.0)) + float(c.last.get("overhead", 0.0)) \
+			+ float(c.last.get("rd", 0.0)) + float(c.last.get("ads", 0.0))
+	var reserve: float = maxf(float(pb.get("reserve_mini", 3000000.0)), float(pb.get("reserve_trimestres", 8)) * fixes)
+	var verse: float = float(pb.get("part", 0.5)) * (cash - reserve)
+	return {"reserve": reserve, "verse": floorf(verse / 1000.0) * 1000.0 if verse >= 10000.0 else 0.0}
+
+
+## 0.18a4 (audit 0.18a3 : deux millions partis en décembre 1961 sans prévenir) : la prochaine assemblée, {} s'il n'y en a pas.
+## {"t": le trimestre où elle se tient, "dans": trimestres d'ici là, "caisse": celle qu'on prévoit alors, "reserve", "verse"}.
+static func dividende_prevu(world: T.World, c: T.Company) -> Dictionary:
+	var pb: Dictionary = D.REGLES_010.get("bourse", {}) if world.regles_010() else {}
+	if pb.is_empty() or world.end_t <= int(pb.get("demo_t", 44)) or c.capacity <= 0 or c.last.is_empty():
+		return {}
+	var t := maxi(world.t, int(pb.get("des_t", 44)))
+	t += posmod(3 - t, 4)
+	if t >= world.end_t:
+		return {}
+	var n := t - world.t + 1                          # les trimestres à jouer jusqu'à la clôture comprise
+	var flux: float = float(c.last.get("profit", 0.0)) + float(c.last.get("deprec", 0.0))      # le trimestre dernier, sans les dépenses d'un jour
+	var caisse: float = maxf(0.0, c.cash + n * flux)
+	var r := dividende(c, caisse)
+	return {"t": t, "dans": n - 1, "caisse": caisse, "reserve": r["reserve"], "verse": r["verse"] if c.debt <= 0.0 else 0.0}
 
 
 static func unit_margin(price: float, spec: T.Spec, comp: T.Company, world: T.World, cum: int = 0, q_on_sale: int = 8) -> float:
@@ -829,6 +858,11 @@ static func nested_shares(items: Array, u_out: float) -> Array:
 	return out
 
 
+## 0.18a4 : ce que le temps retirera à des voitures, pour les prévisions de moteur/declin.gd : modèle, ou « x0 »
+## pour un projet -> {quartier: écart d'attrait}. Vide le reste du temps, et vidé par celui qui l'a rempli.
+static var projection := {}
+
+
 ## Parts de marché dans un quartier : [[entreprise, clé, part]], la clé étant un Model ou "x<i>"
 ## pour un modèle hypothétique de `focus` (voir forecast).
 static func district_shares(world: T.World, d: D.District, focus = null, prices = null, dealers = null,
@@ -861,6 +895,10 @@ static func district_shares(world: T.World, d: D.District, focus = null, prices 
 			var w := exp(utility_base(m.spec, c, d, world, m.q_mature, m.q_style) - d.beta * p / budget
 					+ (attrait_campagnes(c, m.base_name, d.key) if not c.campagnes.is_empty() else 0.0)
 					+ (attrait_serie(world, m) if m.serie_t >= 0 else 0.0))
+			if not projection.is_empty() and projection.has(m):
+				w *= exp(float(projection[m].get(d.key, 0.0)))
+			if not m.salon.is_empty():                # 0.18a4 : ce que le Salon a fait de sa voiture vedette
+				w *= exp(Sl.attrait(world, m))
 			if hall and not expose(c, k, m.base_name):
 				w *= catalogue
 			if bonus > 0:
@@ -875,6 +913,8 @@ static func district_shares(world: T.World, d: D.District, focus = null, prices 
 					p *= 1.0 - rem * visible
 				var w := exp(utility_base(spec, c, d, world, extra_q, e[3] if e.size() > 3 else -1)
 						- d.beta * p / budget)
+				if not projection.is_empty() and projection.has("x%d" % i):
+					w *= exp(float(projection["x%d" % i].get(d.key, 0.0)))
 				if bonus > 0:
 					w *= exp(bonus)
 				items.append([[c, "x%d" % i], spec.body, w])
@@ -1889,17 +1929,14 @@ static func run_quarter(world: T.World) -> void:
 				c.cote_multiple = float(pb.get("multiple", 8.0))
 				c.cote_trimestres = int(pb.get("trimestres", 12))
 				if world.t >= int(pb.get("des_t", 44)) and world.t % 4 == 3 and c.debt <= 0.0 and c.capacity > 0:
-					var fixes: float = float(c.last.get("factory", 0.0)) + float(c.last.get("dealers", 0.0)) + float(c.last.get("overhead", 0.0)) \
-							+ float(c.last.get("rd", 0.0)) + float(c.last.get("ads", 0.0))
-					var reserve: float = maxf(float(pb.get("reserve_mini", 3000000.0)), float(pb.get("reserve_trimestres", 8)) * fixes)
-					var verse: float = float(pb.get("part", 0.5)) * (c.cash - reserve)
-					if verse >= 10000.0:
-						verse = floorf(verse / 1000.0) * 1000.0
+					var dv := dividende(c, c.cash)
+					var verse: float = dv["verse"]
+					if verse > 0.0:
 						c.cash -= verse
 						c.dividendes += verse
 						c.last["dividende"] = verse
 						if not c.is_ai:
-							world.news.append("Vos actionnaires se partagent %s : la moitié de la caisse qui dépasse votre réserve de %s." % [Fmt.money(verse), Fmt.money(reserve)])
+							world.news.append("Assemblée générale : vos actionnaires se partagent %s, la moitié de la caisse qui dépasse votre réserve de %s." % [Fmt.money(verse), Fmt.money(dv["reserve"])])
 
 		# --- Dette et faillite
 		if c.cash < 0:

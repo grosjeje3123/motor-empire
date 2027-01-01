@@ -1371,7 +1371,7 @@ func _sprite_deux_roues(nom: String) -> Sprite2D:
 func _peindre(sp: Sprite2D, chemin: String, marque) -> void:
 	if marque is Color and Jeu.joueur != null and marque == Jeu.couleur(Jeu.joueur):
 		sp.material = Jeu.materiau_peinture(chemin)
-	elif marque is Color and marque in Jeu.COULEURS_VENUS.values() and _famille(chemin) in ["elegance", "moderne"]:
+	elif marque is Color and marque in Jeu.couleurs_venues().values() and _famille(chemin) in ["elegance", "moderne"]:
 		sp.material = Jeu.materiau_couleur(marque)          # règles 0.10 : Bellandi, en rouge
 
 
@@ -1865,6 +1865,8 @@ class _Calque:
 	extends Control
 	var carte
 	var dessins := 0                   # pour les tests
+	var cadres := {}                # 0.18a4 : nom écrit -> son cadre à l'écran, et les terrains que les noms évitent (essais)
+	var genes := {}
 	var ecrits: Array = []             # les étiquettes du dernier dessin : [ligne 1, ligne 2] (pour les tests)
 
 	func _draw() -> void:
@@ -1873,6 +1875,7 @@ class _Calque:
 		dessins += 1
 		position = Vector2.ZERO           # 0.16a1 : il avait glissé avec la vue (glisser)
 		ecrits = []
+		cadres = {}
 		var f := S.police("Bitter", 700)
 		var f2 := S.police("SourceSans3", 600)
 		var z: float = carte.zoom
@@ -1951,6 +1954,16 @@ class _Calque:
 			var pc: Vector2 = carte.vers_ecran(carte.ville.centre_parcelle(carte.ville.parcelle(id)) - Vector2(0, Ville.L * 0.42))
 			var rc := clampf(11 * lisible, 8, 18) + 3.0
 			poses.append(Rect2(pc - Vector2(rc, rc), Vector2(rc, rc) * 2.0))
+		# 0.18a4 (audit 0.18a3) : à quatre constructeurs, les noms tombaient sur les concessions et sur l'usine d'à côté. Une
+		# étiquette cherche maintenant autour d'elle la place qui cache le moins ces terrains-là.
+		var gene := {}
+		for id in carte._concessions:
+			if Jeu.occupant(id) != null and lecture != "industrie":
+				gene[id] = _emprise(carte.ville.parcelle(id), 0.35)
+		for usage in carte.usages_usine():
+			if Jeu.entreprise_usine(usage) != null:
+				gene[usage] = _emprise(carte.parcelle_usine(usage), 0.2)
+		genes = gene
 		for q in Ville.QUARTIERS:
 			if lecture == "industrie":
 				break
@@ -1960,7 +1973,7 @@ class _Calque:
 			var detail := "" if lecture == "ville" else (_ventes(q) if lecture == "commerce" else _parts_bref(q))
 			var barre: Array = _parts_barre(q) if lecture == "concurrence" else []
 			poses.append(_etiquette(p, D.DISTRICT[q].name.to_upper(), detail, f, f2, int(15 * lisible * S.echelle_texte), int(14 * lisible * S.echelle_texte),
-					fond, S.OR if q == carte.choix else S.BORD, poses, S.ENCRE, S.ENCRE_DOUCE, barre))
+					fond, S.OR if q == carte.choix else S.BORD, poses, S.ENCRE, S.ENCRE_DOUCE, barre, gene.values()))
 		# 0.15a5 : les terrains industriels à prendre, en lecture « industrie »
 		if lecture == "industrie" and Jeu.world.chaine and Jeu.fondee():
 			for cle in carte.ville.terrains_usine:
@@ -1984,7 +1997,7 @@ class _Calque:
 					l2 = ""
 				var cs: Color = Jeu.couleur(c)
 				poses.append(_etiquette(p, nom, l2, f, f2, int(15 * lisible * S.echelle_texte), int(14 * lisible * S.echelle_texte),
-						cs.lightened(0.12) if usage == carte.survol else cs, S.PAPIER_CLAIR, poses, S.PAPIER_CLAIR, Color("e4d8bf")))
+						cs.lightened(0.12) if usage == carte.survol else cs, S.PAPIER_CLAIR, poses, Jeu.texte_sur(cs), Jeu.texte_sur(cs).lerp(cs, 0.15), [], _sauf(gene, usage)))
 				continue
 			if c.capacity > 0 and not c.ateliers.is_empty():         # règles 0.10 : les ateliers de l'usine
 				l2 += " · %d atelier%s" % [c.ateliers.size(), "s" if c.ateliers.size() > 1 else ""]
@@ -2003,7 +2016,7 @@ class _Calque:
 			# étiquette pleine, à la couleur de la marque
 			var col_u: Color = Jeu.couleur(c)
 			poses.append(_etiquette(p, nom, l2, f, f2, int(15 * lisible * S.echelle_texte), int(14 * lisible * S.echelle_texte),
-					col_u.lightened(0.12) if usage == carte.survol else col_u, S.PAPIER_CLAIR, poses, S.PAPIER_CLAIR, Color("e4d8bf")))
+					col_u.lightened(0.12) if usage == carte.survol else col_u, S.PAPIER_CLAIR, poses, Jeu.texte_sur(col_u), Jeu.texte_sur(col_u).lerp(col_u, 0.15), [], _sauf(gene, usage)))
 		# pastilles des concessions (aucune en lecture « industrie » ; en « commerce », celles des autres s'effacent)
 		for id in carte._concessions:
 			var c: T.Company = Jeu.occupant(id)
@@ -2020,7 +2033,7 @@ class _Calque:
 			var lettre: String = Jeu.initiale(c)
 			var lfs := int(rr * (1.15 if lettre.length() < 2 else 0.9))
 			var lw := f.get_string_size(lettre, HORIZONTAL_ALIGNMENT_LEFT, -1, lfs).x
-			draw_string(f, p + Vector2(-lw / 2, lfs * 0.36), lettre, HORIZONTAL_ALIGNMENT_LEFT, -1, lfs, S.PAPIER_CLAIR)
+			draw_string(f, p + Vector2(-lw / 2, lfs * 0.36), lettre, HORIZONTAL_ALIGNMENT_LEFT, -1, lfs, Jeu.texte_sur(Jeu.couleur(c)))
 			# règles 0.9c : une clé plate à côté de la pastille quand la concession a son atelier
 			if D.LOTS.has(id) and c.halls.get(D.LOTS[id].district, {}).get("atelier", false):
 				_cle(p + Vector2(rr * 1.45, rr * 0.55), rr * 0.72)
@@ -2046,9 +2059,52 @@ class _Calque:
 			pts.append(carte.plan_vers_ecran(p))
 		draw_polyline(pts, col, epais, true)
 
+	## Le cadre à l'écran de ce qu'il ne faut pas cacher d'un terrain : son losange rogné, et un peu de la hauteur du bâtiment.
+	func _emprise(a: Dictionary, haut: float) -> Rect2:
+		if a.is_empty():
+			return Rect2()
+		var u0: float = Ville.bloc_u(a["i"])
+		var v0: float = Ville.bloc_v(a["j"])
+		var u1: float = Ville.fin_u(a["i"], a["l"])
+		var v1: float = Ville.fin_v(a["j"], a["h"])
+		var r := Rect2(carte.plan_vers_ecran(Vector2(u0, v0)), Vector2.ZERO)
+		for p in [Vector2(u1, v0), Vector2(u1, v1), Vector2(u0, v1)]:
+			r = r.expand(carte.plan_vers_ecran(p))
+		var m := Vector2(r.size.x * 0.16, r.size.y * 0.16)
+		r = Rect2(r.position + m, r.size - m * 2.0)
+		return r.grow_side(SIDE_TOP, r.size.y * haut)
+
+	func _sauf(gene: Dictionary, cle: String) -> Array:
+		var out := []
+		for k in gene:
+			if k != cle:
+				out.append(gene[k])
+		return out
+
+	## La place, autour de r, qui ne touche aucune étiquette posée et cache le moins de terrains gênants ; à égalité, la plus
+	## proche, et plutôt dessous. Tout se déplace avec la carte : l'étiquette ne saute pas quand on glisse la vue.
+	func _placer(r: Rect2, poses: Array, gene: Array) -> Rect2:
+		var mieux := r
+		var note := INF
+		for dy in [0.0, 1.0, -1.0, 2.0, -2.0, 3.0, -3.0, 4.0]:
+			for dx in [0.0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9]:
+				var e := Rect2(r.position + Vector2(dx * r.size.x, dy * r.size.y * 0.85), r.size)
+				var n: float = Vector2(dx * r.size.x, dy * r.size.y * (0.85 if dy >= 0.0 else 1.0)).length()
+				if n >= note:
+					continue
+				if poses.any(func(x): return e.grow(5).intersects(x)) or (carte.colonne.size.x > 0.0 and e.intersects(carte.colonne)):
+					continue
+				for g: Rect2 in gene:
+					var c := e.intersection(g)
+					n += 600.0 * c.get_area() / maxf(1.0, g.get_area())
+				if n < note:
+					note = n
+					mieux = e
+		return mieux
+
 	## Étiquette centrée sous p ; descend tant qu'elle chevauche une étiquette déjà posée. Renvoie son cadre.
 	func _etiquette(p: Vector2, l1: String, l2: String, f: Font, f2: Font, fs: int, fs2: int, fond: Color, bord: Color,
-			poses: Array = [], encre: Color = S.ENCRE, encre2: Color = S.ENCRE_DOUCE, barre: Array = []) -> Rect2:
+			poses: Array = [], encre: Color = S.ENCRE, encre2: Color = S.ENCRE_DOUCE, barre: Array = [], gene: Array = []) -> Rect2:
 		ecrits.append([l1, l2])
 		var w := f.get_string_size(l1, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		var w2 := f2.get_string_size(l2, HORIZONTAL_ALIGNMENT_LEFT, -1, fs2).x if l2 != "" else 0.0
@@ -2061,6 +2117,8 @@ class _Calque:
 		if col.size.x > 0.0 and p.y > col.position.y - lh and p.y < col.end.y + lh and p.x - lw / 2 < col.end.x + 6.0 and p.x + lw / 2 > col.position.x:
 			p.x = col.end.x + 8.0 + lw / 2
 		var r := Rect2(p.x - lw / 2, p.y - lh / 2, lw, lh)
+		if not gene.is_empty():
+			r = _placer(r, poses, gene)
 		var libre := false
 		while not libre:
 			libre = true
@@ -2068,6 +2126,7 @@ class _Calque:
 				if r.grow(5).intersects(autre):          # 0.16a5 : un peu d'air entre deux étiquettes
 					r.position.y = autre.end.y + 8
 					libre = false
+		cadres[l1] = r
 		draw_rect(r, fond)
 		draw_rect(r, bord, false, 1.5)
 		draw_string(f, Vector2(r.get_center().x - w / 2, r.position.y + fs + 2), l1, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, encre)

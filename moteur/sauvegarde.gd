@@ -35,6 +35,8 @@ static func _model_to_dict(comp: T.Company, m: T.Model) -> Dictionary:
 	d["replaces"] = comp.models.find(m.replaces) if m.replaces != null else null
 	if m.serie_t >= 0:
 		d["serie_t"] = m.serie_t
+	if not m.salon.is_empty():
+		d["salon"] = m.salon.duplicate()
 	if m.pending:
 		var p: Dictionary = m.pending.duplicate()
 		p["spec"] = m.pending["spec"].recipe()
@@ -102,6 +104,8 @@ static func world_to_dict(world: T.World, extra: Dictionary = {}) -> Dictionary:
 			if not c.carrefours.is_empty():
 				d["carrefours"] = c.carrefours.duplicate()
 			d["endurance"] = c.endurance             # 0.18a3
+			if c.stand_t >= 0:
+				d["stand_t"] = c.stand_t             # 0.18a4
 			d["recherche_hist"] = c.recherche_hist.duplicate()
 			if not c.crises.is_empty():
 				d["crises"] = c.crises.duplicate(true)
@@ -133,6 +137,8 @@ static func world_to_dict(world: T.World, extra: Dictionary = {}) -> Dictionary:
 	state["offre_seq"] = world.offre_seq
 	if world.chaine:
 		state["chaine"] = true
+	if not world.salon.is_empty():
+		state["salon"] = world.salon.duplicate(true)
 	if world.ville != "":
 		state["ville"] = world.ville
 	if not world.rases.is_empty():
@@ -264,6 +270,7 @@ static func world_from_dict(doc) -> Array:
 		if D.LOTS.has(str(id)) and not world.rases.has(str(id)):
 			world.rases.append(str(id))
 	world.chaine = bool(state.get("chaine", false)) and world.regles_010()
+	world.salon = state["salon"].duplicate(true) if state.get("salon") is Dictionary and state["salon"].get("votes") is Array and world.chaine else {}      # 0.18a4
 	world.clienteles = (state.get("clienteles", {}) as Dictionary).duplicate(true)
 	world.poids = {}
 	for k in (state.get("poids", {}) as Dictionary):
@@ -336,6 +343,7 @@ static func world_from_dict(doc) -> Array:
 					c.export[String(k)] = {"t": int(ag.get("t", 0)), "noto": clampf(float(ag.get("noto", 0.2)), 0.0, 1.0), "vendues": int(ag.get("vendues", 0)), "marge": float(ag.get("marge", 0.0))}
 		c.crises = []                                # 0.18a3
 		c.endurance = clampi(int(cd["endurance"]), 0, 2) if typeof(cd.get("endurance")) in [TYPE_INT, TYPE_FLOAT] else 1
+		c.stand_t = int(cd["stand_t"]) if typeof(cd.get("stand_t")) in [TYPE_INT, TYPE_FLOAT] else -1      # 0.18a4
 		c.recherche_hist = []
 		if world.chaine:
 			for x in cd["recherche_hist"] if cd.get("recherche_hist") is Array else []:
@@ -368,7 +376,7 @@ static func world_from_dict(doc) -> Array:
 					c.ateliers.append(String(k))
 		c.espions = cd.get("espions", {}).duplicate(true) if cd.get("espions", {}) is Dictionary else {}
 		c.halls = {}
-		if cd.get("halls", {}) is Dictionary:
+		if cd.get("halls") is Dictionary:
 			for hk in cd["halls"]:
 				var h = cd["halls"][hk]
 				if h is Dictionary and D.DISTRICT.has(hk) and h.get("vitrine", []) is Array:
@@ -384,7 +392,7 @@ static func world_from_dict(doc) -> Array:
 						c.halls[hk]["atelier_t"] = int(h.get("atelier_t", -1))
 						c.halls[hk]["atelier_prix"] = maxf(0.0, float(h.get("atelier_prix", 0.0)))
 		c.parc = {}
-		if cd.get("parc", {}) is Dictionary:
+		if cd.get("parc") is Dictionary:
 			for pk in cd["parc"]:
 				if D.DISTRICT.has(pk):
 					c.parc[pk] = maxf(0.0, float(cd["parc"][pk]))
@@ -393,6 +401,9 @@ static func world_from_dict(doc) -> Array:
 			var m := T.Model.new(md["name"], E.spec_from(md["spec"]), md["price"], int(md["launch_t"]))
 			_set_fields(m, md, MODEL_FIELDS)
 			m.serie_t = int(md.get("serie_t", -1))
+			var sa = md.get("salon")
+			if sa is Array and sa.size() == 4:
+				m.salon = [int(sa[0]), int(sa[1]), clampf(float(sa[2]), -1.0, 1.0), str(sa[3])]
 			if md["pending"] != null:
 				var p: Dictionary = md["pending"].duplicate(true)
 				p["spec"] = E.spec_from(md["pending"]["spec"])

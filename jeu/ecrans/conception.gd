@@ -4,6 +4,7 @@ extends HBoxContainer
 
 const D = preload("res://moteur/D.gd")
 const T = preload("res://moteur/types.gd")
+const Dc = preload("res://moteur/declin.gd")
 const E = preload("res://moteur/moteur.gd")
 const C = preload("res://moteur/commandes.gd")
 const S = preload("res://jeu/style.gd")
@@ -778,9 +779,14 @@ func _consequences(spec: T.Spec) -> void:
 	else:
 		a.add_child(U.ligne("Ventes prévues, une fois rodée", "%d par trimestre" % int(round(unites))))
 		a.add_child(U.ligne("Au premier trimestre", "%d" % int(round(debut))))
-		b.add_child(U.ligne("Marge supplémentaire", "%s / trim." % Fmt.money(gain), S.POSITIF if gain > 0 else S.NEGATIF))
+		if w.chaine:                     # 0.18a4 : en moyenne sur trois ans, l'ancienne perdant ses clients entre-temps
+			gain = Dc.gain_moyen(w, c, spec, prix, exclude)
+		var lg := U.ligne("Marge en plus, moyenne sur 3 ans" if w.chaine else "Marge supplémentaire", "%s / trim." % Fmt.money(gain), S.POSITIF if gain > 0 else S.NEGATIF)
+		lg.tooltip_text = "Par rapport à ne rien faire : la gamme d'aujourd'hui aurait vieilli pendant ce temps." if w.chaine else ""
+		b.add_child(lg)
 		b.add_child(U.ligne("Développement remboursé en", ("%d trimestres" % int(ceil(dev / gain))) if gain > 0 else "jamais", S.ENCRE if gain > 0 else S.NEGATIF))
 		b.add_child(U.ligne("Trésorerie actuelle", Fmt.money(c.cash)))
+		_duree(spec, exclude)
 		_doute = Projets.doute(w, dev, gain)
 		if _doute != "":
 			_alerte("[b]%s[/b]" % _doute)
@@ -820,6 +826,39 @@ func _consequences(spec: T.Spec) -> void:
 		bt.disabled = true
 		bt.text = "Financement insuffisant : il faut %s, vous disposez de %s" % [Fmt.money(dev), Fmt.money(financement)]
 	pied.add_child(bt)
+
+
+## 0.18a4 : la meilleure voiture d'aujourd'hui n'est pas toujours celle qui dure. En 1960, une citadine économique se vend
+## mieux qu'une Standard ; trois ans plus tard elle a perdu la moitié de ses clients, l'autre un quart (moteur/declin.gd).
+func _duree(spec: T.Spec, exclude: Array) -> void:
+	var w := Jeu.world
+	var c := Jeu.joueur
+	if not w.chaine or c.dealers.is_empty():
+		return
+	var pj := Dc.projet(w, c, spec, prix, exclude, 3)
+	var v0: float = pj["ventes"][0]
+	var v3: float = pj["ventes"][3]
+	if v0 < 5.0:
+		return
+	if pj["perte"] < 0.2:
+		_alerte("[b]Elle durera :[/b] environ %d ventes par trimestre dans trois ans." % int(round(v3)), "2f6b3a")
+	else:
+		var ph := Dc.phrase(pj)
+		_alerte("[b]Dans trois ans : environ %d ventes au lieu de %d.[/b]%s" % [int(round(v3)), int(round(v0)), (" " + ph.left(1).to_upper() + ph.substr(1) + ".") if ph != "" else " Les concurrents auront avancé."],
+				"a33a2a" if pj["perte"] >= 0.35 else "8a6a1f")
+	consequences.get_child(-1).set_meta("duree", true)
+	var mieux := Dc.plus_durable(w, c, spec, prix, exclude)
+	if mieux.is_empty():
+		return
+	var quoi: String = ("Essayer en finition %s" % D.FINISHES[mieux["finish"]].name) if mieux["finish"] != spec.finish else "Essayer avec le moteur %s" % D.ENGINES[mieux["engine"]].name
+	var b := U.bouton("%s, à %s : %d ventes dans trois ans" % [quoi, Fmt.money(mieux["prix"]), int(round(mieux["ventes"]))], func():
+		finish = mieux["finish"]
+		engine = mieux["engine"]
+		prix = mieux["prix"]
+		_modifie(), "Au même taux de marge, elle rapporterait environ %s de plus par trimestre en moyenne sur trois ans." % Fmt.money(roundf(float(mieux["gain"]) / 1000.0) * 1000.0), 16)
+	b.set_meta("plus_durable", true)
+	b.custom_minimum_size.y = 52
+	consequences.add_child(b)
 
 
 var _doute := ""                   # 0.16a4 : ce qui rend l'étude difficile à rentabiliser ("" : rien)

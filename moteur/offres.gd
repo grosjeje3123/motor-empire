@@ -1122,6 +1122,8 @@ static func accepter(world: T.World, c: T.Company, id) -> String:
 		"salon":
 			E.book(c, "promotion", o["cout"])
 			c.awareness = minf(1.0, c.awareness + float(o["notoriete"]))
+			if world.chaine:
+				c.stand_t = world.t                 # 0.18a4 : le stand de cet automne (moteur/salon.gd)
 			if c.is_ai and _joueur(world) != null:
 				world.news.append("%s tient un grand stand au Salon de l'automobile." % c.name)
 		"rallye":

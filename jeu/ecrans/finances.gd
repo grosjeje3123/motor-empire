@@ -207,11 +207,35 @@ func _bilan() -> void:
 		lsv.set_meta("survaleur", true)
 		droite.add_child(lsv)
 		droite.add_child(U.ligne("Valeur boursière", Fmt.money(c.value()), S.ENCRE, 19))
-		if c.dividendes > 0.0:
-			droite.add_child(U.ligne("Versé aux actionnaires depuis 1961", Fmt.money(c.dividendes), S.ENCRE_DOUCE, 15))
-		droite.add_child(U.texte("[color=#6b5d4f]La Bourse vous classe : ce que vous possédez, plus %d années du bénéfice moyen des trois dernières années, lissé sur un an. Chaque fin d'année, la moitié de la caisse qui dépasse votre réserve va aux actionnaires.[/color]" % int(c.cote_multiple), 13))
+		droite.add_child(U.texte("[color=#6b5d4f]La Bourse vous classe : ce que vous possédez, plus %d années du bénéfice moyen des trois dernières années, lissé sur un an.[/color]" % int(c.cote_multiple), 13))
+		_assemblee(c)
 	else:
 		droite.add_child(U.ligne("Valeur de l'entreprise", Fmt.money(c.value()), S.ENCRE, 19))
+
+
+## 0.18a4 (audit 0.18a3) : la prochaine assemblée des actionnaires, annoncée avant qu'elle ne prenne l'argent.
+func _assemblee(c: T.Company) -> void:
+	var dv := E.dividende_prevu(Jeu.world, c)
+	if dv.is_empty() and c.dividendes <= 0.0:
+		return
+	var pn := U.panneau(S.PAPIER_CLAIR, 12)
+	pn.set_meta("assemblee", true)
+	var v := U.vbox(3)
+	pn.add_child(v)
+	droite.add_child(pn)
+	v.add_child(U.titre("Les actionnaires", 20, S.BORDEAUX))
+	if not dv.is_empty() and int(dv["dans"]) <= 3 and float(dv["verse"]) >= 100000.0:      # l'assemblée approche : en tête de colonne
+		droite.move_child(pn, 0)
+	if c.dividendes > 0.0:
+		v.add_child(U.ligne("Reçu depuis 1961", Fmt.money(c.dividendes), S.ENCRE_DOUCE, 15))
+	if dv.is_empty():
+		return
+	var an := D.START_YEAR + int(dv["t"]) / 4
+	v.add_child(U.ligne("Prochaine assemblée", "décembre %d" % an, S.ENCRE, 16))
+	v.add_child(U.ligne("Caisse prévue alors", Fmt.money(roundf(float(dv["caisse"]) / 1000.0) * 1000.0), S.ENCRE, 16))
+	v.add_child(U.ligne("Votre réserve, qu'ils vous laissent", Fmt.money(roundf(float(dv["reserve"]) / 1000.0) * 1000.0), S.ENCRE, 16))
+	v.add_child(U.ligne("Ils se partageront", Fmt.money(-float(dv["verse"])) if float(dv["verse"]) > 0.0 else "rien", S.NEGATIF if float(dv["verse"]) > 0.0 else S.POSITIF, 17))
+	v.add_child(U.texte("[color=#6b5d4f]La règle, chaque décembre depuis 1961 : la moitié de ce qui dépasse la réserve (six trimestres de frais fixes, %s au moins), si vous n'avez pas de dette. Une usine, une étude ou une concession payée avant ne se partage pas.[/color]" % Fmt.money(float(D.REGLES_010["bourse"]["reserve_mini"])), 13))
 
 
 ## La banque : le découvert à gauche, les prêts des trois maisons à droite.

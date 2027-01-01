@@ -12,6 +12,7 @@ const Fmt = preload("res://moteur/fmt.gd")
 const O = preload("res://moteur/offres.gd")
 const K = preload("res://moteur/coups.gd")
 const P = preload("res://jeu/personnages.gd")
+const Dc = preload("res://moteur/declin.gd")
 
 var liste: VBoxContainer
 
@@ -29,7 +30,15 @@ func rafraichir() -> void:
 	U.vider(liste)
 	var c := Jeu.joueur
 	var w := Jeu.world
-	liste.add_child(U.titre("Votre catalogue", 28, S.BORDEAUX))
+	var tete := U.hbox(12)
+	var tc := U.titre("Votre catalogue", 28, S.BORDEAUX)
+	tc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tete.add_child(tc)
+	if w.chaine and not c.active_models().is_empty():
+		var ba := U.bouton("L'avenir de la gamme…", func(): _principal().avenir(), "Ce que chaque voiture vendra dans les cinq ans, et pourquoi.", 17)
+		ba.set_meta("avenir", true)
+		tete.add_child(ba)
+	liste.add_child(tete)
 	var vivants := 0
 	for i in c.models.size():
 		var m: T.Model = c.models[i]
@@ -164,7 +173,14 @@ func _carte_modele(i: int, m: T.Model) -> Control:
 		eco.add_child(U.ligne("Marge par voiture", Fmt.money(marge), S.POSITIF if marge > 0 else S.NEGATIF))
 		var sc := E.scores(m.spec, c, w, m.q_mature)
 		eco.add_child(U.ligne("Confort / fiabilité / économie", "%d / %d / %d" % [int(sc["confort"]), int(sc["fiab"]), int(sc["eco"])]))
-		if m.q_style >= 16:
+		if w.chaine and m.active():             # 0.18a4 : ce qu'elle vendra dans deux ans, et pourquoi
+			for x in Dc.gamme_memo(w, c):
+				if x["m"] == m and x["perte"] >= 0.08:
+					var ta := U.texte("[color=%s]Dans deux ans : %d ventes au lieu de %d. %s.[/color]" % ["#a33a2a" if x["perte"] >= 0.22 else "#8a6a1f", int(round(x["ventes"][2])), int(round(x["ventes"][0])),
+							Dc.phrase(x).left(1).to_upper() + Dc.phrase(x).substr(1)], 15)
+					ta.set_meta("declin", m.name)
+					eco.add_child(ta)
+		elif m.q_style >= 16:
 			eco.add_child(U.texte("[color=#a33a2a]Sa ligne vieillit (%d ans) : les acheteurs s'en lassent.[/color]" % (m.q_style / 4), 15))
 		eco.custom_minimum_size.x = 360
 		stats.add_child(eco)
@@ -423,10 +439,11 @@ static func _effet_restylage(m: T.Model) -> String:
 var _mod := {}
 
 
-func _moderniser(i: int) -> void:
+## conseil : le réglage proposé par « L'avenir de la gamme » (moteur/declin.gd, modernisation), ou {}.
+func _moderniser(i: int, conseil: Dictionary = {}) -> void:
 	var m: T.Model = Jeu.joueur.models[i]
-	_mod = {"i": i, "restyle": m.generation < D.MAX_GENERATIONS, "engine": "", "finish": m.spec.finish,
-			"options": m.spec.options.duplicate(), "price": m.price}
+	_mod = {"i": i, "restyle": m.generation < D.MAX_GENERATIONS, "engine": conseil.get("engine", ""), "finish": conseil.get("finish", m.spec.finish),
+			"options": m.spec.options.duplicate(), "price": conseil.get("prix", m.price)}
 	_fenetre_mod()
 
 

@@ -16,6 +16,7 @@ const R = preload("res://moteur/reseau.gd")
 const Fmt = preload("res://moteur/fmt.gd")
 const Us = preload("res://moteur/usine.gd")
 const Cr = preload("res://moteur/crises.gd")
+const Sl = preload("res://moteur/salon.gd")
 const Cf = preload("res://moteur/carrefours.gd")
 const Ex = preload("res://moteur/export.gd")
 const Bq = preload("res://moteur/banques.gd")
@@ -72,6 +73,8 @@ const SIGNATURES := {
 	"set_security": [["on"], []],
 	"set_showroom": [["district"], ["models"]],      # sans « models » : hall tenu automatiquement
 	"set_discount": [["district", "rate"], []],
+	"salon_stand": [[], []],
+	"salon_vedette": [["model"], []],
 	"enlarge_hall": [["district"], []],
 	"open_garage": [["district"], ["tariff"]],
 	"close_garage": [["district"], []],
@@ -132,6 +135,8 @@ static func _execute(world: T.World, comp: T.Company, order: Dictionary) -> Dict
 		"set_security": return set_security(world, comp, a["on"])
 		"set_showroom": return set_showroom(world, comp, a["district"], a.get("models"))
 		"set_discount": return set_discount(world, comp, a["district"], a["rate"])
+		"salon_stand": return salon_stand(world, comp)
+		"salon_vedette": return salon_vedette(world, comp, a["model"])
 		"enlarge_hall": return enlarge_hall(world, comp, a["district"])
 		"open_garage": return open_garage(world, comp, a["district"], a.get("tariff", "normal"))
 		"close_garage": return close_garage(world, comp, a["district"])
@@ -173,6 +178,8 @@ static func _execute(world: T.World, comp: T.Company, order: Dictionary) -> Dict
 ## Fait passer un trimestre : décisions des IA, simulation, événements du trimestre suivant,
 ## puis arrêt des comptes si la partie se termine.
 static func advance(world: T.World) -> void:
+	if Sl.ouvert(world):
+		Sl.juger(world)                   # 0.18a4 : le Salon d'octobre, si le joueur n'a pas présenté sa vedette lui-même
 	if world.regles_010():
 		IA.nouveaux_venus(world)          # règles 0.10 : Bellandi s'installe en 1958
 		if world.chaine:                  # 0.16a1 : le classement peut bouger
@@ -193,6 +200,37 @@ static func advance(world: T.World) -> void:
 	E.close_books(world)
 	Cr.fin_de_trimestre(world)           # 0.18a3 : vice de série, scandale
 	Cf.actualiser(world)                 # 0.15a6 : ce que pèsent les décisions au trimestre qui s'ouvre
+
+
+# ----------------------------------------------------------------------------- le Salon de l'automobile (0.18a4)
+## Un grand stand pris en octobre, au même prix et avec le même effet que l'offre du printemps.
+static func salon_stand(world: T.World, comp: T.Company) -> Dictionary:
+	if not Sl.ouvert(world):
+		return no("Le Salon ouvre en octobre.")
+	if Sl.a_un_stand(world, comp):
+		return no("Votre stand est déjà retenu.")
+	if Sl.candidates(comp).is_empty():
+		return no("Vous n'avez aucune voiture à exposer.")
+	var cout := Sl.prix_stand(world)
+	if comp.cash + maxf(0.0, comp.credit_line() - comp.debt) < cout:
+		return no("Trésorerie et crédit insuffisants pour le stand.")
+	E.book(comp, "promotion", cout)          # réglé avec les frais du trimestre
+	comp.awareness = minf(1.0, comp.awareness + float(D.OFFRES["salon"]["notoriete"]))
+	comp.stand_t = world.t
+	return ok("Stand retenu au Salon, pour %s." % Fmt.money(cout), {"cost": cout})
+
+
+## La voiture que le joueur met en vedette : le Salon se juge aussitôt.
+static func salon_vedette(world: T.World, comp: T.Company, model) -> Dictionary:
+	if not Sl.ouvert(world):
+		return no("Le Salon ouvre en octobre, et son palmarès est déjà connu." if not Sl.palmares(world).is_empty() else "Le Salon ouvre en octobre.")
+	if not Sl.a_un_stand(world, comp):
+		return no("Il faut un stand pour présenter une voiture.")
+	var m = comp.models[int(model)] if is_int(model) and int(model) >= 0 and int(model) < comp.models.size() else null
+	if m == null or not Sl.candidates(comp).has(m):
+		return no("Cette voiture n'est ni en vente ni à l'étude.")
+	Sl.juger(world, {comp: m})
+	return ok("La %s est présentée au Salon." % m.name)
 
 
 # ----------------------------------------------------------------------------- utilitaires
