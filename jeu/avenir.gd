@@ -1,6 +1,6 @@
 # 0.18a4 : « L'avenir de la gamme » (audit 0.18a3 : préparer les années 1960, prévoir l'obsolescence et en dire les causes).
 # Pour chaque voiture en vente : les ventes attendues dans les cinq ans, ce qui les fera baisser, et le geste qui y répond,
-# chiffré. Deux fois par partie complète (début 1959, début 1966), Madeleine réunit le conseil : la même fenêtre s'ouvre
+# chiffré. Deux fois par partie complète (printemps 1959, printemps 1966), Madeleine réunit le conseil : la même fenêtre s'ouvre
 # seule, avec ce que l'époque va demander et ce qui est déjà prêt. Calculs : moteur/declin.gd.
 extends RefCounted
 
@@ -14,7 +14,7 @@ const Fmt = preload("res://moteur/fmt.gd")
 const S = preload("res://jeu/style.gd")
 const U = preload("res://jeu/ui.gd")
 
-const CONSEILS := [36, 64]           # trimestres où le conseil se réunit de lui-même (jeu complet)
+const CONSEILS := [37, 65]           # trimestres où le conseil se réunit de lui-même (jeu complet), sans autre événement ce jour-là
 
 
 static func conseil_du_moment(w: T.World, c: T.Company) -> bool:

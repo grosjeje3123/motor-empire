@@ -31,7 +31,7 @@ défauts, corrigés : les voitures de flotte roulaient en double après un recha
 baisse (ligne démodée, confort, performances, fiabilité, sécurité) et les gestes qui y répondent, chiffrés : moderniser, ou dessiner la
 remplaçante. La prévision compte aussi ce que les concurrents prennent d'ordinaire à une gamme qui ne bouge pas.
 
-**Le conseil de direction**, début 1959 puis début 1966, dans la partie longue. La même fenêtre s'ouvre seule, avec ce que l'acheteur
+**Le conseil de direction**, au printemps 1959 puis au printemps 1966, dans la partie longue. La même fenêtre s'ouvre seule, avec ce que l'acheteur
 trouvera normal six ans plus tard, votre taille face au plus gros concurrent (et ce que coûte une étude par voiture vendue), et une
 liste de ce qui est prêt ou non.
 

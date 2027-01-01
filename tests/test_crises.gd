@@ -36,6 +36,7 @@ func _avancer(w: T.World, t: int) -> void:
 
 func _initialize() -> void:
 	D.charger()
+	D.REGLES_010["salon"] = {}          # 0.18a4 : le concours du Salon changerait qui vend quoi au moment de la crise (tests/test_avenir.gd)
 	print("Hors des parties neuves, rien")
 	var vieux = IA.new_world(3)
 	_verifier(Cr.p(vieux).is_empty() and Cr.cout_endurance(vieux, vieux.companies[0]) == 0.0 and Cr.fiab_attendue(vieux) == 0.0, "sans « chaine » : ni essais, ni crise, ni exigence")

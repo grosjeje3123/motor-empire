@@ -69,7 +69,7 @@ func _essai() -> void:
 
 	print("Le conseil de 1959")
 	jeu.commande({"cmd": "dealer_open", "district": "centre"})
-	await _jouer(36)
+	await _jouer(37)
 	p._evenement_vu = w.t
 	p._rendez_vous_vu = -1
 	await _attendre(6)
