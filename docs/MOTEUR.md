@@ -824,3 +824,27 @@ de réputation, nouveauté hors de prix −0,14 trois trimestres. `World.salon` 
 
 **Patrons** (`jeu/rivaux.gd`). Réactions du trimestre, sans effet sur les comptes ; mémoire dans `Jeu.voix`.
 **Couleurs** (`Jeu.couleurs_venues`). Bellandi et Kessler prennent une livrée de rechange à moins de 10 points d'écart (OKLab).
+
+## 42. Causes des ventes, tirage de la panne, réussites (0.18a5)
+
+**Les causes d'un mouvement** (`jeu/explication.gd`). `effets(jeu)`, lu juste avant de jouer le trimestre, donne les ventes prévues avec
+et sans chaque chose qui passe : sa propre panne (attrait de la conduite et de la fuite, réputation pas encore revenue), la panne d'un
+concurrent, un prix du Salon, la réclame, et un prix changé depuis la clôture. D'un trimestre à l'autre, la différence est la part du
+mouvement. `mouvement(a, b)` se montre dès 12 voitures et 15 % d'écart : trois causes au plus, la plus lourde d'abord. L'agent parti
+après une panne est nommé. Pire cas mesuré sur une partie de 1969 : une dizaine de prévisions, 8 % de la durée d'un trimestre.
+
+**Le tirage de la panne** (`Cr.tirer`). Chaque constructeur a ses propres dés : on garde le plus grand de log(part) + un tirage de
+Gumbel, ce qui donne à chacun exactement sa part de risque. Avant, un seul dé parcourait la liste rangée du plus exposé au moins exposé :
+deux risques qui s'échangeaient leur rang faisaient changer la crise de maison. `crises[].part` garde le risque couru ce jour-là.
+`Cr.en_vue` : deux ans avant la première date possible, et tant que la panne n'est pas passée.
+
+**La remplaçante** (`conception.remplacer(m)`). Carrosserie, moteur, finition, équipements, ligne et prix de la voiture ; nom de la
+génération suivante ; bandeau permanent. Le lien tient au nom (`releve`) et à la carrosserie.
+
+**La prévision de la gamme** dit ce qu'elle ne compte pas. `Dc.croissance` : la croissance habituelle des acheteurs de la ville, dessinée
+en contour. Trait rouge : `E.break_even` rapporté aux ventes de chaque voiture.
+
+**Les réussites** (`jeu/triomphes.gd`) : huit sujets, une page au plus tous les trois trimestres, mémoire dans `Jeu.records`
+(« triomphe:… »). Aucun effet sur les comptes.
+
+**L'assemblée** : `Jeu._assemblee` rend un compte chaque décembre à partir de 1961, versement ou non ; `principal.mot_assemblee` le raconte.

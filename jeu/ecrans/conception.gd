@@ -4,6 +4,7 @@ extends HBoxContainer
 
 const D = preload("res://moteur/D.gd")
 const T = preload("res://moteur/types.gd")
+const Cr = preload("res://moteur/crises.gd")
 const Dc = preload("res://moteur/declin.gd")
 const E = preload("res://moteur/moteur.gd")
 const C = preload("res://moteur/commandes.gd")
@@ -14,6 +15,7 @@ const Fmt = preload("res://moteur/fmt.gd")
 const Projets = preload("res://jeu/projets.gd")
 
 const NOMS := {"citadine": "Junior", "berline": "Berline", "break": "Familiale", "coupe": "Grand Sport", "utilitaire": "Fourgonnette"}
+const GENERATIONS := ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"]
 const NOTES := [["eco", "Économie"], ["fiab", "Fiabilité"], ["confort", "Confort"], ["perf", "Performances"], ["prestige", "Prestige"], ["utilite", "Utilité"]]
 
 var body := "berline"
@@ -25,6 +27,7 @@ var nom := ""
 var premiere := false
 var ligne := "a"                 # ligne de carrosserie (Jeu.LIGNES) : habillage, sans effet sur les notes
 var _nom_touche := false
+var releve := ""                   # 0.18a5 : la voiture que le joueur a demandé de remplacer (« L'avenir de la gamme », « Gamme »)
 
 ## 0.16a5 : la première voiture se fait en deux temps. D'abord un projet, parmi deux fiches chiffrées ou « autre chose » ;
 ## ensuite seulement le dessin, avec toute la place. Le joueur peut revenir aux projets tant que la partie n'a pas commencé.
@@ -35,13 +38,14 @@ var zones: Array = []             # les deux colonnes du dessin
 ## 0.10a22 (audit 0.10a20) : deux zones. À gauche, fixes : la voiture, son prix, les conséquences et le lancement.
 ## À droite, un seul panneau défile : les choix (lignes entières à toucher), puis la fiche et l'étude.
 const LARGEUR_FIXE := 940.0
-const SECTIONS := [["carrosserie", "Carrosserie"], ["ligne", "Ligne"], ["moteur", "Moteur"], ["finition", "Finition"], ["options", "Options"], ["fiche", "Fiche et étude"]]
+const SECTIONS := [["carrosserie", "Carrosserie"], ["ligne", "Ligne"], ["moteur", "Moteur"], ["finition", "Finition"], ["options", "Options"], ["essais", "Essais"], ["fiche", "Fiche et étude"]]
 
 var choix: VBoxContainer          # à droite : ce qui défile
 var defile: ScrollContainer
 var voiture: VBoxContainer        # à gauche : l'image
 var consequences: VBoxContainer
 var pied: VBoxContainer           # le bouton de lancement, toujours visible
+var bandeau: HBoxContainer        # 0.18a5 : « Nouvelle génération : remplacera la Junior »
 var champ_nom: LineEdit
 var champ_prix: LineEdit
 var etiquette: Label
@@ -68,6 +72,12 @@ func _ready() -> void:
 	etiquette.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	h.add_child(etiquette)
 	v.add_child(h)
+	var pb := PanelContainer.new()
+	pb.add_theme_stylebox_override("panel", S.boite(Color("f3e2cf"), S.BORDEAUX, 1, 4, 9))
+	pb.visible = false
+	bandeau = U.hbox(10)
+	pb.add_child(bandeau)
+	v.add_child(pb)
 	voiture = U.vbox(0)
 	voiture.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(voiture)
@@ -201,9 +211,93 @@ func preparer(spec: T.Spec, au_prix: float) -> void:
 	options = spec.options.duplicate()
 	ligne = spec.ligne if spec.ligne != "" else ligne
 	prix = au_prix
+	releve = ""
 	_nom_touche = false
 	nom = _nom_libre(NOMS[body])
 	_modifie()
+
+
+## 0.18a5 (audit 0.18a4) : « Dessiner sa remplaçante » ouvre le bureau d'études sur la voiture à remplacer, telle qu'elle est :
+## carrosserie, moteur, finition, équipements, ligne et prix. Elle prend le nom de la génération suivante. Tout peut changer.
+func remplacer(m: T.Model) -> void:
+	body = m.spec.body
+	engine = m.spec.engine
+	finish = m.spec.finish
+	options = m.spec.options.duplicate()
+	ligne = m.spec.ligne if m.spec.ligne != "" else String(Jeu.lignes.get(m.base_name if m.base_name != "" else m.name, ligne))
+	prix = m.price
+	releve = m.name
+	_nom_touche = false
+	nom = _nom_du_projet()
+	_modifie()
+
+
+## Le nom proposé : celui de la carrosserie, ou la génération suivante de la voiture à remplacer (« Junior » → « Junior II »).
+func _nom_du_projet() -> String:
+	var m = _a_remplacer()
+	if m == null:
+		return _nom_libre(NOMS[body])
+	var mots: PackedStringArray = String(m.name).split(" ")
+	var rang := 1
+	if mots.size() > 1 and GENERATIONS.has(mots[-1]):
+		rang = GENERATIONS.find(mots[-1]) + 1
+		mots.remove_at(mots.size() - 1)
+	var base := " ".join(mots)
+	var pris: Array = Jeu.joueur.models.map(func(x): return x.name)
+	for k in range(rang, GENERATIONS.size()):
+		if not pris.has("%s %s" % [base, GENERATIONS[k]]):
+			return "%s %s" % [base, GENERATIONS[k]]
+	return _nom_libre(NOMS[body])
+
+
+## La voiture à remplacer, tant que le projet garde sa carrosserie ; null sinon.
+func _a_remplacer():
+	if releve == "" or premiere or Jeu.joueur == null:
+		return null
+	for m in Jeu.joueur.active_models():
+		if m.name == releve:
+			return m if m.spec.body == body else null
+	releve = ""
+	return null
+
+
+## Le bandeau qui reste en haut du dessin : ce que deviendra la voiture d'aujourd'hui.
+func _maj_bandeau() -> void:
+	U.vider(bandeau)
+	bandeau.get_parent().visible = false
+	if premiere or not Jeu.joueur.in_dev().is_empty():
+		return
+	var m = _a_remplacer()
+	if m == null and releve != "":
+		for x in Jeu.joueur.active_models():
+			if x.name == releve:
+				bandeau.add_child(_bandeau_texte("[b]Autre carrosserie : la %s restera en vente.[/b] Pour la remplacer, le projet doit garder sa carrosserie (%s)." % [x.name, D.BODIES[x.spec.body].name.to_lower()], x))
+				var b := U.bouton("Revenir à la remplaçante", remplacer.bind(x), "", 15)
+				b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+				bandeau.add_child(b)
+				bandeau.get_parent().visible = true
+		return
+	if m == null:
+		m = E.replaced_by(Jeu.joueur, body)
+		if m == null:
+			return
+	var suite: String = "Même voiture pour l'instant : changez ce qui a vieilli." if _identique(m) else "Elle la remplace le jour de sa sortie ; d'ici là, la %s reste en vente." % m.name
+	if m.spec.body != body:
+		suite = "Votre gamme est complète : la plus ancienne lui laisse sa place."
+	bandeau.add_child(_bandeau_texte("[b]Nouvelle génération : remplacera la %s.[/b] %s" % [m.name, suite], m))
+	bandeau.get_parent().visible = true
+
+
+func _identique(m: T.Model) -> bool:
+	return m.spec.engine == engine and m.spec.finish == finish and D.ordered_options(m.spec.options) == D.ordered_options(options)
+
+
+func _bandeau_texte(t: String, m: T.Model) -> Control:
+	var tx := U.texte("[color=#7a2a2a]%s[/color]" % t, 16)
+	tx.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tx.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tx.set_meta("remplacera", m.name)
+	return tx
 
 
 ## 0.16a5 : passe au dessin, ou revient aux projets.
@@ -377,13 +471,14 @@ func rafraichir() -> void:
 		z.visible = not choisir
 	if choisir:
 		_etape_projets()
-	if not premiere and not _nom_touche and nom != _nom_libre(NOMS[body]):
-		nom = _nom_libre(NOMS[body])          # une voiture de ce nom roule déjà : le projet prend le suivant
+	if not premiere and not _nom_touche:
+		nom = _nom_du_projet()                # une voiture de ce nom roule déjà : le projet prend le suivant
 	var spec := _spec()
 	if champ_nom.text != nom:
 		champ_nom.text = nom
 	champ_prix.text = Fmt.entier(prix)
 	etiquette.text = ("Nouveau projet · " if not premiere else "Votre première voiture · ") + spec.label()
+	_maj_bandeau()
 	_voiture()
 	_consequences(spec)
 	var y := defile.scroll_vertical
@@ -511,7 +606,7 @@ func _choix(spec: T.Spec) -> void:
 		var bt := _touche(Vector2(0, 116), k == body, func():
 			body = k
 			if not _nom_touche:
-				nom = _nom_libre(NOMS[k])
+				nom = _nom_libre(NOMS[k]) if premiere else _nom_du_projet()
 			_modifie())
 		var v := U.vbox(2)
 		v.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -588,6 +683,7 @@ func _choix(spec: T.Spec) -> void:
 			else:
 				options.append(o)
 			_modifie(), true))
+	_essais()
 	_fiche(spec)
 
 
@@ -597,6 +693,32 @@ func _resume_carrosserie(k: String) -> String:
 	for a in D.SEGMENT_EXPECT[k]:
 		exig.append("%s %d" % [D.ATTR_LABEL[a].to_lower(), int(E.segment_expected(k, a, Jeu.world.t))])
 	return "%s : %d kg à vide, confort %d, utilité %d, prestige %d.\nLes acheteurs attendent : %s." % [b.name, int(b.mass), int(b.confort), int(b.utilite), int(b.prestige), ", ".join(exig)]
+
+
+# ----------------------------------------------------------------------------- les essais (0.18a5)
+## Audit 0.18a4 : « rendre les risques de panne et les essais beaucoup plus visibles avant la crise ». Les essais d'endurance se
+## règlent là où l'on dessine la voiture, avec ce qu'ils coûtent et le risque que court la maison.
+func _essais() -> void:
+	var w := Jeu.world
+	var c := Jeu.joueur
+	if premiere or Cr.p(w).is_empty():
+		return
+	_section("essais", "Essais avant la vente")
+	for k in 3:
+		var q: Dictionary = Cr.p(w)["endurance"][Cr.NIVEAUX[k]]
+		var n: int = k
+		var b := _rang(q["nom"], ["Rien n'est vérifié avant la vente.", "Quelques voitures roulent jusqu'à l'usure.", "Chaque modèle roule des mois : +%d de fiabilité." % int(Cr.p(w)["endurance"]["pousses"]["fiab"])][k],
+				"rien" if k == 0 else Fmt.money_short(Cr.cout_endurance(w, c, k)) + " / trim.", c.endurance == k, func(): Jeu.commande({"cmd": "set_endurance", "niveau": n}, false))
+		b.set_meta("essais", k)
+		choix.add_child(b)
+	var r: Array = Cr.risque(w, c)
+	if r[0] != "" and Cr.en_vue(w):
+		var t := U.texte("Ce réglage vaut pour toute la gamme. [b]Risque d'une panne en série : [color=#%s]%s[/color].[/b] %s" % [{"faible": "2f6b45", "moyen": "8a6a1f", "élevé": "a33a2a"}[r[0]], r[0],
+				{"faible": "La recherche et les essais suivent vos ventes.", "moyen": "Des essais poussés le diviseraient par trois environ." if c.endurance < 2 else "Un peu plus de recherche le ferait descendre.", "élevé": "Beaucoup de voitures vendues, peu de recherche : si une pièce lâche, elle lâchera partout."}[r[0]]], 16)
+		t.set_meta("risque_essais", r[0])
+		choix.add_child(t)
+	else:
+		choix.add_child(U.texte("[color=#6b5d4f]Ce réglage vaut pour toute la gamme.[/color]", 15))
 
 
 # ----------------------------------------------------------------------------- à droite, en bas : fiche, rivaux, étude
@@ -809,7 +931,8 @@ func _consequences(spec: T.Spec) -> void:
 		if (deja + unites) * 1.1 > c.capacity:
 			_alerte("Votre usine (%d par trimestre) sera trop petite pour toute la gamme." % c.capacity)
 	if remplace != null:
-		_alerte("Remplacera la [b]%s[/b] à son lancement (une voiture par carrosserie, %d au plus)." % [remplace.name, maxi(D.MAX_MODELS, Jeu.joueur.gamme)], "8c2f2f")
+		if not bandeau.get_parent().visible:              # 0.18a5 : le bandeau du haut le dit déjà
+			_alerte("Remplacera la [b]%s[/b] à son lancement (une voiture par carrosserie, %d au plus)." % [remplace.name, maxi(D.MAX_MODELS, Jeu.joueur.gamme)], "8c2f2f")
 		# une commande de flotte en cours sur cette carrosserie sera reprise par la nouvelle voiture, au prix convenu
 		for k in c.contrats:
 			if k["body"] == body and int(k["fin_t"]) >= w.t + D.DEV_QUARTERS:
@@ -920,6 +1043,7 @@ func _lancer() -> void:
 		Jeu.change.emit()
 	if r["ok"]:
 		_nom_touche = false                   # le projet suivant reçoit un nom à lui
+		releve = ""
 	if r["ok"] and premiere:
 		premiere = false
 		dessine = false

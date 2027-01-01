@@ -11,6 +11,7 @@ extends RefCounted
 const D = preload("res://moteur/D.gd")
 const T = preload("res://moteur/types.gd")
 const E = preload("res://moteur/moteur.gd")
+const Cr = preload("res://moteur/crises.gd")
 const Fmt = preload("res://moteur/fmt.gd")
 const S = preload("res://jeu/style.gd")
 const U = preload("res://jeu/ui.gd")
@@ -128,6 +129,23 @@ static func parole(id: String, texte: String, taille: int = 16, cote: float = 72
 	return h
 
 
+## 0.18a5 (audit 0.18a4 : « descendue » alors qu'elle montait) : deux trimestres de pertes sans dette, et ce que la caisse a
+## vraiment fait pendant ces deux trimestres. caisses : la trésorerie aux trois dernières clôtures.
+static func _deux_pertes(c: T.Company, caisses: Array) -> String:
+	var fin := "Pas de dette pour l'instant, mais c'est le moment de réduire les frais ou de vendre davantage."
+	if caisses.size() < 3:
+		return "Deux trimestres de pertes de suite. Il reste %s en caisse. %s" % [Fmt.money(c.cash), fin]
+	var avant := float(caisses[0])
+	var ecart := c.cash - avant
+	if ecart < -0.01 * maxf(1.0, absf(avant)):
+		return "Deux trimestres de pertes de suite : votre trésorerie est descendue de %s à %s. %s" % [Fmt.money(avant), Fmt.money(c.cash), fin]
+	var perte: float = -float(c.profit_hist[-1]) - float(c.profit_hist[-2])
+	var usure: float = 2.0 * float(c.last.get("deprec", 0.0))
+	var pourquoi := "Les amortissements, environ %s en six mois, comptent comme une charge sans rien sortir de la caisse" % Fmt.money(roundf(usure / 1000.0) * 1000.0) if usure >= perte + maxf(0.0, ecart) * 0.5 else "De l'argent est rentré par ailleurs, du stock vendu par exemple"
+	return "Deux trimestres de pertes de suite, et pourtant votre trésorerie %s : %s, contre %s six mois plus tôt. %s. Cela ne dure qu'un temps : il faudra bien remplacer les machines et les modèles." % [
+			"monte" if ecart > 0.01 * maxf(1.0, absf(avant)) else "ne bouge presque pas", Fmt.money(c.cash), Fmt.money(avant), pourquoi]
+
+
 static func pour_ecran(ecran: String) -> String:
 	return PAR_ECRAN.get(ecran, "directrice")
 
@@ -206,8 +224,15 @@ static func paroles(r: Dictionary, jeu) -> Array:
 			if c.debt > 0:
 				txt = "Deux trimestres de pertes de suite. Votre dette est de %s pour une ligne de crédit de %s ; je préférerais ne pas avoir à la revoir." % [Fmt.money(c.debt), Fmt.money(c.credit_line())]
 			else:
-				txt = "Deux trimestres de pertes de suite : votre trésorerie est descendue à %s. Pas de dette pour l'instant, mais c'est le moment de réduire les frais ou de vendre davantage." % Fmt.money(c.cash)
+				txt = _deux_pertes(c, jeu.etat_bilan.get("caisses", []))
 			cands.append([55, "banquier", txt, "pertes", c.debt, false])
+	if w.t % 4 == 0 and not c.bankrupt and Cr.en_vue(w):          # 0.18a5 : l'ingénieur prévient, une fois par an, tant qu'il est temps
+		var rq: Array = Cr.risque(w, c)
+		if rq[0] in ["moyen", "élevé"]:
+			var part := int(round(100.0 * float(Cr.effort(w, c)["part"])))
+			var an := int(D.psum_last(c.units_hist, 4))
+			cands.append([58 if rq[0] == "élevé" else 45, "ingenieur", ("Nous avons vendu %d voitures cette année, et %d %% de nos moyens vont à la recherche et aux essais. Si une pièce lâche, elle lâchera partout à la fois. Laissez-moi les faire rouler avant la vente." if rq[0] == "élevé"
+					else "%d voitures vendues cette année, %d %% de nos moyens à la recherche : c'est un peu juste. Une panne en série, cela arrive à ceux qui vont trop vite.") % [an, part], "vice:%d" % (w.t / 4), 0.0, false])
 	if w.coups_actifs() and not c.securite and not c.bankrupt and w.t >= 4:
 		var premier := true
 		for x in w.active():

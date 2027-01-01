@@ -12,6 +12,7 @@ const Fmt = preload("res://moteur/fmt.gd")
 const V = preload("res://jeu/ecrans/ville.gd")
 const K = preload("res://moteur/coups.gd")
 const R = preload("res://moteur/reseau.gd")
+const Rivaux = preload("res://jeu/rivaux.gd")
 
 var centre: VBoxContainer
 var droite: VBoxContainer
@@ -59,9 +60,16 @@ func _concurrents() -> void:
 		var v := U.vbox(6)
 		carte.add_child(v)
 		grille.add_child(carte)
-		var h := U.hbox(8)
-		h.add_child(Jeu.pastille(r, 30))
-		h.add_child(U.titre(r.name, 21, Jeu.encre(r)))
+		var h := U.hbox(12)
+		var tete := Rivaux.cadre(r, 84, Jeu.couleur(r))        # 0.18a5 : on sait à qui l'on a affaire
+		h.add_child(tete if tete != null else Jeu.pastille(r, 30))
+		var qui := U.vbox(0)
+		qui.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		qui.add_child(U.titre(r.name, 21, Jeu.encre(r)))
+		if tete != null:
+			qui.add_child(U.label(Rivaux.nom(r), 17, S.ENCRE, 600))
+			qui.add_child(U.label(Rivaux.fonction(r), 15, S.ENCRE_DOUCE))
+		h.add_child(qui)
 		v.add_child(h)
 		if r.bankrupt:
 			v.add_child(U.texte("[i]En faillite : ses terrains sont de nouveau à vendre.[/i]", 15))

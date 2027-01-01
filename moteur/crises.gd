@@ -106,6 +106,11 @@ static func risque(world: T.World, comp: T.Company) -> Array:
 	return ["faible", 0.0]
 
 
+## 0.18a5 : la grande panne approche (deux ans avant la première date possible) et n'est pas encore passée : on en parle.
+static func en_vue(world: T.World) -> bool:
+	return not p(world).is_empty() and not vice_passe(world) and world.t >= int(fenetre(world)[0]) - 8 and world.t <= int(fenetre(world)[1])
+
+
 # ----------------------------------------------------------------------------- les dates
 static func fenetre(world: T.World) -> Array:
 	var q: Dictionary = p(world)["vice"]
@@ -186,21 +191,38 @@ static func fin_de_trimestre(world: T.World) -> void:
 		_scandale(world)
 
 
+## Qui est frappé, [entreprise, sa part du risque] ou [] si personne. 0.18a5 (audit 0.18a4 : « 100 F de plus sur le prix, et la
+## crise passe chez Montclair ») : chacun garde la même part de risque, mais la sienne se tire avec ses propres dés (le plus
+## grand de log(part) + un tirage de Gumbel a exactement la probabilité « part »). Un petit changement chez l'un ne déplace
+## plus la crise d'un constructeur à l'autre : il faut que les risques aient vraiment changé.
+static func tirer(world: T.World, l: Array) -> Array:
+	var reste := 1.0
+	var best := []
+	var haut := -INF
+	for x in l + [[null, 0.0]]:
+		var part: float = x[1] if x[0] != null else maxf(0.0, reste)
+		reste -= x[1]
+		if part <= 1e-9:
+			continue
+		var u := clampf(_des(world, "victime%d|%s" % [world.t, x[0].name if x[0] != null else ""]).randf(), 1e-9, 1.0 - 1e-9)
+		var s := log(part) - log(-log(u))
+		if s > haut:
+			haut = s
+			best = [x[0], part]
+	return best if not best.is_empty() and best[0] != null else []
+
+
 static func _vice(world: T.World) -> void:
-	var l := risques(world)
-	var tire := _des(world, "victime%d" % world.t).randf()
-	var cumul := 0.0
-	for x in l:
-		cumul += x[1]
-		if x[1] > 0.0 and tire <= cumul:
-			var c: T.Company = x[0]
-			var m = null
-			for y in c.active_models():
-				if m == null or int(y.last.get("sold", 0)) > int(m.last.get("sold", 0)):
-					m = y
-			c.crises.append({"type": "vice", "t": world.t, "modele": m.name, "corps": m.spec.body})
-			world.news.append("%s : %s" % [c.name, String(p(world)["vice"]["nouvelle"]).replace("{modele}", m.name)])
-			return
+	var x := tirer(world, risques(world))
+	if x.is_empty():
+		return
+	var c: T.Company = x[0]
+	var m = null
+	for y in c.active_models():
+		if m == null or int(y.last.get("sold", 0)) > int(m.last.get("sold", 0)):
+			m = y
+	c.crises.append({"type": "vice", "t": world.t, "modele": m.name, "corps": m.spec.body, "part": snappedf(x[1], 0.01)})
+	world.news.append("%s : %s" % [c.name, String(p(world)["vice"]["nouvelle"]).replace("{modele}", m.name)])
 
 
 ## La conduite est choisie : les clients perdus vont voir ailleurs, et qui nie perd un agent. Le mieux placé des autres saute sur

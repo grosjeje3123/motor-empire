@@ -103,6 +103,18 @@ static func prevoir(world: T.World, c: T.Company, dans: int, projets: Array = []
 	return [v, float(f[1]) * k]
 
 
+## 0.18a5 : la croissance habituelle de la ville, de maintenant à dans `dans` trimestres (1,06 : 6 % d'acheteurs en plus). Les
+## prévisions d'ici ne la comptent pas : elles disent l'effet de l'âge, à marché égal.
+static func croissance(world: T.World, dans: int) -> float:
+	var ici := 0.0
+	var apres := 0.0
+	for d in D.DISTRICTS:
+		var n: float = world.acheteurs(d)
+		ici += n
+		apres += n * d.buyers(world.t + dans) / maxf(0.001, d.buyers(world.t))
+	return apres / maxf(1.0, ici)
+
+
 ## Les ventes seules.
 static func ventes(world: T.World, c: T.Company, dans: int, restyle: Array = [], nus := false) -> Dictionary:
 	return prevoir(world, c, dans, [], [], restyle, nus)[0]

@@ -58,7 +58,7 @@ func _essai() -> void:
 	await _photo("1_essais")
 	moi.endurance = 0
 	var Att = load("res://jeu/attention.gd")
-	_verifier(Cr.risque(w, moi)[0] != "élevé" or Att.liste(jeu, true).any(func(x): return x["cle"] == "vice"), "un risque élevé est dit dans « À votre attention » (%s)" % Cr.risque(w, moi)[0])
+	_verifier(Cr.risque(w, moi)[0] != "élevé" or Att.liste(jeu, true).any(func(x): return String(x["cle"]).begins_with("vice")), "un risque élevé est dit dans « À votre attention » (%s)" % Cr.risque(w, moi)[0])
 
 	print("Un concurrent frappé")
 	await _au(50)

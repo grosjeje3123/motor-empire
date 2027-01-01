@@ -83,8 +83,15 @@ static func liste(jeu, tout: bool = false) -> Array:
 				break
 	if c.research == null and w.t >= 2 and D.TECHS.any(func(x): return not c.techs.has(x.key) and w.an_tech(x.key) <= w.year() + 1 and E.tech_terms(w, c, x.key)[0]):
 		l.call(1, "recherche", "Aucune recherche en cours : vos concurrents déposeront les brevets avant vous.", "Choisir un programme", ["ecran", "recherche"])
-	if not Cr.p(w).is_empty() and w.t >= int(Cr.fenetre(w)[0]) - 8 and Cr.risque(w, c)[0] == "élevé":      # 0.18a3
-		l.call(1, "vice", "Vos voitures partent sans avoir assez roulé : le [b]risque d'une panne en série[/b] est élevé. La recherche et les essais ne suivent pas vos ventes.", "Voir la recherche", ["ecran", "recherche"])
+	if w.chaine and c.research != null and c.rd_budget <= 0.0 and c.recherche_hist.size() >= 2 and float(c.recherche_hist[-1]) + float(c.recherche_hist[-2]) < 1000.0 + Cr.cout_endurance(w, c) * 2.5 and c.cash > 200000.0:
+		# 0.18a5 : suspendue un jour de crise, puis oubliée
+		l.call(1, "recherche_arret", "Le programme [b]%s[/b] n'a plus de budget depuis deux trimestres. Sans recherche, vos voitures vieillissent et l'on ne remonte plus." % D.TECH[c.research].name, "Reprendre la recherche", ["ecran", "recherche"])
+	if Cr.en_vue(w):                                  # 0.18a3 ; 0.18a5 : dès « moyen », avec le chiffre et le prix du remède
+		var rq: Array = Cr.risque(w, c)
+		if rq[0] in ["moyen", "élevé"]:
+			var remede: String = " Des essais poussés, %s par trimestre, le diviseraient par %s." % [Fmt.money(Cr.cout_endurance(w, c, 2)), "trois" if c.endurance == 1 else "quatre"] if c.endurance < 2 else " La recherche ne suit pas vos ventes."
+			l.call(1 if rq[0] == "élevé" else 0, "vice:" + rq[0], "[b]Risque d'une panne en série : %s[/b] (%d %% des risques de la ville sont chez vous).%s" % [rq[0], int(round(100.0 * float(rq[1]))), remede], "Essais poussés" if c.endurance < 2 and rq[0] == "élevé" else "Voir la recherche",
+					["commande", {"cmd": "set_endurance", "niveau": 2}] if c.endurance < 2 and rq[0] == "élevé" else ["ecran", "recherche"])
 	# ------------------------------------------------------------ les occasions
 	var neufs: Array = jeu.nouveaux_programmes()
 	if not neufs.is_empty() and c.research != null:
@@ -161,6 +168,7 @@ static func _court(jeu, x: Dictionary) -> String:
 		"parc": return "Voitures hors du parc"
 		"stock": return "Trop de stock"
 		"recherche": return "Recherche à l'arrêt"
+		"recherche_arret": return "Recherche sans budget"
 		"vice": return "Pannes à craindre"
 		"neufs": return "Un nouveau programme"
 		"carrosserie": return "Une voiture à ajouter"

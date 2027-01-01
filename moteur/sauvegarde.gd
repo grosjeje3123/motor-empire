@@ -357,6 +357,8 @@ static func world_from_dict(doc) -> Array:
 						cr["corps"] = str(x.get("corps", "berline"))
 					if typeof(x.get("su")) in [TYPE_INT, TYPE_FLOAT]:
 						cr["su"] = int(x["su"])
+					if typeof(x.get("part")) in [TYPE_INT, TYPE_FLOAT]:      # 0.18a5
+						cr["part"] = float(x["part"])
 					for k in ["agent", "vers", "profite"]:
 						if x.has(k):
 							cr[k] = str(x[k])

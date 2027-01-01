@@ -19,6 +19,7 @@ const SV = preload("res://moteur/sauvegarde.gd")
 const Carriere = preload("res://jeu/carriere.gd")
 const Explication = preload("res://jeu/explication.gd")
 const Rivaux = preload("res://jeu/rivaux.gd")
+const Triomphes = preload("res://jeu/triomphes.gd")
 const Sl = preload("res://moteur/salon.gd")
 const Fmt = preload("res://moteur/fmt.gd")
 const S = preload("res://jeu/style.gd")
@@ -50,6 +51,7 @@ var etude: Array = []             # dernière étude de marché (lignes)
 var etude_date := ""
 var dernier_rapport := {}
 var parc := {}                    # quartier -> {"entreprise|modèle": voitures en circulation}
+var triomphe := {}                 # 0.18a5 : la réussite qui attend sa page (jeu/triomphes.gd), montrée une fois
 var etat_bilan := {}              # 0.14a4 : la clôture du dernier trimestre (jeu/explication.gd), à comparer au suivant
 var causes := []                 # … et ce qui a fait bouger le résultat, trimestre après trimestre : [date, clé, mot, montant, écart]
 var records := {}                # … et les records de la maison : clé -> [valeur, trimestre, trimestre de l'annonce]
@@ -143,6 +145,7 @@ func nouvelle_partie(nom: String, graine: int = -1, visage: String = "", ville: 
 	salons = {}
 	bilans = {}
 	etat_bilan = {}
+	triomphe = {}
 	causes = []
 	records = {}
 	voix = {}
@@ -831,10 +834,19 @@ func trimestre_suivant() -> void:
 		for rec in dernier_rapport["records"]:
 			world.journal.append([date, "%s. %s" % [rec["titre"], rec["texte"]]])
 		# 0.18a4 : un patron d'en face réagit (jeu/rivaux.gd)
-		var mot: Dictionary = Rivaux.reaction(self, etat_bilan, cloture, nouvelles, rangs_avant, rangs())
+		var rangs_la := rangs()
+		var mot: Dictionary = Rivaux.reaction(self, etat_bilan, cloture, nouvelles, rangs_avant, rangs_la)
+		var gloire: Dictionary = Triomphes.chercher(self, etat_bilan, cloture, rangs_avant, rangs_la)      # 0.18a5 : une réussite à la une
+		if not gloire.is_empty():
+			triomphe = gloire
+			triomphe["t"] = world.t
+			world.journal.append([date, "%s. %s" % [gloire["titre"], gloire["chapeau"]]])
+			if mot.get("sujet", "") in ["passe", "corps"] and mot["qui"] == gloire["rival"]:
+				mot = {}                         # il le dira sur la page
 		if not mot.is_empty():
 			dernier_rapport["rival_dit"] = mot
 			world.journal.append([date, "%s : « %s »" % [mot["patron"], mot["texte"]]])
+		cloture["caisses"] = ((etat_bilan.get("caisses", []) as Array) + [joueur.cash]).slice(-3)       # 0.18a5 : pour dire juste si la caisse monte ou descend
 		etat_bilan = cloture
 	for d in dernier_rapport["distinctions"]:
 		world.journal.append([date, ("Ambition atteinte : %s." % d["titre"]) if d["ambition"] else ("%s : %s." % [d["titre"], d["objet"]])])
@@ -946,12 +958,15 @@ func raison(r: Dictionary) -> String:
 			return "coup d'un concurrent"      # 0.11a1 : un concurrent réagit à ce que vous faites
 		if "lance un nouveau modèle" in n:
 			return "nouveau modèle concurrent"
-	if float((r.get("assemblee", {}) as Dictionary).get("verse", 0.0)) >= 100000.0:
+	if not (r.get("assemblee", {}) as Dictionary).is_empty():
 		return "assemblée"                # 0.18a4 : la caisse vient de baisser d'un coup, il faut dire pourquoi
 	if (r.get("salon", {}) as Dictionary).get("votes", []).any(func(v): return v["qui"] == joueur.name):
 		return "palmarès"                 # 0.18a4 : votre voiture au Salon
 	if r.get("manque_nouveau", false):
 		return "clients perdus"
+	var mv: Dictionary = (r.get("explication", {}) as Dictionary).get("mouvement", {})
+	if not mv.is_empty() and float(mv["a"]) <= 0.7 * float(mv["de"]):
+		return "ventes en chute"          # 0.18a5 : trois clients sur dix de moins, le bilan dit pourquoi
 	var hist: Array = joueur.profit_hist
 	if hist.size() >= 3 and hist[-1] < 0 and hist[-2] < 0 and hist[-3] >= 0:
 		return "pertes"
@@ -978,7 +993,7 @@ func urgent(r: Dictionary) -> bool:
 ## Ce qui arrête le temps qui passe (temps continu) : les urgences, et ce qui appelle une action de votre part.
 ## Un événement ou un modèle concurrent s'annonce sans arrêter le temps.
 func a_traiter(r: Dictionary) -> bool:
-	return raison(r) in RAISONS_URGENTES + ["assemblée", "palmarès", "votre entreprise", "pertes", "clients perdus", "grève", "distinction", "coup d'un concurrent"]
+	return raison(r) in RAISONS_URGENTES + ["assemblée", "palmarès", "votre entreprise", "pertes", "ventes en chute", "clients perdus", "grève", "distinction", "coup d'un concurrent"]
 
 
 func _rapport(date: String, nouvelles: Array, en_vente: Array) -> Dictionary:
@@ -1007,11 +1022,20 @@ func _rapport(date: String, nouvelles: Array, en_vente: Array) -> Dictionary:
 
 
 ## 0.18a4 : ce que l'assemblée générale vient de verser aux actionnaires, {} les autres trimestres.
+## 0.18a5 : l'assemblée se tient chaque décembre depuis 1961, même quand il n'y a rien à partager.
 func _assemblee() -> Dictionary:
 	var verse := float(joueur.last.get("dividende", 0.0))
-	if verse <= 0.0:
+	var pb: Dictionary = D.REGLES_010.get("bourse", {}) if world.regles_010() else {}
+	if verse <= 0.0 and (not world.chaine or pb.is_empty() or world.end_t <= int(pb.get("demo_t", 44)) or world.t % 4 != 0 or world.t - 1 < int(pb.get("des_t", 44)) or joueur.capacity <= 0 or joueur.bankrupt):
 		return {}
-	return {"verse": verse, "profit": float(joueur.last.get("profit", 0.0)), "flux": float(joueur.last.get("flow", 0.0)), "avant": joueur.cash + verse, "reste": joueur.cash}
+	var rg := rangs()
+	var premier = world.active()[0]
+	for c in world.active():
+		if c.value() > premier.value():
+			premier = c
+	return {"verse": verse, "profit": float(joueur.last.get("profit", 0.0)), "flux": float(joueur.last.get("flow", 0.0)), "avant": joueur.cash + verse, "reste": joueur.cash,
+			"an": D.START_YEAR + (world.t - 1) / 4, "annee": D.psum_last(joueur.profit_hist, 4), "dette": joueur.debt, "rang": int(rg.get(joueur.name, 9)), "tete": premier.name,
+			"etudes": verse / maxf(1.0, joueur.active_models()[0].spec.dev_cost(world.t)) if not joueur.active_models().is_empty() else 0.0, "total": joueur.dividendes}
 
 
 ## 0.10a21 : le trimestre des toutes premières ventes de la marque (l'audit 0.10a20 : ce bilan-là doit toujours

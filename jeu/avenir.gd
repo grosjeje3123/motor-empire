@@ -30,11 +30,17 @@ static func contenu(principal, conseil: bool, large: float) -> VBoxContainer:
 	var dix: int = 60 if w.t < 52 else 70
 	v.add_child(U.titre("Conseil de direction : préparer les années %d" % dix if conseil else "L'avenir de la gamme", 28, S.BORDEAUX))
 	v.add_child(principal._parole("directrice", _mot(w, c, l, conseil), 16, 84, large - 130.0))
+	var eq := _equilibre(w, c, l)
 	for k in l.size():
-		v.add_child(_voiture(principal, w, c, l[k], k))
+		v.add_child(_voiture(principal, w, c, l[k], k, eq))
 	if l.is_empty():
 		v.add_child(U.texte("Aucune voiture en vente pour l'instant.", 16))
-	var note := U.texte("[color=#6b5d4f]Ventes attendues par trimestre, en début d'année, avec vos prix d'aujourd'hui%s.[/color]" % (", en comptant ce que les concurrents prennent d'habitude à une gamme qui ne bouge pas" if Dc.concurrence(w, 4) < 1.0 else ""), 14)
+	# 0.18a5 (audit 0.18a4) : dire ce que la prévision compte, et ce qu'elle ne compte pas
+	var an1 := int(round(100.0 * (Dc.croissance(w, 4) - 1.0)))
+	var note := U.texte("[color=#6b5d4f][b]Barre pleine :[/b] les ventes par trimestre à marché égal, avec vos prix d'aujourd'hui. Elles baissent avec l'âge de la voiture%s. [b]Contour :[/b] les mêmes avec la croissance habituelle de la ville, environ %d %% par an.%s Une crise, l'essence chère ou un nouveau concurrent changeraient ces chiffres.[/color]" % [
+			" et ce que les concurrents prennent d'habitude à une gamme qui ne bouge pas" if Dc.concurrence(w, 4) < 1.0 else "", an1,
+			" [b]Trait rouge :[/b] les ventes qu'il lui faut pour payer sa part des frais de la maison." if eq > 0.0 else ""], 15)
+	note.set_meta("avenir_note", true)
 	v.add_child(note)
 	if conseil:
 		v.add_child(U.separateur())
@@ -66,7 +72,19 @@ static func _mot(w: T.World, c: T.Company, l: Array, conseil: bool) -> String:
 	return t
 
 
-static func _voiture(principal, w: T.World, c: T.Company, x: Dictionary, rang: int) -> Control:
+## Le seuil d'équilibre, en part des ventes d'aujourd'hui : 0,8 veut dire que la maison couvre ses frais avec 80 % de ses ventes.
+## 0 s'il n'apprend rien : trop loin des ventes, ou hors d'atteinte.
+static func _equilibre(w: T.World, c: T.Company, l: Array) -> float:
+	if l.is_empty() or c.capacity <= 0:
+		return 0.0
+	var be := E.break_even(w, c)
+	if not is_finite(be[2]) or float(be[3]) < 1.0:
+		return 0.0
+	var part: float = float(be[2]) / float(be[3])
+	return part if part >= 0.35 and part <= 1.6 else 0.0
+
+
+static func _voiture(principal, w: T.World, c: T.Company, x: Dictionary, rang: int, eq: float = 0.0) -> Control:
 	var m: T.Model = x["m"]
 	var pn := U.panneau(S.PAPIER_CLAIR, 12)
 	pn.set_meta("avenir", m.name)
@@ -79,7 +97,7 @@ static func _voiture(principal, w: T.World, c: T.Company, x: Dictionary, rang: i
 	var p := int(round(100.0 * float(x["perte"])))
 	var tete := U.hbox(10)
 	tete.add_child(U.titre(m.name, 21))
-	tete.add_child(U.label("−%d %% dans deux ans" % p if p >= 3 else "stable", 16, S.NEGATIF if p >= 22 else (Color("a8741f") if p >= 10 else S.POSITIF), 700))
+	tete.add_child(U.label("−%d %% en deux ans, à marché égal" % p if p >= 3 else "stable", 16, S.NEGATIF if p >= 22 else (Color("a8741f") if p >= 10 else S.POSITIF), 700))
 	g.add_child(tete)
 	var t := ""
 	if p >= 3 and not (x["causes"] as Array).is_empty():
@@ -102,7 +120,8 @@ static func _voiture(principal, w: T.World, c: T.Company, x: Dictionary, rang: i
 		_proposer.call_deferred(principal, act, m, i, rang)
 		var b3 := U.bouton("Dessiner sa remplaçante", func():
 			principal.fermer_fenetres()
-			principal.aller("conception"), "Le bureau d'études : une voiture de même carrosserie prend la place de l'ancienne à sa sortie.", 16)
+			principal.aller("conception")
+			principal.ecrans["conception"].remplacer(m), "Le bureau d'études s'ouvre sur cette voiture, telle qu'elle est : changez-en ce que vous voulez. La nouvelle prend sa place à sa sortie.", 16)
 		b3.set_meta("avenir_remplacer", m.name)
 		act.add_child(b3)
 	g.add_child(act)
@@ -110,7 +129,10 @@ static func _voiture(principal, w: T.World, c: T.Company, x: Dictionary, rang: i
 	gr.valeurs = x["ventes"]
 	gr.an = w.year()
 	gr.avant = int(x["avant"])
-	gr.custom_minimum_size = Vector2(290, 112)
+	gr.seuil = eq * float(x["ventes"][0])
+	for a in (x["ventes"] as Array).size():
+		gr.croissance.append(Dc.croissance(w, 4 * a))
+	gr.custom_minimum_size = Vector2(320, 136)
 	gr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h.add_child(gr)
 	return pn
@@ -224,18 +246,22 @@ static func _taille(w: T.World, c: T.Company, v: VBoxContainer) -> void:
 		v.add_child(U.texte("Une étude coûte le même prix à tous : vendre plus, c'est la payer moins cher par voiture. À cette taille, les années %d seront difficiles ; il faut grandir, ou vendre plus cher que les autres." % (60 if w.t < 52 else 70), 15))
 
 
-## Les ventes attendues, une barre par année ; en rouge à partir de l'année où la voiture est à renouveler.
+## Les ventes attendues, une barre par année ; en rouge à partir de l'année où la voiture est à renouveler. 0.18a5 : le contour
+## ajoute la croissance habituelle de la ville, le trait rouge est le seuil d'équilibre.
 class _Barres:
 	extends Control
 	var valeurs: Array = []
 	var an := 1950
 	var avant := 0
+	var croissance: Array = []
+	var seuil := 0.0
 
 	func _draw() -> void:
 		var f := S.police("SourceSans3", 600)
 		var haut := 1.0
-		for x in valeurs:
-			haut = maxf(haut, x)
+		for i in valeurs.size():
+			haut = maxf(haut, float(valeurs[i]) * (float(croissance[i]) if i < croissance.size() else 1.0))
+		haut = maxf(haut, seuil * 1.04)
 		var n := valeurs.size()
 		var pas := size.x / maxi(1, n)
 		var bas := size.y - 18.0
@@ -245,7 +271,18 @@ class _Barres:
 			var col := Color("8fa08a") if i == 0 else (Color("b5604e") if avant > 0 and an + i >= avant else Color("c9b184"))
 			draw_rect(r, col)
 			var t := "%d" % int(round(valeurs[i]))
-			draw_string(f, Vector2(r.get_center().x - f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x / 2, r.position.y - 4), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, S.ENCRE)
+			var y := r.position.y - 4
+			if i > 0 and i < croissance.size() and float(croissance[i]) > 1.005:
+				var hc: float = hb * float(croissance[i])
+				draw_rect(Rect2(r.position.x + 0.75, bas - hc, r.size.x - 1.5, hc - hb), Color(col, 0.28))
+				draw_rect(Rect2(r.position.x + 0.75, bas - hc, r.size.x - 1.5, hc), Color(col.darkened(0.25), 0.9), false, 1.5)
+				var tc := "%d" % int(round(float(valeurs[i]) * float(croissance[i])))
+				draw_string(f, Vector2(r.get_center().x - f.get_string_size(tc, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x / 2, bas - hc - 4), tc, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, S.ENCRE_DOUCE)
+				y = r.position.y + 15          # le chiffre à marché égal reste dans sa barre
+			draw_string(f, Vector2(r.get_center().x - f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x / 2, y), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, S.ENCRE)
 			var a := "%d" % (an + i)
 			draw_string(f, Vector2(r.get_center().x - f.get_string_size(a, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x / 2, size.y - 3), a, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, S.ENCRE_DOUCE)
 		draw_line(Vector2(0, bas), Vector2(size.x, bas), S.BORD, 1.5)
+		if seuil > 0.0:
+			var ys: float = bas - (bas - 18.0) * seuil / haut
+			draw_dashed_line(Vector2(0, ys), Vector2(size.x, ys), S.NEGATIF, 2.0, 7.0)

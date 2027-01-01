@@ -101,6 +101,7 @@ const Attention = preload("res://jeu/attention.gd")
 const Avenir = preload("res://jeu/avenir.gd")
 const Dc = preload("res://moteur/declin.gd")
 const Rivaux = preload("res://jeu/rivaux.gd")
+const Triomphes = preload("res://jeu/triomphes.gd")
 const Sl = preload("res://moteur/salon.gd")
 const Evenements = preload("res://jeu/evenements.gd")
 var stats := {}
@@ -612,6 +613,11 @@ func _process(delta: float) -> void:
 		elif Sl.ouvert(Jeu.world) and Jeu.a_un_stand() and not Jeu.vus.has("salon_vu:%d" % Jeu.world.t):
 			Jeu.vus["salon_vu:%d" % Jeu.world.t] = Jeu.world.t
 			salon()
+	if etape == "jeu" and Jeu.en_cours() and not Jeu.triomphe.is_empty() and calque_fenetres.get_child_count() == 0 and not contemplation and not Jeu.finie():
+		var gloire: Dictionary = Jeu.triomphe       # 0.18a5 : une réussite à la une, quand plus rien d'autre n'attend
+		Jeu.triomphe = {}
+		if Jeu.world.t - int(gloire.get("t", 0)) <= 1:
+			triomphe(gloire)
 	if Jeu.guide_etape < 0 and not Jeu.lecons and not bandeau_guide.visible:
 		return
 	_guide_horloge += delta
@@ -2564,6 +2570,7 @@ func _rapport(r: Dictionary) -> void:
 	gros.add_child(U.case_chiffre("Vos ventes", "%d voitures" % (int(r["units"]) + int(r.get("flottes", 0))), ("dont %d aux flottes" % r["flottes"]) if r.get("flottes", 0) > 0 else Fmt.money(r["revenue"]) + " de recette"))
 	gros.add_child(U.case_chiffre("Trésorerie", Fmt.money(r["cash"]), "en caisse", S.ENCRE if r["cash"] >= 0 else S.NEGATIF))
 	corps.add_child(gros)
+	_bilan_mouvement(r, corps)
 	if r.get("premieres", false):
 		_premier_bilan(r, corps)
 	elif float(r.get("profit", 0.0)) < 0.0 and Jeu.pertes_de_suite() >= 2:
@@ -2672,6 +2679,40 @@ func _rapport(r: Dictionary) -> void:
 	fenetre(v, 820)
 
 
+## Ce que le banquier rapporte de l'assemblée : le versement, ou pourquoi il n'y en a pas, et l'humeur de la salle.
+static func mot_assemblee(a: Dictionary) -> String:
+	var verse := float(a["verse"])
+	var an := int(a["an"])
+	var somme := Fmt.money(verse)
+	var t := ""
+	if verse <= 0.0:
+		if float(a["dette"]) > 0.0:
+			t = ["La salle était fraîche. Tant que la maison doit %s à la banque, personne ne touche rien, et c'est moi qui ai dû le dire." % Fmt.money(a["dette"]),
+				"On m'a demandé trois fois quand la dette serait remboursée. J'ai répondu : avant eux."][an % 2]
+		elif float(a["annee"]) < 0.0:
+			t = ["Une année en perte, pas de dividende. Un monsieur du troisième rang a demandé si l'on ne ferait pas mieux de vendre des bicyclettes.",
+				"Ils ont écouté les comptes sans un mot. Le silence, chez des actionnaires, n'est jamais bon signe."][an % 2]
+		else:
+			t = ["Rien à partager : l'argent est dans l'usine et dans les voitures. Ils ont grogné, puis ils sont allés voir les prototypes.",
+				"La caisse ne dépasse pas la réserve. J'ai montré les investissements de l'année : on a fini par applaudir, du bout des doigts."][an % 2]
+	else:
+		if an == 1961:
+			t = "Dix ans qu'ils attendaient. Ils ont voté en quatre minutes : la moitié de ce qui dormait au-delà de la réserve, %s." % somme
+		elif float(a["annee"]) < 0.0:
+			t = "Une année en perte, et ils ont quand même voté %s. L'argent était là, m'ont-ils dit ; il n'avait qu'à servir." % somme
+		else:
+			t = ["Ils sont venus avec leurs épouses et repartis avec %s. Le buffet n'a pas suffi." % somme,
+				"%s, à main levée, sans une question. C'est quand tout va bien qu'ils sont le plus rapides." % somme,
+				"Le doyen a dormi pendant les comptes et s'est réveillé au mot dividende : %s." % somme][an % 3]
+		if float(a["etudes"]) >= 1.0:
+			t += " C'est le prix de %s." % ("l'étude d'une voiture neuve" if float(a["etudes"]) < 2.0 else "%d études de voitures neuves" % int(a["etudes"]))
+	if int(a["rang"]) == 1:
+		t += " On a levé son verre à la première maison de la ville."
+	elif int(a["rang"]) <= 3 and verse > 0.0:
+		t += " L'un d'eux a tout de même demandé ce que faisait %s de plus que nous." % a["tete"]
+	return "« %s »" % t
+
+
 ## 0.18a4 (audit 0.18a3) : l'assemblée générale de décembre. La caisse baisse d'un coup alors que le trimestre est bon : le
 ## compte est posé, ligne à ligne, avant tout le reste.
 func _bilan_assemblee(r: Dictionary, corps: VBoxContainer) -> void:
@@ -2682,8 +2723,22 @@ func _bilan_assemblee(r: Dictionary, corps: VBoxContainer) -> void:
 	pn.set_meta("assemblee", true)
 	var v := U.vbox(4)
 	pn.add_child(v)
-	v.add_child(U.titre("Assemblée générale des actionnaires", 20, S.BORDEAUX))
-	v.add_child(U.ligne("Résultat du trimestre", Fmt.money(a["profit"]), S.POSITIF if a["profit"] >= 0 else S.NEGATIF, 16))
+	v.add_child(U.titre("L'assemblée des actionnaires%s" % (", décembre %d" % int(a["an"]) if a.has("an") else ""), 20, S.BORDEAUX))
+	if a.has("an"):                       # 0.18a5 (audit 0.18a4) : un rendez-vous annuel, et quelqu'un pour en rendre compte
+		var pa := Evenements.photo("assemblee")
+		if pa != null:
+			var ia := U.image(pa.resource_path, Vector2(0, 250))
+			ia.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+			v.add_child(ia)
+		v.add_child(_parole("banquier", mot_assemblee(a), 16, 84))
+		v.add_child(U.ligne("Résultat de l'année", Fmt.money(a["annee"]), S.POSITIF if a["annee"] >= 0 else S.NEGATIF, 16))
+	else:
+		v.add_child(U.ligne("Résultat du trimestre", Fmt.money(a["profit"]), S.POSITIF if a["profit"] >= 0 else S.NEGATIF, 16))
+	if float(a["verse"]) <= 0.0:
+		v.add_child(U.ligne("Versé aux actionnaires", "rien cette année", S.POSITIF, 17))
+		v.add_child(U.ligne("En caisse", Fmt.money(a["reste"]), S.ENCRE, 17))
+		corps.add_child(pn)
+		return
 	v.add_child(U.ligne("Caisse avant l'assemblée", Fmt.money(a["avant"]), S.ENCRE, 16))
 	v.add_child(U.ligne("Versé aux actionnaires", Fmt.money(-float(a["verse"])), S.NEGATIF, 17))
 	v.add_child(U.ligne("Il reste en caisse", Fmt.money(a["reste"]), S.ENCRE, 17))
@@ -2747,13 +2802,9 @@ func _parole_rival(x: Dictionary) -> Control:
 			c = y
 	var h := U.hbox(12)
 	h.set_meta("rival_dit", x["qui"])
-	var ch := Rivaux.portrait(c)
-	if ch != "":
-		var cadre := PanelContainer.new()
-		cadre.add_theme_stylebox_override("panel", S.boite(Color("fbf6ea"), S.BORD, 1, 2, 2))
-		cadre.add_child(U.image(ch, Vector2(72, 72)))
-		cadre.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-		h.add_child(cadre)
+	var pr := Rivaux.cadre(c, 96, Jeu.couleur(c), x.get("ancien", false))
+	if pr != null:
+		h.add_child(pr)
 	else:
 		var p := Jeu.pastille(c, 52)
 		p.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
@@ -2782,8 +2833,9 @@ func _bilan_explique(r: Dictionary, corps: VBoxContainer) -> void:
 		corps.add_child(bloc)
 		return
 	var cause: Dictionary = ex["cause"]
+	var dit: bool = not (ex.get("mouvement", {}) as Dictionary).is_empty() and String(cause.get("cle", "")) == "volume"      # déjà expliqué en haut du bilan
 	bloc.add_child(U.texte("[b]Par rapport au trimestre dernier : %s de %s.[/b] %s" % ["en hausse" if d > 0.0 else "en baisse", Fmt.money(absf(d)),
-			String(cause.get("texte", ""))], 16))
+			"Surtout le nombre de voitures vendues." if dit else String(cause.get("texte", ""))], 16))
 	var hb := U.hbox(10)
 	if String(cause.get("ecran", "")) != "":
 		var be := U.bouton(cause["bouton"], func(): fermer_fenetres(); aller(cause["ecran"]), "", 16)
@@ -2794,6 +2846,37 @@ func _bilan_explique(r: Dictionary, corps: VBoxContainer) -> void:
 	bloc.add_child(hb)
 	corps.add_child(U.separateur())
 	corps.add_child(bloc)
+
+
+## 0.18a5 (audit 0.18a4) : les ventes ont beaucoup bougé (un septième ou plus). De combien à combien, et pourquoi : jusqu'à trois causes,
+## chacune avec sa part quand la prévision la mesure.
+func _bilan_mouvement(r: Dictionary, corps: VBoxContainer) -> void:
+	var m: Dictionary = (r.get("explication", {}) as Dictionary).get("mouvement", {})
+	if m.is_empty() or r.has("periode") or (m["causes"] as Array).is_empty():
+		return
+	var monte: bool = int(m["a"]) > int(m["de"])
+	var pn := U.panneau(S.PAPIER_CLAIR, 14)
+	pn.set_meta("mouvement", true)
+	var h := U.hbox(18)
+	pn.add_child(h)
+	var g := U.vbox(0)
+	g.custom_minimum_size.x = 170
+	g.add_child(U.label("Vos ventes", 15, S.ENCRE_DOUCE, 600))
+	g.add_child(U.titre("%d → %d" % [int(m["de"]), int(m["a"])], 27, S.POSITIF if monte else S.NEGATIF))
+	h.add_child(g)
+	var v := U.vbox(5)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(v)
+	var n := 0
+	for x in m["causes"]:
+		v.add_child(U.texte(("[b]%s[/b]" if n == 0 else "%s") % x[0], 16))
+		n += 1
+	var c0: Array = m["causes"][0]
+	if String(c0[1]) != "":
+		var b := U.bouton(c0[2], func(): fermer_fenetres(); aller(c0[1]), "", 15)
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		h.add_child(b)
+	corps.add_child(pn)
 
 
 ## 0.10a23 : un résultat en rouge vient avec sa cause et un geste possible. Paul le dit dans le bilan lui-même
@@ -3370,6 +3453,8 @@ func _une(e: Dictionary, large: float) -> VBoxContainer:
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(col)
 	col.add_child(U.texte(String(tx["article"]), 17))
+	if e.has("qui") and e["qui"] != Jeu.joueur and Rivaux.EN_CRISE.get(e["cle"], {}).has(e["qui"].name):      # 0.18a5 : le patron en cause, et ce qu'il en dit
+		col.add_child(_parole_rival({"qui": e["qui"].name, "patron": Rivaux.nom(e["qui"], true), "texte": Rivaux.EN_CRISE[e["cle"]][e["qui"].name], "ancien": true}))
 	var cq := Evenements.consequences(Jeu.world, Jeu.joueur, e)
 	var deux: BoxContainer = U.hbox(20)
 	if ph != null:
@@ -3419,6 +3504,98 @@ func evenement(e: Dictionary) -> void:
 	bas.add_child(f)
 	tout.add_child(bas)
 	Sons.jouer("papier", 0.8)
+	fenetre(tout, large)
+
+
+## 0.18a5 : une réussite, en une (jeu/triomphes.gd) : la voiture en photo, les chiffres, et ce qu'en dit celui qu'on a battu.
+func triomphe(x: Dictionary) -> void:
+	var large := minf(size.x - 60.0, 1180.0)
+	var noir := Color("1f1a16")
+	var v := U.vbox(6)
+	v.set_meta("triomphe", x["cle"])
+	var tete := U.hbox(10)
+	var nj := U.titre(D.OFFRES["essai"]["journal"].to_upper(), 24, noir)
+	nj.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tete.add_child(nj)
+	tete.add_child(U.label("Édition spéciale · %s" % _date_mois(Jeu.world), 16, S.ENCRE_DOUCE, 600))
+	v.add_child(tete)
+	v.add_child(_filet(3))
+	var gt := U.titre(String(x["titre"]), 42, noir)
+	gt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	gt.custom_minimum_size.x = large - 80.0
+	v.add_child(gt)
+	v.add_child(U.texte("[i]%s[/i]" % x["chapeau"], 20))
+	v.add_child(_filet(1))
+	var h := U.hbox(22)
+	v.add_child(h)
+	var r: T.Company = null
+	for c in Jeu.world.companies:
+		if c.name == x["rival"]:
+			r = c
+	var m: T.Model = null
+	for y in Jeu.joueur.models:
+		if y.name == x["modele"]:
+			m = y
+	var colp := U.vbox(4)
+	var cadre := PanelContainer.new()
+	cadre.add_theme_stylebox_override("panel", S.boite(Color("e9e1cd"), Color("3a332c"), 1, 0, 6))
+	var cote := Vector2(large * 0.40, large * 0.262)
+	var sujet: String = String(x["cle"]).split(":")[0]
+	var rep := Evenements.photo("triomphe_" + sujet)
+	if rep != null:
+		var tr := U.image(rep.resource_path, cote)
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		cadre.add_child(tr)
+	elif m != null:
+		var ph := Control.new()
+		ph.custom_minimum_size = cote
+		ph.clip_contents = true
+		ph.draw.connect(func():             # un fond de studio : le mur, le sol, l'ombre sous la voiture
+			ph.draw_polygon([Vector2.ZERO, Vector2(cote.x, 0), Vector2(cote.x, cote.y * 0.66), Vector2(0, cote.y * 0.66)], [Color("cfc4ab"), Color("bfb296"), Color("a89a7d"), Color("b9ac8f")])
+			ph.draw_polygon([Vector2(0, cote.y * 0.66), Vector2(cote.x, cote.y * 0.66), cote, Vector2(0, cote.y)], [Color("94866b"), Color("8a7c62"), Color("75694f"), Color("7f7257")])
+			for k in 6:
+				ph.draw_set_transform(Vector2(cote.x * 0.5, cote.y * 0.80), 0.0, Vector2(1.0, 0.20))
+				ph.draw_circle(Vector2.ZERO, cote.x * (0.38 - 0.025 * k), Color(0.12, 0.09, 0.06, 0.07))
+			ph.draw_set_transform(Vector2.ZERO))
+		var im := Jeu.image_voiture(Jeu.joueur, m.spec.body, Vector2(cote.x * 0.86, cote.y * 0.98), m)
+		im.position = Vector2(cote.x * 0.07, 0)
+		im.size = Vector2(cote.x * 0.86, cote.y * 0.98)
+		ph.add_child(im)
+		cadre.add_child(ph)
+	elif r != null and Rivaux.portrait(r) != "":
+		var im2 := U.image(Rivaux.portrait(r), Vector2(cote.x * 0.72, cote.x * 0.72))
+		cadre.add_child(im2)
+	if cadre.get_child_count() > 0:
+		colp.add_child(cadre)
+		colp.add_child(U.texte("[i]%s[/i]" % (Triomphes.LEGENDES.get(sujet, x["legende"]) if rep != null else x["legende"]), 14, large * 0.40 if m != null or rep != null else large * 0.30))
+		h.add_child(colp)
+	var col := U.vbox(10)
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(col)
+	col.add_child(U.texte(String(x["article"]), 17))
+	var b := U.vbox(2)
+	for l in x["chiffres"]:
+		b.add_child(U.ligne(l[0], l[1], S.ENCRE, 16))
+	col.add_child(b)
+	if r != null and String(x["mot_rival"]) != "":
+		col.add_child(_filet(1))
+		if m != null or rep != null:
+			col.add_child(_parole_rival({"qui": r.name, "patron": Rivaux.nom(r), "texte": x["mot_rival"]}))
+		else:                                # son portrait est déjà la photo de la page
+			col.add_child(U.texte("« %s »" % x["mot_rival"], 20))
+	var tout := U.vbox(10)
+	tout.add_child(_defilant(_feuille(v), size.y - 260.0))
+	tout.add_child(_parole(x["qui"], "« %s »" % x["mot"], 17, 84, large - 130.0))
+	var bas := U.hbox(12)
+	bas.add_child(U.etire())
+	if String(x.get("ecran", "")) != "":
+		bas.add_child(U.bouton(x["bouton"], func(): fermer_fenetres(); aller(x["ecran"]), "", 17))
+	var f := U.bouton_fort("Continuer", fermer_fenetres, S.VERT, 18)
+	f.custom_minimum_size.x = 220
+	bas.add_child(f)
+	tout.add_child(bas)
+	Sons.jouer("papier", 0.8)
+	Sons.jouer_dans("caisse", 0.6, 0.6)
 	fenetre(tout, large)
 
 
@@ -3727,9 +3904,14 @@ func _dossier(r: T.Company) -> void:
 	var large := minf(size.x - 60.0, 1360.0)
 	var v := U.vbox(12)
 	var tete := U.hbox(10)
-	tete.add_child(Jeu.pastille(r, 40))
-	var tn := U.titre("Dossier %s" % r.name, 28, Jeu.encre(r))
+	var pr := Rivaux.cadre(r, 92, Jeu.couleur(r))
+	tete.add_child(pr if pr != null else Jeu.pastille(r, 40))
+	var tn := U.vbox(0)
 	tn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tn.add_child(U.titre("Dossier %s" % r.name, 28, Jeu.encre(r)))
+	if pr != null:
+		tn.add_child(U.label("%s, %s" % [Rivaux.nom(r), Rivaux.fonction(r).left(1).to_lower() + Rivaux.fonction(r).substr(1)], 17, S.ENCRE_DOUCE))
 	tete.add_child(tn)
 	for autre in Jeu.rivaux():
 		if autre != r and not autre.bankrupt:
@@ -4878,7 +5060,7 @@ func remedes_crise() -> Array:
 			out.append({"qui": "concessionnaire", "texte": "La concession de [b]%s[/b] a perdu [b]%s[/b] au dernier trimestre, loyer et personnel compris. La fermer arrête la perte ; ses clients iront ailleurs, peut-être chez nos concurrents." % [D.DISTRICT[pire].name, Fmt.money(-perte)],
 					"bouton": "Fermer la concession de %s" % D.DISTRICT[pire].name, "ordre": {"cmd": "dealer_close", "district": pire}})
 	if c.rd_budget > 0:
-		out.append({"qui": "ingenieur", "texte": "Suspendre le budget de recherche économise [b]%s[/b] par trimestre. Le programme s'arrête où il en est ; un concurrent peut déposer le brevet avant nous." % Fmt.money(c.rd_budget),
+		out.append({"qui": "ingenieur", "texte": "Suspendre le budget de recherche économise [b]%s[/b] par trimestre. Le programme s'arrête où il en est ; un concurrent peut déposer le brevet avant nous. Pour un trimestre ou deux seulement : sans recherche, nos voitures vieillissent et l'on ne remonte plus." % Fmt.money(c.rd_budget),
 				"bouton": "Suspendre la recherche (−%s par trim.)" % Fmt.money(c.rd_budget), "ordre": {"cmd": "set_rd_budget", "amount": 0}})
 	if c.ad_budget > 0:
 		out.append({"qui": "publicitaire" if P.present("publicitaire", w) else "directrice", "texte": "Couper le budget de réclame économise [b]%s[/b] par trimestre ; la notoriété de la marque s'érodera lentement." % Fmt.money(c.ad_budget),

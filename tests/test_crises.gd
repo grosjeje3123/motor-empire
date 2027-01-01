@@ -136,6 +136,25 @@ func _initialize() -> void:
 
 	print("Sur des parties entières")
 	D.REGLES_010["crises"]["vice"]["reference"] = 0.2
+	# 0.18a5 : chacun ses dés. Les parts sont respectées, et un petit changement ne déplace presque jamais la crise
+	var wt = T.World.new()
+	var quatre := []
+	for n in ["A", "B", "C"]:
+		var ct = T.Company.new()
+		ct.name = n
+		quatre.append(ct)
+	var compte := {}
+	var bouge := 0
+	for g in 4000:
+		wt.seed = g
+		wt.t = 50
+		var r1: Array = Cr.tirer(wt, [[quatre[0], 0.45], [quatre[1], 0.44], [quatre[2], 0.0]])
+		var r2: Array = Cr.tirer(wt, [[quatre[1], 0.45], [quatre[0], 0.44], [quatre[2], 0.0]])      # l'ordre des risques s'inverse
+		var n1: String = r1[0].name if not r1.is_empty() else "-"
+		compte[n1] = int(compte.get(n1, 0)) + 1
+		bouge += 1 if n1 != (r2[0].name if not r2.is_empty() else "-") else 0
+	_verifier(absf(compte["A"] / 4000.0 - 0.45) < 0.03 and absf(compte["B"] / 4000.0 - 0.44) < 0.03 and absf(compte["-"] / 4000.0 - 0.11) < 0.02 and not compte.has("C"), "le tirage respecte les parts : %s" % compte)
+	_verifier(bouge < 80, "deux risques qui s'échangent leur rang : la crise change de maison dans %d parties sur 4 000" % bouge)
 	var qui := {}
 	var fuites := 0
 	var agents := 0

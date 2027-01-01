@@ -15,7 +15,7 @@ const Cr = preload("res://moteur/crises.gd")
 const TEXTES := {
 	# 0.18a3 : les crises ; {marque}, {de_marque} et {modele} sont remplis par « page »
 	"vice": {"titre": "{marque} : la {modele} en panne", "chapeau": "Des centaines de voitures immobilisées en quinze jours. Les garages manquent de pièces.",
-		"article": "C'est toujours le même joint qui lâche, vers dix mille kilomètres. D'anciens ingénieurs {de_marque} parlent d'essais écourtés et d'un budget d'études « ramené à peu de chose ». La direction n'a pas encore répondu à nos questions.",
+		"article": "C'est toujours le même joint qui lâche, vers dix mille kilomètres. D'anciens ingénieurs {de_marque} parlent d'essais écourtés et d'un budget d'études « ramené à peu de chose ». À la direction, on n'a eu qu'une phrase pour nous.",
 		"legende": "Dans la cour d'une concession, lundi matin.",
 		"conseils": [["Ses clients cherchent une autre voiture : c'est le moment de se montrer.", "publicite", "Ouvrir la réclame"], ["Et chez vous ? Les essais d'endurance se règlent à la recherche.", "recherche", "Voir la recherche"]]},
 	"vice_moi": {"titre": "La {modele} en panne", "chapeau": "Des centaines de voitures immobilisées en quinze jours. À la concession, la file fait le tour de l'îlot.",
@@ -218,7 +218,7 @@ static func _local(x):
 
 
 static func photo(cle: String) -> Texture2D:
-	if cle.begins_with("vice"):
+	if cle.begins_with("vice") and not ResourceLoader.exists("res://assets/presse/%s.jpg" % cle):      # 0.18a5 : vice_su aura la sienne
 		cle = "vice"
 	for ch in ["res://assets/presse/%s_%s.jpg" % [cle, D.paysage()], "res://assets/presse/%s.jpg" % cle, "res://assets/presse/%s_avion.jpg" % cle]:      # 0.17a1 : à défaut, la ville vue d'avion
 		if ResourceLoader.exists(ch):
@@ -372,7 +372,12 @@ static func _suites_d_une_crise(w: T.World, c: T.Company, e: Dictionary) -> Dict
 		if e["cle"] == "vice":
 			var ef := Cr.effort(w, c)
 			vous.append(["Votre recherche, sur trois ans", "%d %% de vos moyens" % int(round(100.0 * float(ef["part"]))), "mal"])
-			vous.append(["Vos essais", String(Cr.p(w)["endurance"][Cr.NIVEAUX[c.endurance]]["nom"]).to_lower(), ""])
+			vous.append(["Il en fallait, pour être à l'abri", "%d %%" % int(round(100.0 * float(Cr.p(w)["vice"]["effort_sur"]))), ""])
+			vous.append(["Vos essais avant la vente", String(Cr.p(w)["endurance"][Cr.NIVEAUX[c.endurance]]["nom"]).to_lower(), "bien" if c.endurance == 2 else "mal"])
+			vous.append(["Voitures vendues en trois ans", "%d" % int(D.psum_last(c.units_hist, 12)), ""])
+			var v := Cr.de_type(c, "vice")
+			if v.has("part"):                # 0.18a5 : pourquoi nous : le risque au moment du tirage
+				vous.append(["Le risque que ce soit vous", "%d chances sur 100" % int(round(100.0 * float(v["part"]))), "mal"])
 	elif c != null and not c.active_models().is_empty():
 		var gain := 0.0
 		if q.carrefours.has("vice") and e["cle"] != "scandale":

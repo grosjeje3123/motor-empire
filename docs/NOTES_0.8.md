@@ -1,6 +1,6 @@
 # Motor Empire 0.8 et 0.9 — notes pour la relecture et la session de test
 
-État au 1er janvier 2027, version 0.18-alpha4. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 41.
+État au 1er janvier 2027, version 0.18-alpha5. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 42.
 
 ## Ce que la 0.8 ajoute
 
@@ -18,6 +18,34 @@ partie de onze ans.
 | Transfert de technologie | ingénieur en chef | à partir de 1952, recherche en cours sans brevet | 150 % de ce qui reste à financer ; acquis tout de suite |
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
+
+## Ce que la 0.18a5 apporte : comprendre, prévenir, savourer
+
+Réponse à l'audit GPT de la 0.18a4.
+
+**Deux défauts corrigés.**
+- « Dessiner sa remplaçante » ouvre le bureau d'études sur la voiture à remplacer : carrosserie, moteur, finition, équipements, ligne et
+  prix. Elle prend le nom de la génération suivante (Junior II), et un bandeau rappelle qui elle remplacera. Tout reste modifiable.
+- Le banquier ne dit plus que la caisse est « descendue » quand elle monte. Il compare les trois dernières clôtures, et explique qu'une
+  perte comptable peut venir des amortissements.
+
+**Pourquoi les ventes ont bougé.** Au-delà de 15 % d'écart, le bilan montre en haut « 123 → 79 » et jusqu'à trois causes chiffrées : une
+panne, un agent parti, un prix changé, un concurrent, le Salon, la réclame. Trois clients sur dix de moins arrêtent le temps.
+
+**La panne se voit venir.** Le risque s'affiche dès « moyen » dans « À votre attention », avec un bouton pour passer aux essais poussés ;
+l'ingénieur prévient une fois par an ; les essais se règlent aussi au bureau d'études. Le jour de la panne, la page dit le risque couru,
+la part de recherche et celle qu'il fallait. Un petit changement de prix ne déplace plus la crise d'un constructeur à l'autre.
+
+**L'avenir de la gamme** précise que la prévision est « à marché égal », ajoute en contour la croissance habituelle de la ville (environ
+6 % par an) et trace le seuil d'équilibre.
+
+**L'assemblée des actionnaires** se tient chaque décembre à partir de 1961, qu'il y ait un versement ou non. Le banquier en rend compte.
+
+**Les patrons ont un visage** : huit portraits, dans Direction, les dossiers, les bilans et les unes. Après un scandale, c'est le
+successeur qu'on voit.
+
+**Les réussites ont leur une** : un concurrent dépassé ou tombé, la première place, un succès dès la sortie, une voiture qui fait
+carrière, ses adieux, les clients revenus après une panne, la fin des pertes.
 
 ## Ce que la 0.18a4 apporte : voir venir les années 60
 

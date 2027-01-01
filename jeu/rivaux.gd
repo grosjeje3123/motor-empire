@@ -6,6 +6,8 @@ extends RefCounted
 
 const D = preload("res://moteur/D.gd")
 const Fmt = preload("res://moteur/fmt.gd")
+const S = preload("res://jeu/style.gd")
+const U = preload("res://jeu/ui.gd")
 
 ## marque -> [le patron, celui qui lui succède après un scandale, sa fonction]
 const PATRONS := {
@@ -73,9 +75,25 @@ const PHRASES := {
 }
 
 
-static func nom(c) -> String:
+## Ce que le patron en cause répond à L'Écho, le jour de la panne ou du scandale (0.18a5).
+const EN_CRISE := {
+	"vice": {
+		"Montclair": "Quelques cas isolés. Mes agents ont des pièces, du café et de la patience.",
+		"Adler": "Une pièce à trois francs. Je ne dors plus depuis mardi.",
+		"Bellandi": "Une voiture de caractère s'arrête parfois. Pas toutes le même jour, je l'admets.",
+		"Kessler": "Nous cherchons la cause. Nous avons déjà trouvé le responsable."},
+	"scandale": {
+		"Montclair": "Je me retire pour raisons de santé. Celle de mon épouse, surtout.",
+		"Adler": "J'ai passé ma vie à chercher les défauts des autres. On vient de trouver le mien.",
+		"Bellandi": "Je ne regrette rien. Enfin, si : la note.",
+		"Kessler": "Cette soirée n'était pas prévue au plan."},
+}
+
+
+## ancien : celui d'avant le scandale, pour la page qui raconte son départ.
+static func nom(c, ancien := false) -> String:
 	var p: Array = PATRONS.get(c.name, ["La direction de %s" % c.name, "La direction de %s" % c.name, ""])
-	return p[1] if c.crises.any(func(x): return x["type"] == "scandale") else p[0]
+	return p[1] if not ancien and c.crises.any(func(x): return x["type"] == "scandale") else p[0]
 
 
 static func fonction(c) -> String:
@@ -83,9 +101,22 @@ static func fonction(c) -> String:
 
 
 ## Le portrait s'il existe (assets/personnages/rival_montclair.png, rival_montclair_2.png pour le successeur), sinon "".
-static func portrait(c) -> String:
-	var ch := "res://assets/personnages/rival_%s%s.png" % [String(c.name).to_lower(), "_2" if c.crises.any(func(x): return x["type"] == "scandale") else ""]
+static func portrait(c, ancien := false) -> String:
+	var ch := "res://assets/personnages/rival_%s%s.png" % [String(c.name).to_lower(), "_2" if not ancien and c.crises.any(func(x): return x["type"] == "scandale") else ""]
 	return ch if ResourceLoader.exists(ch) else ""
+
+
+## 0.18a5 : son portrait encadré à la couleur de sa marque (coul), ou null s'il n'y en a pas (un constructeur étranger).
+static func cadre(c, cote: float, coul: Color, ancien := false) -> Control:
+	var ch := portrait(c, ancien)
+	if ch == "":
+		return null
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", S.boite(Color("fbf6ea"), coul, 2, 2, 2))
+	p.add_child(U.image(ch, Vector2(cote, cote)))
+	p.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	p.set_meta("portrait_rival", c.name)
+	return p
 
 
 ## Ce qu'un patron dit ce trimestre, {} si personne n'a rien à dire. avant, apres : deux clôtures de jeu/explication.gd ;
