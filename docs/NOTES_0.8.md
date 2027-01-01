@@ -1,6 +1,6 @@
 # Motor Empire 0.8 et 0.9 — notes pour la relecture et la session de test
 
-État au 31 décembre 2026, version 0.18-alpha3. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 40.
+État au 1er janvier 2027, version 0.18-alpha4. Le détail des règles est dans `docs/MOTEUR.md`, sections 16 à 41.
 
 ## Ce que la 0.8 ajoute
 
@@ -18,6 +18,51 @@ partie de onze ans.
 | Transfert de technologie | ingénieur en chef | à partir de 1952, recherche en cours sans brevet | 150 % de ce qui reste à financer ; acquis tout de suite |
 | Match de presse (L'Écho de l'Automobile) | journaliste | voiture récente face à la plus vendue des concurrentes | ±5 points de réputation ; pronostic affiché (favori, serré, outsider) |
 | Revendication du personnel | délégué du personnel | usine à 80 %, année bénéficiaire | prime ; refusée, 35 % de risque de grève (−40 % de capacité et 40 % du stock bloqué pendant un trimestre) |
+
+## Ce que la 0.18a4 apporte : voir venir les années 60
+
+Réponse à l'audit GPT de la 0.18a3 (568 trimestres simulés, deux campagnes longues).
+
+**Une partie rechargée continue à l'identique.** Recharger regarnissait les vitrines des concurrents un trimestre trop tôt, et la suite
+changeait. Corrigé, avec un essai qui recharge la partie à chaque trimestre jusqu'en 1975 et compare tout. Il a trouvé deux autres
+défauts, corrigés : les voitures de flotte roulaient en double après un rechargement, et une très vieille sauvegarde ne s'ouvrait plus.
+
+**L'avenir de la gamme** (Catalogue, et « À votre attention »). Pour chaque voiture, les ventes attendues sur cinq ans, les causes de la
+baisse (ligne démodée, confort, performances, fiabilité, sécurité) et les gestes qui y répondent, chiffrés : moderniser, ou dessiner la
+remplaçante. La prévision compte aussi ce que les concurrents prennent d'ordinaire à une gamme qui ne bouge pas.
+
+**Le conseil de direction**, début 1959 puis début 1966, dans la partie longue. La même fenêtre s'ouvre seule, avec ce que l'acheteur
+trouvera normal six ans plus tard, votre taille face au plus gros concurrent (et ce que coûte une étude par voiture vendue), et une
+liste de ce qui est prêt ou non.
+
+**Au bureau d'études**
+- L'écran dit ce que la voiture vendra dans trois ans, et propose le moteur ou la finition qui dure mieux. Fin 1961, une citadine
+  Économique perd 42 % de ses clients en trois ans, une Standard 25 %.
+- Le remboursement d'une étude se calcule sur trois ans, en comptant les clients que l'ancienne voiture aurait perdus. Avant, l'écran
+  pouvait dire « jamais remboursée » d'une remplaçante nécessaire.
+- Quand la caisse dort, le jeu propose la carrosserie qui manque, avec son gain et son délai de remboursement.
+
+**Les actionnaires préviennent.** Finances annonce la prochaine assemblée de décembre (caisse prévue, réserve, somme versée), « À votre
+attention » le dit dès le printemps, et le bilan de décembre pose le compte ligne à ligne. La règle n'a pas changé.
+
+**Le Salon se joue.** Chaque octobre à partir de 1951, vous présentez une voiture et le public vote.
+- Prix du public : un an de ventes en hausse d'environ un quart pour la voiture primée. Prix de la technique : un effet plus faible, et
+  de la réputation. Une nouveauté trop chère se fait railler par la presse.
+- On peut prendre son stand en octobre, sans attendre l'offre du printemps. Un prototype peut concourir.
+- Les concurrents concourent aux mêmes règles et gagnent souvent.
+
+**Les patrons d'en face parlent.** Édouard Montclair, Ernest Adler, Aldo Bellandi et Werner Kessler réagissent quand vous les dépassez, ouvrez
+dans leur quartier, baissez un prix ou tombez en panne. Une dizaine de phrases par partie ; elles ne changent rien aux comptes.
+
+**La carte.** Les noms cherchent une place qui ne cache ni concession ni usine voisine. Bellandi passe au jaune si vous roulez en rouge,
+Kessler au bleu ciel si vous roulez en ocre.
+
+**Peut-on tenir jusqu'en 1975 ?** Oui, en difficulté normale, à condition de se servir des écrans. Un joueur simulé qui renouvelle sa
+gamme, agrandit, cherche et fait de la réclame a tenu dans les 6 villes essayées, avec ou sans les nouveaux conseils. En les suivant, il
+vend 27 % de voitures de plus en 1968 et 49 % de plus en 1974. Il finit 3e en moyenne au lieu de 4e, jamais premier : l'automate qui
+conduit les concurrents, mis à sa place, gagne deux parties sur trois. Une maison qui ne change rien fait toujours faillite vers 1967.
+
+@@EQUILIBRE4@@
 
 ## Ce que la 0.18a3 apporte : des crises qui font basculer le classement
 

@@ -795,3 +795,32 @@ Module `moteur/crises.gd`, données `regles_010.crises`, parties neuves (`World.
   audacieux seize trimestres. Sans places d'usine en plus, il ne pouvait pas servir ces clients, et le premier revenait en deux ans.
 - **Méfiance** : pendant seize trimestres, la réputation du constructeur touché remonte trois fois moins vite.
 - **Exigence** (`fiab_attendue`) : jeu complet seulement ; pèse comme les attentes de confort et de performances.
+
+## 41. Reprise d'une partie, vieillissement prévu, Salon, actionnaires (0.18a4)
+
+**Reprise exacte.** `Jeu.charger` appelait `R.regler` pour chaque maison : les vitrines automatiques recevaient un trimestre trop tôt
+les modèles sortis à la clôture, `ai_decide` lisait d'autres prévisions et la partie divergeait. `R.reprendre(world)` ne remet en
+ordre que des halls absents partout (vieille partie) ou abîmés. Autres écarts trouvés par `tests/test_reprise.gd` (partie rechargée à
+chaque trimestre, comparée en entier, tolérance 1e-9) : clés `livraisons` relues en « 24.0 », `halls` absent de la sauvegarde.
+
+**Vieillissement** (`moteur/declin.gd`). `penalites` relit à une date à venir les termes de `utility_base` qui dépendent du temps (âge de
+la ligne, confort, performances, fiabilité attendue, exigences de la carrosserie, sécurité) ; `tests/test_avenir.gd` vérifie l'égalité
+au milliardième. `E.projection` porte l'écart d'attrait par voiture et par quartier le temps d'une prévision ; « x0 » désigne un projet.
+`prevoir` multiplie par `concurrence` (`regles_010.declin`) : la part qu'une maison immobile garde d'une année à l'autre, mesurée sur
+16 parties par `outils/diag_pression.gd` (0,98 par an jusqu'en 1959, 0,93 de 1960 à 1966, 0,97 ensuite). Ces chiffres ne servent
+qu'à l'affichage : les concurrents décident comme avant.
+- `gamme` : ventes sur cinq ans, causes, année où 35 % des clients seront partis ; `menacee` : 22 % en deux ans, après deux ans de vente.
+- `projet`, `plus_durable` : une voiture à l'étude, et le choix de moteur ou de finition qui rapporte plus en moyenne sur trois ans.
+- `gain_moyen` : marge en plus sur trois ans par rapport à ne rien faire (l'écran comparait aux seules ventes du jour).
+- `modernisation` : restylage, finition et moteur, si remboursés en douze trimestres ; `carrosserie_de_plus` : en seize.
+
+**Actionnaires.** `E.dividende` (la règle) et `E.dividende_prevu` (la prochaine assemblée) ; `last["dividende"]` alimente le bilan.
+
+**Salon** (`moteur/salon.gd`, `regles_010.salon`). En octobre, à partir de 1951, parties neuves. Commandes `salon_stand` et
+`salon_vedette` ; sans elles, `advance` juge avec la voiture que le public préférerait. Note du public : attrait moyen en ville, prix
+pesé à 30 %, allure et performances en plus, nouveauté +0,35, hasard 0,15 tiré de la graine. Effets dans `Model.salon`
+([début, fin, attrait, titre]) : vedette +0,08 deux trimestres, prix du public +0,26 un an, prix de la technique +0,12 un an et 3 points
+de réputation, nouveauté hors de prix −0,14 trois trimestres. `World.salon` garde le palmarès. Les concurrents concourent aux mêmes règles.
+
+**Patrons** (`jeu/rivaux.gd`). Réactions du trimestre, sans effet sur les comptes ; mémoire dans `Jeu.voix`.
+**Couleurs** (`Jeu.couleurs_venues`). Bellandi et Kessler prennent une livrée de rechange à moins de 10 points d'écart (OKLab).
