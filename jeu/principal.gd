@@ -4348,6 +4348,17 @@ func exposes(c: T.Company) -> Array:
 	actifs.sort_custom(func(x, y): return x.launch_t > y.launch_t)
 	for m in actifs:
 		out.append([m, false])
+	# 0.18a4 : le jour du concours, la vedette d'abord, même à l'état de prototype : c'est elle que le public vient voir
+	var v: T.Model = null
+	for x in Sl.palmares(Jeu.world).get("votes", []):
+		if x["qui"] == c.name:
+			for m in c.models:
+				if m.name == x["modele"] and not m.retired:
+					v = m
+	if v == null and c != Jeu.joueur and Sl.ouvert(Jeu.world):
+		v = Sl.vedette(Jeu.world, c)
+	if v != null:
+		out = [[v, v.dev_left > 0]] + out.filter(func(x): return x[0] != v)
 	return out.slice(0, 3)
 
 
@@ -4392,7 +4403,7 @@ func echos_salon() -> Array:
 				if m != null and (favorite.is_empty() or Sl.note(Jeu.world, c, m) > favorite[0]):
 					favorite = [Sl.note(Jeu.world, c, m), c, m]
 		if not favorite.is_empty():
-			lignes.append("[b]La voiture à battre :[/b] %s, la plus regardée depuis l'ouverture." % _la_voiture(favorite[1], favorite[2]))
+			lignes.append("[b]La voiture à battre :[/b] %s, %sla plus regardée depuis l'ouverture." % [_la_voiture(favorite[1], favorite[2]), "encore à l'état de prototype, " if favorite[2].dev_left > 0 else ""])
 	elif not concours and not vedette.is_empty():
 		var nom: String = ("le prototype de " + _la_voiture(vedette[0], vedette[1])) if vedette[2] else _la_voiture(vedette[0], vedette[1])
 		lignes.append("[b]La vedette du Salon :[/b] %s, devant laquelle la foule se presse." % nom)

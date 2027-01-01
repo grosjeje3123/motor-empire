@@ -54,6 +54,12 @@ func _essai() -> void:
 	await _attendre(4)
 	var t := _textes(p.calque_fenetres)
 	_verifier("palmarès" in t and "Prix du public" in t and "Prix de la technique" in t and not "{" in t, "le palmarès tombe aussitôt")
+	var vu := 0
+	for x in w.salon["votes"]:
+		for c in w.active():
+			if c.name == x["qui"] and p.exposes(c)[0][0].name == x["modele"]:
+				vu += 1
+	_verifier(vu == w.salon["votes"].size(), "chaque stand montre la voiture pour laquelle on a voté")
 	await _photo("3_salon_palmares")
 	p.fermer_fenetres()
 	jeu.trimestre_suivant()
@@ -84,7 +90,7 @@ func _essai() -> void:
 		br[0].pressed.emit()
 		await _attendre(4)
 		_verifier("Moderniser la" in _textes(p.calque_fenetres), "le bouton ouvre la modernisation de cette voiture")
-	var part: float = D.RESTYLE_SHARE
+	var part_avant: float = D.RESTYLE_SHARE
 	D.RESTYLE_SHARE = 0.01                         # des travaux pour presque rien : la proposition doit venir
 	p.avenir()
 	await _attendre(20)
@@ -95,7 +101,7 @@ func _essai() -> void:
 		br[0].pressed.emit()
 		await _attendre(4)
 		_verifier("Moderniser la" in _textes(p.calque_fenetres), "le bouton ouvre la modernisation, déjà réglée")
-	D.RESTYLE_SHARE = part
+	D.RESTYLE_SHARE = part_avant
 	p.fermer_fenetres()
 	p.aller("catalogue")
 	await _attendre(4)

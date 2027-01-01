@@ -2079,6 +2079,9 @@ class _Calque:
 		for k in gene:
 			if k != cle:
 				out.append(gene[k])
+		if gene.has(cle):                  # sa propre usine : le bas peut porter le nom, les toits restent visibles
+			var r: Rect2 = gene[cle]
+			out.append(Rect2(r.position, Vector2(r.size.x, r.size.y * 0.6)))
 		return out
 
 	## La place, autour de r, qui ne touche aucune étiquette posée et cache le moins de terrains gênants ; à égalité, la plus

@@ -91,6 +91,7 @@ static func _voiture(principal, w: T.World, c: T.Company, x: Dictionary, rang: i
 		t = "Rien ne la menace d'ici là."
 	g.add_child(U.texte(t, 16))
 	var act := U.hbox(8)
+	act.custom_minimum_size.y = 62
 	if x["releve"]:
 		var r = c.in_dev().filter(func(y): return y.replaces == m or y.spec.body == m.spec.body)[0]
 		act.add_child(U.texte("[color=#2f6b45][b]Sa remplaçante, la %s, sort dans %d trimestre%s.[/b][/color]" % [r.name, r.dev_left, "s" if r.dev_left > 1 else ""], 16))

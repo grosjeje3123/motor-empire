@@ -843,16 +843,17 @@ func _duree(spec: T.Spec, exclude: Array, pj: Dictionary) -> void:
 				"a33a2a" if pj["perte"] >= 0.35 else "8a6a1f")
 	consequences.get_child(-1).set_meta("duree", true)
 	# le choix qui durerait mieux demande une dizaine de prévisions : on le cherche quand la main s'est posée
-	var place := U.vbox(0)
-	consequences.add_child(place)
-	get_tree().create_timer(0.35).timeout.connect(_durable.bind(_durable_n, spec, exclude, place))
+	_durable_place = U.vbox(0)
+	consequences.add_child(_durable_place)
+	get_tree().create_timer(0.35).timeout.connect(_durable.bind(_durable_n, spec, exclude))
 
 
 var _durable_n := 0
+var _durable_place = null            # où viendra le bouton ; refait à chaque changement
 
 
-func _durable(n: int, spec: T.Spec, exclude: Array, place: Control) -> void:
-	if n != _durable_n or not is_instance_valid(place) or not is_visible_in_tree():
+func _durable(n: int, spec: T.Spec, exclude: Array) -> void:
+	if n != _durable_n or not is_instance_valid(_durable_place) or not is_visible_in_tree():
 		return
 	var mieux := Dc.plus_durable(Jeu.world, Jeu.joueur, spec, prix, exclude)
 	if mieux.is_empty():
@@ -865,7 +866,7 @@ func _durable(n: int, spec: T.Spec, exclude: Array, place: Control) -> void:
 		_modifie(), "Au même taux de marge, elle rapporterait environ %s de plus par trimestre en moyenne sur trois ans." % Fmt.money(roundf(float(mieux["gain"]) / 1000.0) * 1000.0), 16)
 	b.set_meta("plus_durable", true)
 	b.custom_minimum_size.y = 52
-	place.add_child(b)
+	_durable_place.add_child(b)
 
 
 var _doute := ""                   # 0.16a4 : ce qui rend l'étude difficile à rentabiliser ("" : rien)

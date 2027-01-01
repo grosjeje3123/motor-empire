@@ -139,6 +139,9 @@ func _essai() -> void:
 		p.fermer_fenetres()
 	c.cash = 6000000.0
 	c.debt = 0.0
+	for r in jeu.world.companies:          # 0.18a4 : l'effet d'un Salon passe en un an, la percée se juge sans lui
+		for m in r.models:
+			m.salon = []
 	var avant := [c.dealers.duplicate(), c.lots.duplicate(), c.models.size(), c.cash]
 	var x := IA.percee(jeu.world, c)
 	_verifier([c.dealers, c.lots, c.models.size(), c.cash] == avant, "la chercher ne change rien à la maison")
