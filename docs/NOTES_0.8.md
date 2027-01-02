@@ -36,7 +36,7 @@ panne, un agent parti, un prix changé, un concurrent, le Salon, la réclame. Tr
 
 **La panne se voit venir.** Le risque s'affiche dès « moyen » dans « À votre attention », avec un bouton pour passer aux essais poussés ;
 l'ingénieur prévient une fois par an ; les essais se règlent aussi au bureau d'études. Le jour de la panne, la page dit le risque couru,
-la part de recherche et celle qu'il fallait. Un petit changement de prix ne déplace plus la crise d'un constructeur à l'autre.
+la part de recherche et celle qu'il fallait. Un petit changement de prix ne déplace presque plus la crise d'un constructeur à l'autre.
 
 **L'avenir de la gamme** précise que la prévision est « à marché égal », ajoute en contour la croissance habituelle de la ville (environ
 6 % par an) et trace le seuil d'équilibre.
@@ -61,8 +61,9 @@ carrière, ses adieux, les clients revenus après une panne, la fin des pertes. 
 - Une maison bien tenue survit ; elle gagne rarement. L'automate gagne une partie sur trois, à peu près sa part à quatre constructeurs.
 - La différence se fait avant 1957. Dans la même ville (graine 4), l'automate a en 1956 une usine de 422 places et 6 concessions, et vend
   471 voitures par trimestre ; le joueur appliqué en est à 250 places, 4 concessions et 246 voitures.
-- Couper la recherche quand les comptes sont mauvais achève la maison : avec cette habitude, le joueur appliqué faisait parfois faillite
-  vers 1973. Le jeu le dit maintenant dans la réunion de crise, et rappelle une recherche laissée sans budget.
+- Couper la recherche quand les comptes sont mauvais coûte cher : 5 faillites sur les 11 premières parties, jouées avec cette habitude,
+  contre 1 sur 36 sans elle. La première série a été interrompue, c'est donc un ordre de grandeur. Le jeu le dit maintenant dans la
+  réunion de crise, et rappelle une recherche laissée sans budget.
 - La panne en série a frappé le joueur appliqué dans 3 parties sur 24, l'automate dans 8.
 - Six parties ne suffisent pas à juger l'emprunt et l'étranger : les écarts d'une ville à l'autre sont trop grands.
 
