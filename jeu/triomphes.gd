@@ -3,7 +3,7 @@
 # qu'ils en disent, et les chiffres de l'affaire : un concurrent dépassé ou tombé, la première place, un succès dès la sortie, une
 # voiture qui fait carrière, ses adieux, la fin des pertes, les clients revenus après une panne.
 # Rien ne change aux comptes. Une page au plus tous les trois trimestres (la première place et la chute d'un rival passent
-# toujours) ; une dizaine par partie complète (mesuré par outils/joueur_applique.gd) ; chaque réussite ne se raconte qu'une fois : Jeu.records garde « triomphe:<clé> ».
+# toujours) ; dix à dix-sept par partie complète (mesuré par outils/joueur_applique.gd) ; chaque réussite ne se raconte qu'une fois : Jeu.records garde « triomphe:<clé> ».
 extends RefCounted
 
 const D = preload("res://moteur/D.gd")

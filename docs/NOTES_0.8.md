@@ -49,6 +49,23 @@ successeur qu'on voit.
 **Les réussites ont leur une** : un concurrent dépassé ou tombé, la première place, un succès dès la sortie, une voiture qui fait
 carrière, ses adieux, les clients revenus après une panne, la fin des pertes. Chacune se raconte une fois.
 
+**Tenir et gagner jusqu'en 1975 : 60 parties simulées, difficulté normale.**
+
+| Qui joue | Parties | Tiennent jusqu'en 1975 | Finissent premières | Rang moyen |
+|---|---|---|---|---|
+| Joueur appliqué : suit les conseils, renouvelle, cherche, fait rouler ses voitures | 24 | 24 | 1 | 3,3 sur 4,4 |
+| Le même, qui emprunte en plus | 6 | 6 | 1 | 3,7 sur 4,3 |
+| Le même, qui ouvre en plus des agences à l'étranger | 6 | 5 | 0 | 3,6 sur 4,6 |
+| L'automate des concurrents, à la place du joueur | 24 | 23 | 8 | 1,9 sur 4,1 |
+
+- Une maison bien tenue survit ; elle gagne rarement. L'automate gagne une partie sur trois, à peu près sa part à quatre constructeurs.
+- La différence se fait avant 1957. Dans la même ville (graine 4), l'automate a en 1956 une usine de 422 places et 6 concessions, et vend
+  471 voitures par trimestre ; le joueur appliqué en est à 250 places, 4 concessions et 246 voitures.
+- Couper la recherche quand les comptes sont mauvais achève la maison : avec cette habitude, le joueur appliqué faisait parfois faillite
+  vers 1973. Le jeu le dit maintenant dans la réunion de crise, et rappelle une recherche laissée sans budget.
+- La panne en série a frappé le joueur appliqué dans 3 parties sur 24, l'automate dans 8.
+- Six parties ne suffisent pas à juger l'emprunt et l'étranger : les écarts d'une ville à l'autre sont trop grands.
+
 ## Ce que la 0.18a4 apporte : voir venir les années 60
 
 Réponse à l'audit GPT de la 0.18a3 (568 trimestres simulés, deux campagnes longues).
